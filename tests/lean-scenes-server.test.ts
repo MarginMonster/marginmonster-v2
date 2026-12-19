@@ -1,3 +1,10 @@
+// (THE TAKES AS THEY WERE CUT BEFORE 2026-12-19 — these tests pin other things (framing, lengths, restarts, the board's picture)
+//  on scripts with inserts in them. Since 12-19 a shot with nobody in it is a take of its own, sent no faces; that grouping,
+//  and what a take starts on, are pinned in lean-whole-shot.test.ts. LEAN_EMPTY_TAKE=off is the kept way back.)
+process.env.LEAN_EMPTY_TAKE = "off";
+// (…and a person who walks in mid-scene starting a take of their own — lean-scenes.ts → LEAN_ARRIVAL_TAKE, 12-19: these tests
+//  count the calls of scripts written before it; the rule itself is pinned in lean-whole-shot.test.ts.)
+process.env.LEAN_ARRIVAL_TAKE = "off"; process.env.LEAN_QUICK_SHOTS = "on";
 /* THE LEAN SCENE ENGINE — the server part (app/lib/lean-scenes.server.ts, 2026-12-06): when a film is made lean, what each
  * Kling 4 call is sent, that a restart never buys a call twice, and that ONE failed call hands the WHOLE film back to today's
  * engine (null) — written down, so a restart does not try again. Every fal, database and ffmpeg step is a stand-in here. */
@@ -120,12 +127,13 @@ test("each call: the board's place picture first, both nurses as elements with t
 });
 
 test("ONE call fails → the whole film goes to today's engine (null), written down — and a restart never tries lean again", async () => {
-  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" });
+  // (a take that fails in the queue is asked again once — the next test; here the second try fails too)
+  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" || rid === "rid-4" });
   const f = film();
   assert.equal(await leanFilm(f, s.deps), null);
   assert.equal(s.finished.length, 0, "no film is finished from part of its calls");
   const kept = lastLean(f);
-  assert.match(String(kept.failed), /a call failed \(Kling 4, with bound voices\) — scene 2: fal video rid-2: failed in queue/);
+  assert.match(String(kept.failed), /a call failed \(Kling 4, with bound voices\) — scene 2: fal video rid-4: failed in queue/);
   assert.ok(s.logs.some((l) => /not made lean — made today's way/.test(l)));
   // the restart: its job's row says so
   const again = stand({ admin: true, kept: { ckLean: JSON.stringify(kept) } });
@@ -135,7 +143,7 @@ test("ONE call fails → the whole film goes to today's engine (null), written d
 });
 
 test("the first failure hands the film back at once — never waiting on a call still in flight", async () => {
-  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" });
+  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" || rid === "rid-4" });
   // the first scene's call never comes back
   const poll = s.deps.poll;
   s.deps.poll = (m, rid, ms) => (rid === "rid-1" ? new Promise<string>(() => {}) : poll(m, rid, ms));
@@ -247,7 +255,10 @@ test("continuedFrom: a part after the first carries on from the part before it; 
   assert.equal(continuedFrom(calls, 9), -1);
 });
 
-test("a split scene: part 2 is asked only once part 1 is done, and starts on part 1's LAST FRAME — not the place's first picture", async () => {
+test("a split scene: part 2 is asked only once part 1 is done, and starts on part 1's LAST FRAME — not the place's first picture", async (t) => {
+  // (the waiting and the order, as before 12-19; WHICH frame a take may start on is lean-whole-shot.test.ts → startsOn)
+  process.env.LEAN_CARRY_SAME = "off";
+  t.after(() => { delete process.env.LEAN_CARRY_SAME; });
   // one scene long enough to be split: the twelfth film's shots, all in its first place
   const one = TWELFTH.map((s) => ({ ...s, where: TWELFTH[0].where }));
   const longer = [...one, ...one.map((s) => ({ ...s }))];
@@ -451,7 +462,9 @@ test("THE PLACE IS DRAWN EMPTY by default — never the board's picture with the
   const f = film({ resume: { ckMasters: masters } });
   assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
   assert.equal(s.drawn.length, 2, "each place drawn once, though the board has pictures");
-  for (const v of s.drawn) assert.match(v, /The place EMPTY — nobody in it, no people at all/);
+  for (const v of s.drawn) assert.match(v, /Nobody in the picture: the place is empty of people\./);
+  // (…and the photograph words come right after — inside what the picture model is handed; 12-19)
+  for (const v of s.drawn) assert.match(v, /It is a photograph of a real, ordinary/);
   assert.ok(!s.drawn.some((v) => /Valentina|Jamal/.test(v)), "no person's name in the place's words");
   assert.deepEqual(s.asked[0].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`], "the empty room is @Image1, not the board's still");
   assert.ok(Object.keys(lastLean(f).places).every((k) => k.startsWith("empty:")), "kept apart from a board picture of the same place");
@@ -464,4 +477,23 @@ test("the film wears the board's outfit — the portrait's, never a sweater the 
   assert.match(all, /dark blue t-shirt/);
   assert.match(all, /green velvet blazer/);
   assert.doesNotMatch(all, /cream knit sweater|red wool sweater/);
+});
+
+test("a take that fails in the queue is asked again ONCE, the same request — and the film is finished lean; never after 'stopped watching'", async () => {
+  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" });
+  assert.equal(await leanFilm(film(), s.deps), "asset-lean-1");
+  assert.equal(s.asked.length, 4, "three takes and the one asked again");
+  assert.deepEqual(s.asked[3].body, s.asked[1].body, "the very same request");
+  assert.ok(s.logs.some((l) => /scene 2 failed in the queue .* the same take asked again, once: rid-4/.test(l)));
+  // (a render fal is still making is alive and paid for: never asked twice — the film goes back as before)
+  const t = stand({ admin: true });
+  const poll = t.deps.poll;
+  t.deps.poll = (m, rid, ms) => (rid === "rid-2" ? Promise.reject(new Error("fal video rid-2: stopped watching — the render is still running")) : poll(m, rid, ms));
+  assert.equal(await leanFilm(film(), t.deps), null);
+  assert.equal(t.asked.length, 3, "nothing asked again");
+  // (the way back)
+  const off = stand({ admin: true, env: { LEAN_TAKE_RETRY: "off" }, failPoll: (rid) => rid === "rid-2" });
+  process.env.LEAN_TAKE_RETRY = "off";
+  try { assert.equal(await leanFilm(film(), off.deps), null); assert.equal(off.asked.length, 3); }
+  finally { delete process.env.LEAN_TAKE_RETRY; }
 });

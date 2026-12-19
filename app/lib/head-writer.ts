@@ -1,5 +1,5 @@
 import { talkLikePeople, VIDEO_PROMPT_RULE } from "./natural-lines.ts";
-import { seenOnly } from "./lean-scenes.ts";
+import { scriptShotSeconds, seenOnly, shotFloor } from "./lean-scenes.ts";
 /* THE HEAD WRITER'S PASS (2026-12-07 — the owner, after "Fluent Through Omar" and "Fluent In Front Of Her": "makes no actual
  * sense", "It's not even funny", "Why in the fuck can't you figure this shit out"). Rules told to the writer one at a time
  * fixed one fault per film and the next fault came through. So every lean (English) script now gets ONE more read before it
@@ -44,14 +44,14 @@ export const COLD_READ_SCHEMA = {
   additionalProperties: false,
 } as const;
 /** The cold reading as the head writer is handed it — or "" when it found nothing it could not follow. */
-export function coldReadNote(answer: unknown, genre: string): string {
+export function coldReadNote(answer: unknown, genre: string, lean = false): string {
   const a = (answer && typeof answer === "object" ? answer : {}) as { story?: unknown; point?: unknown; lost?: unknown; broken?: unknown };
   const broken = Array.isArray(a.broken) ? a.broken.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [];
   const lost = Array.isArray(a.lost) ? a.lost.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
   const point = String(a.point ?? "").trim();
   const missed = /comedy/i.test(genre) && /^none\b|not sure|unclear|no joke/i.test(point);
   if (!lost.length && !missed && !broken.length) return "";
-  return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : "", broken.length ? `The film CONTRADICTS ITSELF at (fix every one — rule 7): ${broken.join(" | ")}` : ""].filter(Boolean).join("\n");
+  return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : "", broken.length ? `The film CONTRADICTS ITSELF at (fix every one${lean ? "" : " — rule 7"}): ${broken.join(" | ")}` : ""].filter(Boolean).join("\n");
 }
 
 /* THE BEAT CHECK (12-17 — the owner's Christmas-basement idea: "the lightbulb breaks" never happened in three scripts). The cold
@@ -65,14 +65,56 @@ export function beatCheckAsk(o: { idea: string; scenes: ReadonlyArray<ReviewShot
   ].join("\n\n");
 }
 export const BEAT_CHECK_SCHEMA = { type: "object", properties: { missing: { type: "array", items: { type: "string" } } }, required: ["missing"], additionalProperties: false } as const;
-export function beatCheckNote(answer: unknown): string {
+export function beatCheckNote(answer: unknown, lean = false): string {
   const a = (answer && typeof answer === "object" ? answer : {}) as { missing?: unknown };
   const m = Array.isArray(a.missing) ? a.missing.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [];
+  // (a lean script: the beat takes the place of a shot that only repeats or pauses — never a second event squeezed into a shot
+  //  that already has one: rule 2, one shot, one thing)
+  if (lean) return m.length ? `The IDEA's events NOT on screen — each one needs a shot of its OWN where it belongs in the idea's order: give it the slot of a shot that only repeats or pauses, never squeeze it into a shot that already shows something else, never tack it onto the last shot. When no shot only repeats or pauses, leave the shots as they are and name the event in "problems": ${m.join(" | ")}` : "";
   return m.length ? `The IDEA's beats NOT on screen (put EVERY one into the VISUAL of the shot where it BELONGS in the idea's order — a beat that comes before another goes into an EARLIER shot, never tacked onto the last one; nothing after the idea's ending — rule 9): ${m.join(" | ")}` : "";
 }
 
-/** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */
-export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string; rules?: string }): string {
+/* THE HEAD WRITER, FOR A SCRIPT WRITTEN ON THE LEAN PAGE (12-19 — the owner: "keep fixing the the code that rewrites script after
+ * writer. please we need accurate stories that are actually good"). The ask below hands the page's short rules to the head
+ * writer inside 17,000 characters of older checks — written for an engine that drew two people into every shot and filmed one
+ * take a place — and several say the opposite of the rules (an EMPTY shot of the spot before the creature; "give the silent
+ * shots their LINES"; rule numbers of a brief the script was not written under). So a script that obeyed the rules was
+ * rewritten away from them, and the engine filmed the rewrite. Here it gets the idea, the cast, the SAME rules, the script,
+ * the readers' notes — and only the checks the story needs: is it the idea, can a stranger follow it, does the world stay
+ * straight, do the people talk like people. HEAD_WRITER_LEAN=off: the ask below, as before. */
+function leanHeadAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string; rules?: string; creature?: boolean }): string {
+  const comedy = /comedy|skit/i.test(o.genre);
+  const checks = [
+    "THE IDEA'S EVENTS ARE ALL ON SCREEN, IN ORDER: each thing the idea says happens is SEEN in a VISUAL (not only said in a line), in the idea's order. Nothing the idea did not ask for is added.",
+    "A STRANGER FOLLOWS IT: someone who never read the idea understands, from what is seen and said, who these people are to each other and what is going on.",
+    "THE WORLD STAYS STRAIGHT: keep a running map of where each person is, what each one can see from there, and how every light, door and object was left. A line is said in the shot where its speaker IS, to someone in that place or plainly to themselves, about what they can see right then. Nobody reacts to what they could not see. Nothing is back the way it was unless someone is seen changing it.",
+    `EVERY LINE SOUNDS LIKE A REAL PERSON: fix any line that reads like a script. ${talkLikePeople({ child: /kid|child/i.test(o.genre) })} No line is said twice in the film.`,
+    ...(comedy ? ["IT IS FUNNY: the situation is clear from a joke, not an explanation; each beat goes worse in a more specific, surprising way; the last line lands the punchline and nobody explains it."] : []),
+    ...(o.creature ? [
+      "THE CREATURE IS BUILT UP, NEVER JUST THERE: before it is first seen, a shot shows a sign of it (a sound, something that moved). If no shot does, the sign takes the place of a shot that only repeats or pauses — never of an event the idea names — and the number of shots stays the same.",
+      "NOBODY TALKS TO THE CREATURE: a line said AT it (get away, move, please, what do you want) becomes a gasp, a real curse, a scream, a name shouted for help, or silence. The same for the movie lines nobody says in real fear (No no no, Oh no, Nope, Huh, Hello?, This can't be happening): a real curse, a scream, or silence.",
+    ] : []),
+    "EVERYONE A VISUAL SHOWS IS ONE OF THE CAST, by name. Nobody else walks in.",
+  ];
+  return [
+    `You are the HEAD WRITER, giving a short ${o.genre.replace(/\s+(?:film|story)$/i, "").toLowerCase()} film's script its last read before it is filmed. An AI video model films each VISUAL exactly as it is written, so a shot that already works is left word for word.`,
+    `THE IDEA (the film must BE this idea): ${o.idea}`,
+    `THE CAST: ${o.cast.join(" | ")}`,
+    o.rules ? `THE RULES THE SCRIPT WAS WRITTEN UNDER — every fix you make keeps every one of them; where the script breaks one, that is a fix too:\n${o.rules}` : "",
+    o.seconds ? `THE LENGTH: about ${o.seconds} seconds — lines are short; never make one longer than it is.` : "",
+    `THE SCRIPT:\n${sheetOf(o.scenes)}`,
+    o.coldRead ? `⚠ THE READERS' NOTES — the script was read by someone who never saw the idea, and checked against the idea:\n${o.coldRead}\nFix THAT first: whatever they missed must be plain from the film itself. THIS IS A FIX PASS: change ONLY the shots these notes are about (and a neighbour when a fix needs it); every other shot comes back word for word — its VISUAL, line, speaker and WHERE untouched. A fix never adds a new event, a new person in a place, or a beat the idea does not have.` : "",
+    `Check every shot for these, and FIX every one you find:\n${checks.map((c, i) => `${i + 1}. ${c}`).join("\n")}`,
+    `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot where nobody speaks stays silent; a line is as long as it is now or shorter. You MAY give a line to the OTHER cast member when it plainly belongs to them, and you MAY move a shot to another WHERE that this script already uses (copy it exactly) when that is where the moment happens. Rewrite a VISUAL only when one of the checks needs it.`,
+    `EACH SHOT IS ONE PIECE: its speaker, line and VISUAL belong together. If you move a picture to another slot, its line moves WITH it; a slot you fill with a new picture gets the line that belongs to that moment, or "" for silence. Read your answer back shot by shot before you give it: does this line fit THIS picture?`,
+    `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it), "where": the shot's WHERE (as it was, unless you moved it — exactly as written in the script) }.`,
+  ].filter(Boolean).join("\n\n");
+}
+
+/** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that.
+ *  `lean`: the script was written on the lean page — leanHeadAsk, above. */
+export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string; rules?: string; lean?: boolean; creature?: boolean }): string {
+  if (o.lean && (process.env.HEAD_WRITER_LEAN || "").trim().toLowerCase() !== "off") return leanHeadAsk(o);
   const sheet = sheetOf(o.scenes);
   return [
     `You are the HEAD WRITER of a hit ${o.genre} show, giving a short film's script its last pass before it is filmed. Be ruthless and specific.`,
@@ -132,8 +174,14 @@ export const HEAD_WRITER_SCHEMA = {
 
 /** The pass taken, shot by shot, only where it keeps the shape: the same count, each speaker kept, a silent shot silent, no
  *  line more than a few words longer than it was. Anything else: that shot as written. */
-export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown, cast: ReadonlyArray<string> = []): { scenes: T[]; problems: string[]; changed: number } {
-  const quiet = tooQuiet(scenes);
+export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown, cast: ReadonlyArray<string> = [], o: { /** a script written on the lean page: its WHERE is "Name: things", and two rooms may share a name */ lean?: boolean; /** the film's creatures, by name — on a lean script never given a new line */ creatures?: ReadonlyArray<string> } = {}): { scenes: T[]; problems: string[]; changed: number } {
+  // (a lean script is mostly silent BY ITS RULES — rule 5, "most shots have no line" — so "almost all silent" is no reason there
+  //  to give a silent shot a line: the review, 12-19, saw the creature given "Come outside." that way)
+  const quiet = !o.lean && tooQuiet(scenes);
+  // (…and never a NEW line for the creature on a lean script — a thing given lines sends the film to today's engine:
+  //  lean-fallback.ts → script)
+  const creatureKey = (w: unknown): string => String(w ?? "").split(/[,:(—–]/)[0].trim().toLowerCase().replace(/^the\s+/, "");
+  const isCreature = (w: unknown): boolean => !!o.lean && !!creatureKey(w) && (o.creatures || []).some((c) => creatureKey(c) === creatureKey(w));
   // (who may be given a line in a silent shot: one of the cast, by the word the cast list uses — the first word of its entry)
   const castName = (w: unknown): string => { const k = String(w ?? "").trim().toLowerCase(); const hit = cast.map((c) => String(c).split(/[,:(—–]/)[0].trim()).find((c) => c && (c.toLowerCase() === k || c.toLowerCase().split(/\s+/)[0] === k)); return hit ? hit.toUpperCase() : ""; };
   const a = (answer && typeof answer === "object" ? answer : {}) as { problems?: unknown; shots?: unknown };
@@ -142,6 +190,24 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
   if (shots.length !== scenes.length) return { scenes: [...scenes], problems, changed: 0 };
   let changed = 0;
   const wheres = [...new Set(scenes.map((x) => String(x.where || "").replace(/\s+/g, " ").trim()).filter(Boolean))];
+  // (A PLACE RE-WORDED IN EVERY SHOT OF IT IS TAKEN — the review, 12-19: the room check asks a bare WHERE ("Laundromat") to be
+  //  written "Name: the few things in it", but only a WHERE the script already had could be taken, so the new wording was
+  //  snapped back to the bare one and the fix pass was spent for nothing. When every shot of a place comes back with the same
+  //  new wording of that place's own name, it is taken for all of them. A lean script only.)
+  const placeLabel = (w: string) => w.toLowerCase().split(/[,:—]/)[0].trim();
+  const reworded = new Map<string, string>();
+  if (o.lean) {
+    const back = new Map<string, string[]>();
+    scenes.forEach((s, i) => {
+      const w = String(s.where || "").replace(/\s+/g, " ").trim();
+      const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { where?: unknown };
+      if (w) back.set(w, [...(back.get(w) || []), String(sh.where ?? "").replace(/\s+/g, " ").trim()]);
+    });
+    // (…only when the new wording ADDS to the place — "Laundromat" → "Laundromat: a row of dryers…", "…three shut doors" → "…three
+    //  shut doors, a runner rug" — never another room of that name: "The house at night: the hallway" is not "…: the kitchen")
+    const adds = (from: string, to: string) => to.toLowerCase().startsWith(from.toLowerCase().replace(/[.\s]+$/, ""));
+    for (const [w, got] of back) if (got[0] && got[0] !== w && got.every((g) => g === got[0]) && !wheres.includes(got[0]) && placeLabel(got[0]) === placeLabel(w) && adds(w, got[0])) reworded.set(w, got[0]);
+  }
   const out = scenes.map((s, i) => {
     const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { speaker?: unknown; line?: unknown; visual?: unknown; where?: unknown };
     const m = LABEL.exec(String(s.caption || ""));
@@ -154,23 +220,51 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     //  cast speaker's line (up to 25 words) is taken, and "" makes the shot silent. HEAD_WRITER_PAIRS=off: as before.)
     const pairs = (process.env.HEAD_WRITER_PAIRS || "").trim().toLowerCase() !== "off" && !!visual && visual !== String(s.visual || "").replace(/\s+/g, " ").trim();
     const pairWho = castName(sh.speaker) || (m && String(sh.speaker ?? "").trim().toLowerCase() === m[1].trim().toLowerCase() ? m[1].trim() : "");
-    if (pairs && line && pairWho && wordsIn(line) <= 25) { if (String(s.caption || "").trim() !== `${pairWho}: ${line}`) next = { ...next, caption: `${pairWho}: ${line}` }; }
+    const creatureLine = !!line && isCreature(pairWho || sh.speaker) && !(m && isCreature(m[1]));
+    if (creatureLine) { /* the creature is given no new line: the caption stays as written */ }
+    else if (pairs && line && pairWho && wordsIn(line) <= 25) { if (String(s.caption || "").trim() !== `${pairWho}: ${line}`) next = { ...next, caption: `${pairWho}: ${line}` }; }
     else if (pairs && !line && m) next = { ...next, caption: "" };
+    // (SILENCE, AS ANSWERED — the review, 12-19: speaker "" and line "" on a spoken shot is the answer's own word for a silent
+    //  shot, and "NOBODY TALKS TO THE CREATURE" asks for exactly that; the line stayed. A lean script only.)
+    else if (o.lean && m && !line && !String(sh.speaker ?? "").trim()) next = { ...next, caption: "" };
     else if (m && line && wordsIn(line) <= wordsIn(m[2]) + 4 && line !== m[2].trim()) next = { ...next, caption: `${m[1].trim()}: ${line}` };
     // (a silent shot is given its line only in a film that came back almost all silent — and only by one of the cast)
     else if (!m && quiet && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
     if (visual && visual.length <= 400 && visual !== String(s.visual || "").trim()) next = { ...next, visual };
+    // (A PICTURE THAT MOVED TAKES HOW IT IS PLAYED WITH IT — the review, 12-19: a picture moved to another slot left its tone, feel
+    //  and seconds behind, so "You're so jumpy." was said "calm, a small smile". A lean script only.)
+    if (o.lean && visual && visual !== String(s.visual || "").replace(/\s+/g, " ").trim()) {
+      const from = scenes.findIndex((x, j) => j !== i && String(x.visual || "").replace(/\s+/g, " ").trim() === visual);
+      if (from >= 0) {
+        const src = scenes[from] as unknown as Record<string, unknown>;
+        const nx = { ...next } as unknown as Record<string, unknown>;
+        for (const k of ["tone", "feel", "secs"]) { if (src[k] === undefined) delete nx[k]; else nx[k] = src[k]; }
+        next = nx as unknown as T;
+      }
+    }
     // (12-17: a line given to the cast member it belongs to — only another of the cast, only a shot that already speaks)
     const mNow = LABEL.exec(String(next.caption || ""));
     const who = castName(sh.speaker);
-    if (mNow && who && who.toLowerCase() !== mNow[1].trim().toLowerCase()) next = { ...next, caption: `${who}: ${mNow[2].trim()}` };
+    if (mNow && who && who.toLowerCase() !== mNow[1].trim().toLowerCase() && !(isCreature(who) && !isCreature(mNow[1]))) next = { ...next, caption: `${who}: ${mNow[2].trim()}` };
     // (…and a shot moved to the place it happens — only to a WHERE the script already uses)
     const wantWhere = String(sh.where ?? "").replace(/\s+/g, " ").trim().toLowerCase();
     // (BY ITS NAME TOO — round 37, 12-18: the head writer moved the last shots back to the basement but reworded the WHERE
     //  ("…with the stairs and the bulb"), no exact match was found, and a basement shot was filmed in the living room. The
     //  place is found by its label — the words before the first comma — and keeps the script's own wording.)
     const labelOf = (w: string) => w.toLowerCase().split(/[,:—]/)[0].trim();
-    const hitWhere = wantWhere ? wheres.find((w) => w.toLowerCase() === wantWhere) || wheres.find((w) => labelOf(w) === labelOf(wantWhere)) : undefined;
+    // (…AND AMONG SEVERAL OF THAT NAME, THE NEAREST — the review, 12-19: the page writes a WHERE as "Name: the things in it", so
+    //  the label is the NAME, and "The house at night: the upstairs hallway, three shut doors" came back with one thing added and
+    //  became the first WHERE called "The house at night" — the kitchen. The script's WHERE of that name that shares the most
+    //  words with what came back; its own shot's WHERE when that is one of them.)
+    const wordsOf = (w: string) => new Set(w.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2));
+    const nearest = (cands: string[]): string | undefined => {
+      if (cands.length < 2 || !o.lean) return cands[0];
+      const own = String(s.where || "").replace(/\s+/g, " ").trim();
+      const want = wordsOf(wantWhere);
+      const score = (w: string) => { let n = 0; for (const x of wordsOf(w)) if (want.has(x)) n++; return n + (w === own ? 0.5 : 0); };
+      return cands.slice().sort((x, y) => score(y) - score(x))[0];
+    };
+    const hitWhere = reworded.get(String(s.where || "").replace(/\s+/g, " ").trim()) || (wantWhere ? wheres.find((w) => w.toLowerCase() === wantWhere) || nearest(wheres.filter((w) => labelOf(w) === labelOf(wantWhere))) : undefined);
     if (hitWhere && hitWhere !== String(s.where || "").replace(/\s+/g, " ").trim()) next = { ...next, where: hitWhere };
     if (next !== s) changed++;
     return next;
@@ -183,7 +277,14 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
  * the figure the price uses) and, when it is over the length asked, the head writer cuts it to fit: lines shortened, whole
  * shots dropped — a silent beat or a repeated point first — never the setup, the turn or the last line. The shots that stay
  * keep their order, speakers and everything else the engine reads. */
-export function fitAsk(o: { idea: string; genre: string; scenes: ReadonlyArray<ReviewShot>; runs: number; target: number }): string {
+export function fitAsk(o: { idea: string; genre: string; scenes: ReadonlyArray<ReviewShot>; runs: number; target: number; /** a script written on the lean page: most of its shots are silent, and the silent shots ARE the story */ lean?: boolean }): string {
+  if (o.lean) return [
+    `You are the HEAD WRITER. This ${o.genre} short runs about ${Math.round(o.runs)} seconds; the length asked is ${Math.round(o.target)} seconds. CUT IT TO FIT — about ${Math.round(o.target)} seconds.`,
+    `THE IDEA: ${o.idea}`,
+    `THE SCRIPT — each shot's seconds, as it will be filmed, are in brackets (no shot runs under ${shotFloor()} seconds, so a shorter line only helps a shot that runs longer than that):\n${sheetOf(o.scenes).replace(/^(\d+)\. /gm, (_x, n: string) => `${n}. (${scriptShotSeconds(o.scenes[Number(n) - 1])} s) `)}`,
+    `How to cut: FIRST shorten lines (same speaker, same meaning, fewer words). Drop a whole shot ONLY when another shot already shows the same thing, or when it only pauses. NEVER drop a shot in which something the idea names happens, the first shot, or the last shot. Keep the order. A film a little long is better than a film missing an event.`,
+    `Return "shots": one entry per shot above, in order, each { "keep": true or false, "line": the line's words WITHOUT the speaker's name — shorter or the same ("" for a silent shot) }.`,
+  ].join("\n\n");
   return [
     `You are the HEAD WRITER. This ${o.genre} short runs about ${Math.round(o.runs)} seconds; the length asked is ${Math.round(o.target)} seconds. CUT IT TO FIT — about ${Math.round(o.target)} seconds, never more.`,
     `THE IDEA: ${o.idea}`,
@@ -200,7 +301,7 @@ export const FIT_SCHEMA = {
 } as const;
 /** The fit taken: the kept shots, each line no longer than it was (its speaker kept); the last shot always kept; at least two
  *  shots left. Anything off — a count that does not match, too few kept — the script as it was. */
-export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown): { scenes: T[]; dropped: number; shortened: number } {
+export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown, o: { /** a script written on the lean page: its first shot is kept too, and a line is shortened only where that shortens its shot */ lean?: boolean } = {}): { scenes: T[]; dropped: number; shortened: number } {
   const a = (answer && typeof answer === "object" ? answer : {}) as { shots?: unknown };
   const shots = Array.isArray(a.shots) ? a.shots : [];
   if (shots.length !== scenes.length) return { scenes: [...scenes], dropped: 0, shortened: 0 };
@@ -209,10 +310,13 @@ export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: 
   scenes.forEach((s, i) => {
     const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { keep?: unknown; line?: unknown };
     const last = i === scenes.length - 1;
-    if (sh.keep === false && !last) return;
+    if (sh.keep === false && !last && !(o.lean && i === 0)) return;
     const m = LABEL.exec(String(s.caption || ""));
     const line = String(sh.line ?? "").replace(/\s+/g, " ").trim();
-    if (m && line && wordsIn(line) < wordsIn(m[2]) && wordsIn(line) >= 1) { kept.push({ ...s, caption: `${m[1].trim()}: ${line}` }); shortened++; }
+    // (…and on a lean script only where it shortens the shot — the review, 12-19: no shot runs under its floor, so a seven-word
+    //  line cut to two bought nothing and the writer's line was lost: "Last load, finally. My arms are dead." → "Last load.")
+    const shorter = !!m && !!line && wordsIn(line) < wordsIn(m[2]) && wordsIn(line) >= 1;
+    if (shorter && (!o.lean || scriptShotSeconds({ ...s, caption: `${m![1].trim()}: ${line}` }) < scriptShotSeconds(s))) { kept.push({ ...s, caption: `${m![1].trim()}: ${line}` }); shortened++; }
     else kept.push(s);
   });
   if (kept.length < 2) return { scenes: [...scenes], dropped: 0, shortened: 0 };
@@ -224,8 +328,9 @@ export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: 
  * model: a line said by someone the shot's VISUAL never puts in that place (someone calling down the stairs), and a cut BACK to
  * a place the film already left (the stairs, the basement, the stairs again). Each became a jump in the film: Kling put the
  * caller in the room, or drew the room anew. "" when the script is clean. ACTED_ROOM_CHECK=off: "". */
-export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?: string; where?: string; beat?: string }>, env: Record<string, string | undefined> = process.env, cast: ReadonlyArray<string> = []): string {
+export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?: string; where?: string; beat?: string }>, env: Record<string, string | undefined> = process.env, cast: ReadonlyArray<string> = [], o: { /** a script written on the lean page: the engine films a return to a place (lean-scenes.ts → startsOn), and its rules have their own numbers */ lean?: boolean } = {}): string {
   if (env.ACTED_ROOM_CHECK === "off") return "";
+  const lean = !!o.lean;
   const norm = (w: string | undefined) => String(w || "").trim().toLowerCase();
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const notes: string[] = [];
@@ -243,14 +348,16 @@ export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?:
   });
   // (a bare WHERE — "the basement" — is drawn as any basement: round 11's became a finished den with a sofa and a TV)
   const bare = [...new Set(scenes.map((s) => String(s.where || "").trim()).filter((w) => w && !/[—,:-]/.test(w) && w.replace(/^(?:the|a|an)\s+/i, "").split(/\s+/).length <= 2))];
-  for (const w of bare) notes.push(`WHERE "${w}" is too bare to draw the same way twice — say what KIND of place it is, the same words in every shot there (rule 16): "${w} — …" with its floor, walls, light and what fills it.`);
+  for (const w of bare) notes.push(lean
+    ? `WHERE "${w}" is too bare to draw the same way twice — write it "Name: the few things in it", the same words in every shot there.`
+    : `WHERE "${w}" is too bare to draw the same way twice — say what KIND of place it is, the same words in every shot there (rule 16): "${w} — …" with its floor, walls, light and what fills it.`);
   // places returned to
   const seen: string[] = [];
   let prev = "";
   scenes.forEach((s, i) => {
     const k = norm(s.where);
     if (k && k !== prev) {
-      if (seen.includes(k)) notes.push(`Shot ${i + 1}: the film cuts BACK to "${String(s.where || "").slice(0, 60)}", a place it already left — play each place as ONE unbroken stretch; never cut back and forth between places.`);
+      if (seen.includes(k) && !lean) notes.push(`Shot ${i + 1}: the film cuts BACK to "${String(s.where || "").slice(0, 60)}", a place it already left — play each place as ONE unbroken stretch; never cut back and forth between places.`);
       seen.push(k);
     }
     prev = k;
@@ -267,24 +374,45 @@ export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?:
     void re;
   }
   void placeText;
-  return notes.length ? `ROOM CHECK — fix every one (rules 11 and 12):\n${notes.join("\n")}` : "";
+  return notes.length ? `ROOM CHECK — fix every one${lean ? "" : " (rules 11 and 12)"}:\n${notes.join("\n")}` : "";
 }
 
+/** What can only be the creature, on a lean script: a shape, a figure, a silhouette or a creature — a form or a thing only with a
+ *  creature's word before it ("a dark form"). */
+const LEAN_VAGUE = /\b(?:a|an|the)\s+(?:(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|hooded|hunched|shadowy)\s+){1,3}(?:form|thing)|(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|hooded|hunched|shadowy)\s+){0,3}(?:shape|figure|silhouette|creature))\b/;
 /** THE UNNAMED CREATURE, NAMED (2026-12-17, round 10's backstop): a cast member the finished script never names in a VISUAL,
  *  while some VISUAL has "a pale shape", "the figure", "two pale bare feet"… — that phrase gets the name in front, so the video
  *  engine is handed their picture. Scenes unchanged when everyone is named. ACTED_NAME_UNNAMED=off: unchanged. */
-export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyArray<T>, cast: ReadonlyArray<string>, env: Record<string, string | undefined> = process.env): T[] {
+export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyArray<T>, cast: ReadonlyArray<string>, env: Record<string, string | undefined> = process.env, o: { /** a script written on the lean page: `cast` is the film's CREATURES only, and only a word that can only be one is named — "a hand", "the man", "a woman" are the people's (12-19: an unused name was glued onto "a hand") */ lean?: boolean } = {}): T[] {
   const out = scenes.map((s) => ({ ...s }));
   if (env.ACTED_NAME_UNNAMED === "off") return out;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const VAGUE = /\b(?:a|an|the|two)\s+(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|bare)\s+){0,3}(?:shape|figure|silhouette|form|thing|feet|hand|hands|face|woman|girl|man)\b/i;
+  const VAGUE = o.lean
+    ? /\b(?:a|an|the)\s+(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|hooded|hunched|shadowy)\s+){0,3}(?:shape|figure|silhouette|form|thing|creature)\b/i
+    : /\b(?:a|an|the|two)\s+(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|bare)\s+){0,3}(?:shape|figure|silhouette|form|thing|feet|hand|hands|face|woman|girl|man)\b/i;
   for (const c of cast) {
     const nm = String(c).split(/[,:(—–]|\s-\s/)[0].trim();
     const tok = nm.replace(/^the\s+/i, "").split(/\s+/).pop() || nm;
     if (!tok || tok.length < 3) continue;
     const cap = new RegExp(`(?<![\\p{L}])(?:${esc(tok[0].toUpperCase() + tok.slice(1).toLowerCase())}|${esc(tok.toUpperCase())})(?![\\p{L}])`, "u");
     if (out.some((s) => cap.test(String(s.visual || "")))) continue;
-    out.forEach((s) => { const v = String(s.visual || ""); if (VAGUE.test(v)) s.visual = v.replace(VAGUE, (m) => `${nm.toUpperCase()} (${m})`); });
+    if (o.lean) {
+      // (ONLY WHAT CAN BE THE CREATURE — the review, 12-19: "DANIEL signs a form", "the thing DANIEL dropped", "MEI is a dark shape
+      //  against the window" and "a small figure of a saint" were all given the creature's name, and its pictures were sent for
+      //  them. A form or a thing is the creature only with a creature's word before it; a phrase that says what somebody named
+      //  is, that is "of" something, or that is gone is left alone; "the figure's hand" becomes "THE KEEPER's hand".)
+      out.forEach((s) => {
+        const v = String(s.visual || "");
+        const re = new RegExp(LEAN_VAGUE.source, "giu");
+        for (let hit = re.exec(v); hit; hit = re.exec(v)) {
+          const before = v.slice(0, hit.index), after = v.slice(hit.index + hit[0].length);
+          if (/^\s+of\b/i.test(after) || /^\s*,?\s*(?:is\s+|was\s+)?gone\b/i.test(after)) continue;
+          if (/(?:\b(?:is|was|as)\s+|\p{Lu}{2,}['’]?\s*,\s*)$/u.test(before)) continue;
+          s.visual = /^['’]s\b/u.test(after) ? `${before}${nm.toUpperCase()}${after}` : `${before}${nm.toUpperCase()} (${hit[0]})${after}`;
+          break;
+        }
+      });
+    } else out.forEach((s) => { const v = String(s.visual || ""); if (VAGUE.test(v)) s.visual = v.replace(VAGUE, (m) => `${nm.toUpperCase()} (${m})`); });
   }
   return out;
 }

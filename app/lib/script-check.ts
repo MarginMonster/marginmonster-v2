@@ -11,15 +11,15 @@
  * Pure: the page shows what it returns. Nothing here blocks Generate — a flag is something to look at, never a lock. */
 
 import { nameToken } from "./take-elements.ts";
-import { shotSeconds, turnsOf, wordlessSeconds } from "./lean-scenes.ts";
+import { leanRunSeconds, turnsOf } from "./lean-scenes.ts";
 
-export type CheckShot = { caption?: string | null; beat?: string | null; secs?: unknown; staging?: string | null };
+export type CheckShot = { caption?: string | null; beat?: string | null; secs?: unknown; staging?: string | null; visual?: string | null };
 export type CheckItem = { ok: boolean; text: string };
 
 /** "MEI, a gentle woman…" → "MEI". */
 const entryName = (e: unknown): string => String(e ?? "").split(/[,:—–(]/)[0].trim();
 
-export function scriptCheck(o: { scenes: ReadonlyArray<CheckShot>; cast?: ReadonlyArray<string> | null; chosen?: ReadonlyArray<string> | null; targetSeconds?: number | null }): CheckItem[] {
+export function scriptCheck(o: { scenes: ReadonlyArray<CheckShot>; cast?: ReadonlyArray<string> | null; chosen?: ReadonlyArray<string> | null; targetSeconds?: number | null; /** the film's genre key and the price's switches — the run is timed as the price times it */ genre?: string | null; env?: Record<string, string | undefined> }): CheckItem[] {
   const scenes = o.scenes || [];
   if (!scenes.length) return [];
   const castNames = (o.cast || []).map(entryName).filter(Boolean);
@@ -57,18 +57,21 @@ export function scriptCheck(o: { scenes: ReadonlyArray<CheckShot>; cast?: Readon
   if (extras.length) out.push({ ok: true, text: `Also in it: ${extras.join(", ")} (gets a face of their own)` });
 
   // 3) how long it runs
-  const planned = scenes.reduce((n, s) => {
-    const t = s.beat === "insert" ? [] : turnsOf(s.caption);
-    return n + (t.length ? shotSeconds(t) : wordlessSeconds(s.secs));
-  }, 0);
+  // (THE ONE RULE THE FILM AND ITS PRICE ARE TIMED BY — lean-scenes.ts → leanRunSeconds; the review, 12-19: this check added the
+  //  shots up its own way and ticked "Runs about 60 s" above a price for 68)
   const want = Number(o.targetSeconds) || 0;
   if (want > 0) {
-    const runs = Math.max(planned, want);
-    out.push({ ok: Math.abs(runs - want) <= Math.max(4, want * 0.1), text: `Runs about ${runs} s of the ${want} s asked${planned < want ? " (held to the length asked)" : ""}` });
+    const own = leanRunSeconds(scenes, undefined, o.genre || undefined, o.env);
+    const runs = leanRunSeconds(scenes, want, o.genre || undefined, o.env);
+    // (…and "held to the length asked" only when it is: a script too short to be stretched that far runs short, in red)
+    const near = Math.abs(runs - want) <= Math.max(4, want * 0.1);
+    out.push({ ok: near, text: `Runs about ${runs} s of the ${want} s asked${near && own < runs ? " (held to the length asked)" : ""}` });
   }
 
   // 4) seating — only when the script was asked for it (it carries a length asked: a lean film's)
-  if (want > 0) {
+  // (…and only for a script that was asked for it — the review, 12-19: a script written as it will be filmed has no seating, and
+  //  every one showed "7 of 7 shots have no seating" in red)
+  if (want > 0 && scenes.some((s) => String(s.staging || "").trim())) {
     const peopled = scenes.filter((s) => s.beat !== "insert");
     const missing = peopled.filter((s) => !String(s.staging || "").trim()).length;
     if (peopled.length) out.push({ ok: missing === 0, text: missing === 0 ? "Seating set for every shot" : `${missing} of ${peopled.length} shots have no seating` });

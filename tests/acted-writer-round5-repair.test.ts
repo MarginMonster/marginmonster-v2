@@ -68,7 +68,7 @@ const HOUSE: Sc[] = [
 /* ═════════ 1 · HORROR ONLY ═════════ */
 
 test("1 · round 5 is the horror film's: the engine's truth pass and what the writer is told of it need the horror flag", () => {
-  assert.ok(engine.includes("const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn();"));
+  assert.ok(engine.includes("const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn() && !asWritten;"));
   assert.ok(engine.includes("const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned("));
   // (planFigureCast was already the horror film's)
   assert.ok(engine.includes("if (acted && tmpl.key === \"horror\" && grammar.restraint && grammar.beats && !actedThreat && scriptTruthOn()) {"));

@@ -38,7 +38,7 @@ import {
   PLACE_REAL_HINT, emptyPlaceVisual,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { leanCustomAllowed, leanCustomMode, namedIn } from "./lean-scenes.ts";
+import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -116,7 +116,7 @@ export type LeanDeps = {
   voiceFor: (id: string) => Promise<string>;
   /** a /renders picture's width and height ([0, 0] when it cannot be read) */
   sizeOf: (url: string) => Promise<[number, number]>;
-  drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect; /** a picture of the room to keep exactly (the figure is drawn INTO it) */ room?: string }) => Promise<string | null>;
+  drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect; /** a picture of the room to keep exactly (the figure is drawn INTO it) */ room?: string; /** an EMPTY place: its own words whole, no two-shot staging line */ empty?: boolean }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
   drawPortrait?: (look: string) => Promise<string | null>;
@@ -277,7 +277,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   //  operators' films are lean today — ACTED_LEAN — so the guide is the A/B until lean films reach customers)
   const guide = engine.multiPrompt && leanPromptMode() === "guide";
   deps.log(`[lean] calls sent ${guide ? "as ONE prompt in Kling's structure (roles, cast count, look, timed shots, audio)" : "shot by shot (multi_prompt)"}`);
-  const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
+  // (NOBODY IS "ALREADY IN" AN EMPTY ROOM — 12-19: the board's picture of a place shows two people, and the takes were told so
+  //  ("@Element1 and @Element2 in frame") and sent both faces — but the picture the take is given is the EMPTY room (LEAN_EMPTY_PLACE),
+  //  so the second face had nothing to stand on: MEI on the basement stairs, in takes whose shots never name her. With the whole
+  //  shot sent, who is in a take is who its shots show. LEAN_BOARD_PRESENT=on: the board's people, as before.)
+  const boardPeople = String(deps.env().LEAN_EMPTY_PLACE || "").trim().toLowerCase() === "off" || !wholeShots() || process.env.LEAN_BOARD_PRESENT === "on";
+  if (!boardPeople && Object.keys(present).length) deps.log(`[lean] the board's pictures show people in ${Object.keys(present).length} place(s) — not told to the takes: each take is given the EMPTY room and who its own shots show`);
+  const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present: boardPeople ? present : {}, sides: boardPeople ? sides : {}, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
   const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, total: calls.length, ...(Object.keys(faces).length ? { faces } : {}) };
@@ -301,7 +307,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (state.places[keptKey]) { pictures[k] = state.places[keptKey]; continue; }
     if (emptyPlace) {
       const real = String(deps.env().LEAN_PLACE_REAL || "").trim().toLowerCase() !== "off";
-      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where)) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect });
+      // (THE WHOLE ASK ARRIVES — 12-19: the picture model was handed its first 500 characters and a "TWO-SHOT… BOTH characters"
+      //  line for a room with nobody in it; `empty` sends the place's own words whole — lean-scenes.ts → emptyPlaceVisual)
+      const ordered = real && wholeShots() && process.env.LEAN_PLACE_ORDER !== "off";
+      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where)) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: ordered ? "" : real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect, ...(ordered ? { empty: true } : {}) });
       if (!drawnEmpty) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
       deps.log(`[lean] "${k.slice(0, 40)}" — drawn EMPTY (the people come from their elements alone)`);
       pictures[k] = state.places[keptKey] = drawnEmpty;
@@ -373,8 +382,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (!rid) {
       let start = "";
       // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
-      const back = continuedFrom(calls, i) >= 0 ? -1 : returnedFrom(calls, i);
-      const prev = back >= 0 ? back : continuedFrom(calls, i);
+      // (…and only when that frame shows the people this take's first shot shows — lean-scenes.ts → startsOn)
+      const prev = startsOn(calls, i);
+      const back = prev >= 0 && continuedFrom(calls, i) !== prev ? prev : -1;
+      if (prev < 0 && (continuedFrom(calls, i) >= 0 || returnedFrom(calls, i) >= 0)) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} — no first frame carried: the frame filmed before it in "${c.placeKey.slice(0, 40)}" does not show who its first shot shows`);
       const lockedSight = String(c.shots[0]?.prompt || "").includes("Static locked camera, wide, nobody else in the frame");
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
@@ -387,10 +398,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  INTO this film's own picture of the room, in its dark corner, and the take starts on that picture — the model has
       //  nothing to place. LEAN_SIGHT_FRAME=off: the empty room, as before.
       if (lockedSight && process.env.LEAN_SIGHT_FRAME !== "off" && pictures[c.placeKey]) {
-        const thing = c.elements[0];
+        // (the creature by its own flag — it used to be "the take's first element", who can be whoever speaks first)
+        const thing = c.elements.find((e) => e.creature) || c.elements[0];
         const face = thing ? filesFor(thing.id)?.frontalImage : "";
-        const behind = (String(c.shots[0]?.prompt || "").match(/hidden behind (the [a-z ]{3,30}?),/) || [])[1] || "";
-        const sightVisual = `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added, and it is HIDING: ${thing?.name}, exactly the character in the reference photo, stands perfectly still at the very back of the room behind ${behind || "the largest thing that stands there (the stairs, a shelf, a water heater)"}, so that only the hooded head and one shoulder show past its edge; the rest of the body is covered by it. The figure is SMALL — no taller than a quarter of the picture's height — and in shadow, darker than everything around it, never in the open floor and never under the lamp. It is lit ONLY by this room's own light, in the same colour, grain and focus as the wall behind it, and it casts a soft shadow on the floor and the wall — never a cut-out pasted on top. No glow. Nobody else in the picture.`;
+        // (what the SCRIPT put it behind or beside — carried on the shot itself; the shot's `prompt` never held it)
+        const behind = c.shots[0]?.sight?.behind || (String(c.shots[0]?.prompt || "").match(/hidden behind (the [a-z ]{3,30}?),/) || [])[1] || "";
+        const scripted = String(c.shots[0]?.sight?.words || "").replace(/^[A-Za-z -]{0,24}:\s*/, "").replace(/["“”]/g, "'").slice(0, 240);
+        const sightVisual = `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added, and it is HIDING: ${thing?.name}, exactly the character in the reference photo, stands perfectly still at the very back of the room behind ${behind || "the largest thing that stands there (the stairs, a shelf, a water heater)"}, so that only the head and one shoulder show past its edge; the rest of the body is covered by it.${scripted ? ` The script's own words for it: "${scripted}"` : ""} The figure is SMALL — no taller than a quarter of the picture's height — and in shadow, darker than everything around it, never in the open floor and never under the lamp. It is lit ONLY by this room's own light, in the same colour, grain and focus as the wall behind it, and it casts a soft shadow on the floor and the wall — never a cut-out pasted on top. No glow. Nobody else in the picture.`;
         let drawn: string | null = null;
         for (let n = 0; face && n < 2; n++) {
           const d = await deps.drawPlace({ visual: sightVisual, sceneHint: o.template.sceneHint || "", faces: [face], names: [thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
@@ -417,6 +431,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
+      for (const sh of c.shots) if (sh.cut?.length) deps.log(`[lean] scene ${c.scene + 1} shot ${sh.index + 1} — the creature's first sight is filmed alone; written for this shot and NOT in this take: "${sh.cut.join(" ").slice(0, 300)}"`);
       if (process.env.LEAN_LOG_PROMPTS !== "off") { const p = String((body as Record<string, unknown>).prompt ?? JSON.stringify((body as Record<string, unknown>).multi_prompt ?? "")); for (let at = 0, n = 1; at < p.length; at += 900, n++) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} prompt ${n}/${Math.ceil(p.length / 900)}: ${p.slice(at, at + 900)}`); }
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
@@ -426,10 +441,25 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     // (A CONTENT-CHECKER REFUSAL IS RE-ASKED, SOFTER — 12-17, round 15: with The Keeper's pictures finally sent, fal's checker
     //  refused the basement scene and the whole film fell back to today's engine. The same call, its words softened (leanSoften),
     //  up to twice; anything else fails as before. LEAN_SOFTEN_RETRY=off: as before.)
+    // (A TAKE THAT FAILED IN THE QUEUE IS ASKED AGAIN, ONCE — 12-19. A film is now more, shorter takes (each sent only the
+    //  people its shots show), and ONE failed take hands the WHOLE film to today's engine — every finished take thrown away
+    //  and a different film made. A queue failure is the model's own hiccup, not the request: the same body, once more. Never
+    //  after "stopped watching" (that render is alive and paid for) and never a request fal rejected (it would be rejected
+    //  again). A second failure hands the film back as before. LEAN_TAKE_RETRY=off: as before.)
+    let retried = false;
     let url = "";
     for (let attempt = 0; ; attempt++) {
       try { url = await deps.poll(engine.model, rid, LEAN_WAIT_MS); break; }
       catch (e) {
+        if (!retried && bodies[i] && process.env.LEAN_TAKE_RETRY !== "off" && /failed in queue|video result 5\d\d/i.test(why(e))) {
+          retried = true;
+          rid = await deps.submit(engine.model, bodies[i]);
+          state.calls[key] = { rid };
+          await save();
+          deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} failed in the queue (${why(e).slice(0, 120)}) — the same take asked again, once: ${rid}`);
+          attempt--;
+          continue;
+        }
         if (attempt >= 2 || process.env.LEAN_SOFTEN_RETRY === "off" || !/content checker|content_policy|could not be processed|flagged/i.test(why(e)) || !bodies[i]) throw e;
         bodies[i] = leanSoften(bodies[i], attempt + 1);
         rid = await deps.submit(engine.model, bodies[i]);
@@ -665,11 +695,11 @@ export const liveDeps: LeanDeps = {
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
-    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect, ...(p.room ? { roomRefUrl: p.room } : {}) });
+    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect, ...(p.room ? { roomRefUrl: p.room } : {}), ...(p.empty ? { emptyPlace: true } : {}) });
   },
   lookSight: async (url) => {
     const { anthropicVision } = await import("./anthropic.server");
-    const raw = await anthropicVision("One picture of a room with a hooded skull-faced figure somewhere in it. Answer with JSON only: {\"small\": true|false, \"hidden\": true|false, \"dark\": true|false}. small: the figure is no taller than a third of the picture's height. hidden: part of its body is covered by something in the room in front of it. dark: it stands in shadow, not lit by a lamp and not on open floor in the middle of the room.", [url], { maxTokens: 80, model: "claude-sonnet-4-6" });
+    const raw = await anthropicVision("One picture of a place with ONE figure (a person or a creature) somewhere in it. Answer with JSON only: {\"small\": true|false, \"hidden\": true|false, \"dark\": true|false}. small: the figure is no taller than a third of the picture's height. hidden: part of its body is covered by something in the room in front of it. dark: it stands in shadow, not lit by a lamp and not on open floor in the middle of the room.", [url], { maxTokens: 80, model: "claude-sonnet-4-6" });
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) return null;
     try { const j = JSON.parse(m[0]) as { small?: boolean; hidden?: boolean; dark?: boolean }; return !!j.small && (!!j.hidden || !!j.dark); } catch { return null; }

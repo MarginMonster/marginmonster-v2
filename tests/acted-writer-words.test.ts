@@ -164,7 +164,7 @@ test("W1: the engine holds the names the sixth film's way — told, held after t
   // (…"she"/"he" only for English lines — the repair, 2026-12-02)
   assert.ok(engine.includes("const nameHold = nameFormsOn() ? { forms: true, genders: langCode === \"en\" ? Object.fromEntries((opts.castGenders || [])"));
   assert.ok(engine.includes("parsed.cast.map((e) => String(e || \"\").split(/[,:—–(]/)[0] || \"\") : [])], nameHold);"));
-  assert.ok(engine.includes("if (acted && grammar.beats && \"forms\" in nameHold) {"));
+  assert.ok(engine.includes("if (acted && grammar.beats && \"forms\" in nameHold && !asWritten) {"));
   // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.8; it was
   //  `names: part !== "plan", nameForms });` — a kids' cartoon is no longer told names are rarely spoken)
   assert.ok(engine.includes("const nameForms = nameFormsOn();") && engine.includes("names: false, nameForms });") && engine.includes("names: true, nameForms,"));
@@ -297,7 +297,7 @@ test("W2: a script still more than 8% long goes back ONCE — its longest lines,
   // a wrong answer changes nothing
   assert.deepEqual(takeShorter(caps, pick, [[]], { over: 2 }), { captions: caps, took: [] });
   // the engine: the beats first, then the one ask, then the beats again
-  assert.ok(engine.includes("if (acted && grammar.beats && lengthFitOn() && tmpl.dialogue && !narrated && list.length) {"));
+  assert.ok(engine.includes("if (acted && grammar.beats && lengthFitOn() && tmpl.dialogue && !narrated && list.length && !asWritten) {"));
   assert.ok(engine.indexOf("const beatsFit = fitBeatSecs(list);") < engine.indexOf("if (now.total > now.target * 1.08) {"));
   assert.ok(engine.includes("jsonSchema: { name: \"dialogue_shorter\""));
 });

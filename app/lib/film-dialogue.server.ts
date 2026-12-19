@@ -1060,9 +1060,14 @@ const STAGING = "Frame it as a TWO-SHOT that keeps BOTH characters visible in th
 /** Build + render ONE scene's photo seed (the storyboard frame). Shared by the
  *  render loop and the web "preview frame" action so the preview is WYSIWYG.
  *  Returns a relative /renders URL, or null on failure (caller decides fallback). */
-export async function renderSceneFrame(opts: { sceneVisual: string; sceneHint: string; castText?: string; styleRefUrl?: string | null; castRefUrls?: (string | null | undefined)[]; roomRefUrl?: string | null; aspect?: "9:16" | "16:9" | "1:1"; /** the cast pictures include a cartoon character or a monster: lock them as what they are, not as people */ creatureCast?: boolean }): Promise<string | null> {
+export async function renderSceneFrame(opts: { /** an EMPTY place picture: the place's own words, whole (up to 1,600 characters), no staging line */ emptyPlace?: boolean; sceneVisual: string; sceneHint: string; castText?: string; styleRefUrl?: string | null; castRefUrls?: (string | null | undefined)[]; roomRefUrl?: string | null; aspect?: "9:16" | "16:9" | "1:1"; /** the cast pictures include a cartoon character or a monster: lock them as what they are, not as people */ creatureCast?: boolean }): Promise<string | null> {
   const ar = opts.aspect || "9:16";
-  const framed = `${opts.sceneVisual}. ${opts.sceneHint}. ${STAGING} ${opts.castText || ""} ${NO_TEXT}`.replace(/\s+/g, " ").trim();
+  // (AN EMPTY PLACE — lean-scenes.server.ts, 12-19: its picture was asked for with "Frame it as a TWO-SHOT that keeps BOTH
+  //  characters visible" and cut at 500 characters, so the place's own realism words never arrived. `emptyPlace`: the place's
+  //  words, whole, and nothing about people.)
+  const framed = opts.emptyPlace
+    ? `${opts.sceneVisual}${opts.sceneHint ? ` ${opts.sceneHint}.` : ""}`.replace(/\s+/g, " ").trim()
+    : `${opts.sceneVisual}. ${opts.sceneHint}. ${STAGING} ${opts.castText || ""} ${NO_TEXT}`.replace(/\s+/g, " ").trim();
   const draw = async (): Promise<string | null> => {
     const castRefs = (opts.castRefUrls || []).filter((u): u is string => !!u);
     // CONTINUITY path first: when we have the PREVIOUS shot's frame AND the locked
@@ -1081,7 +1086,7 @@ export async function renderSceneFrame(opts: { sceneVisual: string; sceneHint: s
     }
     return opts.styleRefUrl
       ? ((await renderStyledSeed(framed, opts.styleRefUrl, ar)) || (await renderCreativeSeed(framed, ar)))
-      : await renderCreativeSeed(framed, ar);
+      : await renderCreativeSeed(framed, ar, ...(opts.emptyPlace ? [1600] : []));
   };
   let url: string | null = null;
   try { url = await draw(); } catch { return null; }

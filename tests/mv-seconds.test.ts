@@ -201,7 +201,7 @@ test("the scene length rides from the page to the render, and an old job is stil
   for (const intent of ["previewFilmTreatment", "previewFilmScenes", "rerollFilmScene"]) {
     const at = ui.indexOf(`{ intent: "${intent}"`);
     assert.ok(at > 0, intent);
-    assert.match(ui.slice(at, at + 400), /filmSceneSeconds: String\(mvSceneSec\)/, intent);
+    assert.match(ui.slice(at, at + 900), /filmSceneSeconds: String\(mvSceneSec\)/, intent);
   }
   assert.match(ui, /<input type="hidden" name="filmSceneSeconds" value=\{String\(mvSceneSec\)\} \/>/);
   // the action: read once, for a music video only, and the scene count is held to two minutes of it

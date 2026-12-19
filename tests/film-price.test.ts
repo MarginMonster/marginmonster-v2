@@ -231,7 +231,8 @@ test("a WRITTEN acted script is priced by what it really runs, not its shots at 
   assert.equal(filmQuote({ way: "narrated", scenes: 5, runSeconds: 10 }).seconds, secondsFor("narrated", 5));
   // the page and the action both pass it
   const route = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "routes", "web.film.tsx"), "utf8");
-  assert.ok(route.includes("...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),"));
+  // (…timed as the engine that films it: the lean engine's whole shots, or today's timing for any other — the review, 12-19)
+  assert.ok(route.includes("...(!narrated && scriptRun ? { runSeconds: /^kling4/.test(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun } : {}),"));
   assert.ok(route.includes("...(scriptRunNow ? { runSeconds: scriptRunNow } : {}),"));
   console.log(`cake script: ${run} s → ${q.tokens} tokens`);
 });

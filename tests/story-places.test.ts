@@ -221,7 +221,7 @@ test("the writer is asked for the story's places — a told story only — and t
   // Moral Story that goes back to "the well" in five of six pictures (live, 2026-11-24): the well was a ring
   // of rubble, then a well with a pulley, then a square one under trees.
   assert.ok(engine.includes("const NARRATED_SCHEMA = { ...TREATMENT_SCHEMA, required: [...TREATMENT_SCHEMA.required, \"places\", \"keyObject\"] } as const;"));
-  assert.ok(engine.includes("schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },"), "a film that is acted or sung is not asked");
+  assert.ok(engine.includes("schema: (narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },"), "a film that is acted or sung is not asked");
   // kept only for a told story; two at most; nothing too short to be a description
   assert.ok(engine.includes("const listed = narrated && Array.isArray(parsed.places)"));
   assert.ok(engine.includes(".filter((p) => p.length > 12).slice(0, 2)"));

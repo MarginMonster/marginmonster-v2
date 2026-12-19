@@ -8,6 +8,7 @@
  * scene's shots whole (what we see, who speaks, the line); the rest of the film is untouched. Pure: the call is
  * scene-edit.server.ts. */
 import { flowOf, type FlowScene } from "./film-flow.ts";
+import { PLACE_WORDS_MAX } from "./film-length.ts";
 
 const tidy = (s: unknown, max: number): string => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -44,7 +45,8 @@ export function debriefOf(scenes: ReadonlyArray<FlowScene>, placeIndex: number, 
   const inScene = cast.filter((c) => named(c, seen));
   const heard = cast.filter((c) => !inScene.includes(c) && lines.some((l) => l.who.toLowerCase() === c.toLowerCase()));
   const happens = own.map((s) => tidy(s.visual, 600)).filter(Boolean);
-  return { inScene, heard, where: tidy(loc.where, 160), happens, lines };
+  // (a place's words may run to PLACE_WORDS_MAX — the review, 12-19: cut at 160, "Rewrite scene 1" cut a merged place mid-word)
+  return { inScene, heard, where: tidy(loc.where, PLACE_WORDS_MAX), happens, lines };
 }
 
 /** The member's change: who is in the scene now, where it is, what happens (their words). */
@@ -75,7 +77,7 @@ export function editSceneBrief(o: { title?: string; genre?: string; scenes: Read
   const had = loc.lastIdx - loc.firstIdx + 1;
   const sheet = flow.map((l, li) => {
     const body = o.scenes.slice(l.firstIdx, l.lastIdx + 1).map((s) => `  - ${tidy(s.visual, 400)}${s.caption ? ` | ${tidy(s.caption, 300)}` : ""}`).join("\n");
-    return `SCENE ${li + 1} — ${tidy(l.where, 160)}${li === o.placeIndex ? "   <<< THE SCENE TO WRITE AGAIN" : ""}\n${body}`;
+    return `SCENE ${li + 1} — ${tidy(l.where, PLACE_WORDS_MAX)}${li === o.placeIndex ? "   <<< THE SCENE TO WRITE AGAIN" : ""}\n${body}`;
   }).join("\n\n");
   const people = o.edit.people.map((p) => tidy(p, 40)).filter(Boolean);
   const out = o.cast.filter((c) => !people.some((p) => p.toLowerCase() === c.toLowerCase()));
@@ -84,7 +86,7 @@ export function editSceneBrief(o: { title?: string; genre?: string; scenes: Read
     `THE WHOLE SCRIPT (what we see | the line):\n\n${sheet}`,
     `THE CHANGE TO SCENE ${o.placeIndex + 1}:`,
     `• WHO IS IN IT: ${people.length ? people.join(", ") : "nobody from the cast"}. Each of them is SEEN in it and named by name in what we see.${out.length ? ` ${out.join(", ")} ${out.length === 1 ? "is" : "are"} NOT in it — never seen there; they may be HEARD from somewhere else only if the story needs it.` : ""}`,
-    `• WHERE: ${tidy(o.edit.where, 160) || tidy(loc.where, 160)}.`,
+    `• WHERE: ${tidy(o.edit.where, PLACE_WORDS_MAX) || tidy(loc.where, PLACE_WORDS_MAX)}.`,
     `• WHAT HAPPENS (the director's words — every part of it happens on screen, in that order): ${tidy(o.edit.what, 1200) || "as it was, with the people above"}`,
     `Rules: about ${had} shots (one fewer or one more is fine). Each shot: "visual" — what we see, one or two plain sentences naming everyone in it and what each does; "speaker" — who says the shot's line (one of the cast, exactly as spelled above) or "" for a shot nobody speaks in; "line" — the spoken words only, natural, under 20 words, or "". The scene still joins the one before and the one after it. Same language as the script.`,
     `Return "shots".`,
@@ -115,7 +117,7 @@ export function applySceneEdit<S extends FlowScene>(scenes: ReadonlyArray<S>, pl
   const loc = flowOf(scenes)[placeIndex];
   if (!loc || !shots.length) return scenes.slice();
   const base = scenes[loc.firstIdx];
-  const at = tidy(where, 160) || loc.where;
+  const at = tidy(where, PLACE_WORDS_MAX) || loc.where;
   const next = shots.map((s) => {
     const o = { ...base, visual: s.visual, caption: s.caption, where: at } as S & { tone?: string; shot?: string; beat?: string };
     delete o.tone; delete o.shot; delete o.beat;

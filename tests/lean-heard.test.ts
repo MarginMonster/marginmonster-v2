@@ -109,15 +109,22 @@ test("a content-checker refusal is asked again softer: the prompts eased, nothin
   assert.equal(leanSoften(body, 2).prompt, "THE KEEPER moves fast at JAMAL, its mouth open wide, pale mask-like pale mask-like");
 });
 
-test("the light dies, a new call starts from the burst (round 17: the bulb burst mid-call and the room was lit again two shots on)", () => {
+test("the light dies, a new call starts from the burst (round 17: the bulb burst mid-call and the room was lit again two shots on)", async () => {
   const people = [{ name: "Daniel", id: "daniel" }] as never;
   const scenes = [
     { where: "the basement", visual: "DANIEL digs through a bin under the bulb.", caption: "DANIEL: Come on." },
     { where: "the basement", visual: "The bare bulb bursts with a pop and the basement drops to black.", caption: "" },
     { where: "the basement", visual: "In the dark left by the blown bulb, DANIEL backs into the bins.", caption: "DANIEL: No." },
   ];
-  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }> }>;
-  assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2]]);
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }>; elements: unknown[] }>;
+  // (12-19: the burst names nobody — a take of its own, sent no faces; the dark still starts a new one)
+  assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0], [1], [2]]);
+  assert.equal(calls[1].elements.length, 0);
+  // (…and the dark take starts on the last frame that shows DANIEL — the one before the burst, which the server darkens)
+  const { startsOn } = await import("../app/lib/lean-scenes.ts");
+  assert.equal(startsOn(calls as never, 2), 0);
+  process.env.LEAN_EMPTY_TAKE = "off";
+  try { assert.deepEqual((leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }> }>).map((c) => c.shots.map((x) => x.index)), [[0, 1], [2]]); } finally { delete process.env.LEAN_EMPTY_TAKE; }
 });
 
 test("the creature revealed partway in gets its own call — the shots before never carry its picture (the owner, 12-17: only what's needed)", () => {
@@ -220,13 +227,28 @@ test("a bulb that breaks in the LAST shot is seen bursting; a person beside the 
     { where: "the basement", visual: "JAMAL backs away from THE KEEPER.", caption: "" },
     { where: "the basement", visual: "The bulb above JAMAL bursts.", caption: "" },
   ];
-  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>;
+  type Shot = { index: number; prompt: string; plain?: string };
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Shot[] }>;
   const shot = (n: number) => calls.flatMap((c) => c.shots).find((x) => x.index === n)!;
   assert.match(shot(4).prompt, /We SEE it happen/);
-  // (shot 2 is the first sight: quiet since 12-19; the fear is told from the shot after it)
-  assert.match(shot(3).prompt, /is terrified and backs away/);
-  assert.doesNotMatch(shot(2).prompt, /is terrified and backs away/);
-  assert.doesNotMatch(shot(1).prompt, /is terrified and backs away/);
+  // (12-19, the review: the whole shot is the writer's own words — "The bulb above JAMAL bursts." — and the engine adds no
+  //  flash of sparks and falling glass of its own. LEAN_BURST=on: added, as before.)
+  assert.doesNotMatch(String(shot(4).plain), /We SEE it happen/);
+  assert.match(String(shot(4).plain), /The bulb above @Element\d bursts\./);
+  // (12-19, THE WHOLE SHOT IS SENT: the engine writes no fear of its own — what each one does is the writer's own words; and
+  //  "JAMAL stares at THE KEEPER in the corner" is filmed as written, the two of them, never swapped for the creature alone)
+  for (const n of [1, 2, 3, 4]) assert.doesNotMatch(String(shot(n).plain), /is terrified and backs away|looks at @Element/);
+  assert.match(String(shot(2).plain), /@Element\d stares at @Element\d in the corner\./);
+  assert.match(String(shot(3).plain), /@Element\d backs away from @Element\d\./);
+  // (LEAN_WHOLE_SHOT=off, as before: shot 2 the quiet first sight, the fear told from the shot after it)
+  process.env.LEAN_WHOLE_SHOT = "off";
+  try {
+    const old = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Shot[] }>;
+    const was = (n: number) => old.flatMap((c) => c.shots).find((x) => x.index === n)!;
+    assert.match(was(3).prompt, /is terrified and backs away/);
+    assert.doesNotMatch(was(2).prompt, /is terrified and backs away/);
+    assert.doesNotMatch(was(1).prompt, /is terrified and backs away/);
+  } finally { delete process.env.LEAN_WHOLE_SHOT; }
 });
 
 test("the camera fits the shot: the writer's framing leads; a thing or a crossing is never a face close-up; a shape is the creature (round 29)", () => {
@@ -283,11 +305,25 @@ test("round 36: a POV shot's owner is not in the picture, the first sight is a l
   const stairs = emptyPlaceVisual("the basement stairs, plain wooden stairs down from the living room door");
   assert.match(stairs, /The picture IS the staircase/);
   const base = emptyPlaceVisual("the basement, a family storage basement: shelves of plain bins, one bare bulb on a cord");
-  assert.match(base, /never rows or walls of identical bins/);
-  assert.match(base, /The ONLY light in this room is one bare bulb/);
+  // (12-19: the place's words in the order that arrives — the photograph before the home-room sentences, all inside 1,000 characters)
+  assert.match(base, /one old shelf with a few mismatched cardboard boxes/);
+  assert.match(base, /Its things are few, mismatched and a little untidy, the way a family leaves them\./);
+  assert.match(base, /The only light is one bare bulb hanging on its cord/);
+  assert.ok(base.indexOf("a photograph of a real, ordinary, lived-in family home") < base.indexOf("One ordinary room"));
+  assert.ok(base.length < 1000, String(base.length));
   assert.ok(!/staircase/.test(base));
   assert.match(emptyPlaceVisual("the living room, a sofa, a tree"), /lamps on and warm/);
   assert.ok(!/cool|shadow/i.test(PLACE_REAL_HINT));
+  // (a place that is not a room of a home is never told to be "one ordinary room" or a "family home")
+  for (const w of ["Laundromat at night: a row of washers and dryers, a folding table, a big front window", "Forest road at night: cracked asphalt, tall pines, one small car", "Parking garage level three: concrete pillars, a row of parked cars"]) {
+    const v = emptyPlaceVisual(w);
+    assert.doesNotMatch(v, /ordinary room|family home|family leaves them/);
+    assert.match(v, /a photograph of a real, ordinary, everyday place/);
+    assert.ok(v.startsWith(w + "."), v);
+  }
+  // (LEAN_PLACE_ORDER=off: the words as they were)
+  process.env.LEAN_PLACE_ORDER = "off";
+  try { assert.match(emptyPlaceVisual("the basement, a family storage basement: shelves of plain bins, one bare bulb on a cord"), /never rows or walls of identical bins/); } finally { delete process.env.LEAN_PLACE_ORDER; }
 });
 
 test("round 38: basement stairs are seen from the top looking down; the first sight hides behind the thing the script names", async () => {

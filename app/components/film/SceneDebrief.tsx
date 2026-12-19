@@ -84,7 +84,7 @@ export function SceneDebrief({ debrief, cast, faceOf, held, n, onEdit, t }: {
           </div>
           <label>
             <p className="sd-k">{t("Where")}</p>
-            <input className="sd-in" dir="auto" value={where} maxLength={160} onChange={(e) => setWhere(e.target.value)} disabled={held} />
+            <input className="sd-in" dir="auto" value={where} maxLength={220} onChange={(e) => setWhere(e.target.value)} disabled={held} />
           </label>
           <label>
             <p className="sd-k">{t("What happens, shot by shot")}</p>

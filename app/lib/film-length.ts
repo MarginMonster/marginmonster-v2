@@ -547,12 +547,118 @@ export function roomOf(where: string): string {
   s = s.replace(ROOM_PART, "").replace(/\b(?:of|the)\s*$/i, "").replace(/\s+/g, " ").trim();
   return s.replace(/^(?:the|a|an)\s+/, "");
 }
-export function oneRoomOneName<S extends { where?: string }>(scenes: ReadonlyArray<S>, env: Record<string, string | undefined> = process.env): { scenes: S[]; merged: string[] } {
+/** A PLACE BY ITS NAME (12-19 — a script written on the lean page: its WHERE is "Name: the few things in it"). roomOf above
+ *  guesses the room out of prose and cuts at the first "at", "by", "with"…: "The house at night: the kitchen" and "The house at
+ *  night: the upstairs hallway" were both "house", and the hallway's shots were rewritten into the kitchen; "Basement: concrete,
+ *  stairs" and "Basement: concrete floor, the stairs, a shelf" stayed two places, each drawn as its own room. The name before
+ *  the colon is the place (the time of day is not part of it), and two WHEREs of one name are ONE place — unless what
+ *  follows names DIFFERENT ROOMS ("the kitchen", "the upstairs hallway"): then the name was the building. Sharing a word
+ *  ("a window", "a table") never makes two rooms one. No colon: roomOf, as before. */
+const ROOM_NOUN = /\b(kitchen|hall(?:way)?|corridor|landing|bed ?room|bath ?room|living ?room|dining ?room|basement|cellar|attic|garage|porch|yard|garden|drive ?way|office|study|den|nursery|closet|pantry|laundry(?: room)?|lobby|stair(?:s|well|case)?|roof|balcony|shed|barn|foyer|entry(?:way)?|waiting room|break ?room|store ?room|rest ?room|toilet|classroom|gym|cafeteria|elevator|parking (?:lot|garage))\b/gi;
+const roomsIn = (things: string): string[] => [...new Set((String(things || "").toLowerCase().match(ROOM_NOUN) || []).map((x) => x.replace(/\s+/g, "").replace(/^stair.*$/, "stairs").replace(/^hall(?:way)?$/, "hall")))];
+/** the longest a place's own words may be (film-engine.server.ts cuts a lean WHERE here too) */
+export const PLACE_WORDS_MAX = 220;
+// (…and "at midnight", "around 3 a.m." — the review, 12-19: "Laundromat at midnight" was the place "laundromat at", drawn twice)
+const TIME_WORDS = /\b(?:late |early )?(?:(?:at|after|around|past|before|near|by)\s+(?:midnight|night|dawn|dusk|noon|sunset|sunrise|twilight|nightfall|daybreak|\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)|at night|by day|after dark|in the (?:morning|evening|afternoon|dark|night)|night|nighttime|evening|morning|afternoon|midnight|daytime|\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)(?![\p{L}])/giu;
+const SMALL = new Set(["the", "a", "an", "and", "of", "in", "on", "at", "with", "to", "by", "one", "two", "its", "his", "her", "their", "old", "big", "small", "few", "some"]);
+// (a TV and a PC are things too — the review, 12-19: a two-letter thing could never be told apart or added)
+const contentWords = (t: string): string[] => [...new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => (x.length > 2 || x === "tv" || x === "pc") && !SMALL.has(x)).map((x) => x.replace(/(?:es|s)$/, "")))];
+export function placeNameOf(where: string): { name: string; things: string } | null {
+  const w = String(where || "").trim();
+  const i = w.indexOf(":");
+  if (i < 1 || i > 60) return null;
+  const name = w.slice(0, i).toLowerCase().replace(TIME_WORDS, " ").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/^(?:the|a|an)\s+/, "").replace(/\s+/g, " ").trim().replace(/\s+(?:at|in|on|by|after|around|past|before)$/, "");
+  return name ? { name, things: w.slice(i + 1).trim() } : null;
+}
+/** Day or night, as a place's words say it (the rule of film-series.ts → lightOf, kept here so this file stays light). */
+const lightIn = (w: string): "night" | "day" | "" => {
+  const t = String(w || "").replace(/\s+/g, " ");
+  const night = /\b(?:night|nighttime|midnight|after dark|moonlit|moonlight|[0-4]\s?a\.?m|(?:9|10|11)\s?p\.?m)\b/i.test(t);
+  const day = /\b(?:morning|dawn|sunrise|noon|midday|afternoon|daylight|daytime|sunlit|sunny|(?:[5-9]|1[01])\s?a\.?m|(?:12|[1-5])\s?p\.?m)\b/i.test(t);
+  return night && !day ? "night" : day && !night ? "day" : "";
+};
+const PREP_TAIL = /\s+(?:of|in|on|at|by|with|along|across|over|under|near|beside|behind|against|from|to|into|onto|through|between|above|below|outside|inside|around|beneath|underneath|next|facing|toward|towards|where|that|which)\b.*$/i;
+const ROW_OF = /^(?:(?:a|an|the|one|two|three|some|several|few|long|short|tall|neat|messy)\s+)*(?:row|line|pile|stack|pair|set|couple|bunch|heap|bank|rack|shelf|string|box|crate|tangle)s?\s+of\s+/i;
+/** What a thing in a place IS — its last word before "in", "by", "along"…: "a big window in the front wall" → window; "a row of
+ *  dryers along the wall" → dryer. */
+const headOf = (item: string): string => {
+  const t = String(item || "").toLowerCase().replace(/\s+/g, " ").trim().replace(ROW_OF, "").replace(PREP_TAIL, "");
+  const words = t.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return (words[words.length - 1] || "").replace(/(?:es|s)$/, "");
+};
+/** What is only true LATER — it happened in the story, it is not the room: "wet footprints across the carpet", "the shattered
+ *  window", "a door hanging open". Never added to the place's one picture, which the film starts on (the review, 12-19). */
+const STATE_WORDS = /\b(?:open(?:ed)?|ajar|shut|closed|broken|shattered|smashed|cracked|dead|dying|wet|soaked|damp|scattered|spilled|spilt|knocked|overturned|tipped|fallen|torn|ripped|blood\w*|body|bodies|corpse|footprints?|handprints?|prints|stain(?:ed|s)?|burning|burnt|burned|smoking|flickering|missing|gone|swinging|dripping|flooded|frozen|melted|toppled|upturned|kicked|slammed)\b/i;
+/** THE ROOM A WORDING LEADS WITH, when the place's name is a building ("The house at night", "Apartment") and its first thing IS
+ *  a room — "the kitchen", "the upstairs hallway", "the engine room", "the bridge". Not when the name is itself a room ("Garage:
+ *  the garage door…" — the door is a thing in it), not "the kitchen door" (a door), and not "a …" (a thing in view). */
+const leadRoomOf = (name: string, things: string): string => {
+  if (roomsIn(name).length) return "";
+  const first = (String(things || "").split(/[,;]/)[0] || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const m = /^the\s+(.+)$/.exec(first);
+  if (!m) return "";
+  const words = m[1].replace(PREP_TAIL, "").trim().split(" ").filter(Boolean);
+  const one = words[words.length - 1] || "", two = words.slice(-2).join(" ");
+  const r1 = roomsIn(one), r2 = /room$/.test(two) ? roomsIn(two) : [];
+  if (r2.length) return r2[0];
+  if (r1.length) return r1[0];
+  if (words.length > 1 && /^(?:room|bay|deck|ward|cell|suite)$/.test(one)) return two;
+  if (/^(?:bridge|cockpit|cabin|airlock|morgue|vault|lab|laboratory|chapel|library|studio|kitchenette|sauna|crypt|tomb|loft|ward|cellblock)$/.test(one)) return one;
+  return "";
+};
+/** Half or more of the smaller wording's things are the other's: one place in two wordings (a bare name tells nothing apart). */
+const sharesHalf = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => {
+  if (!a.length || !b.length) return true;
+  const n = b.filter((x) => a.includes(x)).length;
+  return n >= 1 && n / Math.min(a.length, b.length) >= 0.5;
+};
+export function oneRoomOneName<S extends { where?: string }>(scenes: ReadonlyArray<S>, env: Record<string, string | undefined> = process.env, o: { /** a script written on the lean page: a place is its NAME before the colon */ byName?: boolean } = {}): { scenes: S[]; merged: string[] } {
   if (env.FILM_ONE_ROOM === "off") return { scenes: scenes.slice(), merged: [] };
   const first = new Map<string, string>();
   const merged: string[] = [];
-  const out = scenes.map((s) => {
+  // (BY NAME: the places first — one group a name, and a later wording's NEW things join the first wording, so the one WHERE
+  //  the place is drawn from has everything the script ever says is in it: "…a folding table" + "…a big front window". The
+  //  window the story needs is in the room's picture.)
+  // (…and what tells two places of one name apart — the review, 12-19: a porch in the afternoon and the porch at night were one
+  //  picture, lit by day; "Apartment: a sofa, a TV" and "Apartment: the bedroom, a bed" were one room, filmed in one take; and
+  //  the wet footprints a later shot found were in the room before anyone came in. Now: never day with night; two rooms a
+  //  building leads with are two places; a wording that leads with a room joins one that names none only when half its things
+  //  are already there; and only a THING joins the first wording — a new one (by what it is: a window, a heater), never what
+  //  happened later.)
+  type Group = { first: string; name: string; words: string[]; heads: string[]; items: string[]; lead: string; light: string };
+  const groups: Group[] = [];
+  const itemsOf = (things: string): string[] => things.split(/[,;]+/).map((x) => x.replace(/\s+/g, " ").trim().replace(/\.$/, "")).filter(Boolean);
+  const groupOf: Array<Group | null> = scenes.map((s) => {
     const w = String(s.where || "").trim();
+    const p = o.byName && env.FILM_PLACE_BY_NAME !== "off" ? placeNameOf(w) : null;
+    if (!p) return null;
+    const here = contentWords(p.things);
+    const lead = leadRoomOf(p.name, p.things);
+    const light = lightIn(w);
+    const g = groups.find((x) => x.name === p.name && !(x.light && light && x.light !== light)
+      && (x.lead && lead ? x.lead === lead : x.lead || lead ? sharesHalf(x.words, here) : true));
+    if (!g) { const made: Group = { first: w, name: p.name, words: [...here], heads: itemsOf(p.things).map(headOf).filter(Boolean), items: [], lead, light }; groups.push(made); return made; }
+    if (!g.lead) g.lead = lead;
+    if (!g.light) g.light = light;
+    if (w !== g.first) for (const item of itemsOf(p.things)) {
+      const cw = contentWords(item);
+      const hd = headOf(item);
+      if (!hd || g.heads.includes(hd) || !cw.some((y) => !g.words.includes(y)) || STATE_WORDS.test(item)) continue;
+      if (`${g.first}, ${[...g.items, item].join(", ")}`.length > PLACE_WORDS_MAX) continue;
+      g.items.push(item); g.heads.push(hd); g.words.push(...cw);
+    }
+    return g;
+  });
+  const wholeOf = (g: Group): string => (g.items.length ? `${g.first.replace(/[\s.,;]+$/, "")}, ${g.items.join(", ")}` : g.first);
+  const out = scenes.map((s, i) => {
+    const w = String(s.where || "").trim();
+    const g = groupOf[i];
+    if (g) {
+      const whole = wholeOf(g);
+      if (whole === w) return s;
+      if (!merged.includes(`"${w}" → "${whole}"`)) merged.push(`"${w}" → "${whole}"`);
+      return { ...s, where: whole };
+    }
     const room = roomOf(w);
     if (!w || !room) return s;
     const name = first.get(room);

@@ -128,7 +128,10 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   assert.ok(action.includes('const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };'));
   assert.ok(action.includes("        ...jobEngine, filmAspect,"), "what the job carries");
   const q = between(action, "    const quote = filmQuote({", "    const cost = ");
-  assert.ok(q.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,"), "what the charge reads (tests/lean-fallback-1214.test.ts)");
+  // (the engine is read once, just above the quote, so the run can be timed as that engine films it — the review, 12-19)
+  assert.ok(action.includes("    const quoteEngine = priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,"), "what the charge reads (tests/lean-fallback-1214.test.ts)");
+  assert.ok(q.includes("      engine: quoteEngine,"));
+  assert.ok(action.indexOf("const jobEngine = ") < action.indexOf("    const quoteEngine = ") && action.indexOf("    const quoteEngine = ") < action.indexOf("    const quote = filmQuote({"));
   assert.ok(action.indexOf("const jobEngine = ") < action.indexOf("    const quote = filmQuote({"));
   assert.ok(!/form[.]get[(]"(cost|price|rate|quotedEngine|tokens)"[)]/.test(action), "no price is read from the page");
   // …and the job keeps what it was quoted on, for the settling

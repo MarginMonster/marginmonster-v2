@@ -195,9 +195,9 @@ import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGIN
 import { storyToggleEngines } from "../lib/film-engine-costs";
 // (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
 import { priceEngineOfFilm } from "../lib/lean-fallback";
-import { leanCustomAllowed, leanCustomMode, leanMode } from "../lib/lean-scenes";
+import { leanCustomAllowed, leanCustomMode, leanMode, priceEnvOf } from "../lib/lean-scenes";
 import { ownFigureReady } from "../lib/take-elements";
-import { sungFilmMinutes } from "../lib/film-length";
+import { PLACE_WORDS_MAX, sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
 
@@ -430,6 +430,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // (ACTED_LEAN, as the action prices with it — lean-fallback.ts → priceEngineOfFilm)
     leanMode: leanMode(process.env),
     leanAdmin: isAdminEmail(account.email),
+    // (…and the switches the price reads, for the page's own sum of a written script — a browser has no process.env, and what
+    //  the page quotes must be what the action takes: lean-scenes.ts → priceEnvOf, leanRunSeconds)
+    leanPriceEnv: priceEnvOf(process.env),
     // (LEAN_CUSTOM — the maker's own avatars with a turnaround ready go to Kling 4 as elements: lean-scenes.ts → leanCastOf)
     leanCustom: leanCustomMode(process.env),
     ownFigures: custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]),
@@ -842,7 +845,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try { const t0 = JSON.parse((form.get("approvedTreatment") as string) || ""); if (t0 && Array.isArray(t0.scenes)) { scenes = t0.scenes.slice(0, 80); title = typeof t0.title === "string" ? t0.title : undefined; } } catch { /* none */ }
     let cast: string[] = []; let edit = { people: [] as string[], where: "", what: "" };
     try { const a = JSON.parse((form.get("cast") as string) || "[]"); if (Array.isArray(a)) cast = a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 6); } catch { /* none */ }
-    try { const e = JSON.parse((form.get("edit") as string) || "{}"); edit = { people: Array.isArray(e.people) ? e.people.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 40)).slice(0, 6) : [], where: String(e.where || "").slice(0, 160), what: String(e.what || "").slice(0, 1200) }; } catch { /* none */ }
+    try { const e = JSON.parse((form.get("edit") as string) || "{}"); edit = { people: Array.isArray(e.people) ? e.people.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 40)).slice(0, 6) : [], where: String(e.where || "").slice(0, PLACE_WORDS_MAX), what: String(e.what || "").slice(0, 1200) }; } catch { /* none */ }
     if (!scenes.length || !(placeIndex >= 0)) return json({ error: tr(lang, REWRITE_FAILED), placeIndex });
     const shots = await editPlace({ title, genre: tmpl.name || tmpl.key, scenes, placeIndex, edit, cast });
     return shots ? json({ sceneEdit: { placeIndex, shots, where: edit.where } }) : json({ error: tr(lang, REWRITE_FAILED), placeIndex });
@@ -882,7 +885,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
       // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
       const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(scenes)) : scenes;
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      // (…and WHICH ENGINE WILL FILM IT — the prediction the price is made with (lean-fallback.ts → leanFallbackWhy), from the
+      //  cast this request sends: a creature, a cartoon or a face the lean engine is not open to for this maker sends the film
+      //  to today's engine, and a script for today's engine is written and checked as it always was. 12-19.)
+      // (…and THE ENGINE THE MAKER PICKED, where a pick is offered, read as Generate reads it — the review, 12-19: with Kling 3 or
+      //  Veo picked, or a voice locked, the script was still written for the lean engine and then filmed by today's, which
+      //  found no beat and no staging on any shot. "kling4…" is the lean engine's price: priceEngineOfFilm.)
+      const saidEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" && engineOfferedTo("veo", isAdminEmail(account.email)) ? "veo" : "kling3";
+      const pickedEngine = engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get("filmEngine")) && engineOfferedTo(filmEngineOf(form.get("filmEngine")), isAdminEmail(account.email))
+        ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
+      const leanEngine = freeLines && /^kling4/.test(String(priceEngineOfFilm({
+        dialogueEngine: saidEngine, ...(pickedEngine || {}),
+        narrated: false, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing,
+        cast: storyCast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, kind: c.kind, role: c.role })),
+        lockVoices: ((form.get("filmLockVoices") as string) || "") === "1",
+        leanMode: leanMode(process.env), admin: isAdminEmail(account.email), leanCustom: leanCustomMode(process.env),
+        ownFigures: storyCast.length && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [],
+      })));
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -1345,6 +1365,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);
     // (a written lean script's own run, for the price — filmQuote's runSeconds, the same figure the page quotes with)
     let scriptRun: number | undefined;
+    // (…and as today's engine times it — the price of a film the lean engine will not make: the review, 12-19)
+    let scriptRunToday: number | undefined;
     // (…and who speaks in it: a thing given lines keeps its character voice — lean-fallback.ts → script)
     let scriptScenes: Array<{ caption?: string | null }> | null = null;
     if (approvedRaw) {
@@ -1352,7 +1374,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const t = JSON.parse(approvedRaw) as { scenes?: unknown[]; targetSeconds?: unknown };
         const n = Array.isArray(t.scenes) ? t.scenes.length : 0;
         if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); scriptScenes = t.scenes as Array<{ caption?: string | null }>; }
-        if (n > 0 && Number(t.targetSeconds) > 0) scriptRun = leanRunSeconds(t.scenes as Array<{ caption?: string; beat?: string; secs?: unknown }>, Number(t.targetSeconds), tmpl.key);
+        if (n > 0 && Number(t.targetSeconds) > 0) {
+          scriptRun = leanRunSeconds(t.scenes as Array<{ caption?: string; beat?: string; secs?: unknown }>, Number(t.targetSeconds), tmpl.key);
+          scriptRunToday = leanRunSeconds(t.scenes as Array<{ caption?: string; beat?: string; secs?: unknown }>, Number(t.targetSeconds), tmpl.key, { ...process.env, LEAN_WHOLE_SHOT: "off" });
+        }
       } catch { /* malformed — fall back to the slider count + engine-written treatment */ }
     }
     // Per-scene APPROVED storyboard frames (Test Movie) — index-aligned with scenes;
@@ -1510,6 +1535,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // by the seconds it runs (its scenes × each scene's seconds) at the acted rate. `scenes` is the count made: the approved
     // script's, else the slider's — and the page quotes that same count. FILM_PRICED=off: free, as before (the estimate
     // of plan-config.ts, 0, and the daily cap above).
+    // (an acted film at the rate of the engine its job carries — "Engine type will need to change the specific token costs")
+    // (…and Kling 3's for a film the lean path will not make: a cartoon, a creature or the thing in its cast, a face not ours,
+    //  a voice the maker chose — lean-fallback.ts, the page's own call with the cast it posted)
+    const quoteEngine = priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,
+      leanCustom: leanCustomMode(process.env), ownFigures: !narrated && cast && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [] });
     const quote = filmQuote({
       way: narrated ? "narrated" : "acted",
       still: narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn()),
@@ -1517,12 +1547,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       per: narrated ? toldPer ?? NARRATOR_PACE[filmNarrator] : undefined,
       // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
-      ...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),
-      // (an acted film at the rate of the engine its job carries — "Engine type will need to change the specific token costs")
-      // (…and Kling 3's for a film the lean path will not make: a cartoon, a creature or the thing in its cast, a face not ours,
-      //  a voice the maker chose — lean-fallback.ts, the page's own call with the cast it posted)
-      engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,
-        leanCustom: leanCustomMode(process.env), ownFigures: !narrated && cast && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [] }),
+      // (…the run timed as the engine that films it times it)
+      ...(!narrated && scriptRun ? { runSeconds: /^kling4/.test(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun } : {}),
+      engine: quoteEngine,
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
     // EDIT STORY (story-edit.ts): a narrated story opened from a finished one and told again carries over
@@ -3359,11 +3386,15 @@ export default function FilmStudio() {
    * rate. FILM_PRICED=off (d.filmPriced false): free, as before — plan-config.ts's estimate, 0. */
   // (a written lean script: priced by the seconds it really runs — the same leanRunSeconds the action prices with)
   const priceScript = (seeds?.treatment || treatment) as unknown as { scenes?: Array<{ caption?: string; beat?: string; secs?: unknown }>; targetSeconds?: number } | undefined;
-  const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key) : 0;
+
   // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
   // (…and Kling 3's when the lean path will not make it — lean-fallback.ts, with the very cast the hidden "cast" field posts)
   const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;
   const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
+  // (the run as the engine that films it times it — the whole-shot engine for a Kling 4 film, today's timing for any other: the
+  //  review, 12-19, saw a Kling 3 film's price move with the new engine's 3-second floor)
+  const runEnvNow = /^kling4/.test(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };
+  const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key, runEnvNow) : 0;
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   // (…and every other story's: the engine a told story moves on when nobody picks — Kling 4 — as the loader named it)
   const toldPicked = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || d.storyEngineChips.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
@@ -4196,7 +4227,7 @@ export default function FilmStudio() {
     if (noIdeaYet()) return;
     sentTopic.current = topic;
     treatmentFetcher.submit(
-      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -7550,7 +7581,7 @@ export default function FilmStudio() {
               not in the cast, the writer's extra people, how long it runs, the seating — said before a token is spent */}
           {isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {
             const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number; faces?: Record<string, string> };
-            const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds });
+            const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });
             // (the writer's extra people, with the faces drawn for them at Start — who will be in it, before a token is spent)
             const extras = leanFiguresOf(tr.cast, pickedStars.map((r) => ({ name: r.name, id: "chosen" })), template).filter((f) => tr.faces?.[f.id]);
             return items.length ? (

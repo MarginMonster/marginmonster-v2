@@ -13,11 +13,45 @@
 
 const line = (lines: string[], starts: string): string => lines.find((l) => l.trimStart().startsWith(starts)) || "";
 
+/** THE SHORT RULES, FOR THE FILM IN HAND (12-19 — the owner: "we will need all of the genres up to par on the good fixes and
+ *  intelligent writer system"). One set for every acted genre: how a shot is written for the engine (1–8), the creature's two
+ *  only where a creature is cast, and how the film ends. Each one is something the engine reads:
+ *   3 — a NAME is a presence and nothing else ("the sidewalk is empty, THE KEEPER gone" named him into the shot; "she backs
+ *       away" named nobody): lean-scenes.ts → shownIn. The engine sends every word of the VISUAL.
+ *   4 — the place's picture is drawn from its WHERE alone, and a place is known by the NAME before the colon
+ *       (film-length.ts → oneRoomOneName): a window a shot needs and its WHERE never listed is not in the room.
+ *   7 — the engine sets every shot's seconds itself (lean-scenes.ts → scriptShotSeconds); the writer controls the COUNT.
+ *   8–11 — the garage and the laundromat (12-19): an "empty" shot filmed with a person staring at the lens, people calm beside
+ *       the creature, a film that stopped with nothing decided; a first sight written with the person in it. */
+const RULES_HEAD = "YOU ARE WRITING PROMPTS FOR AN AI VIDEO MODEL. Talk to it like a child: short, plain, literal. It films exactly the words of each shot and nothing else. Simple is better.";
+export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): string {
+  const horror = String(o.genre || "horror") === "horror";
+  const creature = o.creature ?? horror;
+  const rules = [
+    "TELL THIS IDEA. The same people, the same events, in the same order. Add only what joins them.",
+    "ONE SHOT, ONE THING. Each VISUAL is one prompt, 3 to 5 seconds: the framing first (\"Wide:\", \"Medium:\", \"Close on JAMAL's face:\"), then one subject doing one simple thing. Under 30 words.",
+    `NAME EVERYONE WHO IS IN THE SHOT, in capitals, in that shot's own words — never only "he" or "she". Name NOBODY who is not in it: write "the sidewalk is empty", never a name.${creature ? " The creature is named the same way." : ""} A name puts that face in the picture; no name, no face.`,
+    "WHERE is written \"Name: the few things in it\" (\"Basement: concrete floor, wooden stairs, one metal shelf\"), in the SAME words every time we are there. Whatever a shot uses (a door, a window, the stairs) is in its WHERE. At most three places.",
+    `ONE SPEAKER PER SHOT, written "NAME: what they say", and the speaker is in that shot.${horror ? " Most shots have no line." : ""} A spoken shot is never over 8 seconds.`,
+    "AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
+    "EXACTLY THE NUMBER OF SHOTS ASKED. A silent shot runs about 3 seconds; a spoken shot as long as its line.",
+    `EVERY SHOT SHOWS A PERSON${creature ? ", THE CREATURE," : ""} OR ONE OBJECT MOVING. Never just an empty place. Say which way they face or move: toward the car, toward the window, away from the door.`,
+    ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
+    horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
+    ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
+  ];
+  return [RULES_HEAD, ...rules.map((r, i) => `${i + 1}. ${r}`)].join("\n");
+}
 /** ONLY WHAT IS REQUIRED (12-19 — the owner: "Simplify that shit with only things required… running lean as fuck… no rules unless
  *  required to build the video structure"; "We need to be talking to the video models like a child"; "The writer needs to
- *  understand that"; "SIMPLER THE BETTER ONLY WHATS REQUIRED"). Seven rules: each one is something the engine reads to build
- *  the film. The 22 before it are LEAN_BRIEF_RULES_FULL; LEAN_BRIEF_FULL=on brings them back. */
-export const LEAN_BRIEF_RULES_SHORT = [
+ *  understand that"; "SIMPLER THE BETTER ONLY WHATS REQUIRED"). A horror film's, with its creature. The 22 before it are
+ *  LEAN_BRIEF_RULES_FULL; LEAN_BRIEF_FULL=on brings them back (a horror film only). */
+export const LEAN_BRIEF_RULES_SHORT = leanRulesFor({ genre: "horror", creature: true });
+
+/** THE SHORT RULES AS THEY STOOD BEFORE 12-19, word for word — for a horror film TODAY'S engine films (a creature in a
+ *  customer's cast: lean-fallback.ts). That engine draws its people into every shot and reads the beats; the rules above were
+ *  reworded for the engine that films whoever a shot names. A film the lean engine does not make is left exactly as it was. */
+export const LEAN_BRIEF_RULES_BEFORE = [
   "YOU ARE WRITING PROMPTS FOR AN AI VIDEO MODEL. Talk to it like a child: short, plain, literal. It films exactly the words of each shot and nothing else. Simple is better.",
   "1. TELL THIS IDEA. The same people, the same events, in the same order. Add only what joins them.",
   "2. ONE SHOT, ONE THING. Each VISUAL is one prompt, 3 to 5 seconds: the framing first (\"Wide:\", \"Medium:\", \"Close on JAMAL's face:\"), then one subject doing one simple thing. Under 30 words.",
@@ -26,14 +60,13 @@ export const LEAN_BRIEF_RULES_SHORT = [
   "5. ONE SPEAKER PER SHOT, written \"NAME: what they say\", and the speaker is in that shot. Most shots have no line. A spoken shot is never over 8 seconds.",
   "6. AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
   "7. THE SHOTS ADD UP to the length given.",
-  // (12-19 — the garage and the laundromat: an "empty" shot was filmed with a person staring at the lens, people stood calm
-  //  beside the creature, and the film stopped with nothing decided. The owner: "FIX THE SCRIPTERS… MAKE THE SHIT RIGHT".)
   "8. EVERY SHOT SHOWS A PERSON, THE CREATURE, OR ONE OBJECT MOVING. Never just an empty place. Say which way they face or move: toward the car, toward the window, away from the door.",
   "9. FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it.",
   "10. THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle.",
 ].join("\n");
 
-export const leanRulesNow = (env: Record<string, string | undefined> = process.env): string => (env.LEAN_BRIEF_FULL === "on" ? LEAN_BRIEF_RULES : LEAN_BRIEF_RULES_SHORT);
+export const leanRulesNow = (env: Record<string, string | undefined> = process.env, o: { genre?: string; creature?: boolean; /** today's engine films it: the rules as they stood */ before?: boolean } = {}): string =>
+  env.LEAN_BRIEF_FULL === "on" && String(o.genre || "horror") === "horror" ? LEAN_BRIEF_RULES : o.before ? LEAN_BRIEF_RULES_BEFORE : leanRulesFor(o);
 
 export const LEAN_BRIEF_RULES = [
   "THE STORY",
@@ -86,20 +119,171 @@ export const LEAN_BRIEF_FIELDS = [
   "    the LAST shot also has \"button\": \"blackout\"",
 ].join("\n");
 
-/** The lean brief for an acted horror film, built from the long one: the maker's own lines kept word for word, the rules said
+/** WHAT TO RETURN, CUT TO WHAT IS READ (12-19). The block above asks for staging, beats, "who", "solo", a button, the places and
+ *  a key object: the engine that films whole shots reads none of them (lean-scenes.ts → the plain shot), old code passes
+ *  rewrote the script to suit them, and a beat marked "insert" had its VISUAL rewritten by code. Asked for now: the shot's
+ *  words, its place, its line and how it is said — and the seconds of a silent shot. ("feel" too is gone: the engine read it
+ *  only where a spoken shot had no "tone" — lean-scenes.ts → delivery.) LEAN_BRIEF_FULL=on: the block above. */
+export const leanFieldsFor = (o: { creature?: boolean; /** outside horror: the one more person a story may turn on */ more?: boolean } = {}): string => [
+  "WHAT TO RETURN — one JSON object:",
+  "· \"title\": see THE TITLE below. \"musicMood\": a short phrase.",
+  `· "cast": one entry per chosen person${o.more ? " (then the idea's one left-over role, if it has one)" : ""}, in the order given, each starting with their exact NAME, then their fixed look and age, then the one outfit they wear all film ("JAMAL, a … man in his early thirties, wearing a grey henley shirt and dark jeans").${o.creature ? " The creature has no \"cast\" entry." : ""}`,
+  ...(o.creature ? ["· \"figure\": the creature's NAME in capitals and its look, in one sentence (leave out when there is none)."] : []),
+  "· \"scenes\": the shots, in order. Each has:",
+  "    \"visual\": what the camera films (rule 2) · \"where\": the place (rule 4)",
+  "    \"caption\": \"NAME: what they say\" — one speaker — or \"\" for a silent shot · \"tone\": how the line is said, two to five words (never \"flat\")",
+  "    \"secs\": on a silent shot only: 2, 3 or 4",
+].join("\n");
+/** …and the answer's shape: only those fields exist, so nothing else can be filled in (film-engine.server.ts → the lean page). */
+export const LEAN_TREATMENT_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    musicMood: { type: "string" },
+    cast: { type: "array", items: { type: "string" } },
+    figure: { type: "string" },
+    scenes: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { visual: { type: "string" }, where: { type: "string" }, caption: { type: "string" }, tone: { type: "string" }, secs: { type: "number" } },
+        required: ["visual", "where", "caption"],
+      },
+    },
+  },
+  required: ["scenes", "musicMood", "title", "cast"],
+} as const;
+
+/** WHO THE WRITER IS, by the genre it writes ("short comedy films", "short films"). */
+const GENRE_WORD: Record<string, string> = { horror: "horror ", comedy: "comedy ", skit: "comedy ", thriller: "thriller ", action: "action ", romance: "romantic ", scifi: "science-fiction ", fantasy: "fantasy ", mystery: "mystery ", testmovie: "drama " };
+
+/** A CAPTION AS THE ENGINE READS IT (12-19 — lean-scenes.ts → turnsOf reads only "NAME: words"). "MEI (whispering): Go." lost
+ *  its speaker (sent as 'Someone says: "MEI (whispering): Go."'), "MEI: (screams)" was no line at all and the scream was never
+ *  asked for, and "(softly) Go." had the direction spoken. The direction goes to the TONE, a sound with no words to the
+ *  shot's own words. Pure; anything it does not know is returned as written.
+ *  (…and the review, same day: "MEI: *Omar?*" was taken for a sound — the line deleted and "MEI omar?." written into the shot,
+ *  which put OMAR's face in the take; "(beat)" became the action "MEI beat."; "(panting)" was dropped because the room had
+ *  "pants" hanging in it. Now: marks of emphasis go and the line stays; a pause is nothing; a SOUND is one of a known kind,
+ *  added as a sentence about the speaker; and a note that names another of the cast is never written into the shot.) */
+const PAUSE_MARK = /^(?:an?\s+)?(?:long\s+|short\s+|brief\s+|heavy\s+|dead\s+)?(?:beat|pause|silence|silent|quiet|nothing|no (?:answer|response|reply|words?)|says nothing|stays silent|\.{2,}|…)$/i;
+const SOUND_WORD = /(?<![\p{L}])(?:gasp|scream|shriek|yell|shout|cr(?:y|ies|ied|ying)|sob|weep|wail|whimper|moan|groan|grunt|sigh|laugh|giggl|chuckl|snicker|snort|cough|chok|retch|gag|pant|wheez|breath|exhal|inhal|sniffl?|hiccup|yawn|hum|whistl|growl|snarl|hiss|roar|howl|yelp|squeal|squeak|gulp|swallow|stammer|stutter|mumbl|mutter|murmur|scoff|shush|whisper)(?:e|es|ed|s|ing|bing|ming|ging|ting|ping|er|ers|ter)?(?![\p{L}])/iu;
+/** A sound heard from somebody the shot does not show: its noun, said with nobody's name. */
+const HEARD: Record<string, string> = { gasp: "A gasp", scream: "A scream", shriek: "A shriek", yell: "A yell", shout: "A shout", cry: "A cry", cri: "A cry", sob: "Sobbing", weep: "Weeping", wail: "A wail", whimper: "A whimper", moan: "A moan", groan: "A groan", grunt: "A grunt", sigh: "A sigh", laugh: "A laugh", giggl: "A giggle", chuckl: "A chuckle", snicker: "A snicker", snort: "A snort", cough: "A cough", chok: "Choking", retch: "Retching", gag: "Gagging", pant: "Panting", wheez: "Wheezing", breath: "Breathing", exhal: "A long breath out", inhal: "A sharp breath in", sniff: "A sniff", sniffl: "Sniffling", hiccup: "A hiccup", yawn: "A yawn", hum: "Humming", whistl: "Whistling", growl: "A growl", snarl: "A snarl", hiss: "A hiss", roar: "A roar", howl: "A howl", yelp: "A yelp", squeal: "A squeal", squeak: "A squeak", gulp: "A gulp", swallow: "A swallow", stammer: "Stammering", stutter: "Stuttering", mumbl: "Mumbling", mutter: "Muttering", murmur: "A murmur", scoff: "A scoff", shush: "A shush", whisper: "A whisper" };
+const heardNoun = (stem: string): string => HEARD[stem] || HEARD[stem.replace(/e$/, "")] || "A sound";
+const soundSentence = (who: string, sound: string): string => {
+  const said = sound.toLowerCase();
+  const first = said.split(/\s+/)[0];
+  if (/^(?:a|an|the)$/.test(first)) return `${who} lets out ${said}.`;
+  if (/ing$/.test(first)) return `${who} is ${said}.`;
+  if (!/\s/.test(said) && !/s$/.test(first)) return `${who} ${/(?:sh|ch|ss|x)$/.test(first) ? `${first}es` : /[^aeiou]y$/.test(first) ? `${first.slice(0, -1)}ies` : `${first}s`}.`;
+  return /s$/.test(first) ? `${who} ${said}.` : `${who}, ${said}.`;
+};
+export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, /** the film's people, by the names the script uses — a note that names another of them is never written into the shot */ cast: ReadonlyArray<string> = []): { caption: string; tone: string; visual: string } {
+  let c = String(caption ?? "").replace(/\s+/g, " ").trim();
+  let t = String(tone ?? "").replace(/\s+/g, " ").trim();
+  let v = String(visual ?? "").trim();
+  if (!c) return { caption: "", tone: t, visual: v };
+  const said = (dir: string): void => { const d = dir.replace(/^[\s(\[*]+|[\s)\]*.]+$/g, "").trim(); if (d && !t) t = d.slice(0, 100); };
+  // "NAME (direction): line" → "NAME: line"
+  const m1 = /^([\p{L}][\p{L}\p{N} .'’-]{0,38}?)\s*[(\[]([^)\]]{1,60})[)\]]\s*:\s*([\s\S]*)$/u.exec(c);
+  if (m1) { said(m1[2]); c = `${m1[1].trim()}: ${m1[3].trim()}`; }
+  const m = /^([^:]{1,40}):\s*([\s\S]*)$/.exec(c);
+  if (!m) return { caption: c, tone: t, visual: v };
+  const who = m[1].trim();
+  let line = m[2].trim();
+  // "NAME: (direction) line" → the direction is how it is said
+  const m2 = /^[(\[]([^)\]]{1,60})[)\]]\s*([\s\S]*)$/.exec(line);
+  if (m2 && /[\p{L}\p{N}]/u.test(m2[2])) { said(m2[1]); line = m2[2].trim(); }
+  // "NAME: (…)" / "NAME: *…*" and nothing else
+  const m3 = /^([(\[*])([^)\]*]{1,60})[)\]*]\.?$/.exec(line);
+  if (m3) {
+    const inner = m3[2].trim();
+    const bare = inner.replace(/[.!?…]+$/, "").trim();
+    // a pause is not a sound and not a word: nothing is said, nothing is done
+    if (PAUSE_MARK.test(bare)) return { caption: "", tone: t, visual: v };
+    const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const names = (text: string): boolean => cast.some((n) => { const k = String(n || "").trim(); return !!k && k.toLowerCase() !== who.toLowerCase() && new RegExp(`(?<![\\p{L}])${esc(k)}(?![\\p{L}])`, "iu").test(text); });
+    const sound = SOUND_WORD.exec(bare);
+    // (…a sound, when it has one of the sound words and is no question; inside *…* only when it is written small: "*gasps*")
+    if (!!sound && !/\?$/.test(inner) && (m3[1] !== "*" || /^[\p{Ll}]/u.test(bare))) {
+      // a sound, no words: something the person DOES — it joins the shot's words, unless it would name somebody else into them
+      if (names(bare)) { if (!t) t = bare.slice(0, 100); return { caption: "", tone: t, visual: v }; }
+      const stem = sound![0].toLowerCase().replace(/(?:bing|ming|ging|ting|ping|ing|ers|ter|er|es|ed|e|s)$/, "");
+      // (…unless the shot does not show them — the review, 12-19: "THE KEEPER: (growls)" on DANIEL's close-up became "THE KEEPER
+      //  growls." and the creature's pictures were sent into his shot. A sound from somebody the shot's words do not name is
+      //  HEARD: no name goes into the shot.)
+      if (!new RegExp(`(?<![\\p{L}])${esc(who.replace(/^the\s+/i, ""))}(?![\\p{L}])`, "iu").test(v)) {
+        v = `${v.replace(/\s+$/, "")}${/[.!?…]["'’]?$/.test(v.trim()) || !v.trim() ? "" : "."} ${heardNoun(stem)} is heard from somewhere out of sight.`.trim();
+        return { caption: "", tone: t, visual: v };
+      }
+      const there = stem.length >= 3 && new RegExp(`(?<![\\p{L}])${esc(who)}(?![\\p{L}])[^.;!?]{0,60}?(?<![\\p{L}])${esc(stem)}(?:s|es|ed|ing|ping|bing|ting)?(?![\\p{L}])`, "iu").test(v);
+      if (!there) v = `${v.replace(/\s+$/, "")}${/[.!?…]["'’]?$/.test(v.trim()) || !v.trim() ? "" : "."} ${soundSentence(who.toUpperCase(), bare)}`.trim();
+      return { caption: "", tone: t, visual: v };
+    }
+    // *Omar?* or (No.) — a spoken line written with marks: the marks go, the line stays
+    if (m3[1] === "*" || /^[\p{Lu}\p{N}]/u.test(inner) ) return { caption: `${who}: ${inner}`, tone: t, visual: v };
+    // (looks at the door) — a direction with no words: how the shot is played, never spoken, never an action of ours
+    if (!t) t = bare.slice(0, 100);
+    return { caption: "", tone: t, visual: v };
+  }
+  // emphasis marks inside a line are not said: "I *told* you."
+  line = line.replace(/\*([^*\n]{1,60})\*/g, "$1");
+  return { caption: `${who}: ${line}`, tone: t, visual: v };
+}
+
+/** THE SHOTS THAT CAME BACK, KEPT TO THE COUNT — AND THE ENDING WITH THEM (12-19). An answer with more shots than asked was cut
+ *  at the count, so the film lost its last shots: the ending the rules ask for. One or two extra are kept (the length fit and
+ *  the price both read the script's real run); beyond that the LAST shot is kept and the ones before it go. */
+export function leanShotsKept<T>(shots: ReadonlyArray<T>, asked: number): { shots: T[]; dropped: number } {
+  const n = Math.max(1, Math.round(asked) || 1);
+  const cap = n + Math.max(1, Math.ceil(n / 5));
+  if (shots.length <= cap) return { shots: shots.slice(), dropped: 0 };
+  return { shots: [...shots.slice(0, cap - 1), shots[shots.length - 1]], dropped: shots.length - cap };
+}
+
+/** THE GENRE'S STORY LINE WITHOUT THE OLD ENGINE'S STAGING (the review, 12-19): the long brief's genre line was written for an
+ *  engine that put both people in every shot facing the camera — "Something HAPPENS in every shot that the two can do in one
+ *  take, both faces toward the camera…", "Chases, jumps and falls … are said, never shown", "with both faces to us". The page
+ *  films one subject a shot and shows what happens, so only those words go; the story rules stay word for word. */
+const STAGING_WORDS: ReadonlyArray<readonly [string, string]> = [
+  [" that the two can do in one take, both faces toward the camera — a door shouldered open, a rope hauled in, a hatch wrenched up, the two hurrying TOWARD the camera together — ", " — a door shouldered open, a rope hauled in, a hatch wrenched up, a run for the way out — "],
+  [" Chases, jumps and falls happen between shots and are said, never shown.", ""],
+  [" made across the space between them with both faces to us:", " made across the space between them:"],
+  [", each still the full length the film asks for;", ";"],
+  [" a big, ordinary thing already in view where the two are: every clue of a place is named in the FIRST VISUAL there (a stopped clock, a third cup, muddy boots), and in each later shot one of the two picks one up or points at it.", " a big, ordinary thing in plain view (a stopped clock, a third cup, muddy boots) that one of them picks up or points at."],
+];
+export const pageGenreLine = (g: string): string => STAGING_WORDS.reduce((s, [from, to]) => s.split(from).join(to), g);
+/** The lean brief for an acted film, built from the long one: the maker's own lines kept word for word, the rules said
  *  once. null when the long brief is not one this can read. */
-export function leanBriefFrom(long: string, o: { scenes: number }): string | null {
+export function leanBriefFrom(long: string, o: { scenes: number; /** the film's genre key (film-engine.server.ts → tmpl.key); none: horror */ genre?: string; /** the film is NOT the lean engine's (today's engine films it): it is asked for the beats and staging that engine reads — LEAN_BRIEF_FIELDS */ oldFields?: boolean }): string | null {
   if ((process.env.LEAN_BRIEF || "").trim().toLowerCase() === "off") return null;
   const lines = String(long || "").split("\n");
-  const genre = line(lines, "Write a short ");
-  const theme = line(lines, "THEME / what it's about:");
-  const cast = line(lines, "THE CAST IS ALREADY CHOSEN");
-  const genders = line(lines, "CAST GENDERS");
-  const safety = line(lines, "This is FICTIONAL");
-  const secs = Number((long.match(/THE LENGTH IS (\d+) SECONDS/) || [])[1]) || 0;
+  const genre = pageGenreLine(line(lines, "Write a short "));
+  // (THE WHOLE IDEA — the review, 12-19: an idea typed on several lines, a place picked in the room (it is joined to the idea's
+  //  END) and a comedy's chosen sketch (joined to the idea line by line) all reached the writer as the idea's FIRST line,
+  //  ending in an unclosed quote — while the head writer was handed all of it and judged the script against words its writer
+  //  never saw. Everything from the THEME line to the line that closes the quote is the idea.)
+  const themeAt = lines.findIndex((l) => l.trimStart().startsWith("THEME / what it's about:"));
+  const themeEnd = themeAt < 0 ? -1 : lines.findIndex((l, i) => i >= themeAt && l.includes('". Tell EXACTLY this'));
+  const themeLast = themeAt < 0 ? -1 : themeEnd >= themeAt ? themeEnd : themeAt;
+  // (…and the line the brief puts right after it when a starter was dealt — "The maker typed only "clown wedding" — the theme
+  //  above was dealt to start from that…" — the review, 12-19: the words the maker typed reached no call at all)
+  const dealt = themeLast >= 0 && /^(?:The maker typed only |The theme above was dealt )/.test(String(lines[themeLast + 1] || "").trimStart()) ? lines[themeLast + 1].trim() : "";
+  const theme = themeAt < 0 ? "" : `${lines.slice(themeAt, themeLast + 1).join("\n")}${dealt ? `\n${dealt}` : ""}`;
+  // (the brief's own lines are read only OUTSIDE the idea — an idea line that begins "SAFETY:" is the maker's, never the rule)
+  const rest = lines.map((l, i) => (themeAt >= 0 && i > themeAt && i <= themeLast ? "" : l));
+  const cast = line(rest, "THE CAST IS ALREADY CHOSEN");
+  const genders = line(rest, "CAST GENDERS");
+  // (a horror film's safety line; any other genre's is its own — "SAFETY: keep it general and true…", word for word)
+  const horror = String(o.genre || "horror") === "horror";
+  const safety = horror ? line(rest, "This is FICTIONAL") : line(rest, "SAFETY:");
+  // (every character is OUR OWN — character-mark.ts → ORIGINAL_CAST: a famous character the idea names is only a hint; kept
+  //  word for word. The lean page had left it out since 12-18.)
+  const ownCast = line(rest, "EVERY CHARACTER IS OUR OWN");
+  const secs = Number((rest.join("\n").match(/THE LENGTH IS (\d+) SECONDS/) || [])[1]) || 0;
   if (!genre || !theme || !cast || !safety || !secs || !(o.scenes > 0)) return null;
   // (the creature's own line, up to where the long brief turns to the old two-in-every-shot staging of it)
-  const threatAll = line(lines, "THE THREAT — chosen by the maker");
+  const threatAll = line(rest, "THE THREAT — chosen by the maker");
   const cut = threatAll.indexOf(" THE CHOSEN CREATURE (");
   const threatLong = cut > 0 ? threatAll.slice(0, cut).trim() : threatAll;
   // THE CREATURE IS ITS PICTURE, NOT A PARAGRAPH (12-19 — the owner: "forget the creature descriptions and abilities bullshit,
@@ -107,22 +291,40 @@ export function leanBriefFrom(long: string, o: { scenes: number }): string | nul
   //  video model draws it from its own pictures. LEAN_CREATURE_WORDS=on: its look, movement and "known for", as before.
   const threatName = (threatLong.match(/chosen by the maker:\s*([^—\n]+?)\s+—/) || [])[1] || "";
   // (…and a BRIEF look — the owner, same hour: "brief description okay, but were asking too much": its first clause, 14 words at most)
-  const threatLook = ((threatLong.match(/chosen by the maker:\s*[^—\n]+?\s+—\s*([^\n]*)/) || [])[1] || "").split(/\s+WHAT THIS IS\b|\s+KNOWN FOR\b|[.;]/)[0].split(/\s+/).slice(0, 14).join(" ").replace(/[,\s]+$/, "");
+  const lookOf = (said: string): string => said.split(/\s+WHAT THIS IS\b|\s+KNOWN FOR\b|[.;]/)[0].split(/\s+/).slice(0, 14).join(" ").replace(/[,\s]+$/, "");
+  const threatLook = lookOf((threatLong.match(/chosen by the maker:\s*[^—\n]+?\s+—\s*([^\n]*)/) || [])[1] || "");
+  // (EVERY CREATURE THE MAKER CHOSE — the review, 12-19: with two, the page named only the first, while the checks after it looked
+  //  for both and stamped the second onto "the figure" of every shot. One creature: the line as it was.)
+  const threatEach = (threatLong.split(/chosen by the maker:\s*/)[1] || "").split(/;\s+(?=[\p{Lu}][^—;\n]{0,40}?\s—\s)/u)
+    .map((e) => { const k = e.indexOf(" — "); return k > 0 ? { name: e.slice(0, k).trim(), look: lookOf(e.slice(k + 3)) } : { name: e.replace(/\.\s*$/, "").trim(), look: "" }; })
+    .filter((e) => e.name && e.name.length <= 40);
   const threat = threatLong && threatName && process.env.LEAN_CREATURE_WORDS !== "on" && process.env.LEAN_BRIEF_FULL !== "on"
-    ? `THE THREAT — chosen by the maker: ${threatName}${threatLook ? ` — ${threatLook}` : ""}. It is drawn from its own picture. What it does comes from the idea.`
+    ? (threatEach.length > 1
+      ? `THE THREAT — chosen by the maker: ${threatEach.map((e) => `${e.name}${e.look ? ` — ${e.look}` : ""}`).join("; ")}. Each is drawn from its own picture. What they do comes from the idea.`
+      : `THE THREAT — chosen by the maker: ${threatName}${threatLook ? ` — ${threatLook}` : ""}. It is drawn from its own picture. What it does comes from the idea.`)
     : threatLong;
-  const title = line(lines, "• THE TITLE").replace(/^\s*•\s*/, "");
-  const world = line(lines, "IT IS TODAY'S REAL WORLD").split(":")[0];
-  const lang = lines.find((l) => /^(?:LANGUAGE|Write (?:every|all) )/.test(l.trimStart())) || "";
+  const title = line(rest, "• THE TITLE").replace(/^\s*•\s*/, "");
+  const world = line(rest, "IT IS TODAY'S REAL WORLD").split(":")[0];
+  const lang = rest.find((l) => /^(?:LANGUAGE|Write (?:every|all) )/.test(l.trimStart())) || "";
   // (the chosen people are who the story is about: the cast line's own first sentence and its naming rules, no more)
   const castCut = cast.indexOf(" THE CHOSEN CAST PLAY THE IDEA'S ROLES");
+  // (ONE CHOSEN PERSON, OR A THIRD THE STORY TURNS ON — the review, 12-19: outside horror the long brief asks a one-person story for
+  //  a second voice, and lets ONE more person the story turns on (the client, the boss, the date) into "cast" with a look of their
+  //  own, so they get a face — web.film.tsx gives the writer's extra people one of our actors. The page forbade both, so a comedy
+  //  about an Italian client had no client. Horror's page is as it was.)
+  const castTail = horror
+    ? "Do not add any other named character, and no pets; unnamed background people are fine where the place calls for them."
+    : / The story needs a second voice:/.test(cast)
+      ? "The story needs a second voice: invent ONE more character with a simple first name and add them to \"cast\" after the first. Nobody else is named, and no pets."
+      : "When the idea has ONE more role than they can play (the client, the boss, the date), add that person to \"cast\" after the chosen ones, called by the role in capitals (\"THE CLIENT\") in every shot, with one fixed look; they may have a line or two. Nobody else is named, and no pets.";
   const castLine = castCut > 0
-    ? `${cast.slice(0, castCut).trim()} They play the idea's own roles, called only by these names. Do not add any other named character, and no pets; unnamed background people are fine where the place calls for them.`
+    ? `${cast.slice(0, castCut).trim()} They play the idea's own roles, called only by these names. ${castTail}`
     : cast;
   return [
-    "You are a film director and screenwriter who writes short horror films people watch twice. You think in pictures and timing; your people act and talk exactly as real people would; you say less than you know. Be intelligent and creative with THE IDEA YOU ARE GIVEN, faithful to it, and find the one small true detail only this story has.",
+    `You are a film director and screenwriter who writes short ${GENRE_WORD[String(o.genre || "horror")] ?? ""}films people watch twice. You think in pictures and timing; your people act and talk exactly as real people would; you say less than you know. Be intelligent and creative with THE IDEA YOU ARE GIVEN, faithful to it, and find the one small true detail only this story has.`,
     genre,
     theme,
+    o.oldFields ? "" : ownCast,
     "",
     castLine,
     threat,
@@ -132,13 +334,13 @@ export function leanBriefFrom(long: string, o: { scenes: number }): string | nul
     "",
     `Write it as ${o.scenes} consecutive SHOTS, about ${secs} seconds in all.`,
     "",
-    leanRulesNow(),
+    leanRulesNow(process.env, { genre: o.genre, creature: horror || !!threat, before: !!o.oldFields }),
     "",
-    LEAN_BRIEF_FIELDS,
+    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : leanFieldsFor({ creature: horror || !!threat, more: !horror }),
     title ? `THE TITLE — ${title.replace(/^THE TITLE — /, "")}` : "",
     "",
     safety,
     "",
-    process.env.LEAN_BRIEF_FULL === "on" ? "LAST, BEFORE YOU ANSWER: read your shots against the idea once more — every event it names is there, in its order, SEEN — and against rules 5, 7, 13, 18 and 19: one action per shot, only who is there, no door the film never showed, the creature built over several shots, nobody speaking to it. Fix what is not." : "LAST: read your shots once more. Every event of the idea is there, in order. Each shot is one simple thing.",
+    process.env.LEAN_BRIEF_FULL === "on" && horror ? "LAST, BEFORE YOU ANSWER: read your shots against the idea once more — every event it names is there, in its order, SEEN — and against rules 5, 7, 13, 18 and 19: one action per shot, only who is there, no door the film never showed, the creature built over several shots, nobody speaking to it. Fix what is not." : "LAST: read your shots once more. Every event of the idea is there, in order. Each shot is one simple thing.",
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 }

@@ -33,7 +33,11 @@ test("the writer's extra people, how long it runs, and the seating", () => {
   ];
   const items = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"], targetSeconds: 52 });
   assert.ok(items.some((i) => i.ok && i.text === "Also in it: the client (gets a face of their own)"));
-  assert.ok(items.some((i) => i.ok && /^Runs about 52 s of the 52 s asked \(held to the length asked\)$/.test(i.text)), JSON.stringify(items));
+  // (the run as the film and its price time it — lean-scenes.ts → leanRunSeconds: four shots of 15 s stretch to 18, never 52;
+  //  the check said "52 s, held to the length asked" above a price for 18 — the review, 12-19)
+  assert.ok(items.some((i) => !i.ok && i.text === "Runs about 18 s of the 52 s asked"), JSON.stringify(items));
+  const near = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"], targetSeconds: 17 });
+  assert.ok(near.some((i) => i.ok && i.text === "Runs about 17 s of the 17 s asked (held to the length asked)"), JSON.stringify(near));
   assert.ok(items.some((i) => !i.ok && i.text === "2 of 3 shots have no seating"), "an insert has nobody to seat");
   // no length asked (today's engine): no length or seating line
   const old = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"] });
@@ -52,7 +56,7 @@ test("a clean script is all ticks", () => {
 
 test("the storyboard shows it above Generate, for an acted film only", () => {
   const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  const at = page.indexOf("const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds });");
+  const at = page.indexOf("const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });");
   assert.ok(at > 0);
   assert.ok(at < page.indexOf("<button type=\"submit\" className={`fs-go${storySent ? \" is-sent\" : \"\"}`}", at));
   assert.ok(page.lastIndexOf("{isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {", at) > 0);

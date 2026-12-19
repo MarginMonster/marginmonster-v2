@@ -386,7 +386,7 @@ test("E1 · whereCut — at the last comma or space before 120, never mid-word; 
   const p = takePlan({ title: "t", musicMood: "m", cast: ["MEI, x"], places: [office, church], parts: [{ where: office, what: "one thing happens here, and then another" }, { where: church, what: "something else happens there, and it ends" }] }, { way: "acted", parts: 2 });
   assert.deepEqual(p!.parts.map((x) => x.where), p!.places);
   // every cut that was `.slice(0, 120)` on a WHERE now cuts whole
-  assert.ok(engine.includes("where: typeof s.where === \"string\" && s.where.trim() ? whereCut(s.where.trim()) : undefined,"));
+  assert.ok(engine.includes("where: typeof s.where === \"string\" && s.where.trim() ? whereCut(s.where.trim(), asWritten ? PLACE_WORDS_MAX : 120) : undefined,"));
   assert.ok(read("app", "lib", "story-edit.ts").includes("...(str(s.where) ? { where: whereCut(oneLine(str(s.where))) } : {}),"));
   assert.ok(dialogue.includes("staging: locOrder.map((k) => ({ where: whereCut(whereAt[locFirst.get(k) ?? 0] || \"\"), as: stagingOf(masters[k]) }))"));
   const len = read("app", "lib", "film-length.ts");
@@ -426,8 +426,8 @@ test("W7 · the engine: a sighting's take that lost somebody is filmed ONCE more
 /* ═════════ THE ENGINE'S WIRING (read off its source) ═════════ */
 
 test("the engine: every acted genre with the beats is held in the same ONE rewrite — horror's own rules horror's alone; the asks stay two at most", () => {
-  assert.ok(engine.includes("const horrorHeld = !!grammar.restraint;\n  const everyHeld = acted && grammar.beats && !horrorHeld && everyGenreOn();"));
-  assert.ok(engine.includes("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {"));
+  assert.ok(engine.includes("const horrorHeld = !!grammar.restraint;\n  const everyHeld = acted && grammar.beats && !horrorHeld && everyGenreOn() && !asWritten;"));
+  assert.ok(engine.includes("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld) && !asWritten) {"));
   assert.ok(engine.includes("const fig = actedThreat || !horrorHeld ? \"\" : saidFigure || entryName(planEntry);"), "no figure outside horror");
   assert.ok(engine.includes("const named = horrorHeld ? threatPlacesIn(wheres, topic) : [];"), "no threat's place outside horror");
   // (the repair of round 6c: `every` only with ACTED_EVERY_GENRE on — off, horror is held as before too)

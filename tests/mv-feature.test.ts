@@ -457,7 +457,7 @@ test("the page: a co-star is given a verse with one tap, and their voice must be
   // it rides with the song request, the storyboard request and the render
   for (const intent of ["previewFilmTreatment", "previewFilmScenes"]) {
     const at = ui.indexOf(`{ intent: "${intent}"`);
-    assert.match(ui.slice(at, at + 500), /filmFeature: featureJson/, intent);
+    assert.match(ui.slice(at, at + 900), /filmFeature: featureJson/, intent);
   }
   assert.match(ui, /<input type="hidden" name="filmFeature" value=\{featureAllJson\} \/>/);
   // the storyboard says who sings each scene, and lets the maker change it

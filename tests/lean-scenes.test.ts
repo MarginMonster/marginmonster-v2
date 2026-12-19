@@ -1,3 +1,12 @@
+// (THE TAKES AS THEY WERE CUT BEFORE 2026-12-19 — these tests pin other things (framing, lengths, restarts, the board's picture)
+//  on scripts with inserts in them. Since 12-19 a shot with nobody in it is a take of its own, sent no faces; that grouping,
+//  and what a take starts on, are pinned in lean-whole-shot.test.ts. LEAN_EMPTY_TAKE=off is the kept way back.)
+process.env.LEAN_EMPTY_TAKE = "off";
+// (…and the closing reaction close-up the engine used to add after a last spoken line — off since 12-19 for a film whose
+//  shots are sent whole (lean-scenes.ts → lastReactionOn; pinned in lean-whole-shot.test.ts). LEAN_LAST_REACTION=on is the way back.)
+process.env.LEAN_LAST_REACTION = "on";
+// (…and a person who walks in mid-scene starting a take of their own — lean-scenes.ts → LEAN_ARRIVAL_TAKE, same day, same place.)
+process.env.LEAN_ARRIVAL_TAKE = "off"; process.env.LEAN_QUICK_SHOTS = "on";
 /* THE LEAN SCENE ENGINE — the pure part (app/lib/lean-scenes.ts, 2026-12-06). The owner, of bench clips made as ONE Kling call
  * for three shots with a plain short prompt and one clean start picture: "Why do those both look so much better than the films
  * were making in the app lol" — "Fix our shit. Run it through Kling 4." These pin the calls a film's script becomes: one per

@@ -317,7 +317,7 @@ test("what comes back is HELD: taken whole when it all holds; region by region w
 
 test("the writer: the whole script is held whichever way it was written, once, before the beats are tidied, and only with the grammar", () => {
   // (round 6c: every acted genre is held there, horror's own rules horror's alone — tests/acted-writer-round6c.test.ts)
-  const at = writer.indexOf("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {");
+  const at = writer.indexOf("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld) && !asWritten) {");
   assert.ok(at > 0 && at < writer.indexOf("const held = tidyBeats(list,"), "before the beats are tidied, so the answer is tidied with the rest");
   assert.ok(at < writer.indexOf("const checkPart = async"), "…and before the lines are fitted, so a rewritten line is fitted too");
   assert.ok(!writer.slice(at, at + 9000).includes("!inParts &&"), "a film written in parts is held too");

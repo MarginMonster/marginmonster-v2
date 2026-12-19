@@ -378,7 +378,7 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   const film = read("app", "routes", "web.film.tsx");
   assert.ok(film.includes('const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: toldPer ?? NARRATOR_PACE[filmNarrator] }) : null;'));
   assert.ok(film.includes("...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };"));
-  assert.ok(film.includes("      engine: priceEngineOfFilm({ narrated, ...jobEngine, "), "the charge reads the job's own fields");
+  assert.ok(film.includes("    const quoteEngine = priceEngineOfFilm({ narrated, ...jobEngine, ") && film.includes("      engine: quoteEngine,"), "the charge reads the job's own fields");
   // the page: nothing of it for a member (an empty list), an operator's switch where a told story's pictures move
   assert.ok(film.includes("storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map("));
   assert.ok(film.includes('{!(d.storyEngineChips.length > 1) && narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));

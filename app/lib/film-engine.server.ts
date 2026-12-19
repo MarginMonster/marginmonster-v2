@@ -57,7 +57,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
-import { leanBriefFrom, leanRulesNow } from "./lean-brief";
+import { LEAN_TREATMENT_SCHEMA, leanBriefFrom, leanCaption, leanRulesNow, leanShotsKept } from "./lean-brief";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
@@ -127,7 +127,7 @@ import { castPlain } from "./acted-grammar";
 // line is two short sentences (ACTED_TWO_SENTENCES)
 import { simpleBrief, simpleRules, stillHoldsOn, twoSentencesOn } from "./acted-grammar";
 import { AVATARS } from "./avatars";
-import { whereCut } from "./film-length";
+import { PLACE_WORDS_MAX, whereCut } from "./film-length";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
 // the film's length counted as it is cut and held to its slider (ACTED_LENGTH_FIT), and an unseen voice never in a cast member's
 // mouth (ACTED_UNSEEN_VOICE)
@@ -765,6 +765,11 @@ export async function previewFilmTreatment(opts: {
   /** (with freeLines) the length asked, in seconds — the writer plans its shots to add up to it (natural-lines.ts →
    *  secondsBudget), and it rides on the script to the lean engine (stretchToLength) */
   targetSeconds?: number;
+  /** (with freeLines) false: the lean engine will NOT be the one that films this script — its cast has a creature, a cartoon or
+   *  a face that engine is not open to for this maker, so today's engine films it (lean-fallback.ts → leanFallbackWhy, the
+   *  same prediction the price is made with). Such a script is written and checked as it was before 12-19: the beats and
+   *  staging today's engine reads, and the passes that tidy them. Absent: the lean engine films it. */
+  leanEngine?: boolean;
 }): Promise<FilmTreatment> {
   const tmpl = filmTemplate(opts.template, opts.topic);
   const narrated = opts.mode === "narrated" && !tmpl.lipSyncSinger && !tmpl.sung;
@@ -1516,8 +1521,38 @@ export async function previewFilmTreatment(opts: {
   // (THE LEAN BRIEF — lean-brief.ts, 12-18, the owner: "trim the brief, keep going full upgrade": an English acted horror film
   //  written in one thinking call is briefed in one organised page; anything else, and any long brief it cannot read, as before.)
   const promptLong = promptFor(scenes, camPlan, null);
-  const leanPage = oneCall && tmpl.key === "horror" && langCode === "en" ? leanBriefFrom(promptLong, { scenes }) : null;
-  if (leanPage) console.log(`[film] lean brief: ${leanPage.length} chars (the long brief was ${promptLong.length})`);
+  // (ONE SYSTEM FOR EVERY ACTED GENRE — 12-19, the owner: "we will need all of the genres up to par on the good fixes and
+  //  intelligent writer system". The page was horror's alone; a comedy, a thriller or a drama for the SAME engine was written
+  //  from 47,000 characters that tell the writer both people are in every shot and a place is one take — the engine films
+  //  whoever a shot NAMES. Now every acted film the lean engine makes (freeLines: natural-lines.ts → freeLinesFor, the
+  //  ACTED_LEAN switch) is briefed on the page, its rules by what it has. LEAN_BRIEF_GENRES=horror: horror only, as before.
+  //  A film TODAY'S engine makes is left exactly as it was: any other genre keeps the long brief, and a horror film keeps
+  //  the page it has had since 12-18 — asked, as then, for the beats and staging that engine reads.)
+  const leanGenres = (process.env.LEAN_BRIEF_GENRES || "").trim().toLowerCase();
+  // (the lean engine films it: written at its pace — freeLines — and not sent to today's engine by its cast — leanEngine)
+  const leanFilm = freeLines && opts.leanEngine !== false;
+  // (ONE VALUE FOR "THE OLD WAY" — the review, 12-19: LEAN_OLD_PASSES=on ran the old passes again but the page still asked for the
+  //  new fields and rules, so the staged answer the passes read was never asked for. A film today's engine makes, or the switch.)
+  // (…and LEAN_BRIEF_FULL=on, horror's full page of 12-18: it asks for the beats and staging the older passes read — the review,
+  //  12-19, found it sent with the short answer's shape)
+  const oldPasses = (process.env.LEAN_OLD_PASSES || "").trim().toLowerCase() === "on" || (process.env.LEAN_BRIEF_FULL === "on" && tmpl.key === "horror");
+  const oldWay = !leanFilm || oldPasses;
+  const leanPage = oneCall && langCode === "en" && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))
+    ? leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay }) : null;
+  if (leanPage) console.log(`[film] lean brief (${tmpl.key}): ${leanPage.length} chars (the long brief was ${promptLong.length})`);
+  /** THE SCRIPT IS FILMED AS IT IS WRITTEN (12-19 — the owner: "keep fixing the the code that rewrites script after writer. please
+   *  we need accurate stories that are actually good"). Between the writer and the film stood a dozen code passes and a
+   *  rewrite call written for the engine before this one — the first shot must be a wordless hold, nobody moves in a hold,
+   *  nobody walks into a place, an insert names nobody, the beats' seconds stretched toward 5.8 a shot, the creature added to
+   *  the last shot in code. On a script that kept the page's rules they fired every time (the free replay, 12-19: three of
+   *  seven shots sent back to lose the opening line and "backs away"; a 5-second shot set to 12). A script written on the
+   *  page skips them: what the writer and the head writer wrote is what the engine is handed. LEAN_OLD_PASSES=on: all of
+   *  them run, as before. */
+  //  …and only a film the lean engine makes: today's engine still reads the beats those passes tidy.
+  const asWritten = !!leanPage && leanFilm && !oldPasses;
+  /** the rules the page gave this film — the head writer is handed the same ones */
+  const pageRules = (): string => leanRulesNow(process.env, { genre: tmpl.key, creature: tmpl.key === "horror", before: oldWay });
+  if (asWritten) console.log("[film] as written — a lean-page script: the older checks (the held rewrite, the opening hold, inserts, beats and their seconds, names taken out of lines, the creature added to the last shot) are not run on it");
   const prompt = leanPage || promptLong;
   const write = async (p: string): Promise<FilmTreatment> => {
     const raw = await anthropicText(p, {
@@ -1529,7 +1564,8 @@ export async function previewFilmTreatment(opts: {
       // five-second scenes has up to 24 scenes to describe
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
       maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? (scenes > 8 ? 9000 : 3200) : 1500,
-      jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
+      // (a lean-page script's answer has only the fields the page asks for and the engine reads — lean-brief.ts)
+      jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
       ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (process.env.WRITER_EFFORT === "medium" || process.env.WRITER_EFFORT === "high" ? process.env.WRITER_EFFORT : "low") as "low" | "medium" | "high" } : {}),
@@ -1824,7 +1860,33 @@ export async function previewFilmTreatment(opts: {
       fitNote = { words: now.total, want: now.want, was: first.total, rounds, fits: now.off === 0, ...(trouble ? { note: trouble } : {}) };
     }
   }
-  let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
+  // (a lean-page script keeps its ENDING: an answer a shot or two long is kept whole, a longer one keeps its last shot —
+  //  lean-brief.ts → leanShotsKept; it was cut at the count, and the film stopped before the shot that ends it)
+  const shotsBack = (parsed.scenes || []).filter((s) => s && s.visual);
+  const shotsKept = asWritten ? leanShotsKept(shotsBack, scenes) : { shots: shotsBack.slice(0, scenes), dropped: 0 };
+  if (asWritten && shotsBack.length !== scenes) console.log(`[film] as written — ${shotsBack.length} shots came back for ${scenes} asked: ${shotsKept.dropped ? `${shotsKept.dropped} before the last one left out, the ending kept` : "all kept"}`);
+  let list = shotsKept.shots;
+  // (…and each line reaches the engine as "NAME: words": a direction in brackets is how it is said, a sound with no words is
+  //  something the person does — lean-brief.ts → leanCaption)
+  // (…and AGAIN after each reviewer's answer — the review, 12-19: a line the head writer or the fit returned was taken as it
+  //  came, so "(whispering) Daniel. The window." reached the engine inside the spoken quote.)
+  const capNames = [...new Set([...picked.map((c) => c.name), ...threatNames].map((n) => String(n || "").trim()).filter(Boolean))];
+  const captionsShaped = <T extends { caption?: unknown; tone?: unknown; visual?: unknown }>(shots: T[]): { shots: T[]; shaped: number } => {
+    let shaped = 0;
+    const out = shots.map((s) => {
+      const c = leanCaption(s.caption, s.tone, s.visual, capNames);
+      if (c.caption === String(s.caption ?? "").replace(/\s+/g, " ").trim() && c.visual === String(s.visual ?? "").trim()) return s;
+      shaped++;
+      return { ...s, caption: c.caption, visual: c.visual, ...(c.tone ? { tone: c.tone } : {}) };
+    });
+    return { shots: out, shaped };
+  };
+  if (asWritten) {
+    const first = captionsShaped(list);
+    list = first.shots;
+    const shaped = first.shaped;
+    if (shaped) console.log(`[film] as written — ${shaped} line${shaped === 1 ? "" : "s"} put as "NAME: words" (a bracketed direction is the tone; a sound with no words joins the shot)`);
+  }
   // (NEVER A FLAT READ, IN CODE — natural-lines.ts → NO_FLAT_TONE is said, and the very next film, "Fluent Till Monday"
   //  (2026-12-06), was still written "flat, pointed, a little exasperated" and "flat, trying not to laugh". The word goes from
   //  every TONE of an English acted film the moment the script is back — the storyboard never shows it, and either engine
@@ -1843,7 +1905,7 @@ export async function previewFilmTreatment(opts: {
   //  the meeting had been moved" had its "eleven o'clock" said as "twelve", a comedy's alarm clock set to the ceremony's 3:00, and a
   //  drama's waving girl made a horror hold. And a horror film's wordless shot 1 not marked "hold" is its opening hold — openingHold —
   //  with no paid ask.)
-  const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn();
+  const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn() && !asWritten;
   // (…`let`: round 6c's COUNT may add shots in the held rewrite, and the turn is read again on the script as it then is)
   let turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;
   let heldFigure = "";
@@ -1881,7 +1943,7 @@ export async function previewFilmTreatment(opts: {
   // ROUND 6c — THE WHOLE PLACE LINE IN A VISUAL IS SAID BY ITS NAME (acted-grammar.ts → placeLineShort; ACTED_PLACE_SHORT=off: as
   // written): "The Corner Keeps Her" had "…reading it in room nine, a quiet patient room with one dark corner the light never
   // reaches" in four shots — "…reading it in room nine". In code, before the script is held; every acted film with the beats.
-  if (acted && grammar.beats) {
+  if (acted && grammar.beats && !asWritten) {
     const p = placeLineShort(list);
     if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")}: the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
     // ROUND 14 — A BED IS SAID ONCE (acted-grammar.ts → bedSaidOnce; ACTED_BED_ONCE=off: as written): the eleventh film, "The Woman
@@ -1896,7 +1958,7 @@ export async function previewFilmTreatment(opts: {
   // own (heldFaults' `every`, plus ARRIVE, AGAIN and the unseen VOICE), in the same ONE rewrite under the same cap; horror's own
   // (R2–R5: a figure, an ending seen, the threat's place) are horror's alone (`plain`) — a quiet drama is never asked for them.
   const horrorHeld = !!grammar.restraint;
-  const everyHeld = acted && grammar.beats && !horrorHeld && everyGenreOn();
+  const everyHeld = acted && grammar.beats && !horrorHeld && everyGenreOn() && !asWritten;
   // (the repair of round 6c — round 6b's free fix, every acted genre: a shot is SET where its words put them (acted-grammar.ts →
   //  placeByWords; ACTED_PLACE_WORDS=off: as written). Horror's runs inside truthFixed (personInserts); a comedy's "pushes open the
   //  door marked 214", then three shots at the honeymoon bed set in the hallway, were neither moved nor asked — PLACE reads the
@@ -1907,7 +1969,7 @@ export async function previewFilmTreatment(opts: {
     return pw.moved.length || pw.unsolo.length ? pw.scenes : l;
   };
   if (everyHeld && list.length >= 3) list = placedEvery(list, "");
-  if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {
+  if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld) && !asWritten) {
     const chosenPeople = castChosen.filter((c) => c.kind !== "monster").map((c) => c.name);
     const castSaid = Array.isArray(parsed.cast) ? parsed.cast : [];
     const saidFigure = horrorHeld && typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure) ? parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80) : "";
@@ -2039,7 +2101,8 @@ export async function previewFilmTreatment(opts: {
     //  last shot is written without a line; and a writer that marks one as "(silence)" or "—" instead of
     //  leaving it empty must not have that spoken, or drawn as a caption.)
     caption: s.caption && !(acted && wordless(s.caption)) ? dropOrgEndorsementPossessive(s.caption) : undefined,
-    where: typeof s.where === "string" && s.where.trim() ? whereCut(s.where.trim()) : undefined,
+    // (a lean-page WHERE is "Name: the few things in it" and the place is DRAWN from it: cut at 120 it lost the window the story needs)
+    where: typeof s.where === "string" && s.where.trim() ? whereCut(s.where.trim(), asWritten ? PLACE_WORDS_MAX : 120) : undefined,
     // (an ACTED film's writer no longer chooses the camera — acted-staging.ts. Whatever it put here is not
     //  kept, so every beat of a place stays ONE continuous take, as when it was told 'EXACTLY "wide two-shot"';
     //  an angle the maker adds by hand in the storyboard is theirs, and is kept as it always was.)
@@ -2067,7 +2130,7 @@ export async function previewFilmTreatment(opts: {
   if (acted && grammar.on) {
     // (ROUND 6c: on the script as the hold left it — a rewrite may have pasted its place's whole line into a picture's words
     //  again: placeLineShort, as before the hold)
-    if (grammar.beats) {
+    if (grammar.beats && !asWritten) {
       const p = placeLineShort(list);
       if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")} (as rewritten): the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
       // (ROUND 14: …and a bed said twice again by the rewrite — bedSaidOnce, as before the hold)
@@ -2079,13 +2142,15 @@ export async function previewFilmTreatment(opts: {
     // (ROUND 5: on the script as the hold left it — a rewrite may have written an insert of somebody, or a clock with no reading)
     if (truthOn) list = truthFixed(list, heldFigure);
     const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names: [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])] });
-    list = held.scenes;
+    // (a lean-page script: whatever the beats' tidy did to a shot's WORDS or its SECONDS is undone — an insert that names
+    //  somebody keeps its name, a silent shot the seconds the writer gave it)
+    list = asWritten ? held.scenes.map((x, i) => ({ ...x, visual: list[i].visual, ...(list[i].secs !== undefined ? { secs: list[i].secs } : {}) })) : held.scenes;
     // ("solo" is one of the film's own names or it goes; "feel" a few plain words — acted-grammar.ts → tidyReview)
     if (grammar.beats) {
       list = tidyReview(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])]);
       // (…and a NAME IS SPOKEN ONCE, held in code — acted-grammar.ts → namesOnce: the writer is told and still wrote
       //  "Jamal! Jamal, get in here", and a spoken name is where the voice engine garbles)
-      {
+      if (!asWritten) {
         const once = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])], nameHold);
         if (once.cut) { list = once.scenes; console.log(`[film] names — ${once.cut} spoken name${once.cut === 1 ? "" : "s"} ${"forms" in nameHold ? "taken out of the lines (a long name or a nickname said as an address; a shorter name's addresses after its first, or as a line's last word)" : "after the first taken out of the lines"}`); }
         // (the sixth film: a long name said again where the sentence needs it is "she"/"her" — acted-grammar.ts → namesHeld)
@@ -2126,7 +2191,7 @@ export async function previewFilmTreatment(opts: {
     //  line is theirs to say, never rewritten into a relay. "The Italian Lifeline", 2026-12-07: the client's reveal came out
     //  of Omar's and Mei's mouths. Only a speaker the script's cast does not name goes back.)
     const castKeys = new Set(freeLines && Array.isArray(parsed?.cast) ? parsed!.cast.map((c) => speakerKey(String(c).split(",")[0])).filter(Boolean) : []);
-    const unseen = unseenLines(written, wheres).filter((i) => !castKeys.has(speakerKey((/^\s*([^:]{1,40}):/.exec(written[i]) || [])[1])));
+    const unseen = asWritten ? [] : unseenLines(written, wheres).filter((i) => !castKeys.has(speakerKey((/^\s*([^:]{1,40}):/.exec(written[i]) || [])[1])));
     if (unseen.length) {
       try {
         const raw = await anthropicText(unseenAsk(written, wheres), {
@@ -2207,7 +2272,7 @@ export async function previewFilmTreatment(opts: {
   // (2) still more than 8% over once they are at their least, the longest lines go back ONCE, each asked for at three shorter
   // lengths, and the code takes the versions that land it (shorterPick, shorterAsk, takeShorter) — then the beats are fitted again.
   // Any trouble: the lines as written. An acted film with the beats; ACTED_LENGTH_FIT=off: nothing here.
-  if (acted && grammar.beats && lengthFitOn() && tmpl.dialogue && !narrated && list.length) {
+  if (acted && grammar.beats && lengthFitOn() && tmpl.dialogue && !narrated && list.length && !asWritten) {
     const asWritten = writtenSeconds(list);
     const beatsFit = fitBeatSecs(list);
     if (beatsFit.changed.length) list = beatsFit.scenes;
@@ -2237,7 +2302,7 @@ export async function previewFilmTreatment(opts: {
   }
   // (…and the sixth film's names, held once more on the lines as they now are: a line rewritten since — for the one on screen,
   //  to fit its shot, shorter — may have a long name as an address again. ACTED_NAME_FORMS=off: nothing here.)
-  if (acted && grammar.beats && "forms" in nameHold) {
+  if (acted && grammar.beats && "forms" in nameHold && !asWritten) {
     const again = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])], nameHold);
     if (again.cut || again.swapped) { list = again.scenes; console.log(`[film] names — on the lines as rewritten: ${again.cut} more address${again.cut === 1 ? "" : "es"} taken out${again.swapped ? `, ${again.swapped} said as she/her or he/him` : ""}`); }
   }
@@ -2343,7 +2408,7 @@ export async function previewFilmTreatment(opts: {
   // the werewolf the maker chose was never in the film at all. A last shot whose words do not name it has it
   // added the way THE LAST SHOT shows a thing (acted-staging.ts → SEEN_AT_THE_END): in the dark behind them, only
   // its face in the light. The reveal then draws it from its own picture (film-dialogue → the chosen creature).
-  if (actedThreat && list.length) {
+  if (actedThreat && list.length && !asWritten) {
     const lastAt = list.length - 1;
     const said = String(list[lastAt].visual || "");
     if (!threatNames.some((n) => said.toLowerCase().includes(n.trim().toLowerCase()))) {
@@ -2638,6 +2703,10 @@ export async function previewFilmTreatment(opts: {
   if (figureSaid) console.log(`[film] whose figure — ${figureSaid === "none" ? "NONE: the idea has nobody to fear, the film ends on what is found" : `the story's own: ${figureSaid}`}`);
   // THE HEAD WRITER'S PASS (head-writer.ts — the owner: "makes no actual sense", "It's not even funny"): one more read of the
   // whole script against the idea, and the lines that fail it rewritten. A lean (English) film only; any trouble: as written.
+  // (ONE WORDING A PLACE BEFORE THE HEAD WRITER READS IT — the review, 12-19: given one place in two wordings, the head writer
+  //  made them the same by copying one, and the things only the other had — the big front window the creature stands outside —
+  //  were gone before the merge at the end could join them. A lean script only.)
+  if (asWritten) { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: true }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name (before the head writer) — ${r.merged.join("; ")}`); } }
   let headNote: { problems: string[]; changed: number } | undefined;
   if (freeLines && list.length) {
     try {
@@ -2645,12 +2714,12 @@ export async function previewFilmTreatment(opts: {
       // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
       const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
-      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? (leanPage ? leanRulesNow() : ACTED_STORY_CORE) : undefined }), {
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? (leanPage ? pageRules() : ACTED_STORY_CORE) : undefined, lean: asWritten, creature: tmpl.key === "horror" }), {
         model: "claude-opus-5", maxTokens: 4000, think: "medium",
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
-      const took = takeHeadWriter(list, JSON.parse(raw), headCast);
-      list = took.scenes;
+      const took = takeHeadWriter(list, JSON.parse(raw), headCast, { lean: asWritten, creatures: threatNames });
+      list = asWritten ? captionsShaped(took.scenes).shots : took.scenes;
       headNote = { problems: took.problems, changed: took.changed }; void headNote;
       console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
       // THE COLD READ (head-writer.ts): the script as rewritten, read by someone who never saw the idea; where they were lost
@@ -2664,26 +2733,26 @@ export async function previewFilmTreatment(opts: {
         // (12-18, the owner: "Cut review from three to two" — the thinking writers need fewer passes; REVIEW_ROUNDS overrides)
         for (let round = 1; round <= Math.max(1, Number(process.env.REVIEW_ROUNDS) || 1); round++) {
         const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
-        const blind = coldReadNote(JSON.parse(read), genreName);
+        const blind = coldReadNote(JSON.parse(read), genreName, asWritten);
         // (…and THE BEAT CHECK: the idea held against the script — every beat it names is on screen)
         let beats = "";
         if (topic && topic.trim().length > 20) {
-          try { beats = beatCheckNote(JSON.parse(await anthropicText(beatCheckAsk({ idea: topic, scenes: list }), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "beat_check", schema: BEAT_CHECK_SCHEMA as unknown as Record<string, unknown> } }))); } catch { /* as it stands */ }
+          try { beats = beatCheckNote(JSON.parse(await anthropicText(beatCheckAsk({ idea: topic, scenes: list }), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "beat_check", schema: BEAT_CHECK_SCHEMA as unknown as Record<string, unknown> } })), asWritten); } catch { /* as it stands */ }
           console.log(`[film] beat check ${round}: ${beats ? beats.slice(0, 300) : "every beat on screen"}`);
         }
         // (THE ROOM CHECK — head-writer.ts → roomCheckNote: no talk from another room, no cutting back to a place)
         let rooms = "";
-        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>).scenes, process.env, headCast); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
+        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>, process.env, { byName: asWritten }).scenes, process.env, asWritten && threatNames.length > 1 ? headCast.filter((c) => !threatNames.some((t) => nameTok(String(c)) === nameTok(t))) : headCast, { lean: asWritten }); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
         const note = [blind, beats, rooms].filter(Boolean).join("\n");
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
-          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? (leanPage ? leanRulesNow() : ACTED_STORY_CORE) : undefined }), {
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? (leanPage ? pageRules() : ACTED_STORY_CORE) : undefined, lean: asWritten, creature: tmpl.key === "horror" }), {
             model: "claude-opus-5", maxTokens: 4000, think: "medium",
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
-          const again = takeHeadWriter(list, JSON.parse(raw2), headCast);
-          list = again.scenes;
+          const again = takeHeadWriter(list, JSON.parse(raw2), headCast, { lean: asWritten, creatures: threatNames });
+          list = asWritten ? captionsShaped(again.scenes).shots : again.scenes;
           console.log(`[film] head writer after the cold read: ${again.changed} shot(s) rewritten — ${again.problems.join("; ").slice(0, 300)}`);
         }
         }
@@ -2709,26 +2778,29 @@ export async function previewFilmTreatment(opts: {
     if (asked > 0) {
       try {
         const { leanRunSeconds } = await import("./lean-scenes");
-        const runs = leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key);
+        // (…measured as the engine that films it times it — the review, 12-19: a script for today's engine, measured with the
+        //  whole-shot engine's 3-second floor, ran "68 s" and was sent to be cut)
+        const runEnv = leanFilm ? process.env : { ...process.env, LEAN_WHOLE_SHOT: "off" };
+        const runs = leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key, runEnv);
         if (runs > asked * 1.1 && runs - asked >= 4) {
           const { fitAsk, takeFit, FIT_SCHEMA } = await import("./head-writer");
-          const raw3 = await anthropicText(fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked }), {
+          const raw3 = await anthropicText(fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked, lean: asWritten }), {
             model: "claude-opus-5", maxTokens: 2500,
             jsonSchema: { name: "fit", schema: FIT_SCHEMA as unknown as Record<string, unknown> },
           });
-          const fit = takeFit(list, JSON.parse(raw3));
-          list = fit.scenes;
-          console.log(`[film] the fit: ran ${runs} s of ${asked} asked — ${fit.dropped} shot(s) dropped, ${fit.shortened} line(s) shortened → ${leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key)} s`);
+          const fit = takeFit(list, JSON.parse(raw3), { lean: asWritten });
+          list = asWritten ? captionsShaped(fit.scenes).shots : fit.scenes;
+          console.log(`[film] the fit: ran ${runs} s of ${asked} asked — ${fit.dropped} shot(s) dropped, ${fit.shortened} line(s) shortened → ${leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key, runEnv)} s`);
         }
       } catch (e) { console.error(`[film] the fit skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     }
   }
   // (ONE ROOM, ONE NAME — film-length.ts → oneRoomOneName: a corner of the basement is the basement, drawn once)
-  { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
+  { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: asWritten }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
   // (NO TALKING FROM ANOTHER ROOM — head-writer.ts → presentOnlyLines: a line from someone the place never shows is dropped)
   if (acted) { try { const { presentOnlyLines } = await import("./head-writer"); const r = presentOnlyLines(list as Array<{ visual?: string; caption?: string; where?: string }>); if (r.dropped.length) { list = r.scenes as typeof list; console.log(`[film] no talking from another room — dropped ${r.dropped.join("; ")}`); } } catch { /* as written */ } }
   // (THE UNNAMED CREATURE, NAMED — head-writer.ts → nameTheUnnamed: round 10's Lullaby was only "a pale shape" and never drawn)
-  if (acted) { try { const { nameTheUnnamed } = await import("./head-writer"); const names = [...(cast || []).map(String), ...picked.map((p) => p.name)]; const before = list.map((s) => String((s as { visual?: string }).visual || "")).join("|"); const named = nameTheUnnamed(list as Array<{ visual?: string }>, names); if (named.map((s) => String(s.visual || "")).join("|") !== before) { list = named as typeof list; console.log("[film] named the unnamed — a cast member the script only called a shape/figure now has their name in those shots"); } } catch { /* as written */ } }
+  if (acted) { try { const { nameTheUnnamed } = await import("./head-writer"); const names = asWritten ? (threatNames.length === 1 ? threatNames : []) : [...(cast || []).map(String), ...picked.map((p) => p.name)]; const before = list.map((s) => String((s as { visual?: string }).visual || "")).join("|"); const named = names.length ? nameTheUnnamed(list as Array<{ visual?: string }>, names, process.env, { lean: asWritten }) : (list as Array<{ visual?: string }>); if (named.map((s) => String(s.visual || "")).join("|") !== before) { list = named as typeof list; console.log("[film] named the unnamed — a cast member the script only called a shape/figure now has their name in those shots"); } } catch { /* as written */ } }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
