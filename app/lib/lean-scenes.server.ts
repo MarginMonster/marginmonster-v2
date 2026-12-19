@@ -390,7 +390,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const thing = c.elements[0];
         const face = thing ? filesFor(thing.id)?.frontalImage : "";
         const behind = (String(c.shots[0]?.prompt || "").match(/hidden behind (the [a-z ]{3,30}?),/) || [])[1] || "";
-        const sightVisual = `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added, and it is HIDING: ${thing?.name}, exactly the character in the reference photo, stands perfectly still at the very back of the room behind ${behind || "the largest thing that stands there (the stairs, a shelf, a water heater)"}, so that only the hooded head and one shoulder show past its edge; the rest of the body is covered by it. The figure is SMALL — no taller than a quarter of the picture's height — and in shadow, darker than everything around it, never in the open floor and never under the lamp. No glow. Nobody else in the picture.`;
+        const sightVisual = `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added, and it is HIDING: ${thing?.name}, exactly the character in the reference photo, stands perfectly still at the very back of the room behind ${behind || "the largest thing that stands there (the stairs, a shelf, a water heater)"}, so that only the hooded head and one shoulder show past its edge; the rest of the body is covered by it. The figure is SMALL — no taller than a quarter of the picture's height — and in shadow, darker than everything around it, never in the open floor and never under the lamp. It is lit ONLY by this room's own light, in the same colour, grain and focus as the wall behind it, and it casts a soft shadow on the floor and the wall — never a cut-out pasted on top. No glow. Nobody else in the picture.`;
         let drawn: string | null = null;
         for (let n = 0; face && n < 2; n++) {
           const d = await deps.drawPlace({ visual: sightVisual, sceneHint: o.template.sceneHint || "", faces: [face], names: [thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
@@ -533,6 +533,17 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0));
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
+  // FILM GRAIN (12-19 — the owner: "a cinematic grain could help hide some of the obvious ai shit"): one light, moving grain over
+  //  the whole film, so every take and the drawn-in first sight share one texture. LEAN_GRAIN=off: none; LEAN_GRAIN_AMOUNT: 1-20.
+  if (process.env.LEAN_GRAIN !== "off") {
+    try {
+      const g = outPath.replace(/\.mp4$/i, "-grain.mp4");
+      const amount = Math.min(20, Math.max(1, Number(process.env.LEAN_GRAIN_AMOUNT) || 7));
+      const r = await runFfmpeg(["-y", "-i", outPath, "-vf", `noise=alls=${amount}:allf=t`, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", g]); // (uncapped, grain at crf 19 made 6 s weigh 51 MB — measured 12-19)
+      if (r.status === 0 && fs.existsSync(g) && ffprobeDuration(g) > 1) { fs.renameSync(g, outPath); console.log(`[lean] film grain laid (${amount})`); }
+      else console.error("[lean] film grain not laid — the film as it was");
+    } catch (e) { console.error(`[lean] film grain not laid: ${why(e)}`); }
+  }
   // the maker's captions: each shot's line, timed by the shot lengths asked, stretched to each call's real length
   let captioned = "off";
   const { captionStyleOf } = await import("./narrated-core");

@@ -1093,7 +1093,7 @@ export function emptyPlaceVisual(where: string): string {
   const oneBulb = /\bbulb\b/i.test(w);
   const living = /\b(?:living room|lounge|family room|den|bedroom|kitchen|dining)\b/i.test(label);
   return [
-    `${stairs ? w : w.replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes")}.`,
+    `${stairs ? w : w.replace(/\b(?:plain,?\s+)?(?:clean|tidy|neat|spotless|pristine|immaculate|modern|minimal(?:ist)?|sterile|white-walled)\b,?\s*/gi, process.env.LEAN_ROOM_LIVED === "off" ? "    `${stairs ? w : w.replace(" : "").replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes").replace(/\b(metal|wooden|steel) one old shelf\b/gi, "one old $1 shelf")}.`,
     "The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.",
     ...(stairs || process.env.LEAN_ROOM_SQUARE === "off" ? [] : ["ONE ordinary room, about as wide as it is deep, with a normal low ceiling: the back wall and both side walls are in the picture. Not a corridor, hallway, tunnel or passage; no long dark opening leading away."]),
     "Nothing written anywhere: no labels, tags, stickers, signs or lettering on any box, bin or wall.",
