@@ -794,7 +794,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)
         // (THE FIRST SIGHT IS LOCKED — round 36, the owner: "fix the place pictures and first sight": told only at the END of the
         //  shot that he is barely seen, Kling stood the Keeper lit in the middle of the room. The shot is now these words alone.)
-        visual: firstSightOf && d.idx[k] === firstSight ? firstSightWords(tag(firstSightOf.name)) : noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)),
+        visual: firstSightOf && d.idx[k] === firstSight ? firstSightWords(tag(firstSightOf.name), (String(s.visual || "").match(/\b(?:behind|beside|by|next to)\s+(the\s+[a-z][a-z ]{2,28}?)(?=[,.;:]|\s+(?:where|as|in|and|while|stands?|is)\b|$)/i) || [])[1] || "") : noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)),
         reads: kind === "insert" ? readsOf(s.reads) : "",
         feel: feeling.feel,
         tone: kind === "spoken" ? feeling.tone : "",
@@ -1051,8 +1051,8 @@ export function noBreath(text: string): string {
 }
 
 /** THE FIRST SIGHT, LOCKED: the whole shot, in the words a video model follows first. */
-export const firstSightWords = (name: string): string =>
-  `Static locked camera, wide, nobody else in the frame: the dimmest far corner of this room. ${name} is far back and small in the frame, half hidden behind what stands in that corner, in shadow, only the outline and a faint edge of the face caught by the light. ${name} stays exactly there, perfectly still, for the whole shot. The camera does not move and nothing else moves.`;
+export const firstSightWords = (name: string, behind = ""): string =>
+  `Static locked camera, wide, nobody else in the frame: the dimmest far corner of this room, away from the light. ${name} is far back and small in the frame, ${behind ? `more than half of the body hidden behind ${behind}` : "half hidden behind what stands in that corner"}, in deep shadow, never under the lamp and never in the open middle of the room, only the outline and a faint edge of the face caught by the light. ${name} stays exactly there, perfectly still, for the whole shot. The camera does not move and nothing else moves.`;
 
 /** THE EMPTY PLACE, AS A REAL HOME (round 36, the owner 12-18: "fix the place pictures"; "basic rooms, ordinary, as a house would
  *  actually look"): the horror look ("deep shadows… a cool grade") drew the living room cold blue and the basement a warehouse
@@ -1070,7 +1070,9 @@ export function emptyPlaceVisual(where: string): string {
     "The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.",
     "Nothing written anywhere: no labels, tags, stickers, signs or lettering on any box, bin or wall.",
     stairs
-      ? "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door."
+      ? (/\b(?:basement|cellar|down)\b/i.test(w)
+        ? "The picture IS the staircase, seen from the TOP looking DOWN: one straight flight of plain wooden steps between two painted walls, descending away from us into a dim basement below; we stand at the open door at the top."
+        : "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door.")
       : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
     oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window. It lights the middle of the room; the walls dim away from it and the far corners are in deep shadow." : "",
     living ? "Evening, the lamps on and warm." : "",

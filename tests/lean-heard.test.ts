@@ -277,3 +277,10 @@ test("round 36: a POV shot's owner is not in the picture, the first sight is a l
   assert.match(emptyPlaceVisual("the living room, a sofa, a tree"), /lamps on and warm/);
   assert.ok(!/cool|shadow/i.test(PLACE_REAL_HINT));
 });
+
+test("round 38: basement stairs are seen from the top looking down; the first sight hides behind the thing the script names", async () => {
+  const { emptyPlaceVisual, firstSightWords } = await import("../app/lib/lean-scenes.ts");
+  assert.match(emptyPlaceVisual("the basement stairs, plain wooden stairs down from the living room doorway"), /seen from the TOP looking DOWN/);
+  assert.match(emptyPlaceVisual("the front stairs, carpeted stairs up to the bedrooms"), /seen from the bottom looking up/);
+  assert.match(firstSightWords("@Keeper", "the water heater"), /more than half of the body hidden behind the water heater/);
+});
