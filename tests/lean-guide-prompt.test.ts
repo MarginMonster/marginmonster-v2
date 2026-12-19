@@ -15,7 +15,10 @@ const people = [{ name: "MEI", id: "mei", look: "wearing a cream knit sweater" }
 
 test("guidePrompt: roles with outfits, an exact head count, the look, timed shots from 0, and the audio line", () => {
   const [call] = leanCalls({ scenes, people, genre: "comedy" });
+  // (the long form, kept behind LEAN_PLAIN=off since 12-19)
+  process.env.LEAN_PLAIN = "off";
   const p = guidePrompt(call, "comedy");
+  delete process.env.LEAN_PLAIN;
   const lines = p.split("\n");
   assert.ok(lines[0].startsWith("ASSETS: @Element1 is MEI (wearing a cream knit sweater) — keep the face, hair and outfit exactly the same in every shot."), lines[0]);
   assert.ok(lines[0].endsWith(`@Image1 is the place: ${where}.`));
@@ -43,4 +46,15 @@ test("the body: ONE prompt when guide, multi_prompt otherwise; the switch defaul
   assert.equal(leanPromptMode({ LEAN_PROMPT: "guide" }), "guide");
   assert.equal(leanPromptMode({ LEAN_PROMPT: "shots" }), "shots");
   console.log(String(g.prompt));
+});
+
+test("the plain form (12-19, the owner: \"talking to the video models like a child\"): who, where, the shots, one closing line", () => {
+  const [call] = leanCalls({ scenes, people, genre: "comedy" });
+  const lines = guidePrompt(call, "comedy").split("\n");
+  assert.equal(lines[0], "WHO: @Element1 is MEI (wearing a cream knit sweater). @Element2 is OMAR (wearing a green t-shirt). Nobody else is seen.");
+  assert.match(lines[1], /^WHERE: @Image1 is .+\. Keep the room exactly as in the picture\.$/);
+  assert.equal(lines[2], "SHOTS:");
+  assert.match(lines[3], /^0–\d+ s: /);
+  assert.ok(lines[lines.length - 1].endsWith("No music. No text on screen."));
+  assert.ok(lines.length <= 4 + call.shots.length);
 });

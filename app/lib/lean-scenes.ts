@@ -944,6 +944,23 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   };
   let t = 0;
   const shots = call.shots.map((s) => { const a = t; t += s.seconds; return `${a}–${t} s: ${strip(s.prompt)}`; });
+  // TALK TO THE VIDEO MODEL LIKE A CHILD (12-19 — the owner, on reading one take's real request: "Looks like we're sending a
+  //  bunch of complicated shit… Simple, straight to point"). Who, where, the shots, the sound: one short plain sentence each,
+  //  nothing that can argue with the shot. LEAN_PLAIN=off: the long form, as before.
+  if (process.env.LEAN_PLAIN !== "off") {
+    const label = oneLine(call.where).split(/[,:—]/)[0].trim();
+    const plainRoles = call.elements.map((p, i) => sight && !p.creature ? "" : p.creature
+      ? `@Element${i + 1} is ${p.name}, a creature.${sight ? " It stands still, far back, small, half hidden, in shadow." : p.moves ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
+      : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
+    return [
+      `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,
+      `WHERE: @Image1 is ${label}. Keep the room exactly as in the picture.`,
+      ...(things.length && !sight ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
+      `SHOTS:`,
+      ...shots,
+      `Photorealistic, like real phone or film footage. Nobody looks at the camera. Only the quoted lines are spoken. No music. No text on screen.`,
+    ].join("\n");
+  }
   return [
     `ASSETS: ${roles.filter(Boolean).join(" ")} @Image1 is the place: ${oneLine(call.where)}.`,
     `CAST: ${who}`,

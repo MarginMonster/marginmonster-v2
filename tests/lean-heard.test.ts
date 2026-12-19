@@ -166,9 +166,9 @@ test("a stock creature's own movement is told to Kling (the owner 12-17: 'The ke
   const scenes = [{ where: "the basement", visual: "THE KEEPER stands in the corner.", caption: "" }, { where: "the basement", visual: "THE KEEPER comes at JAMAL.", caption: "" }];
   const cs = lc({ scenes, people, genre: "horror" } as never) as never as Array<Parameters<typeof guidePrompt>[0]>;
   const texts = cs.map((c) => guidePrompt(c, "horror"));
-  assert.match(texts[texts.length - 1], /HOW IT MOVES[^.]*GLIDES/);
-  assert.match(texts[0], /does NOT move/);
-  assert.doesNotMatch(texts[0], /moves with purpose toward the people|HOW IT MOVES|JAMAL/);
+  assert.match(texts[texts.length - 1], /How it moves[^.]*GLIDES/);
+  assert.match(texts[0], /stands still, far back, small, half hidden, in shadow/);
+  assert.doesNotMatch(texts[0], /comes toward the people|How it moves|JAMAL/);
 });
 
 test("a person looking at the creature faces it — never with it behind their back (round 23)", () => {
