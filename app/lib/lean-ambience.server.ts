@@ -9,7 +9,10 @@ import { AMBIENCE_NEGATIVE, AMBIENCE_SECONDS, AMBIENCE_VERSION, ambienceGainDb, 
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 200);
-const WAIT_MS = 4 * 60_000;
+// (12-18, the owner: "the fuck is taking so long?" — a slow sound model held a finished film for up to 4 minutes PER PLACE, one
+//  place after another: 12 minutes on a three-place film. Now 75 seconds, every place at once, and a room's bed is kept and
+//  reused by later films. A place that gets none plays with the clip's own sound, as it always could.)
+const WAIT_MS = 75_000;
 
 async function meanDb(file: string): Promise<number | null> {
   const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
@@ -66,12 +69,18 @@ export async function withAmbience(o: { clips: string[]; calls: ReadonlyArray<{ 
   const beds = new Map<string, Promise<string>>();
   const out = [...o.clips];
   let laid = 0;
+  // (a bed belongs to the KIND of room — its label, the words before the first comma — so the next film in a basement has it already)
+  const keyOf = (c: { where: string; placeKey: string }, i: number) => crypto.createHash("sha1").update(String(c.where || c.placeKey || i).toLowerCase().split(/[,:—]/)[0].trim() || String(i)).digest("hex").slice(0, 10);
+  const start = (c: { where: string; placeKey: string }, i: number) => { const key = keyOf(c, i); if (!beds.has(key)) beds.set(key, bedFor(c.where, path.join(RENDERS(), `amb-room-${key}.wav`)).catch((e) => { log(`[lean] no room sound for "${c.where.slice(0, 60)}": ${why(e)}`); return ""; })); return key; };
+  // (every place asked for at once, before any is waited on)
+  o.calls.forEach((c, i) => { if (c && o.clips[i]) start(c, i); });
+  void tag;
   for (let i = 0; i < o.clips.length; i++) {
     const c = o.calls[i];
     if (!c) continue;
     try {
-      const key = crypto.createHash("sha1").update(c.placeKey || c.where || String(i)).digest("hex").slice(0, 10);
-      if (!beds.has(key)) beds.set(key, bedFor(c.where, path.join(RENDERS(), `amb-${tag}-${key}.wav`)).catch((e) => { log(`[lean] no room sound for "${c.where.slice(0, 60)}": ${why(e)}`); return ""; }));
+      const key = start(c, i);
+      if (!beds.has(key)) beds.set(key, bedFor(c.where, path.join(RENDERS(), `amb-room-${key}.wav`)).catch((e) => { log(`[lean] no room sound for "${c.where.slice(0, 60)}": ${why(e)}`); return ""; }));
       const bed = await beds.get(key)!;
       if (!bed) continue;
       const clip = o.clips[i];
