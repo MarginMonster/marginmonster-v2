@@ -26,7 +26,7 @@ export const LEAN_BRIEF_RULES = [
   "6. SIMPLE, CLEAR, WHOLE. Say who moves, which way, from where to where. Everyday moves only: walk, stop, turn, look, crouch, pick up, lift, carry, set down, step back, raise arms. Never fold or open box flaps, tear tape, wrap, tie, unpack or sort through things; a box is already open or stays shut.",
   "7. ONLY WHO IS THERE. A VISUAL names every person in the shot by NAME in capitals, and nobody else: someone in another room is not named, not seen and says nothing. Give each person in the shot their own small action and how they feel. A VISUAL never says what anyone wears: clothes are in \"cast\" only.",
   "8. NATURAL PEOPLE. They lean, shift, glance over, half-smile, talk while doing something. Nobody poses or acts big. Touch only as their relationship allows.",
-  "9. NOTHING WRITTEN, NOTHING FAKE. No readable words on anything: every box, bin, sign and label is plain. No breath that fogs. A clock is digital, and only ever in its own close shot. A light is shown where it really hangs (\"a bare bulb on its cord from a ceiling joist\"), and never before it is switched on.",
+  "9. NOTHING WRITTEN, NOTHING FAKE. No readable words on anything: every box, bin, sign and label is plain. No brand logos: shoes and clothes are plain. No breath that fogs. A clock is digital, and only ever in its own close shot. A light is shown where it really hangs (\"a bare bulb on its cord from a ceiling joist\"), and never before it is switched on.",
   "10. WHAT HAPPENS STAYS HAPPENED. A bulb that blew stays dark, a door left open stays open, a dropped thing stays on the floor; later VISUALS say so in a few words (\"in the dim glow from the stairwell door\").",
   "",
   "PLACES",

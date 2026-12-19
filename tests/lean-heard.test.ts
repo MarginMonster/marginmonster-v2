@@ -262,3 +262,18 @@ test("round 32: a bulb named with what holds it still bursts; a seating that nam
   assert.equal(lightDies("Close on the bare bulb hanging on its cord from a ceiling joist above the foot of the basement stairs, bursting in sparks and glass, the room dropping dim."), true);
   assert.equal(lightDies("The hall light glows as MEI is going out the front door with the bag."), false);
 });
+
+test("round 36: a POV shot's owner is not in the picture, the first sight is a locked take, a place is drawn as a real home", async () => {
+  const { seenOnly, firstSightWords, emptyPlaceVisual, PLACE_REAL_HINT } = await import("../app/lib/lean-scenes.ts");
+  assert.ok(!/JAMAL/.test(seenOnly("JAMAL's POV: the dark corner, where THE KEEPER stands far back", "the basement")));
+  assert.match(firstSightWords("@Keeper"), /Static locked camera/);
+  assert.match(firstSightWords("@Keeper"), /@Keeper stays exactly there, perfectly still/);
+  const stairs = emptyPlaceVisual("the basement stairs, plain wooden stairs down from the living room door");
+  assert.match(stairs, /The picture IS the staircase/);
+  const base = emptyPlaceVisual("the basement, a family storage basement: shelves of plain bins, one bare bulb on a cord");
+  assert.match(base, /never rows or walls of identical bins/);
+  assert.match(base, /The ONLY light in this room is one bare bulb/);
+  assert.ok(!/staircase/.test(base));
+  assert.match(emptyPlaceVisual("the living room, a sofa, a tree"), /lamps on and warm/);
+  assert.ok(!/cool|shadow/i.test(PLACE_REAL_HINT));
+});

@@ -615,6 +615,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   //  LEAN_FIRST_SIGHT=off: as before.)
   const creatures = o.people.filter((p) => p.creature);
   const firstSight = process.env.LEAN_FIRST_SIGHT === "off" || !creatures.length ? -1 : scenes.findIndex((x) => namedIn([String(x?.visual || "")], creatures).length > 0);
+  const firstSightOf = firstSight >= 0 && process.env.LEAN_FIRST_SIGHT_LOCK !== "off" ? namedIn([String(scenes[firstSight]?.visual || "")], creatures)[0] : undefined;
   const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: process.env.LEAN_DARK_CARRY === "off" ? keys : keys.map(() => "the film") });
   const global = leanGlobalLine(o.genre);
   const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
@@ -791,7 +792,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const prompt = shotWords({
         frame, kind, turns,
         // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)
-        visual: noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)),
+        // (THE FIRST SIGHT IS LOCKED — round 36, the owner: "fix the place pictures and first sight": told only at the END of the
+        //  shot that he is barely seen, Kling stood the Keeper lit in the middle of the room. The shot is now these words alone.)
+        visual: firstSightOf && d.idx[k] === firstSight ? firstSightWords(tag(firstSightOf.name)) : noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)),
         reads: kind === "insert" ? readsOf(s.reads) : "",
         feel: feeling.feel,
         tone: kind === "spoken" ? feeling.tone : "",
@@ -823,7 +826,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
@@ -1017,7 +1020,9 @@ export function leanSoften<T>(body: T, level: number): T {
  *  doorway at the top of the stairs where VALENTINA stands" is someone in ANOTHER place — neither is a person in this picture.
  *  Both are taken out before the shot's people are read. */
 export function seenOnly(visual: string, where = ""): string {
-  const v = String(visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
+  // (WHOSE EYES IT IS IS NOT IN IT — round 36, 12-18: "JAMAL's POV: the dark corner…" carried JAMAL as an element, so his back
+  //  filled the frame of the creature's first sight. LEAN_POV_OWNER=off: as before.)
+  const v = String(visual || "").replace(process.env.LEAN_POV_OWNER === "off" ? /$^/ : /^\s*[\p{L}]+(?:\s[\p{L}]+)?['’]s\s+POV\b\s*:?/iu, "POV:").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
   // (a shot SET on the stairs or upstairs has its own people there — only elsewhere-placing words in another place count)
   if (/stair|upstairs|landing|hall/i.test(where)) return v;
   const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in(?:to)? the (?:lit |open )?doorway (?:above|at the top|far up))";
@@ -1043,4 +1048,31 @@ export function noBreath(text: string): string {
     .replace(/\b(\p{Lu}[\p{L}]+),\s+(?=\p{Ll})(?![^,]*,)/gu, "$1 ")
     .replace(/,?\s*(?:as\s+)?(?:he|she|they)\s+(?:can\s+)?see(?:s)?\s+(?:his|her|their)\s+(?:own\s+)?breath[^,.;—]*/giu, "")
     .replace(/\s{2,}/g, " ").replace(/\s+([,.;])/g, "$1");
+}
+
+/** THE FIRST SIGHT, LOCKED: the whole shot, in the words a video model follows first. */
+export const firstSightWords = (name: string): string =>
+  `Static locked camera, wide, nobody else in the frame: the dimmest far corner of this room. ${name} is far back and small in the frame, half hidden behind what stands in that corner, in shadow, only the outline and a faint edge of the face caught by the light. ${name} stays exactly there, perfectly still, for the whole shot. The camera does not move and nothing else moves.`;
+
+/** THE EMPTY PLACE, AS A REAL HOME (round 36, the owner 12-18: "fix the place pictures"; "basic rooms, ordinary, as a house would
+ *  actually look"): the horror look ("deep shadows… a cool grade") drew the living room cold blue and the basement a warehouse
+ *  aisle of identical tagged bins, with a second ceiling light that stayed lit after the cord bulb burst, and a "stairs" picture
+ *  that was a room with a doorway. LEAN_PLACE_REAL=off: as before. */
+export const PLACE_REAL_HINT = "a photograph of a real, ordinary, lived-in family home exactly as people live today, natural colour, evenly exposed so the whole room is readable, lit by its own lamps, shot on an 85mm lens with natural film grain; never an illustration, never a film set, never a warehouse or a showroom";
+export function emptyPlaceVisual(where: string): string {
+  const w = String(where || "").replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain").trim().replace(/[.\s]+$/, "");
+  const label = w.split(/[,:—-]/)[0] || "";
+  const stairs = /\b(?:stairs?|staircase|stairwell|steps)\b/i.test(label);
+  const oneBulb = /\bbulb\b/i.test(w);
+  const living = /\b(?:living room|lounge|family room|den|bedroom|kitchen|dining)\b/i.test(label);
+  return [
+    `${w}.`,
+    "The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.",
+    "Nothing written anywhere: no labels, tags, stickers, signs or lettering on any box, bin or wall.",
+    stairs
+      ? "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door."
+      : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
+    oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window." : "",
+    living ? "Evening, the lamps on and warm." : "",
+  ].filter(Boolean).join(" ");
 }
