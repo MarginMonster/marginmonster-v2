@@ -181,3 +181,18 @@ test("round 33: the line check moves a line to the shot it fits, never over anot
   assert.equal(r.scenes[1].caption, "JAMAL: Tinsel... there. The star.");
   assert.equal(r.scenes[2].caption, "", "a line moved away leaves its shot silent; its target 1 had been emptied, so it lands there");
 });
+
+test("round 37: a shot the head writer moves is placed by its WHERE's label when the wording differs", async () => {
+  const { takeHeadWriter } = await import("../app/lib/head-writer.ts");
+  const scenes = [
+    { visual: "Wide: JAMAL at the tree.", caption: "", where: "the living room, a sofa, a tree" },
+    { visual: "Wide: JAMAL by the shelves.", caption: "", where: "the basement, a family storage basement: shelves" },
+    { visual: "Wide: VALENTINA at the tree.", caption: "", where: "the living room, a sofa, a tree" },
+  ];
+  const out = takeHeadWriter(scenes, { problems: [], shots: [
+    { speaker: "", line: "", visual: "", where: "" },
+    { speaker: "", line: "", visual: "", where: "" },
+    { speaker: "", line: "", visual: "Wide: JAMAL stumbles back against the shelves.", where: "the basement, a family storage basement with open stairs and one bare bulb" },
+  ] }, ["JAMAL", "VALENTINA"]);
+  assert.equal(out.scenes[2].where, "the basement, a family storage basement: shelves");
+});

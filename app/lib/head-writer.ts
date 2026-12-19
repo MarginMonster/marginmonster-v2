@@ -166,7 +166,11 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     if (mNow && who && who.toLowerCase() !== mNow[1].trim().toLowerCase()) next = { ...next, caption: `${who}: ${mNow[2].trim()}` };
     // (…and a shot moved to the place it happens — only to a WHERE the script already uses)
     const wantWhere = String(sh.where ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-    const hitWhere = wantWhere ? wheres.find((w) => w.toLowerCase() === wantWhere) : undefined;
+    // (BY ITS NAME TOO — round 37, 12-18: the head writer moved the last shots back to the basement but reworded the WHERE
+    //  ("…with the stairs and the bulb"), no exact match was found, and a basement shot was filmed in the living room. The
+    //  place is found by its label — the words before the first comma — and keeps the script's own wording.)
+    const labelOf = (w: string) => w.toLowerCase().split(/[,:—]/)[0].trim();
+    const hitWhere = wantWhere ? wheres.find((w) => w.toLowerCase() === wantWhere) || wheres.find((w) => labelOf(w) === labelOf(wantWhere)) : undefined;
     if (hitWhere && hitWhere !== String(s.where || "").replace(/\s+/g, " ").trim()) next = { ...next, where: hitWhere };
     if (next !== s) changed++;
     return next;
