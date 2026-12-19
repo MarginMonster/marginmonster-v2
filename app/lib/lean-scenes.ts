@@ -615,7 +615,11 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   //  LEAN_FIRST_SIGHT=off: as before.)
   const creatures = o.people.filter((p) => p.creature);
   const firstSight = process.env.LEAN_FIRST_SIGHT === "off" || !creatures.length ? -1 : scenes.findIndex((x) => namedIn([String(x?.visual || "")], creatures).length > 0);
-  const firstSightOf = firstSight >= 0 && process.env.LEAN_FIRST_SIGHT_LOCK !== "off" ? namedIn([String(scenes[firstSight]?.visual || "")], creatures)[0] : undefined;
+  // (SEEN THROUGH GLASS IS FILMED AS WRITTEN — 12-19, the laundromat: "beyond the glass on the sidewalk, THE KEEPER stands…" was
+  //  swapped for the hidden-in-this-room first sight, and the film showed a dark laundromat instead of the window. The lock is
+  //  for a creature hiding INSIDE the room. LEAN_SIGHT_OUTSIDE=lock: as before.)
+  const sightOutside = firstSight >= 0 && process.env.LEAN_SIGHT_OUTSIDE !== "lock" && /\b(?:outside|beyond the (?:glass|window|door)|through the (?:glass|window|windshield|doorway)|on the (?:sidewalk|street|lawn|porch|road)|across the (?:street|road|lot))\b/i.test(String(scenes[firstSight]?.visual || ""));
+  const firstSightOf = firstSight >= 0 && !sightOutside && process.env.LEAN_FIRST_SIGHT_LOCK !== "off" ? namedIn([String(scenes[firstSight]?.visual || "")], creatures)[0] : undefined;
   const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: process.env.LEAN_DARK_CARRY === "off" ? keys : keys.map(() => "the film") });
   const global = leanGlobalLine(o.genre);
   const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
@@ -841,7 +845,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? process.env.LEAN_PLAIN !== "off" ? (firstSightOf && d.idx[k] === firstSight ? "" : ` ${tag(looker.name)} is terrified and backs away from ${tag(thing.name)}.`) : ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
+      // (AN EMPTY SHOT STAYS EMPTY — 12-19, the garage: "the gap between two parked cars, empty" was filmed as MEI staring into the
+      //  lens: the take had her as an element and nothing said she was not in this shot. LEAN_EMPTY_SHOT=off: as before.)
+      const empty = process.env.LEAN_EMPTY_SHOT !== "off" && process.env.LEAN_PLAIN !== "off" && kind !== "insert" && !turns.length && elements.length > 0 && !namedIn([String(s.visual || "")], o.people).length ? " No people in this shot." : "";
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + empty + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
