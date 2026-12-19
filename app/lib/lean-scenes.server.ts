@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -269,7 +269,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     // (2026-12-18, rounds 25–28: the board's pictures dressed JAMAL in his portrait's navy tee, then the film put him in whatever
     //  sweater the writer named — the pictures he approved were not the film. One outfit: the board's — the story's wardrobe when
     //  the film was dressed for it ("@worn:"), else what their portrait shows. LEAN_BOARD_WEAR=off: the writer's words, as before.)
-    ...castPeople.map((p) => { const wear = boardWear(p.name) || wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
+    // (…and ONE WHOLE OUTFIT for a person, never a creature — wholeOutfit gives a top-only line its trousers, the same in every call)
+    ...castPeople.map((p) => { const said = boardWear(p.name) || wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); const wear = p.creature ? said : wholeOutfit(said); return wear && !p.look ? { ...p, look: wear } : p; }),
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
       // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
       ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wearOf(f.look)].filter(Boolean).join(", ") }
@@ -427,7 +428,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       if (outside && pictures[c.placeKey]) {
         const face = filesFor(outside.thing.id)?.frontalImage || "";
         const said = outside.words.replace(/@Element\d+/g, outside.thing.name).replace(/["“”]/g, "'").slice(0, 300);
-        const outVisual = `This exact place, unchanged, from this exact camera position — the same walls, floor, light and things inside, nothing added or moved inside it. One figure is added, OUTSIDE: ${outside.thing.name}, exactly the character in the reference photo, stands on the far side of the window glass — out there, never inside this room — seen THROUGH the glass, small and still, lit only by the light out there${c.light === "night" ? " in the dark of night" : ""}. The glass and its frame are between the camera and the figure, with faint reflections of the room's own lights on it. The room itself stays empty: nobody inside it. The script's own words for this moment: "${said}"`;
+        // (…and AT THE WINDOW, never the room's wide: the first try kept "this exact camera position", and the review saw what that
+        //  does — the room's wide has the table the two stand at, empty. The picture is what they see: the glass and beyond it.)
+        const outVisual = `The same place as the reference picture — the same window glass and frame, the same view outside, the same light — but the camera is now inside, close to the window, looking straight out through it: the glass, its frame and what lies beyond fill the picture, and none of the room's floor or furniture is in it. One figure is added, OUTSIDE: ${outside.thing.name}, exactly the character in the reference photo, stands on the far side of the glass — out there, never inside — seen THROUGH the glass, small and still, lit only by the light out there${c.light === "night" ? " in the dark of night" : ""}. Faint reflections of the room's own lights lie on the glass between the camera and the figure. Nobody is inside. The script's own words for this moment: "${said}"`;
         let drawn: string | null = null;
         for (let n = 0; face && n < 2; n++) {
           const d = await deps.drawPlace({ visual: outVisual, sceneHint: o.template.sceneHint || "", faces: [face], names: [outside.thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
