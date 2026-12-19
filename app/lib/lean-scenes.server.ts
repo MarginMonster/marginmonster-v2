@@ -372,7 +372,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
       const back = continuedFrom(calls, i) >= 0 ? -1 : returnedFrom(calls, i);
       const prev = back >= 0 ? back : continuedFrom(calls, i);
-      const lockedSight = /^[^\n]{0,400}Static locked camera, wide, nobody else in the frame/.test(String(c.shots[0]?.prompt || ""));
+      const lockedSight = String(c.shots[0]?.prompt || "").includes("Static locked camera, wide, nobody else in the frame");
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
