@@ -4879,6 +4879,26 @@ export async function renderSceneSeedChained(prompt: string, roomRefUrl: string,
   }
 }
 
+/** A FIGURE DRAWN INTO A PICTURE (12-19 — the lean engine's creature first sight, and its creature outside a window): picture 1
+ *  is the place, picture 2 the figure's own photo, and the model adds that figure, exactly as in its photo, changing nothing it is
+ *  not asked to. renderSceneSeedChained, used for this before, sent the room ALONE (the figure's photo was dropped), cut the ask at
+ *  440 characters ("small", "in shadow", "no glow" never arrived) and told the model to "reframe from a NEW camera angle" with "the
+ *  SAME people": the creature was drawn from its name. Returns a /renders URL, or null. */
+export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; ask: string; aspect?: string }): Promise<string | null> {
+  try {
+    if (!process.env.REPLICATE_API_TOKEN || !o.roomUrl || !o.figureUrl) return null;
+    const ar = CREATE_ASPECT_VALUES.includes(String(o.aspect || "")) ? String(o.aspect) : "9:16";
+    const prompt = `${String(o.ask || "").replace(/\s+/g, " ").trim().slice(0, 1400)} Picture 2 only shows WHO the figure is: never copy its background, frame, pose or light. No text anywhere, no watermark.`;
+    const url = await repRun("google/nano-banana", { prompt, image_input: [o.roomUrl, o.figureUrl], aspect_ratio: ar, output_format: "jpg" });
+    const durable = await persistRemote(url, "jpg");
+    artLog("image-ad", `figure drawn into a picture (${ar})`);
+    return durable;
+  } catch (e) {
+    artLog("image-ad", `figure into a picture failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+    return null;
+  }
+}
+
 /** The ShoulderShot method (how Runway/Kling/Veo-era dialogue continuity is actually
  *  held): render ONE image split into two side-by-side panels — LEFT = character A
  *  over-the-shoulder (A faces camera), RIGHT = character B reverse (B faces camera) —

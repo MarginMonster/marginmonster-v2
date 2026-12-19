@@ -256,21 +256,33 @@ export function wearOf(entry: string | null | undefined): string {
   const got = said && WEAR_WORDS.test(said) ? said : inA || clause;
   if (!got) return "";
   const what = got.replace(/\s+(?:who|with (?:a|an|his|her) (?:smile|grin|frown|beard|look))\b.*$/i, "").trim();
-  const cut = what.length <= 70 ? what : what.slice(0, 70).replace(/[,\s]+\S*$/, "");
+  // (…cut at a whole piece of clothing, never mid-phrase: "…a white cotton t-shirt, a long flowing" lost the skirt it was about —
+  //  the review of 12-19; up to 100 characters)
+  const cut = what.length <= 100 ? what : ((): string => { const s = what.slice(0, 100); const at = Math.max(s.lastIndexOf(", "), s.lastIndexOf(" and "), s.lastIndexOf(" with ")); return at > 20 ? s.slice(0, at) : s.replace(/[,\s]+\S*$/, ""); })();
   return cut ? `wearing ${cut.replace(/[,\s]+$/, "")}` : "";
 }
 
 /** ONE WHOLE OUTFIT (12-19, "Spin Cycle Visitor": MEI was told only "wearing a cream-colored top" in every take — the take that
  *  carried a frame kept the tan trousers the first take gave her, the takes filmed fresh gave her black ones). A wear line that
  *  names only what is worn on top is finished with one plain choice for the legs, the same in every take. LEAN_WHOLE_OUTFIT=off. */
-const UPPER_WEAR = /\b(?:shirt|t-shirt|tee|top|blouse|sweater|jumper|hoodie|sweatshirt|cardigan|jacket|blazer|coat|vest|tank|polo|turtleneck|flannel|crew-neck|knit)s?\b/i;
-// (anything that already dresses the legs or the whole body — a dress, a robe, armour, a habit, a sari — is left alone)
-const LOWER_WEAR = /\b(?:jeans|trousers|pants|slacks|chinos|skirts?|shorts|leggings|joggers|sweatpants|breeches|kilt|sarong|tights|dress(?:es)?|(?:night|ball|evening|wedding)?gowns?|nightdress|nightie|robes?|(?:body|space|wet|swim|jump|track|boiler)?suits?|uniforms?|scrubs|overalls|coveralls|onesie|kimono|pajamas|pyjamas|apron|leotard|bikini|armou?r|habit|cassock|sari|abaya|burqa|hanbok|qipao|cheongsam|toga)\b/i;
-export function wholeOutfit(wear: string): string {
-  const w = String(wear || "").trim();
-  if (!w || process.env.LEAN_WHOLE_OUTFIT === "off" || !UPPER_WEAR.test(w) || LOWER_WEAR.test(w)) return w;
+// (anything that already dresses the legs or the whole body — a dress, a robe, armour, a habit, a sari, a tutu — is left alone. No
+//  leading word edge, so a sundress, a miniskirt and a bathrobe count too: a word missed here puts trousers over a skirt — the
+//  review, 12-19)
+const LOWER_WEAR = /(?:jeans|trousers|pants|slacks|chinos|khakis|skirts?|skort|shorts|leggings|joggers|sweatpants|sweats|trackies|capris|culottes|cords|corduroys|cargos|dungarees|cut-?offs|bottoms|denims|boxers|breeches|breeks|trews|hose|kilt|sarong|tights|dress(?:es)?|gowns?|nightie|robes?|suits?|uniforms?|scrubs|overalls|coveralls|onesie|kimono|pajamas|pyjamas|apron|pinafore|leotard|bikini|tutu|armou?r|habit|cassock|sari|abaya|burqa|hanbok|qipao|cheongsam|toga|salwar|churidar|dhoti|lungi|longyi|lehenga|dirndl|hakama|lederhosen|tunic)\b/i;
+// (…and only a line that is NOTHING BUT what is worn on top — "a cream-colored top", "a brown and green plaid shirt over a grey
+//  t-shirt". A line with anything else in it — a comma, "with", a hat, "only", her hair, his hands — is left as written: the
+//  review of 12-19 found "…her hair in a bun and dark trousers", "a t-shirt and a tutu and dark trousers", "a top hat and dark
+//  trousers")
+const TOP_WORDS = String.raw`(?:shirt|t-shirt|tee|top|blouse|sweater|jumper|hoodie|sweatshirt|cardigan|jacket|blazer|coat|vest|tank top|polo|polo shirt|turtleneck|flannel|knit|pullover|fleece|windbreaker|parka|anorak|henley|camisole)`;
+const TOP_ONLY = new RegExp(String.raw`^wearing (?:an? |the |his |her |their )?(?:(?!(?:an?|the|with)\b)[\p{L}-]+ ){0,6}?${TOP_WORDS}(?: (?:over|under) (?:an? |the )?(?:(?!(?:an?|the|with)\b)[\p{L}-]+ ){0,4}?${TOP_WORDS})?$`, "iu");
+/** `full`: everything the film says this person wears, uncut — the board's look and the script's cast entry (wearOf's line can be
+ *  cut short, and a skirt cut off its end must still stop the trousers). */
+export function wholeOutfit(wear: string, full = ""): string {
+  const said = String(wear || "").trim();
+  const w = said.replace(/[,.\s]+$/, "");
+  if (!w || process.env.LEAN_WHOLE_OUTFIT === "off" || !TOP_ONLY.test(w) || /\b(?:only|nothing|just|bare|naked|topless|shirtless)\b/i.test(w) || LOWER_WEAR.test(w) || LOWER_WEAR.test(String(full || ""))) return said;
   // (dark TROUSERS, never jeans: the one choice that fits a laundromat, an office and an old-world story alike)
-  return `${w.replace(/[,.\s]+$/, "")} and dark trousers`;
+  return `${w} and dark trousers`;
 }
 /** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
  *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
@@ -511,6 +523,8 @@ export type LeanShot = {
 export type LeanCall = {
   /** the place's key (film-seeds.ts → placeKeyOf) — its picture is the call's first frame */
   placeKey: string;
+  /** set by the run (lean-scenes.server.ts) when this take really starts on the AT-WINDOW picture of its creature outside */
+  atWindow?: boolean;
   where: string;
   /** which scene of the film (a run of shots in one place), from 0 */
   scene: number;
@@ -607,36 +621,114 @@ export function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<Lean
  *  stay. LEAN_LINE_END=off: as written. */
 export const lineForTake = (line: unknown): string => {
   const t = oneLine(line).replace(/["“”]/g, "'");
-  return process.env.LEAN_LINE_END === "off" ? t : t.replace(/\s*(?:\.{2,}|…)+\s*$/, ".").replace(/([!?])\.$/, "$1");
+  if (process.env.LEAN_LINE_END === "off") return t;
+  // (a "line" of dots alone is no line — the turn is dropped, a wordless beat: the review of 12-19 found Kling asked to say ".")
+  if (!/\p{L}/u.test(t)) return "";
+  const end = /\s*(?:\.{2,}|…)+\s*$/.exec(t);
+  if (!end) return t;
+  const body = t.slice(0, end.index).replace(/\s+$/, "");
+  if (/[!?]$/.test(body)) return body;
+  // (…a question that trails off stays a question: "Who is that..." → "Who is that?")
+  if (/^[^\p{L}]*(?:who|what|where|why|how|is|are|was|were|do|did|does|can|could|would|will|whose|which|have|has|had)(?![\p{L}])/iu.test(body)) return `${body}?`;
+  // (…a line that breaks off mid-thought keeps its break, as a dash: "I was going to tell you, but—", never "but.")
+  const last = (/([\p{L}'’]+)[^\p{L}]*$/u.exec(body)?.[1] || "").toLowerCase();
+  if (/^(?:and|but|or|so|because|cause|cuz|if|when|then|than|the|a|an|to|of|for|with|we|you|i|it|could|would|should|might|must|just|maybe|is|are|was|were|am|do|did|does|can|will|me|my|your|our|their|his|her|that|this|what|who|in|on|at|about|like|from|into)$/.test(last)) return `${body}—`;
+  return `${body}.`;
 };
 /** A SCREAM IS HEARD (12-19, "Spin Cycle Visitor": "clutch each other and scream. Nobody speaks." — one thin voice, late, and
  *  DANIEL's wide-open mouth silent). A silent shot whose own words have someone scream, shriek, yell, gasp, wail or cry out is
  *  told that no words are spoken and that the sound IS heard — never "Nobody speaks". LEAN_CRY_HEARD=off: as before. */
 // (…never a scream HELD IN — "a silent scream", "stifles a scream", "keeps from screaming", "about to scream", "screams without
 //  a sound", "no one screams": those stay "Nobody speaks")
-const HELD_IN_BEFORE = /\b(?:silent(?:ly)?|soundless(?:ly)?|mute|stifl\w*|muffl\w*|smother\w*|swallow\w*|suppress\w*|without|never|no(?: one)?|nobody|not|doesn['’]?t|does not|don['’]?t|won['’]?t|can['’]?t|cannot|couldn['’]?t|keeps? from|keeping from|holds? back|holding back|bites? back|biting back|chokes? back|choking back|urge to|wants? to|wanting to|about to|almost|nearly|tries not to|trying not to)\b[^.!?,;]{0,16}$/i;
-const HELD_IN_AFTER = /^\w*\s+(?:silently|soundlessly|without (?:a |any )?(?:sound|noise)|in silence|with no sound|that never comes)/i;
-export function silentTail(visual: unknown): string {
-  const text = oneLine(visual).replace(/"[^"]*"/g, " ");
-  const m = process.env.LEAN_CRY_HEARD === "off" ? null : /\b(scream|shriek|yell|gasp|wail|cr(?:y|ies) out|crying out)(?:s|ed|ing)?\b/i.exec(text);
-  if (!m || HELD_IN_BEFORE.test(text.slice(0, m.index)) || HELD_IN_AFTER.test(text.slice(m.index + m[1].length))) return " Nobody speaks.";
-  return ` No words — the ${/^cr/i.test(m[1]) ? "cry" : m[1].toLowerCase()} is heard out loud.`;
+// (…only a PERSON screaming, in so many words — "DANIEL and MEI clutch each other and scream", "MEI screams", "MEI lets out a
+//  scream". Never a scream held in or one that stops, never a creature's open-mouthed face, a kettle, a portrait or a headline:
+//  the review of 12-19 found every one of those ordered "heard out loud". They stay "Nobody speaks".)
+const HELD_IN = /\b(?:no sound|nothing comes? out|silent(?:ly)?|soundless(?:ly)?|mute(?:d)?|without|never|not|nobody|no one|cannot|unable|refus\w*|fail\w*|tries|trying|try|about to|almost|nearly|urge|wants?|wanting|stifl\w*|muffl\w*|smother\w*|swallow\w*|suppress\w*|catch(?:es)?|caught|dies|died|stops?|stopped|before|too|holds? back|bites? back|chokes? back|keeps? from|mid-scream|in a scream|frozen in)\b|n['’]t\b/i;
+const NOT_A_VOICE = /\b(?:portraits?|posters?|paintings?|photo(?:graph)?s?|pictures?|headlines?|reads|signs?|kettles?|whistles?|sirens?|tires?|tyres?|brakes?|wind|engines?|alarms?|hinges?|floorboards?|gasp of)\b/i;
+const SCREAM_VERB = String.raw`(?:screams?|shrieks?|yells?|wails?|cries out|cry out|gasps?|lets? out an? (?:[\p{L}-]+\s+){0,2}(?:scream|shriek|yell|wail|cry|gasp))`;
+const SCREAM_SAID = new RegExp(String.raw`(?<![\p{L}\p{N}_'’@])(\p{Lu}{2,}|[Hh]e|[Ss]he|[Tt]hey|[Bb]oth(?: of them)?|[Ee]veryone|[Tt]he two)(?![\p{L}\p{N}_'’])(?:\s+and\s+(?:the\s+)?(\p{Lu}{2,})(?![\p{L}\p{N}_'’]))?(,[^,.!?;]{1,40},)?((?:[^.!?;,]{0,50}?\s+(?:and|then)\s+)|(?:\s+(?:(?:\p{L}+ly|both|all|suddenly|finally|just)\s+){0,2}))(${SCREAM_VERB})(?![\p{L}])`, "u");
+export function silentTail(visual: unknown, people: ReadonlyArray<LeanPerson> = []): string {
+  if (process.env.LEAN_CRY_HEARD === "off") return " Nobody speaks.";
+  const creatures = new Set(people.filter((p) => p.creature).map((p) => nameToken(p.name).toLowerCase()));
+  for (const sentence of sentencesOf(oneLine(visual).replace(/"[^"]*"/g, " "))) {
+    const m = SCREAM_SAID.exec(sentence);
+    if (!m) continue;
+    if ([m[1], m[2]].filter(Boolean).some((x) => creatures.has(String(x).toLowerCase()))) continue;
+    // (the held-in words are looked for all around the scream — never in an aside between commas: "MEI, not moving, screams")
+    const around = `${sentence.slice(0, m.index)} ${m[4] || ""} ${m[5]} ${sentence.slice(m.index + m[0].length)}`;
+    if (HELD_IN.test(around) || NOT_A_VOICE.test(sentence)) continue;
+    const v = m[5].toLowerCase();
+    const noun = /cr(?:y|ies)/.test(v) ? "cry" : /gasp/.test(v) ? "gasp" : /shriek/.test(v) ? "shriek" : /yell/.test(v) ? "yell" : /wail/.test(v) ? "wail" : "scream";
+    return ` No words — the ${noun} is heard out loud.`;
+  }
+  return " Nobody speaks.";
 }
 /** EYES ON THE THING (12-19, "Spin Cycle Visitor": "MEI … glances at the front window … MEI says to DANIEL: 'Oh my god, the
  *  window.'" — she said it to him, turned away from the window behind her). When a shot's own words have the speaker look at a
  *  THING, the line is said still looking at it — to no one. A person is never a thing. LEAN_LINE_EYES=off: as before. */
+// (people by what they are — a waiter, a class, a crowd — and the camera: never a thing the eyes stay on)
+const PERSON_WORDS = /\b(?:person|people|m[ae]n|wom[ae]n|girls?|boys?|guys?|kids?|child(?:ren)?|bab(?:y|ies)|toddlers?|teens?|teenagers?|him|her|them|others?|friends?|husband|wife|mother|father|mom|dad|sons?|daughters?|brothers?|sisters?|couple|crowd|group|family|class|students?|everyone|everybody|someone|somebody|waiters?|waitress(?:es)?|servers?|bartenders?|customers?|clients?|officers?|cops?|police|nurses?|doctors?|clerks?|cashiers?|drivers?|guards?|teachers?|strangers?|neighbou?rs?|visitors?|guests?|patients?|victims?|soldiers?|priests?|boss|managers?|camera|lens|viewer|audience|left|right|side)\b/i;
 export function lookedAtThing(visual: unknown, speaker: string, people: ReadonlyArray<LeanPerson>): string {
   const tok = process.env.LEAN_LINE_EYES === "off" ? "" : nameToken(speaker || "");
   if (!tok) return "";
-  const re = new RegExp(`(?<![\\p{L}\\p{N}_@])(?:the\\s+)?${escapeRe(tok)}(?![\\p{L}\\p{N}_])[^.!?]{0,60}?\\b(?:looks?|glances?|stares?|peers?|gazes?|squints?|turns?)(?:\\s+(?:up|back|over|out|round|around|slowly|again|sharply|quickly))?\\s+(?:at|toward|towards|into|through|to)\\s+((?:the|a|an)\\s+[\\p{L}'’ -]{2,40}?)(?=\\s*(?:[,.;:!?—]|\\band\\b|\\bas\\b|\\bwhile\\b|\\bwhere\\b|$))`, "iu");
+  // (the look as writers word it — "glances at the window", "stares past the camera at the front window", "looks over her
+  //  shoulder at the door", "turns his head to the window", "facing the dryers", "eyes fixed on the door": 12-19, the free check
+  //  of "Open Door Hours" found the first rule missed three of its three lines)
+  const look = `(?:looks?|looking|looked|glances?|glancing|glanced|stares?|staring|stared|peers?|peering|peered|gazes?|gazing|gazed|squints?|squinting|squinted)(?:\\s+(?:up|back|over|out|round|around|slowly|again|sharply|quickly|straight|right))?(?:\\s+[\\p{L}'’-]+){0,3}?\\s+(?:at|toward|towards|into|through|to)`;
+  // (a TURN is a look only when the person's own head, face or body turns — "turns the knob to the right" is not one)
+  const turn = `(?:turns?|turning|turned)(?:\\s+(?:back|round|around|slowly|again|sharply|quickly))?(?:\\s+(?!(?:the|a|an)\\b)[\\p{L}'’-]+){0,3}?\\s+(?:to|toward|towards)`;
+  const face = `(?:facing|faces|watching|watches|watched|(?:eyes|gaze)(?:\\s+(?:fixed|locked|still|glued|wide))?\\s+on)`;
+  // (the speaker's OWN name — never "MEI's brother", never "VALENTINA's voice drifts down")
+  const re = new RegExp(`(?<![\\p{L}\\p{N}_@])(?:the\\s+)?${escapeRe(tok)}(?![\\p{L}\\p{N}_'’])([^.!?;]{0,60}?)\\b(?:${look}|${turn}|${face})\\s+((?:the|a|an)\\s+[\\p{L}'’ -]{2,40}?)(?=\\s*(?:[,.;:!?—]|\\band\\b|\\bas\\b|\\bwhile\\b|\\bwhere\\b|$))`, "iu");
   const text = oneLine(visual).replace(/"[^"]*"/g, " ");
   const m = re.exec(text);
-  const what = m ? m[1].trim() : "";
-  if (!m || !what || /\b(?:person|people|m[ae]n|wom[ae]n|girls?|boys?|guys?|kids?|child(?:ren)?|bab(?:y|ies)|him|her|them|others?|friends?|husband|wife|mother|father|mom|dad|sons?|daughters?|brothers?|sisters?|couple|crowd|group|family|everyone|everybody|someone|somebody)\b/i.test(what) || namedIn([what], people).length) return "";
-  // (…and only when the look STAYS there: "glances at the window, then at MEI" ends on her — said to her, as before)
-  const rest = text.slice(m.index + m[0].length).split(/[.!?]/)[0] || "";
-  if (/\b(?:at|to|toward|towards|into)\s+(?:him|her|them|each other|one another)\b/i.test(rest) || namedIn([rest], people).some((p) => nameToken(p.name) !== tok)) return "";
+  if (!m) return "";
+  const gap = m[1] || "";
+  const what = (m[2] || "").trim();
+  const others = people.map((p) => nameToken(p.name)).filter((n) => n && n.toLowerCase() !== tok.toLowerCase()).map(escapeRe);
+  const otherName = others.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${others.join("|")})(?![\\p{L}\\p{N}_])`, "iu") : null;
+  // (…the look is the SPEAKER'S: nobody else, and no new subject, between the name and the look — "MEI pours the tea while DANIEL
+  //  stares at the window", "MEI watches OMAR stare at the door", "she grabs his hand and he turns to the river" were all given to
+  //  MEI: the review of 12-19)
+  if (/@Element\d|\b(?:while|as|who|which|whom|whose|he|she|they|him|them)\b/i.test(gap) || otherName?.test(gap)) return "";
+  // (…never a look the words deny: "can't look at", "tries not to look", "refuses to look", "not daring to look at")
+  if (/\b(?:can['’]?t|cannot|couldn['’]?t|doesn['’]?t|does not|don['’]?t|won['’]?t|wouldn['’]?t|not|never|refuses?|refusing|tries|trying|avoids?|avoiding|unable|daring|daren['’]?t|without|stops?)\b/i.test(gap)) return "";
+  if (!what || PERSON_WORDS.test(what) || namedIn([what], people).length) return "";
+  // (…never a back turned on it, never a look away: "turns his back to the window", "looks away toward the door")
+  if (/\b(?:his|her|their|its)\s+back\b|\baway\b/i.test(m[0])) return "";
+  // (…and only when the look STAYS there to the end of the shot. A later look, turn or "then at…" of the speaker's moves it: in the
+  //  rest of the sentence before anybody else is its subject, or in a later sentence of the speaker's own — "She turns back to
+  //  DANIEL". Said to the person, as before. "facing the dryers, DANIEL drops his shirt" stays on the dryers.)
+  const after = text.slice(m.index + m[0].length);
+  const [rest = "", ...later] = after.split(/(?<=[.!?])\s+/);
+  const subjects = [...others, "he", "she", "they", "@Element\\d+"];
+  const ownRest = rest.split(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${subjects.join("|")})(?![\\p{L}\\p{N}_])`, "iu"))[0];
+  const moves = /\b(?:looks?|looking|looked|glances?|glancing|glanced|stares?|staring|stared|peers?|peering|peered|gazes?|gazing|gazed|turns?|turning|turned|faces|facing|watch(?:es|ing|ed)?|eyes (?:go|dart|move|flick|snap|find|meet|search|return))\b|\bthen\s+(?:at|to|toward|towards|out|back|over)\b|\bback (?:at|to|toward|towards)\b/i;
+  if (moves.test(ownRest)) return "";
+  const speakerOpens = new RegExp(`^(?:then|now|finally|slowly|suddenly)?\\s*,?\\s*(?:the\\s+)?(?:${escapeRe(tok)}|he|she|they)(?![\\p{L}\\p{N}_'’])`, "iu");
+  if (later.some((x) => speakerOpens.test(x.trim()) && moves.test(x))) return "";
+  const onPerson = new RegExp(`\\b(?:at|to|toward|towards|into)\\s+(?:him|her|them|each other|one another${others.length ? `|(?:the\\s+)?(?:${others.join("|")})(?![\\p{L}\\p{N}_])` : ""})`, "iu");
+  if (onPerson.test(rest)) return "";
   return what;
+}
+/** A LINE THAT CALLS THE PERSON IT IS SAID TO — "Mei, what? There's nothing.", "Dan... who's that out there?", "Oh my god, Dan, it's
+ *  in here!", "Come here, Mei.": their name, or the start of it (three letters at least: "Dan" for DANIEL), where it is CALLED —
+ *  followed by a comma, dots, "!", "?" or the end of the line. "Carl said the same thing", "Rosa was right", "Mark my words" do
+ *  not call anybody; a short form that is also an everyday word ("And", "Will", "Max") counts only as the whole name. Such a line
+ *  keeps "says to" that person even when the speaker's eyes stay on a thing (lookedAtThing). */
+const COMMON_SHORT = /^(?:and|the|but|will|can|may|now|wait|yes|yeah|okay|hey|well|look|please|come|stop|what|who|why|how|max|art|pat|bill|ray|rob|sue|ken|jack|mark|grace|hope|joy|faith|rose|dawn|eve|ivy|lily|sky|rich|sunny|guy|man|son|sir|don|ali|ash|eli|kit|val|tom|ben|sam|ted|ray)$/i;
+export function addressedIn(line: unknown, name: string): boolean {
+  const tok = nameToken(name || "").toLowerCase();
+  if (tok.length < 3) return false;
+  const text = oneLine(line);
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}_'’])(\p{Lu}\p{L}{2,})(?![\p{L}\p{N}_'’])/gu)) {
+    const w = m[1].toLowerCase();
+    if (!tok.startsWith(w) || (w !== tok && COMMON_SHORT.test(w))) continue;
+    const before = text.slice(0, m.index);
+    const after = text.slice((m.index || 0) + m[1].length);
+    if (/^\s*(?:,|\.{2,}|…|!|\?|$)/.test(after) || /^\s*\.\s*$/.test(after) || (/,\s*$/.test(before) && /^\s*\./.test(after))) return true;
+  }
+  return false;
 }
 /** One shot's words: framing, who, the action in one sentence, the line — and THIS shot's own feeling and delivery, from the
  *  writer's fields for it (shotFeeling): the speaker as `@Element1, close to tears, says (barely a whisper): "…"`, a silent
@@ -669,8 +761,10 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
   // (…said TO somebody: a line with nobody named to hear it was played into the lens, like an advert — the review of "Found In
   //  Translation Chaos", 2026-12-06; the listener is the shot's other person, whoever speaks)
   const to = (t: LeanTurn): string => { const s = t.speaker ? o.tag(t.speaker) : ""; const l = o.listener && o.listener !== s ? o.listener : ""; return l ? ` to ${l}` : ""; };
-  const said = o.turns.map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${to(t)}${k === 0 && tone ? ` (${tone})` : ""}: "${lineForTake(t.line)}"`).join(" ");
-  const tail = o.kind === "silent" ? silentTail(o.visual) : "";
+  const said = o.turns.filter((t) => lineForTake(t.line)).map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${to(t)}${k === 0 && tone ? ` (${tone})` : ""}: "${lineForTake(t.line)}"`).join(" ");
+  // (…read from the words actually sent — sentence() keeps the action's first sentence only: the review of 12-19 found the
+  //  couple's scream, cut away, told "heard" after the creature's open jaw)
+  const tail = o.kind === "silent" ? silentTail(sentencesOf(o.visual)[0] || "") : "";
   // (what an insert READS goes after its action, never inside it — sentence() keeps the action's first sentence only, and the
   //  reading was cut away with the rest: the test review, 2026-12-06)
   const reads = o.reads ? ` It reads exactly ${o.reads}, in clear digits.` : "";
@@ -1136,7 +1230,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         }
         const words = swapBare(raw).replace(/\s+([.,;:!?])/g, "$1");
         const delivery = kind === "spoken" ? oneLine(feeling.tone || feeling.feel) : "";
-        const saidP = turns.map((t, n) => {
+        const saidP = turns.filter((t) => lineForTake(t.line)).map((t, n) => {
           const who = t.speaker ? tag(t.speaker) : "Someone";
           // (SAID TO THE ONE WHO IS THERE — the listener worked out above when they are in this shot; else, when the shot shows
           //  exactly ONE other person, that person: "Mei, what? There's nothing." lost its "to MEI" once the creature the words
@@ -1145,7 +1239,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           const toP = listenerP && !listenerP.creature && shown.includes(listenerP) && listener !== who ? listenerP : !alone && !selfTalk && rest.length === 1 ? rest[0] : undefined;
           // (…unless the shot has them look at a THING as they speak: said still looking at it, to no one — lookedAtThing)
           const eyes = n === 0 ? lookedAtThing(String(s.visual || ""), t.speaker || "", o.people) : "";
-          const to = toP && !eyes ? ` to ${tag(toP.name)}` : "";
+          // (…and still said TO them when the line names them: "Mei, what? There's nothing." — to her, eyes on the window)
+          const to = toP && (!eyes || addressedIn(t.line, toP.name)) ? ` to ${tag(toP.name)}` : "";
           return `${who} says${to}${eyes ? `, still looking at ${eyes}` : ""}${n === 0 && delivery ? ` (${delivery})` : ""}: "${lineForTake(t.line)}"`;
         }).join(" ");
         const readsP = kind === "insert" && readsOf(s.reads) ? ` It reads exactly ${readsOf(s.reads)}, in clear digits.` : "";
@@ -1171,7 +1266,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         //  take, short, and only on a shot whose own words do not already open in the dark. The dark START PICTURE carries it.)
         const darkP = dark && !/^\s*(?:[A-Za-z -]{0,24}:\s*)?in (?:the |near |total |complete |pitch )?dark/i.test(written) && !saidDark ? " The lights in this room are out and stay out." : "";
         if (darkP) saidDark = true;
-        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}`);
+        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}`);
       }
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], ...(plain !== undefined ? { plain } : {}), ...(cut.length ? { cut } : {}), ...(lockedShot ? { sight: { behind: hidesBehind(s.visual), words: sightWords } } : {}), ...(wholeShots() ? { shows: (lockedShot ? [firstSightOf!] : shownIn(String(s.visual || ""), String(s.where || ""), elements)).map((p) => p.name) } : {}), prompt: prompt + empty + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf && (!wholeShots() || !sightOutside) ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
@@ -1269,15 +1364,20 @@ export const leanPromptMode = (env: Record<string, string | undefined> = process
 export const timeSentence = (where: string, light?: "night" | "day" | ""): string =>
   !light || lightIn(where) ? "" : light === "night"
     ? "It is night: any window or glass door shows only the dark outside, a streetlight at most, and the place's own lights are on."
-    : "It is daytime: daylight outside the windows.";
+    : /\b(?:windows?|glass|skylights?|storefront)\b/i.test(where) ? "It is daytime: daylight outside the windows." : "It is daytime.";
 /** A TAKE THAT IS SENT NOBODY NEVER CUTS (12-19, "Spin Cycle Visitor"): the dryer door's close-up — sent no one, rightly — ran
  *  4 s, and Kling filled it with a cut to the whole laundromat: empty, the two who were folding at the table gone. A one-shot
  *  take with nobody in it stays on its thing; a creature's own one-shot take never cuts away. LEAN_ONE_SHOT=off: as before. */
-export function oneShotLine(call: Pick<LeanCall, "elements" | "shots">): string {
+/** A TAKE THAT IS LOUD BY ITS OWN WORDS — an explosion, gunfire, thunder that booms, a door slammed — is never also told "No booms":
+ *  the take would argue with itself (the review of 12-19). */
+export const loudIn = (call: Pick<LeanCall, "shots">): boolean =>
+  /\b(?:explo\w*|blasts?|blasting|blasted|guns?|gunshots?|gunfire|shoots|shooting|fires (?:at|his|her|their|a|the|twice|again)|firing|thunder\w*|booms?|booming|boomed|bangs?|banging|banged|slams?|slamming|slammed|crash(?:es|ing|ed)?|smash(?:es|ing|ed)?|shatter\w*)\b/i.test(call.shots.map((x) => String(x.plain ?? x.prompt ?? "")).join(" "));
+export function oneShotLine(call: Pick<LeanCall, "elements" | "shots" | "atWindow">): string {
   if (process.env.LEAN_ONE_SHOT === "off" || call.shots.length !== 1) return "";
   if (!call.elements.length) return "One continuous shot, no cuts: the camera stays on it and never shows the rest of the room.";
-  // (the creature outside: the take starts on a picture at the window — it stays there, never pulls back to the room's empty floor)
-  if (outsideSightOf(call)) return "One continuous shot, no cuts: the camera stays at the window, looking out through the glass.";
+  // (the creature outside: ONLY when the take really starts on the at-window picture — the run sets atWindow; a take whose picture
+  //  could not be drawn, or that carries another frame, is told only "no cuts": the review, 12-19)
+  if (call.atWindow) return "One continuous shot, no cuts: the camera stays at the window, looking out through the glass.";
   if (call.elements.every((p) => p.creature)) return "One continuous shot, no cuts.";
   return "";
 }
@@ -1286,14 +1386,48 @@ export function oneShotLine(call: Pick<LeanCall, "elements" | "shots">): string 
  *  inside" was lost). Such a take starts on the room's own picture with the creature drawn beyond its glass (lean-scenes.server.ts):
  *  a take whose every element is a creature and whose first shot puts it outside, seen through a window or glass — never a face
  *  in a dryer's round window, never "the hallway outside the bedroom door". LEAN_OUTSIDE_FRAME=off: filmed as written, as before. */
-export function outsideSightOf(call: Pick<LeanCall, "elements" | "shots">): { thing: LeanPerson; words: string } | null {
+/** Is the take's place OUTDOORS (its own label ends in a yard, a street, a lot…)? Then a creature "outside the window" is out there
+ *  with the camera, never seen through glass from inside (the review of 12-19: a front-yard wide was drawn from inside a house).
+ *  The label's LAST word decides: "Backyard shed" is a shed. */
+export function outdoorPlace(where: string): boolean {
+  const label = String(where || "").split(":")[0].replace(/\s+(?:at|by|in|on|during)\s+.*$/i, "").trim();
+  return /(?:^|\s)(?:yard|backyard|street|sidewalk|lawn|porch|lot|garden|road|highway|field|woods|forest|park|beach|alley|alleyway|driveway|cemetery|graveyard|rooftop|campsite|lake|river|bridge|dock|pier|playground|trail|desert|farm|cornfield|orchard|clearing|forecourt|outside|outdoors|exterior)$/i.test(label);
+}
+/** Did the writer frame the shot THROUGH the glass (a POV, "through the front window", "close on the glass")? Then the creature
+ *  outside is drawn from AT the window; a writer's wide of the room keeps the room's own camera (the review of 12-19). */
+export const throughGlass = (words: string): boolean => /(?:\bPOV\b|\bthrough the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass|windshield|pane)\b|\b(?:close|tight) on the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass)\b)/i.test(String(words || ""));
+export function outsideSightOf(call: Pick<LeanCall, "elements" | "shots"> & { where?: string }): { thing: LeanPerson; words: string } | null {
   if (process.env.LEAN_OUTSIDE_FRAME === "off" || !call.elements.length || !call.elements.every((p) => p.creature)) return null;
   const sh = call.shots[0];
   if (!sh || sh.sight) return null;
+  // (…never when the place itself is outdoors: no window to see it through from inside)
+  if (call.where && outdoorPlace(call.where)) return null;
   const words = oneLine(sh.plain !== undefined ? sh.plain : sh.prompt);
-  const out = /\b(?:outside|out on the|on the (?:sidewalk|street|lawn|porch|road|driveway|yard|pavement|parking lot)|across the (?:street|road|lot|yard|parking lot)|in the (?:yard|street|driveway|parking lot))\b/i.test(words);
-  const glass = /\b(?:windows?|windowpane|glass|windshield)\b/i.test(words);
-  return out && glass ? { thing: call.elements[0], words } : null;
+  if (!/\b(?:windows?|windowpane|glass|windshield)\b/i.test(words)) return null;
+  // (…never when the writer put the CAMERA outside — "Wide from the street:", "Exterior:", "Wide, outside on the porch:" — and never
+  //  glass that is no window to the outdoors: a dryer's, an oven's, a car's, a shower's, a tank's — the review of 12-19)
+  const label = /^([^:]{0,80}):/.exec(words)?.[1] || "";
+  if (/\b(?:from (?:the )?(?:street|sidewalk|road|porch|yard|lawn|driveway|parking lot|outside)|exterior|ext\.|outside on the|outside the (?:house|building|store|shop|diner|window|glass|door))\b|\boutside,/i.test(label)) return null;
+  if (/\b(?:dryer|washer|washing machine|oven|microwave|freezer|fridge|refrigerator|shower|car|truck|van|bus|elevator|aquarium|fish tank|tank|cabinet|display case|drum)(?:['’]s)?\s+(?:door\s+)?(?:window|glass|windshield|pane)\b|\b(?:window|glass|windshield|pane) of the (?:[a-z-]+\s+){0,2}(?:dryer|washer|oven|microwave|freezer|fridge|shower|car|truck|van|bus|elevator|aquarium|tank|cabinet)\b|\binside the (?:[a-z-]+\s+){0,2}(?:drum|dryer|washer|oven|car|truck|van|tank|freezer|fridge)\b/i.test(words)) return null;
+  // (…read in the CREATURE'S OWN clause and the one after it: "Wide from inside, through the front glass: @Element1 stands on the
+  //  empty sidewalk" is outside; "@Element1 stands between the dryers; behind it, through the window, the street outside is
+  //  empty" is not — the review of 12-19)
+  const tags = [...call.elements.map((_, i) => `@Element${i + 1}`), ...call.elements.map((p) => nameToken(p.name)).filter(Boolean)];
+  const clauses = words.split(/[.;:!?—]|,(?=\s)/).map((x) => x.trim()).filter(Boolean);
+  const at = clauses.findIndex((x) => tags.some((t) => new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(t)}(?![\\p{L}\\p{N}_])`, "iu").test(x)));
+  if (at < 0) return null;
+  const own = clauses[at];
+  // (…never a creature its own clause puts INSIDE: inside, between the machines, by or against the window, its back to the glass)
+  if (/\b(?:inside|indoors|in here|in the room|between the|by the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass)|against the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass)|(?:its|his|her|their) back (?:to|against) the)\b/i.test(own)) return null;
+  // (…nor in a room of the building — "stands in the corridor outside" — nor a reflection, nor its back to the glass in the clause
+  //  after: the review of 12-19)
+  if (/\bin the (?:[a-z-]+\s+){0,2}(?:corridor|hallway|hall|room|kitchen|bathroom|basement|attic|closet|garage|cellar|stairwell|lobby|office|bedroom|aisle)\b/i.test(own)) return null;
+  if (/\b(?:reflect\w*|mirrors?|rear-view|behind the camera|(?:its|his|her|their) back (?:to|against) the)\b/i.test(`${own}, ${clauses[at + 1] || ""}`)) return null;
+  // (…as writers word it: "on the EMPTY sidewalk", "staring in", "on the far side of the window" — "Open Door Hours" said none of
+  //  the first rule's words. A glass DOOR or partition is not a window to the outside: a bathroom, a shower, an office.)
+  const near = `${own}, ${clauses[at + 1] || ""}`;
+  const out = /\b(?:outside|out on the|on the (?:far|other) side of the (?:[a-z-]+\s+){0,2}(?:window|windowpane)|beyond the (?:[a-z-]+\s+){0,2}(?:window|windowpane)|(?:staring|peering|looking) in(?=\s*(?:[,.;!?]|at\b|through\b|$))|on the (?:[a-z-]+\s+){0,2}(?:sidewalk|street|lawn|porch|road|driveway|yard|pavement|parking lot|curb|kerb)|across the (?:[a-z-]+\s+){0,2}(?:street|road|lot|yard|parking lot)|in the (?:[a-z-]+\s+){0,2}(?:yard|street|driveway|parking lot|rain|snow))\b/i.test(near);
+  return out ? { thing: call.elements[0], words } : null;
 }
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
@@ -1341,7 +1475,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long
       //  rumble, the loudest sound in "Spin Cycle Visitor". LEAN_NO_STINGER=off: as before.)
-      `Photorealistic, like real phone or film footage. Nobody looks at the camera. Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" ? "" : " No booms or stingers."} No music. No text on screen.`,
+      `Photorealistic, like real phone or film footage. Nobody looks at the camera. Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" || loudIn(call) ? "" : " No booms or stingers."} No music. No text on screen.`,
     ].join("\n");
   }
   return [
@@ -1433,7 +1567,13 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     if (!last || last.shows === undefined) return -1;
     // (nobody in it — an empty shot, a thing in close-up — or the creature's own locked sight: look further back)
     if (last.kind === "insert" || last.sight || !last.shows.length || partClose(last.plain)) continue;
-    if (env.LEAN_CARRY_PAST_THING !== "off" && things.size && !wantsThing && last.shows.every((n) => things.has(nameToken(n)))) continue;
+    if (env.LEAN_CARRY_PAST_THING !== "off" && things.size && !wantsThing && last.shows.every((n) => things.has(nameToken(n)))) {
+      // (…only a take NONE of whose shots shows our people, and in which no time passes: "they scramble behind the counter" in an
+      //  earlier shot of it, or "hours later, grey dawn", and the frame from before it is out of date — the review of 12-19)
+      const cutaway = a.shots.every((x) => x.shows !== undefined && (x.kind === "insert" || !!x.sight || !x.shows.length || x.shows.every((n) => things.has(nameToken(n)))));
+      if (cutaway && !a.shots.some((x) => TIME_PASSED.test(String(x.plain || "").replace(/"[^"]*"/g, " ")))) continue;
+      return -1;
+    }
     const had = new Set(last.shows);
     const same = had.size === want.size && [...had].every((n) => want.has(n));
     const arrives = had.size < want.size && [...had].every((n) => want.has(n)) && arrivalSaid(said);

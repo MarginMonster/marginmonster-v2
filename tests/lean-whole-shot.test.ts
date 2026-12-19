@@ -86,7 +86,7 @@ test("a creature the words say is GONE is not in that shot — and is said not t
   assert.deepEqual(goneTake.shots.map((x) => x.index), [4]);
   assert.deepEqual(goneTake.elements.map((e) => e.name).sort(), ["DANIEL", "MEI"]);
   assert.doesNotMatch(gone, /Only @Element/);
-  assert.match(gone, /@Element\d says to @Element\d \(hushed, uneasy\): "Mei, what\? There's nothing\."/, "said to the one other person in the shot");
+  assert.match(gone, /@Element\d says to @Element\d(?:, still looking at the front window)? \(hushed, uneasy\): "Mei, what\? There's nothing\."/, "said to the one other person in the shot — the line names her (his eyes may stay on the window he turned to)");
   // (…and the take after it, where the creature is inside, carries exactly three: the two of them and the creature)
   assert.equal(takes(LAUNDROMAT).at(-1)!.elements.length, 3);
   assert.deepEqual(takes(LAUNDROMAT).at(-1)!.shots.map((x) => x.index), [5, 6]);

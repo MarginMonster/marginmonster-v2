@@ -3,7 +3,7 @@
 // THE KEEPER, told "outside on the sidewalk, through the glass", stood inside in front of the window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, oneShotLine, outsideSightOf, silentTail, startsOn, timeSentence, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, oneShotLine, outdoorPlace, outsideSightOf, silentTail, startsOn, throughGlass, timeSentence, wearOf, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { lightIn } from "../app/lib/film-length.ts";
 
 const PEOPLE = [
@@ -73,7 +73,9 @@ test("the creature seen outside through the glass starts on a picture drawn with
   assert.equal(out[0]!.thing.id, "keeper");
   assert.match(out[0]!.words, /on the empty sidewalk outside/);
   const keeperAlone = calls.find((c) => outsideSightOf(c))!;
-  assert.match(guidePrompt(keeperAlone, "horror"), /\nOne continuous shot, no cuts: the camera stays at the window, looking out through the glass\.\n/);
+  // (the window line only when the run really starts the take on the at-window picture — atWindow)
+  assert.match(guidePrompt(keeperAlone, "horror"), /\nOne continuous shot, no cuts\.\n/);
+  assert.match(guidePrompt({ ...keeperAlone, atWindow: true }, "horror"), /\nOne continuous shot, no cuts: the camera stays at the window, looking out through the glass\.\n/);
   // (inside: its face in the round window of a dryer; a hallway beyond a door; the people's own take — none of them)
   const keeper = PEOPLE[2];
   const shot = (visual: string) => ({ elements: [keeper], shots: [{ index: 0, kind: "silent", frame: "own", turns: [], seconds: 3, prompt: visual, plain: visual, shows: ["KEEPER"] }] }) as never;
@@ -117,15 +119,62 @@ test("lines end where they end, a scream is heard, a line said looking at a thin
   assert.equal(lookedAtThing("MEI looks at the dryer and then back at him.", "MEI", PEOPLE), "", "the look ends on him");
   assert.equal(lookedAtThing("MEI turns to the others.", "MEI", PEOPLE), "", "people in a plural are people");
   assert.equal(lookedAtThing("MEI stares at the figure outside, frozen.", "MEI", PEOPLE), "the figure outside");
+  // (the three lines of "Open Door Hours", as its writer worded them)
+  assert.equal(lookedAtThing("Medium: MEI at the folding table stares past the camera at the front window, a towel falling from her hands. DANIEL beside her is still folding, facing down.", "MEI", PEOPLE), "the front window");
+  assert.equal(lookedAtThing("Medium: DANIEL turns his head to the window and steps back against the table, gripping its edge. MEI backs away beside him.", "DANIEL", PEOPLE), "the window");
+  assert.equal(lookedAtThing("Medium: DANIEL and MEI press together against the folding table, facing the dryers, DANIEL drops his folded shirt, MEI clutches his arm.", "MEI", PEOPLE), "the dryers");
+  assert.equal(lookedAtThing("MEI looks over her shoulder at the door.", "MEI", PEOPLE), "the door");
+  assert.equal(lookedAtThing("MEI, eyes fixed on the window, backs up.", "MEI", PEOPLE), "the window");
+  assert.equal(lookedAtThing("MEI stares at the window and grabs DANIEL's arm.", "MEI", PEOPLE), "the window", "another name that is not a look target");
+  for (const notThing of ["DANIEL turns his back to the window.", "MEI turns the knob to the right.", "MEI stares at the camera.", "MEI looks away toward the door.", "MEI peers into the dark hallway, then whispers to DANIEL.", "MEI glances at the window, then at THE KEEPER."]) assert.equal(lookedAtThing(notThing, notThing.startsWith("DANIEL") ? "DANIEL" : "MEI", PEOPLE), "", notThing);
   const window = [{ visual: "Medium: MEI at the folding table glances at the front window, eyes wide. DANIEL stands beside her.", caption: "MEI: Oh my god, the window.", where: WHERE, secs: 3 }];
   const [c] = leanCalls({ scenes: window, people: PEOPLE, genre: "horror", targetSeconds: 3, topic: IDEA } as never);
   const g = guidePrompt(c, "horror");
   assert.match(g, /@Element\d says, still looking at the front window( \([^)]*\))?: "Oh my god, the window\."/);
   assert.doesNotMatch(g, /says to @Element\d[^"]*"Oh my god/);
   assert.match(g, /Only the quoted lines are spoken\. No booms or stingers\. No music\. No text on screen\.$/);
+  // (a line that NAMES the other person is still said to them — eyes on the thing)
+  assert.equal(addressedIn("Mei, what? There's nothing.", "MEI"), true);
+  assert.equal(addressedIn("Dan... who's that out there?", "DANIEL"), true);
+  assert.equal(addressedIn("Oh my god, Dan, it's in here!", "DANIEL"), true);
+  for (const [line, name] of [["Oh my god, the window.", "DANIEL"], ["Danger. Get out.", "DANIEL"], ["Mark my words.", "MARKUS"], ["Oh my God.", "DANIEL"], ["Wait, where'd it go?", "MEI"]] as const) assert.equal(addressedIn(line, name), false, `${line} / ${name}`);
+  const vocative = [{ visual: "Medium: MEI at the folding table stares past the camera at the front window. DANIEL beside her is still folding.", caption: "MEI: Dan... who's that out there?", where: WHERE, secs: 3 }];
+  assert.match(guidePrompt(leanCalls({ scenes: vocative, people: PEOPLE, genre: "horror", targetSeconds: 3, topic: IDEA } as never)[0], "horror"), /@Element\d says to @Element\d, still looking at the front window( \([^)]*\))?: "Dan\.\.\. who's that out there\?"/);
   const was = process.env.LEAN_LINE_EYES;
   process.env.LEAN_LINE_EYES = "off";
   try { assert.match(guidePrompt(leanCalls({ scenes: window, people: PEOPLE, genre: "horror", targetSeconds: 3, topic: IDEA } as never)[0], "horror"), /says to @Element\d/); } finally { if (was === undefined) delete process.env.LEAN_LINE_EYES; else process.env.LEAN_LINE_EYES = was; }
+});
+
+test("a creature outside is found however the writer words it — never one inside by a window", () => {
+  const k = (visual: string) => ({ elements: [{ name: "THE KEEPER", id: "keeper", creature: true }], shots: [{ index: 0, kind: "silent", frame: "own", turns: [], seconds: 3, prompt: visual, plain: visual }] }) as never;
+  for (const outside of ["POV: through the front window, THE KEEPER stands still on the empty sidewalk under a streetlight, hood facing the glass, staring in.", "Through the glass, THE KEEPER stands on the far side of the window, still.", "THE KEEPER waits in the pouring rain, seen through the window.", "Through the window: THE KEEPER, across the empty street, does not move."]) assert.ok(outsideSightOf(k(outside)), outside);
+  for (const inside of ["THE KEEPER stands in the corner by the window, staring in silence.", "THE KEEPER stands inside by the window, hood down.", "Close on the dryer window: THE KEEPER's face behind the round glass door."]) assert.equal(outsideSightOf(k(inside)), null, inside);
+});
+
+test("the creature outside is read in its own clause — inside by a window, behind a bathroom door, or in a front yard is not it", () => {
+  const k = (visual: string, where?: string) => ({ elements: [{ name: "THE KEEPER", id: "keeper", creature: true }], shots: [{ index: 0, kind: "silent", frame: "own", turns: [], seconds: 3, prompt: visual, plain: visual }], ...(where ? { where } : {}) }) as never;
+  for (const inside of [
+    "THE KEEPER stands motionless by the front window, moonlight from outside on its face.",
+    "THE KEEPER stands between the dryers; behind it, through the window, the street outside is empty.",
+    "Inside, THE KEEPER presses its back against the window glass; outside, a car passes.",
+    "THE KEEPER stands just inside the glass door, rain streaking the window.",
+    "Through the frosted glass of the bathroom door, THE KEEPER's shape stands on the other side of the door, perfectly still.",
+    "THE KEEPER stands beyond the glass door of the shower, a dark shape behind the steam.",
+    "Beyond the glass partition of the office, THE KEEPER stands in the dark hallway, watching.",
+  ]) assert.equal(outsideSightOf(k(inside)), null, inside);
+  assert.equal(outsideSightOf(k("Wide on the front yard: THE KEEPER stands on the lawn outside the lit front window, perfectly still.", "Front yard at night: a lawn, a porch, the house's lit front window")), null, "an outdoor place");
+  assert.ok(outsideSightOf(k("Wide from inside, through the front glass: THE KEEPER stands on the empty sidewalk outside under a streetlight.", "Laundromat: folding table, front glass window")), "the laundromat's own outside sight");
+  assert.equal(outdoorPlace("Backyard shed: dusty shelves"), false);
+  assert.equal(outdoorPlace("Parking lot at night: two cars"), true);
+  assert.equal(outdoorPlace("Laundromat: folding table"), false);
+  assert.equal(throughGlass("POV: through the front window, @Element1 stands still"), true);
+  assert.equal(throughGlass("Wide on the whole empty laundromat: every dryer still. Outside the front window, @Element1 stands on the sidewalk."), false);
+});
+
+test("trousers are never put over a skirt — not one the line was cut short of, not a sundress, not a bathrobe", () => {
+  assert.equal(wholeOutfit("wearing a faded denim jacket over a white cotton t-shirt", "MEI, a young woman wearing a faded denim jacket over a white cotton t-shirt, a long flowing black skirt"), "wearing a faded denim jacket over a white cotton t-shirt");
+  for (const w of ["wearing a yellow tank top and a sundress", "wearing a cropped white top and a denim miniskirt", "wearing a grey t-shirt under a bathrobe", "wearing a navy polo shirt and khakis"]) assert.equal(wholeOutfit(w), w, w);
+  assert.equal(wearOf("MEI, a young East Asian woman wearing a faded denim jacket over a white cotton t-shirt, a long flowing black skirt"), "wearing a faded denim jacket over a white cotton t-shirt, a long flowing black skirt");
 });
 
 test("a clothing line that names only a top is finished with one plain choice for the legs — never doubled, never on a dress", () => {
