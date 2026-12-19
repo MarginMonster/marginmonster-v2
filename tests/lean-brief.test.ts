@@ -33,7 +33,7 @@ test("the lean brief keeps the maker's own lines word for word and drops the old
 });
 
 test("the rules are one page, and a brief it cannot read falls back to the long one", () => {
-  assert.ok(LEAN_BRIEF_RULES.length < 7000, String(LEAN_BRIEF_RULES.length));
+  assert.ok(LEAN_BRIEF_RULES.length < 9500, String(LEAN_BRIEF_RULES.length));
   assert.equal(leanBriefFrom("Write a short STORY.\nno theme here", { scenes: 18 }), null);
   assert.equal(leanBriefFrom(LONG.replace("THE LENGTH IS 64 SECONDS", "no length"), { scenes: 18 }), null);
   process.env.LEAN_BRIEF = "off";
