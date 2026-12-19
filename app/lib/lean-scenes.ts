@@ -762,7 +762,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const partner = speakerTok && partnerTok && !alone && !selfTalk ? elements.find((p) => nameToken(p.name) === partnerTok) : undefined;
       // (the shot's own words still choose when the one they name SPEAKS in this call — "hands Hana a cup, says…")
       const speaksHere = (p?: LeanPerson) => !!p && turnsAt.some((ts) => ts.some((t) => nameToken(t.speaker) === nameToken(p.name)));
-      const listenerP = (speaksHere(hereOther) ? hereOther : partner || hereOther) || (others.length && !alone && !selfTalk ? others[0] : undefined);
+      // (NOBODY SPEAKS TO THE CREATURE — 12-19, read off a real request: "@Element1 says to @Element2: 'What the fuck.'" with
+      //  @Element2 the Keeper. That is why he stood facing it at arm's length as if in talk. LEAN_TALKS_TO_THING=on: as before.)
+      const listenerP0 = (speaksHere(hereOther) ? hereOther : partner || hereOther) || (others.length && !alone && !selfTalk ? others[0] : undefined);
+      const listenerP = listenerP0?.creature && process.env.LEAN_TALKS_TO_THING !== "on" ? undefined : listenerP0;
       const listener = listenerP ? tag(listenerP.name) : "";
       listenersAt[k] = listenerP;
       // (over the shoulder only with THIS shot's listener to look past — else a close-up)
@@ -821,9 +824,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const thing = elements.find((p) => p.creature && namedPeople.some((q) => q === p));
       const looker = namedPeople.find((p) => !p.creature);
       const facesIt = process.env.LEAN_FACES_IT !== "off" && thing && looker && /\b(?:stares?|staring|looks?|looking|turns?|squints?|eyes|watch(?:es|ing)?|sees?|faces?|facing|backs?)\b/i.test(String(s.visual || ""))
-        ? ` ${tag(looker.name)} FACES ${tag(thing.name)} in this shot — seen past ${tag(looker.name)}'s shoulder or in profile, eyes on it; never with it behind ${tag(looker.name)}'s back unseen.` : "";
+        ? process.env.LEAN_PLAIN !== "off" ? (firstSightOf && d.idx[k] === firstSight ? "" : ` ${tag(looker.name)} looks at ${tag(thing.name)}.`) : ` ${tag(looker.name)} FACES ${tag(thing.name)} in this shot — seen past ${tag(looker.name)}'s shoulder or in profile, eyes on it; never with it behind ${tag(looker.name)}'s back unseen.` : "";
       // (round 28: JAMAL stood calmly beside THE KEEPER — a person in the same shot as the creature is never at ease with it)
-      const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
+      const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? process.env.LEAN_PLAIN !== "off" ? (firstSightOf && d.idx[k] === firstSight ? "" : ` ${tag(looker.name)} is terrified and backs away from ${tag(thing.name)}.`) : ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };

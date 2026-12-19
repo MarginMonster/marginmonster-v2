@@ -57,7 +57,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
-import { LEAN_BRIEF_RULES, leanBriefFrom } from "./lean-brief";
+import { leanBriefFrom, leanRulesNow } from "./lean-brief";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
@@ -2645,7 +2645,7 @@ export async function previewFilmTreatment(opts: {
       // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
       const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
-      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? (leanPage ? LEAN_BRIEF_RULES : ACTED_STORY_CORE) : undefined }), {
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? (leanPage ? leanRulesNow() : ACTED_STORY_CORE) : undefined }), {
         model: "claude-opus-5", maxTokens: 4000, think: "medium",
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
@@ -2678,7 +2678,7 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
-          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? (leanPage ? LEAN_BRIEF_RULES : ACTED_STORY_CORE) : undefined }), {
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? (leanPage ? leanRulesNow() : ACTED_STORY_CORE) : undefined }), {
             model: "claude-opus-5", maxTokens: 4000, think: "medium",
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });

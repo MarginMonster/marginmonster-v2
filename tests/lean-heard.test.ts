@@ -176,10 +176,11 @@ test("a person looking at the creature faces it — never with it behind their b
   const scenes = [
     { where: "the basement", visual: "JAMAL digs through a bin.", caption: "" },
     { where: "the basement", visual: "JAMAL stares into the corner where THE KEEPER shifts in the dark.", caption: "" },
+    { where: "the basement", visual: "JAMAL stares at THE KEEPER as it comes closer.", caption: "" },
   ];
   const shots = (leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>).flatMap((c) => c.shots);
-  assert.match(shots.find((x) => x.index === 1)!.prompt, /FACES/);
-  assert.doesNotMatch(shots.find((x) => x.index === 0)!.prompt, /FACES/);
+  assert.match(shots.find((x) => x.index === 2)!.prompt, /looks at @Element/);
+  assert.doesNotMatch(shots.find((x) => x.index === 0)!.prompt, /looks at @Element/);
 });
 
 test("no visible breath is told to Kling (the owner 12-18: 'the breath looks too ai')", () => {
@@ -212,13 +213,16 @@ test("a bulb that breaks in the LAST shot is seen bursting; a person beside the 
     { where: "the living room", visual: "JAMAL hangs an ornament.", caption: "JAMAL: Star's downstairs." },
     { where: "the basement", visual: "JAMAL digs through a box.", caption: "" },
     { where: "the basement", visual: "JAMAL stares at THE KEEPER in the corner.", caption: "" },
+    { where: "the basement", visual: "JAMAL backs away from THE KEEPER.", caption: "" },
     { where: "the basement", visual: "The bulb above JAMAL bursts.", caption: "" },
   ];
   const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>;
   const shot = (n: number) => calls.flatMap((c) => c.shots).find((x) => x.index === n)!;
-  assert.match(shot(3).prompt, /We SEE it happen/);
-  assert.match(shot(2).prompt, /NEVER calm beside/);
-  assert.doesNotMatch(shot(1).prompt, /NEVER calm beside/);
+  assert.match(shot(4).prompt, /We SEE it happen/);
+  // (shot 2 is the first sight: quiet since 12-19; the fear is told from the shot after it)
+  assert.match(shot(3).prompt, /is terrified and backs away/);
+  assert.doesNotMatch(shot(2).prompt, /is terrified and backs away/);
+  assert.doesNotMatch(shot(1).prompt, /is terrified and backs away/);
 });
 
 test("the camera fits the shot: the writer's framing leads; a thing or a crossing is never a face close-up; a shape is the creature (round 29)", () => {

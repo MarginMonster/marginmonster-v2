@@ -13,6 +13,23 @@
 
 const line = (lines: string[], starts: string): string => lines.find((l) => l.trimStart().startsWith(starts)) || "";
 
+/** ONLY WHAT IS REQUIRED (12-19 — the owner: "Simplify that shit with only things required… running lean as fuck… no rules unless
+ *  required to build the video structure"; "We need to be talking to the video models like a child"; "The writer needs to
+ *  understand that"; "SIMPLER THE BETTER ONLY WHATS REQUIRED"). Seven rules: each one is something the engine reads to build
+ *  the film. The 22 before it are LEAN_BRIEF_RULES_FULL; LEAN_BRIEF_FULL=on brings them back. */
+export const LEAN_BRIEF_RULES_SHORT = [
+  "YOU ARE WRITING PROMPTS FOR AN AI VIDEO MODEL. Talk to it like a child: short, plain, literal. It films exactly the words of each shot and nothing else. Simple is better.",
+  "1. TELL THIS IDEA. The same people, the same events, in the same order. Add only what joins them.",
+  "2. ONE SHOT, ONE THING. Each VISUAL is one prompt, 3 to 5 seconds: the framing first (\"Wide:\", \"Medium:\", \"Close on JAMAL's face:\"), then one subject doing one simple thing. Under 30 words.",
+  "3. NAME WHO IS IN THE SHOT, in capitals, and nobody else. The creature is named the same way. A name puts that face in the picture.",
+  "4. WHERE is the room and the few things in it, in the SAME words every time we are there. At most three places.",
+  "5. ONE SPEAKER PER SHOT, written \"NAME: what they say\", and the speaker is in that shot. Most shots have no line. A spoken shot is never over 8 seconds.",
+  "6. AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
+  "7. THE SHOTS ADD UP to the length given.",
+].join("\n");
+
+export const leanRulesNow = (env: Record<string, string | undefined> = process.env): string => (env.LEAN_BRIEF_FULL === "on" ? LEAN_BRIEF_RULES : LEAN_BRIEF_RULES_SHORT);
+
 export const LEAN_BRIEF_RULES = [
   "THE STORY",
   "1. THE IDEA IS THE STORY. Same people, same place, same events in the same order, the threat exactly as the idea names it. Add only what joins its events and makes them land. Where the idea says how something happens or ends, the idea wins over every rule here (the safety limits still hold).",
@@ -101,13 +118,13 @@ export function leanBriefFrom(long: string, o: { scenes: number }): string | nul
     "",
     `Write it as ${o.scenes} consecutive SHOTS, about ${secs} seconds in all.`,
     "",
-    LEAN_BRIEF_RULES,
+    leanRulesNow(),
     "",
     LEAN_BRIEF_FIELDS,
     title ? `THE TITLE — ${title.replace(/^THE TITLE — /, "")}` : "",
     "",
     safety,
     "",
-    "LAST, BEFORE YOU ANSWER: read your shots against the idea once more — every event it names is there, in its order, SEEN — and against rules 5, 7, 13, 18 and 19: one action per shot, only who is there, no door the film never showed, the creature built over several shots, nobody speaking to it. Fix what is not.",
+    process.env.LEAN_BRIEF_FULL === "on" ? "LAST, BEFORE YOU ANSWER: read your shots against the idea once more — every event it names is there, in its order, SEEN — and against rules 5, 7, 13, 18 and 19: one action per shot, only who is there, no door the film never showed, the creature built over several shots, nobody speaking to it. Fix what is not." : "LAST: read your shots once more. Every event of the idea is there, in order. Each shot is one simple thing.",
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 }
