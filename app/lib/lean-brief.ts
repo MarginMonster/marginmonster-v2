@@ -11,6 +11,8 @@
  *
  * LEAN_BRIEF=off: the long brief, as before. */
 
+import { shownIn } from "./lean-scenes.ts";
+
 const line = (lines: string[], starts: string): string => lines.find((l) => l.trimStart().startsWith(starts)) || "";
 
 /** THE SHORT RULES, FOR THE FILM IN HAND (12-19 — the owner: "we will need all of the genres up to par on the good fixes and
@@ -21,8 +23,14 @@ const line = (lines: string[], starts: string): string => lines.find((l) => l.tr
  *   4 — the place's picture is drawn from its WHERE alone, and a place is known by the NAME before the colon
  *       (film-length.ts → oneRoomOneName): a window a shot needs and its WHERE never listed is not in the room.
  *   7 — the engine sets every shot's seconds itself (lean-scenes.ts → scriptShotSeconds); the writer controls the COUNT.
- *   8–11 — the garage and the laundromat (12-19): an "empty" shot filmed with a person staring at the lens, people calm beside
- *       the creature, a film that stopped with nothing decided; a first sight written with the person in it. */
+ *   8–12 — the garage and the laundromat (12-19): an "empty" shot filmed with a person staring at the lens, people calm beside
+ *       the creature, a film that stopped with nothing decided; a first sight written with the person in it.
+ *   8, 9 — the laundromat again (12-19, the owner: "That dryer door that opened was floating"; "They were at the window looking
+ *       through then the monster shifted to inside, but they were not at the window anymore"): "Close on a dryer door" was
+ *       filmed as a door standing alone in the middle of the room, and with nobody's place written, every take put the people
+ *       where it liked — a Wide of the creature "alone" showed the window they stood at empty, and the next shot had them
+ *       "pulling toward the window" they were already at. Each take is filmed apart (lean-scenes.server.ts), so where people
+ *       stand is carried from shot to shot by the words alone. */
 const RULES_HEAD = "YOU ARE WRITING PROMPTS FOR AN AI VIDEO MODEL. Talk to it like a child: short, plain, literal. It films exactly the words of each shot and nothing else. Simple is better.";
 export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): string {
   const horror = String(o.genre || "horror") === "horror";
@@ -35,7 +43,8 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     `ONE SPEAKER PER SHOT, written "NAME: what they say", and the speaker is in that shot.${horror ? " Most shots have no line." : ""} A spoken shot is never over 8 seconds.`,
     "AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
     "EXACTLY THE NUMBER OF SHOTS ASKED. A silent shot runs about 3 seconds; a spoken shot as long as its line.",
-    `EVERY SHOT SHOWS A PERSON${creature ? ", THE CREATURE," : ""} OR ONE OBJECT MOVING. Never just an empty place. Say which way they face or move: toward the car, toward the window, away from the door.`,
+    `EVERY SHOT SHOWS A PERSON${creature ? ", THE CREATURE," : ""} OR ONE OBJECT MOVING. Never just an empty place. An object is shown where it really is, on what holds it: "Close on the door of one locker in the row along the wall".`,
+    `EVERYONE STAYS WHERE THEY ARE until a shot shows them move. Each VISUAL says where each person in it is and which way they face (at the sink, facing the back door). A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see ("JAMAL's POV:") or close on one thing.`,
     ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
     horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
     ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
@@ -166,19 +175,67 @@ const GENRE_WORD: Record<string, string> = { horror: "horror ", comedy: "comedy 
  *  "pants" hanging in it. Now: marks of emphasis go and the line stays; a pause is nothing; a SOUND is one of a known kind,
  *  added as a sentence about the speaker; and a note that names another of the cast is never written into the shot.) */
 const PAUSE_MARK = /^(?:an?\s+)?(?:long\s+|short\s+|brief\s+|heavy\s+|dead\s+)?(?:beat|pause|silence|silent|quiet|nothing|no (?:answer|response|reply|words?)|says nothing|stays silent|\.{2,}|…)$/i;
-const SOUND_WORD = /(?<![\p{L}])(?:gasp|scream|shriek|yell|shout|cr(?:y|ies|ied|ying)|sob|weep|wail|whimper|moan|groan|grunt|sigh|laugh|giggl|chuckl|snicker|snort|cough|chok|retch|gag|pant|wheez|breath|exhal|inhal|sniffl?|hiccup|yawn|hum|whistl|growl|snarl|hiss|roar|howl|yelp|squeal|squeak|gulp|swallow|stammer|stutter|mumbl|mutter|murmur|scoff|shush|whisper)(?:e|es|ed|s|ing|bing|ming|ging|ting|ping|er|ers|ter)?(?![\p{L}])/iu;
+// (THE SOUND IS READ BY ITS OWN WORD — the review, 12-19: the stem was cut off the end with a list of endings, and the first
+//  ending that fit won: "screaming" lost "ming", "gasping" "ping", "shouting" "ting", so 16 common sounds came out "A sound is
+//  heard" and a scream already in the shot was written in again. The word is now captured whole and its ending let go.)
+const SOUND_BASE = "gasp|scream|shriek|yell|shout|cr(?:y|ies|ied|ying)|sob|weep|wail|whimper|moan|groan|grunt|sigh|laugh|giggl|chuckl|snicker|snort|cough|chok|retch|gag|pant|wheez|breath|exhal|inhal|sniffl?|hiccup|yawn|hum|whistl|growl|snarl|hiss|roar|howl|yelp|squeal|squeak|gulp|swallow|stammer|stutter|mumbl|mutter|murmur|scoff|shush|whisper";
+const SOUND_END = "(?:e|es|ed|s|ing|bing|ming|ging|ning|ting|ping|er|ers|ter)?";
+const SOUND_WORD = new RegExp(`(?<![\\p{L}])(${SOUND_BASE})${SOUND_END}(?![\\p{L}])`, "iu");
+const SOUND_WORDS = new RegExp(SOUND_WORD.source, "giu");
+const ONE_SOUND = new RegExp(`^(?:${SOUND_BASE})${SOUND_END}$`, "iu");
+const stemOf = (m: RegExpMatchArray | RegExpExecArray): string => (/^cr/i.test(m[1]) ? "cry" : m[1].toLowerCase());
+/** a note that is nothing but sounds ("*Screams*", "gasps, then screams") */
+const onlySounds = (bare: string): boolean => !bare.replace(SOUND_WORDS, " ").replace(/\b(?:then|and|softly|loudly|quietly|again|out|suddenly)\b|[\s,.!…-]/giu, "").length;
 /** A sound heard from somebody the shot does not show: its noun, said with nobody's name. */
 const HEARD: Record<string, string> = { gasp: "A gasp", scream: "A scream", shriek: "A shriek", yell: "A yell", shout: "A shout", cry: "A cry", cri: "A cry", sob: "Sobbing", weep: "Weeping", wail: "A wail", whimper: "A whimper", moan: "A moan", groan: "A groan", grunt: "A grunt", sigh: "A sigh", laugh: "A laugh", giggl: "A giggle", chuckl: "A chuckle", snicker: "A snicker", snort: "A snort", cough: "A cough", chok: "Choking", retch: "Retching", gag: "Gagging", pant: "Panting", wheez: "Wheezing", breath: "Breathing", exhal: "A long breath out", inhal: "A sharp breath in", sniff: "A sniff", sniffl: "Sniffling", hiccup: "A hiccup", yawn: "A yawn", hum: "Humming", whistl: "Whistling", growl: "A growl", snarl: "A snarl", hiss: "A hiss", roar: "A roar", howl: "A howl", yelp: "A yelp", squeal: "A squeal", squeak: "A squeak", gulp: "A gulp", swallow: "A swallow", stammer: "Stammering", stutter: "Stuttering", mumbl: "Mumbling", mutter: "Muttering", murmur: "A murmur", scoff: "A scoff", shush: "A shush", whisper: "A whisper" };
 const heardNoun = (stem: string): string => HEARD[stem] || HEARD[stem.replace(/e$/, "")] || "A sound";
+/** every sound of the note, in order: "A gasp, then a scream" (the review, 12-19: "(gasps, then screams)" kept only the gasp) */
+const heardNouns = (bare: string): string => {
+  const ns = [...bare.matchAll(SOUND_WORDS)].map((m) => heardNoun(stemOf(m)));
+  const uniq = ns.filter((n, i) => ns.indexOf(n) === i);
+  return uniq.length ? uniq.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(", then ") : "A sound";
+};
+const conj3 = (w: string): string => (/(?:sh|ch|ss|x)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+/** "MEI screams." — one person's sound, said as what they do (the first word made to agree: "scream into the pillow" →
+ *  "screams into the pillow"; "hiss" → "hisses", never "MEI hiss." or "MEI, gasps, then screams.") */
 const soundSentence = (who: string, sound: string): string => {
-  const said = sound.toLowerCase();
-  const first = said.split(/\s+/)[0];
+  const said = sound.toLowerCase().trim();
+  const first = said.split(/\s+/)[0].replace(/[^\p{L}]+$/u, "");
   if (/^(?:a|an|the)$/.test(first)) return `${who} lets out ${said}.`;
   if (/ing$/.test(first)) return `${who} is ${said}.`;
-  if (!/\s/.test(said) && !/s$/.test(first)) return `${who} ${/(?:sh|ch|ss|x)$/.test(first) ? `${first}es` : /[^aeiou]y$/.test(first) ? `${first.slice(0, -1)}ies` : `${first}s`}.`;
-  return /s$/.test(first) ? `${who} ${said}.` : `${who}, ${said}.`;
+  if (/s$/.test(first) && !/ss$/.test(first)) return `${who} ${said}.`;
+  return `${who} ${conj3(first)}${said.slice(first.length)}.`;
 };
-export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, /** the film's people, by the names the script uses — a note that names another of them is never written into the shot */ cast: ReadonlyArray<string> = []): { caption: string; tone: string; visual: string } {
+const baseOf = (w: string): string => (/ies$/i.test(w) ? `${w.slice(0, -3)}y` : /(?:sh|ch|ss|x)es$/i.test(w) ? w.slice(0, -2) : /[^s]s$/i.test(w) ? w.slice(0, -1) : w);
+/** "DANIEL and MEI scream." — two or more people's sound, the verb made plural */
+const soundSentenceMany = (names: ReadonlyArray<string>, sound: string): string => {
+  const who = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join(" and ");
+  const said = sound.toLowerCase().trim();
+  const first = said.split(/\s+/)[0].replace(/[^\p{L}]+$/u, "");
+  if (/^(?:a|an|the)$/.test(first)) return `${who} let out ${said}.`;
+  if (/ing$/.test(first)) return `${who} are ${said}.`;
+  return `${who} ${said.split(/(\s+)/).map((w) => (ONE_SOUND.test(w.replace(/[^\p{L}]/gu, "")) ? w.replace(/\p{L}+/u, (x) => baseOf(x)) : w)).join("")}.`;
+};
+/** WHO MAKES THE SOUND, AS THE ENGINE READS THE SHOT (the review, 12-19). The test was the speaker's name anywhere in the
+ *  words, so "THE KEEPER gone", "no sign of THE KEEPER", "MEI's POV:" and "where MEI calls down" counted as showing them, and
+ *  the sound sent their face into a shot that says they are not in it; "MEI and DANIEL: (scream)" was one name no shot holds,
+ *  so the two people on screen screamed "from somewhere out of sight"; and "a tall hooded figure" — the film's one creature,
+ *  as the engine reads it (lean-scenes.ts → shapesAreTheThing) — hissed from out of sight. Now each speaker ("MEI and DANIEL",
+ *  "DANIEL & MEI", "BOTH" = the people the shot shows) is looked for the way the take looks (lean-scenes.ts → shownIn), and
+ *  an unnamed shape counts as the film's one creature. */
+const SHAPE = /\b(?:a|an|the)\s+(?:(?:tall|thin|dark|pale|hooded|black|hunched|still|motionless|crooked|robed|faceless|human)[ ,-]+){0,3}(?:shape|figure|silhouette|form|outline)\b/i;
+function soundMakers(who: string, visual: string, cast: ReadonlyArray<string>, o: { creatures?: ReadonlyArray<string>; where?: string }): { names: string[]; shape: boolean } {
+  const low = (n: string): string => String(n || "").trim().toLowerCase().replace(/^the\s+/, "");
+  const creatures = (o.creatures || []).map(low).filter(Boolean);
+  const all = /^(?:both|all|everyone|everybody|they|them|together|all of them|the two of them|the others)$/i.test(who.trim());
+  const people = cast.map((n) => String(n || "").trim()).filter((n) => n && !creatures.includes(low(n)));
+  const said = all ? people : who.split(/\s*(?:,|&|\+|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+  const names = said.filter((n) => shownIn(visual, o.where || "", [{ name: n, id: n }]).length > 0);
+  if (names.length) return { names, shape: false };
+  const shape = creatures.length === 1 && said.some((n) => low(n) === creatures[0]) && SHAPE.test(visual);
+  return { names: [], shape };
+}
+export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, /** the film's people, by the names the script uses — a note that names another of them is never written into the shot */ cast: ReadonlyArray<string> = [], /** the film's creatures and the shot's WHERE — who a sound is from is read as the take reads it (soundMakers) */ o: { creatures?: ReadonlyArray<string>; where?: string } = {}): { caption: string; tone: string; visual: string } {
   let c = String(caption ?? "").replace(/\s+/g, " ").trim();
   let t = String(tone ?? "").replace(/\s+/g, " ").trim();
   let v = String(visual ?? "").trim();
@@ -186,7 +243,8 @@ export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, 
   const said = (dir: string): void => { const d = dir.replace(/^[\s(\[*]+|[\s)\]*.]+$/g, "").trim(); if (d && !t) t = d.slice(0, 100); };
   // "NAME (direction): line" → "NAME: line"
   const m1 = /^([\p{L}][\p{L}\p{N} .'’-]{0,38}?)\s*[(\[]([^)\]]{1,60})[)\]]\s*:\s*([\s\S]*)$/u.exec(c);
-  if (m1) { said(m1[2]); c = `${m1[1].trim()}: ${m1[3].trim()}`; }
+  // (a screenplay's mark — "(V.O.)", "(O.S.)", "(CONT'D)" — is no way of saying a line: it was sent as the tone "V.O")
+  if (m1) { if (!/^(?:V\.?\s?O\.?|O\.?\s?S\.?|O\.?\s?C\.?|CONT['’]?D\.?|CONTINUING|CONTINUED)$/i.test(m1[2].trim())) said(m1[2]); c = `${m1[1].trim()}: ${m1[3].trim()}`; }
   const m = /^([^:]{1,40}):\s*([\s\S]*)$/.exec(c);
   if (!m) return { caption: c, tone: t, visual: v };
   const who = m[1].trim();
@@ -204,20 +262,22 @@ export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, 
     const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const names = (text: string): boolean => cast.some((n) => { const k = String(n || "").trim(); return !!k && k.toLowerCase() !== who.toLowerCase() && new RegExp(`(?<![\\p{L}])${esc(k)}(?![\\p{L}])`, "iu").test(text); });
     const sound = SOUND_WORD.exec(bare);
-    // (…a sound, when it has one of the sound words and is no question; inside *…* only when it is written small: "*gasps*")
-    if (!!sound && !/\?$/.test(inner) && (m3[1] !== "*" || /^[\p{Ll}]/u.test(bare))) {
+    // (…a sound, when it has one of the sound words and is no question; inside *…* only when it is written small ("*gasps*")
+    //  or is nothing but sounds ("*Screams*" — the review, 12-19: a capitalised sound was spoken as the word "Screams"))
+    if (!!sound && !/\?$/.test(inner) && (m3[1] !== "*" || /^[\p{Ll}]/u.test(bare) || onlySounds(bare))) {
       // a sound, no words: something the person DOES — it joins the shot's words, unless it would name somebody else into them
       if (names(bare)) { if (!t) t = bare.slice(0, 100); return { caption: "", tone: t, visual: v }; }
-      const stem = sound![0].toLowerCase().replace(/(?:bing|ming|ging|ting|ping|ing|ers|ter|er|es|ed|e|s)$/, "");
+      const stem = stemOf(sound);
+      const end = (x: string): string => `${x.replace(/\s+$/, "")}${/[.!?…]["'’]?$/.test(x.trim()) || !x.trim() ? "" : "."}`;
       // (…unless the shot does not show them — the review, 12-19: "THE KEEPER: (growls)" on DANIEL's close-up became "THE KEEPER
-      //  growls." and the creature's pictures were sent into his shot. A sound from somebody the shot's words do not name is
-      //  HEARD: no name goes into the shot.)
-      if (!new RegExp(`(?<![\\p{L}])${esc(who.replace(/^the\s+/i, ""))}(?![\\p{L}])`, "iu").test(v)) {
-        v = `${v.replace(/\s+$/, "")}${/[.!?…]["'’]?$/.test(v.trim()) || !v.trim() ? "" : "."} ${heardNoun(stem)} is heard from somewhere out of sight.`.trim();
-        return { caption: "", tone: t, visual: v };
-      }
-      const there = stem.length >= 3 && new RegExp(`(?<![\\p{L}])${esc(who)}(?![\\p{L}])[^.;!?]{0,60}?(?<![\\p{L}])${esc(stem)}(?:s|es|ed|ing|ping|bing|ting)?(?![\\p{L}])`, "iu").test(v);
-      if (!there) v = `${v.replace(/\s+$/, "")}${/[.!?…]["'’]?$/.test(v.trim()) || !v.trim() ? "" : "."} ${soundSentence(who.toUpperCase(), bare)}`.trim();
+      //  growls." and the creature's pictures were sent into his shot. A sound from somebody the shot does not show is HEARD:
+      //  no name goes into the shot. Who it shows is read as the take reads it — soundMakers.)
+      const makers = soundMakers(who, v, cast, o);
+      if (makers.shape) return { caption: "", tone: t, visual: `${end(v)} ${soundSentence("It", bare)}`.trim() };
+      if (!makers.names.length) return { caption: "", tone: t, visual: `${end(v)} ${heardNouns(bare)} is heard from somewhere out of sight.`.trim() };
+      // ("pants" hanging on a hook is not panting — the review, 12-19, chain-9)
+      const there = stem.length >= 3 && makers.names.every((n) => new RegExp(`(?<![\\p{L}])${esc(n)}(?![\\p{L}])[^.;!?]{0,60}?(?<![\\p{L}])${esc(stem)}${stem === "pant" ? "(?:ing|ed)" : SOUND_END}(?![\\p{L}])`, "iu").test(v));
+      if (!there) v = `${end(v)} ${makers.names.length > 1 ? soundSentenceMany(makers.names.map((n) => n.toUpperCase()), bare) : soundSentence(makers.names[0].toUpperCase(), bare)}`.trim();
       return { caption: "", tone: t, visual: v };
     }
     // *Omar?* or (No.) — a spoken line written with marks: the marks go, the line stays
@@ -226,6 +286,9 @@ export function leanCaption(caption: unknown, tone?: unknown, visual?: unknown, 
     if (!t) t = bare.slice(0, 100);
     return { caption: "", tone: t, visual: v };
   }
+  // a direction AFTER the words — "Daniel! (screams)" — is how it is said, never spoken (the review, 12-19)
+  const m4 = /^([\s\S]*?[\p{L}\p{N}][\s\S]*?)\s*[(\[]([^)\]]{1,60})[)\]]\s*$/u.exec(line);
+  if (m4 && !/[(\[]/.test(m4[1])) { said(m4[2]); line = m4[1].trim(); }
   // emphasis marks inside a line are not said: "I *told* you."
   line = line.replace(/\*([^*\n]{1,60})\*/g, "$1");
   return { caption: `${who}: ${line}`, tone: t, visual: v };
@@ -280,18 +343,29 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   // (every character is OUR OWN — character-mark.ts → ORIGINAL_CAST: a famous character the idea names is only a hint; kept
   //  word for word. The lean page had left it out since 12-18.)
   const ownCast = line(rest, "EVERY CHARACTER IS OUR OWN");
-  const secs = Number((rest.join("\n").match(/THE LENGTH IS (\d+) SECONDS/) || [])[1]) || 0;
+  // (the brief's OWN length line, at the start of its line — the review, 12-19: "THE LENGTH IS 90 SECONDS of panic…" typed as the
+  //  idea's first line was read before the brief's own "THE LENGTH IS 23 SECONDS", and the page asked for 90)
+  const secs = Number((rest.join("\n").match(/^\s*THE LENGTH IS (\d+) SECONDS/m) || [])[1]) || 0;
   if (!genre || !theme || !cast || !safety || !secs || !(o.scenes > 0)) return null;
   // (the creature's own line, up to where the long brief turns to the old two-in-every-shot staging of it)
   const threatAll = line(rest, "THE THREAT — chosen by the maker");
-  const cut = threatAll.indexOf(" THE CHOSEN CREATURE (");
+  // (…"THE CHOSEN CREATURES (" with two — the review, 12-19: only the one-creature form was cut)
+  const cut = threatAll.search(/ THE CHOSEN CREATURES? \(/);
   const threatLong = cut > 0 ? threatAll.slice(0, cut).trim() : threatAll;
   // THE CREATURE IS ITS PICTURE, NOT A PARAGRAPH (12-19 — the owner: "forget the creature descriptions and abilities bullshit,
   //  its fucking up the qualities i think. they can describe it in the prompt if they like"). The writer gets its NAME; the
   //  video model draws it from its own pictures. LEAN_CREATURE_WORDS=on: its look, movement and "known for", as before.
   const threatName = (threatLong.match(/chosen by the maker:\s*([^—\n]+?)\s+—/) || [])[1] || "";
   // (…and a BRIEF look — the owner, same hour: "brief description okay, but were asking too much": its first clause, 14 words at most)
-  const lookOf = (said: string): string => said.split(/\s+WHAT THIS IS\b|\s+KNOWN FOR\b|[.;]/)[0].split(/\s+/).slice(0, 14).join(" ").replace(/[,\s]+$/, "");
+  // (…cut at a comma, never mid-phrase — the review, 12-19: "…hooded robe, with a cracked", "…covered in matted")
+  const lookOf = (said: string): string => {
+    const first = said.split(/\s+WHAT THIS IS\b|\s+KNOWN FOR\b|[.;]/)[0].trim();
+    const w = first.split(/\s+/);
+    if (w.length <= 14) return first.replace(/[,\s]+$/, "");
+    const at = w.slice(0, 14).join(" ");
+    const k = at.lastIndexOf(",");
+    return (k > 0 ? at.slice(0, k) : at).replace(/[,\s]+$/, "");
+  };
   const threatLook = lookOf((threatLong.match(/chosen by the maker:\s*[^—\n]+?\s+—\s*([^\n]*)/) || [])[1] || "");
   // (EVERY CREATURE THE MAKER CHOSE — the review, 12-19: with two, the page named only the first, while the checks after it looked
   //  for both and stamped the second onto "the figure" of every shot. One creature: the line as it was.)

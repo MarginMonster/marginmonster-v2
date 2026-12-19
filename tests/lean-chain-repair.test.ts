@@ -259,7 +259,8 @@ test("the storyboard's check times the run as the price does, and asks for seati
 test("today's engine is timed as before, the lean engine as it films (review fit-3, price-4)", () => {
   const src = fs.readFileSync(path.join(root, "app/lib/film-engine.server.ts"), "utf8");
   assert.ok(src.includes('const runEnv = leanFilm ? process.env : { ...process.env, LEAN_WHOLE_SHOT: "off" };'));
-  assert.ok(src.includes("const fit = takeFit(list, JSON.parse(raw3), { lean: asWritten });"));
+  // (…and the fit reads seconds the way the engine that films the script does — the review, 12-19, head-writer-5)
+  assert.ok(src.includes("const fit = takeFit(list, JSON.parse(raw3), { lean: !!leanFilm });"));
   const route = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
   assert.ok(route.includes('const runEnvNow = /^kling4/.test(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };'));
   assert.ok(route.includes("runSeconds: /^kling4/.test(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun"));
@@ -283,7 +284,8 @@ test("one place, one picture — but never day with night, never two rooms, neve
     ["Laundromat: a row of dryers along the wall, a folding table, a big window in the front wall"], "a new thing that shares a word (wall) still comes in");
   assert.deepEqual(w(["Laundromat at night: a row of dryers, a folding table", "Laundromat at midnight: a row of dryers, a folding table, a big front window"]).slice(-1),
     ["Laundromat at night: a row of dryers, a folding table, a big front window"], "midnight is the same night");
-  assert.deepEqual(w(["Garage: the garage door, a workbench, a car", "Garage: the kitchen door, a workbench, a car"]).slice(-1), ["Garage: the garage door, a workbench, a car"], "a garage is one garage");
+  // (…one garage, and the kitchen door a shot uses is in it: a kitchen door is not the garage door — places-10)
+  assert.deepEqual(w(["Garage: the garage door, a workbench, a car", "Garage: the kitchen door, a workbench, a car"]).slice(-1), ["Garage: the garage door, a workbench, a car, the kitchen door"], "a garage is one garage");
   assert.equal(placeName("Laundromat at 3 a.m.: dryers")?.name, "laundromat");
   assert.equal(placeName("Kitchen around midnight: a fridge")?.name, "kitchen");
   assert.equal(placeName("Day care center: cubbies")?.name, "day care center");

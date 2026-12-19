@@ -1,5 +1,6 @@
 import { talkLikePeople, VIDEO_PROMPT_RULE } from "./natural-lines.ts";
 import { scriptShotSeconds, seenOnly, shotFloor } from "./lean-scenes.ts";
+import { PLACE_WORDS_MAX, whereCut } from "./film-length.ts";
 /* THE HEAD WRITER'S PASS (2026-12-07 — the owner, after "Fluent Through Omar" and "Fluent In Front Of Her": "makes no actual
  * sense", "It's not even funny", "Why in the fuck can't you figure this shit out"). Rules told to the writer one at a time
  * fixed one fault per film and the next fault came through. So every lean (English) script now gets ONE more read before it
@@ -206,12 +207,27 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     // (…only when the new wording ADDS to the place — "Laundromat" → "Laundromat: a row of dryers…", "…three shut doors" → "…three
     //  shut doors, a runner rug" — never another room of that name: "The house at night: the hallway" is not "…: the kitchen")
     const adds = (from: string, to: string) => to.toLowerCase().startsWith(from.toLowerCase().replace(/[.\s]+$/, ""));
-    for (const [w, got] of back) if (got[0] && got[0] !== w && got.every((g) => g === got[0]) && !wheres.includes(got[0]) && placeLabel(got[0]) === placeLabel(w) && adds(w, got[0])) reworded.set(w, got[0]);
+    // (…cut whole at the place's limit, as the writer's own page is — the review, 12-19, places-12: the editor cut it mid-word)
+    for (const [w, got] of back) if (got[0] && got[0] !== w && got.every((g) => g === got[0]) && !wheres.includes(got[0]) && placeLabel(got[0]) === placeLabel(w) && adds(w, got[0])) { const cut = whereCut(got[0], PLACE_WORDS_MAX); if (cut !== w) reworded.set(w, cut); }
   }
+  // (WHAT THE SCRIPT ALREADY SAYS, AND WHERE A LINE WENT — the review, 12-19: a line the creature already had, moved WITH its
+  //  picture, was refused as a new creature line; a person's line moved to another shot was silenced where it was and refused
+  //  where it went, so it left the film.)
+  const normLine = (x: unknown): string => String(x ?? "").replace(/\s+/g, " ").trim().toLowerCase().replace(/[.!?…]+$/u, "");
+  const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const oldLine = scenes.map((s) => { const mm = LABEL.exec(String(s.caption || "")); return mm ? { who: mm[1].trim(), line: normLine(mm[2]) } : null; });
+  const creatureOwn = new Set(oldLine.filter((x): x is { who: string; line: string } => !!x && isCreature(x.who)).map((x) => x.line));
+  const creatureTurnIn = (l: string): boolean => !!o.lean && (o.creatures || []).some((c) => { const k = String(c || "").trim().replace(/^the\s+/i, ""); return !!k && new RegExp(`(?:^|[\\s.!?…])(?:the\\s+)?${escRe(k)}\\s*:`, "iu").test(l); });
+  const answerLineAt = (j: number): string => { const sj = (shots[j] && typeof shots[j] === "object" ? shots[j] : {}) as { line?: unknown }; return normLine(String(sj.line ?? "").replace(/^\s*[^:]{1,40}:\s*/, "")); };
+  const movedAway = (i: number): boolean => { const own = oldLine[i]; return !!own && !!own.line && shots.some((_, j) => j !== i && answerLineAt(j) === own.line); };
+  const inScript = (l: string, i: number): boolean => { const k = normLine(l); return !!k && oldLine.some((x, j) => j !== i && !!x && x.line === k); };
   const out = scenes.map((s, i) => {
     const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { speaker?: unknown; line?: unknown; visual?: unknown; where?: unknown };
     const m = LABEL.exec(String(s.caption || ""));
-    const line = String(sh.line ?? "").replace(/^\s*[^:]{1,40}:\s*/, (x) => (m && x.trim().toLowerCase().startsWith(m[1].trim().toLowerCase()) ? "" : x)).replace(/\s+/g, " ").trim();
+    // (…the speaker's own name is taken off the front only when it IS the name — "Mei? THE KEEPER: Come outside." kept the
+    //  creature's turn and gave its words to MEI)
+    const rawLine = String(sh.line ?? "");
+    const line = rawLine.replace(/^\s*[^:]{1,40}:\s*/, (x) => (m && x.replace(/:\s*$/, "").trim().toLowerCase() === m[1].trim().toLowerCase() ? "" : x)).replace(/\s+/g, " ").trim();
     const visual = String(sh.visual ?? "").replace(/\s+/g, " ").trim();
     let next: T = s;
     // (THE SHOT IS ONE PIECE — round 33, 12-18: the thinking head writer added "pulls the cord" and moved the pictures down a
@@ -220,25 +236,38 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     //  cast speaker's line (up to 25 words) is taken, and "" makes the shot silent. HEAD_WRITER_PAIRS=off: as before.)
     const pairs = (process.env.HEAD_WRITER_PAIRS || "").trim().toLowerCase() !== "off" && !!visual && visual !== String(s.visual || "").replace(/\s+/g, " ").trim();
     const pairWho = castName(sh.speaker) || (m && String(sh.speaker ?? "").trim().toLowerCase() === m[1].trim().toLowerCase() ? m[1].trim() : "");
-    const creatureLine = !!line && isCreature(pairWho || sh.speaker) && !(m && isCreature(m[1]));
+    // (…a line the creature ALREADY has moves with its picture; a creature turn tucked into a person's line — "Mei? THE KEEPER:
+    //  Come outside." — is a new creature line too)
+    const creatureLine = !!line && (isCreature(pairWho || sh.speaker) || creatureTurnIn(rawLine)) && !(m && isCreature(m[1])) && !creatureOwn.has(normLine(line));
     if (creatureLine) { /* the creature is given no new line: the caption stays as written */ }
     else if (pairs && line && pairWho && wordsIn(line) <= 25) { if (String(s.caption || "").trim() !== `${pairWho}: ${line}`) next = { ...next, caption: `${pairWho}: ${line}` }; }
     else if (pairs && !line && m) next = { ...next, caption: "" };
     // (SILENCE, AS ANSWERED — the review, 12-19: speaker "" and line "" on a spoken shot is the answer's own word for a silent
     //  shot, and "NOBODY TALKS TO THE CREATURE" asks for exactly that; the line stayed. A lean script only.)
-    else if (o.lean && m && !line && !String(sh.speaker ?? "").trim()) next = { ...next, caption: "" };
+    // (…an entry with nothing in it is no answer — the review, 12-19: null or {} silenced the shot)
+    else if (o.lean && m && !line && !String(sh.speaker ?? "").trim() && !!visual) next = { ...next, caption: "" };
     else if (m && line && wordsIn(line) <= wordsIn(m[2]) + 4 && line !== m[2].trim()) next = { ...next, caption: `${m[1].trim()}: ${line}` };
     // (a silent shot is given its line only in a film that came back almost all silent — and only by one of the cast)
-    else if (!m && quiet && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
+    // (…or, on a lean script, a line the script already had that the answer MOVED here)
+    else if (!m && (quiet || (!!o.lean && inScript(line, i))) && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
     if (visual && visual.length <= 400 && visual !== String(s.visual || "").trim()) next = { ...next, visual };
     // (A PICTURE THAT MOVED TAKES HOW IT IS PLAYED WITH IT — the review, 12-19: a picture moved to another slot left its tone, feel
     //  and seconds behind, so "You're so jumpy." was said "calm, a small smile". A lean script only.)
     if (o.lean && visual && visual !== String(s.visual || "").replace(/\s+/g, " ").trim()) {
-      const from = scenes.findIndex((x, j) => j !== i && String(x.visual || "").replace(/\s+/g, " ").trim() === visual);
+      // (…FROM THE SHOT IT CAME FROM, AND ONLY WHAT WENT WITH IT — the review, 12-19: the tone was copied though the line stayed
+      //  put, so the line lost how it is said and a silent shot got it; seconds went into a spoken shot, where they are not
+      //  used, and the silent beat lost its length; of two shots with that picture, the first was taken, not the one that moved.)
+      const vis = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim();
+      const same = scenes.map((_, j) => j).filter((j) => j !== i && vis(scenes[j].visual) === visual);
+      const left = same.filter((j) => { const sj = (shots[j] && typeof shots[j] === "object" ? shots[j] : {}) as { visual?: unknown }; return !!vis(sj.visual) && vis(sj.visual) !== vis(scenes[j].visual); });
+      const from = left.length ? left[0] : same.length ? same[0] : -1;
       if (from >= 0) {
         const src = scenes[from] as unknown as Record<string, unknown>;
         const nx = { ...next } as unknown as Record<string, unknown>;
-        for (const k of ["tone", "feel", "secs"]) { if (src[k] === undefined) delete nx[k]; else nx[k] = src[k]; }
+        const keys = [...(String(next.caption || "").trim() === String(scenes[from].caption || "").trim() ? ["tone", "feel"] : []), ...(!String(next.caption || "").trim() ? ["secs"] : [])];
+        for (const k of keys) { if (src[k] === undefined) delete nx[k]; else nx[k] = src[k]; }
+        // (a spoken shot is timed by its line: a silent beat's seconds left in the slot go)
+        if (String(next.caption || "").trim()) delete nx.secs;
         next = nx as unknown as T;
       }
     }
@@ -269,6 +298,15 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     if (next !== s) changed++;
     return next;
   });
+  // (A LINE THAT MOVED IS NEVER LOST — when the shot the answer moved a line to did not take it, it is given back where it was)
+  if (o.lean) {
+    const said = new Set(out.map((x) => { const mm = LABEL.exec(String(x.caption || "")); return mm ? normLine(mm[2]) : ""; }).filter(Boolean));
+    out.forEach((x, i) => {
+      const own = oldLine[i];
+      if (own && !String(x.caption || "").trim() && movedAway(i) && !said.has(own.line)) { out[i] = { ...x, caption: scenes[i].caption } as T; said.add(own.line); }
+    });
+    changed = out.filter((x, i) => JSON.stringify(x) !== JSON.stringify(scenes[i])).length;
+  }
   return { scenes: out, problems, changed };
 }
 
@@ -407,7 +445,9 @@ export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyAr
         for (let hit = re.exec(v); hit; hit = re.exec(v)) {
           const before = v.slice(0, hit.index), after = v.slice(hit.index + hit[0].length);
           if (/^\s+of\b/i.test(after) || /^\s*,?\s*(?:is\s+|was\s+)?gone\b/i.test(after)) continue;
-          if (/(?:\b(?:is|was|as)\s+|\p{Lu}{2,}['’]?\s*,\s*)$/u.test(before)) continue;
+          // (…said of somebody NAMED: "MEI is a dark shape", "MEI, a dark shape…" at the start of a clause — never "DANIEL freezes
+          //  as a tall figure steps out", "outside is a pale figure" or "Behind MEI, a dark shape rises": the review, 12-19)
+          if (/(?:\p{Lu}{2,}['’]?\s+(?:is|was|as)\s+|(?:^\s*|[.:;!?]\s+)(?:\p{Lu}{2,}['’]?\s+){0,2}\p{Lu}{2,}['’]?\s*,\s*)$/u.test(before)) continue;
           s.visual = /^['’]s\b/u.test(after) ? `${before}${nm.toUpperCase()}${after}` : `${before}${nm.toUpperCase()} (${hit[0]})${after}`;
           break;
         }

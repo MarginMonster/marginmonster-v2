@@ -168,14 +168,30 @@ export const FIGURES_MAX = 2;
  *  cast is PLAYED by the stock actor nearest their words — the same sex, the nearest age, a shared hair word — never one of
  *  the film's own cast; "" when nobody fits (a child, an unknown sex): then the drawn portrait, as before. */
 const AGE_WORDS: Array<[RegExp, number]> = [[/\bteen/i, 16], [/\btwent(?:y|ies)\b|\b20s\b/i, 25], [/\bthirt(?:y|ies)\b|\b30s\b/i, 35], [/\bfort(?:y|ies)\b|\b40s\b/i, 45], [/\bfift(?:y|ies)\b|\b50s\b/i, 55], [/\bsixt(?:y|ies)\b|\b60s\b/i, 65], [/\bsevent(?:y|ies)\b|\b70s\b/i, 75]];
+// (A CHILD IS READ AS A CHILD — the review, 12-19: only a two-digit age was read, so "a seven-year-old girl" was cast with a
+//  woman in her sixties and "a little girl" with MEI. A number in words, one digit, "a girl of seven", a little/young son or
+//  daughter, a first-grader: a child, and a child is drawn — we have no child actors.)
+const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const NUM_WORD = Object.keys(NUM_WORDS).join("|");
+const CHILD_WORDS = /\b(?:(?:little|small|young)\s+(?:girl|boy|kid|child|son|daughter)|toddler|baby|infant|preschooler|kindergartn?er|(?:first|second|third|fourth|fifth)[- ]grader|grade[- ]schooler|schoolgirl|schoolboy|child|kid)\b/i;
 function ageOf(words: string): number | null {
-  const n = /\b(\d{2})[-\s]?(?:year|yr)s?[-\s]?old\b/i.exec(words);
+  const n = /\b(\d{1,2})[-\s]?(?:year|yr)s?[-\s]?old\b/i.exec(words);
   if (n) return Number(n[1]);
+  const w = new RegExp(`\\b(${NUM_WORD})[-\\s]?(?:year|yr)s?[-\\s]?old\\b`, "i").exec(words);
+  if (w) return NUM_WORDS[w[1].toLowerCase()];
+  const of = new RegExp(`\\b(?:girl|boy|child|kid|son|daughter)\\s+of\\s+(\\d{1,2}|${NUM_WORD})\\b`, "i").exec(words);
+  if (of) return /^\d/.test(of[1]) ? Number(of[1]) : NUM_WORDS[of[1].toLowerCase()];
   for (const [re, a] of AGE_WORDS) if (re.test(words)) return a + (/\bearly\b/i.test(words) ? -3 : /\blate\b/i.test(words) ? 3 : 0);
+  if (CHILD_WORDS.test(words)) return 7;
   if (/\b(?:elderly|old|grandfather|grandmother|retired)\b/i.test(words)) return 70;
   if (/\b(?:young|youthful)\b/i.test(words)) return 25;
   return null;
 }
+/** a writer-cast person who is a child — drawn, never played by one of our (adult) actors */
+export const childLook = (look: string): boolean => {
+  const a = ageOf(look);
+  return a !== null ? a < 18 : /\b(?:child|kid|boy|girl|toddler|baby|teen(?:ager)?)\b/i.test(look);
+};
 const sexOf = (words: string): "m" | "f" | "" => (/\b(?:woman|lady|girl|female|mother|wife|she|her|grandmother|actress|businesswoman)\b/i.test(words) ? "f" : /\b(?:man|gentleman|guy|male|father|husband|he|his|grandfather|businessman)\b/i.test(words) ? "m" : "");
 const HAIR = /\b(silver\w*|gr[ae]y\w*|white-haired|blonde?|red|ginger|bald\w*|curl\w*|bob|beard\w*|goatee)\b/gi;
 /** WHERE A PERSON IS FROM, as the casting reads it (2026-12-07 — the owner: "keikos ethnicity wouldn't speak Italian lol": the
@@ -1032,7 +1048,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
       // (AN EMPTY SHOT STAYS EMPTY — 12-19, the garage: "the gap between two parked cars, empty" was filmed as MEI staring into the
       //  lens: the take had her as an element and nothing said she was not in this shot. LEAN_EMPTY_SHOT=off: as before.)
-      const empty = process.env.LEAN_EMPTY_SHOT !== "off" && process.env.LEAN_PLAIN !== "off" && kind !== "insert" && !turns.length && elements.length > 0 && !namedIn([String(s.visual || "")], o.people).length && (!wholeShots() || !unnamedSomeone(String(s.visual || ""))) ? " No people in this shot." : "";
+      const empty = process.env.LEAN_EMPTY_SHOT !== "off" && process.env.LEAN_PLAIN !== "off" && kind !== "insert" && !turns.length && elements.length > 0 && !namedIn([povPlain(String(s.visual || ""))], o.people).length && (!wholeShots() || !unnamedSomeone(String(s.visual || ""))) ? " No people in this shot." : "";
       // THE WHOLE SHOT (wholeShots): all the writer wrote for it, tags for names, its line, who of this take is not in it, the
       // light's state — and none of the engine's own "looks at", "backs away", "comes toward" or first-sight paragraph. The locked
       // first sight keeps its own words (firstSightWords: the take starts on a picture drawn for it).
@@ -1046,13 +1062,13 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         //  so its words are the writer's own sentences about the creature, and no sentence that brings somebody else in)
         const others = o.people.filter((p) => p !== firstSightOf);
         // (…every sentence of it: sightIsStill locks only a shot that names nobody else. `cut` stays empty — and is checked)
-        const ownList = lockedShot ? sentencesOf(noBreath(String(s.visual || ""))).filter((x) => !namedIn([x], others).length && !otherByPronoun(x)) : [];
+        const ownList = lockedShot ? sentencesOf(noBreath(povPlain(String(s.visual || "")))).filter((x) => !namedIn([x], others).length && !otherByPronoun(x)) : [];
         const ownWords = ownList.join(" ");
         sightWords = ownWords;
-        cut = lockedShot ? sentencesOf(noBreath(String(s.visual || ""))).filter((x) => !ownList.includes(x)) : [];
+        cut = lockedShot ? sentencesOf(noBreath(povPlain(String(s.visual || "")))).filter((x) => !ownList.includes(x)) : [];
         let raw = lockedShot
           ? `Static locked camera, nobody else in the frame. ${ownWords || `${firstSightOf!.name} stands still, far back, half hidden, in shadow.`}`
-          : oneLine(noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)));
+          : oneLine(noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(povPlain(String(s.visual || "")), o.genre)));
         // (someone the words name only to say they are GONE is not tagged — a tag is a face: "the sidewalk is empty, the figure gone")
         for (const p of namedIn([raw], o.people)) if (!shown.includes(p) && !offScreen.includes(p) && shownIn(raw, "", [p]).length === 0) {
           raw = raw.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])(?:the\\s+)?${escapeRe(nameToken(p.name))}(?![\\p{L}\\p{N}_])(?!['’]s\\s+(?!${OWN_PART}))`, "giu"), p.creature ? "the figure" : "the other person");
@@ -1456,6 +1472,11 @@ const OWNED = new RegExp(`(?<![\\p{L}\\p{N}_@-])(?:the\\s+)?\\p{Lu}[\\p{L}\\p{N}
  *  thing or room it is is not in the shot. Today's engine (film-dialogue.server.ts → soloPlaces) calls seenOnly and is left
  *  exactly as it was; without whole shots this is seenOnly too. */
 export const seenLean = (visual: string, where = ""): string => seenOnly(visual, where, wholeShots());
+/** WHOSE EYES IT IS, IN THE TAKE'S OWN WORDS TOO (12-19, the laundromat): seenOnly keeps the POV's owner out of the take's
+ *  cast, but the words still went "@Element3's POV: down the row of dryers…" to a take that had him in its next shot, and the
+ *  creature's locked first sight dropped a "MEI's POV: …" sentence whole for naming someone else. The take is told "POV:" —
+ *  the shot is what they see, and they are not in it. LEAN_POV_OWNER=off: as before. */
+export const povPlain = (v: string): string => (process.env.LEAN_POV_OWNER === "off" ? String(v || "") : String(v || "").replace(/^\s*[\p{L}]+(?:\s[\p{L}]+)?['’]s\s+POV\b\s*:?/iu, "POV:"));
 /** WHOSE THING IT IS IS NOT IN IT — "Close on RAJ's desk", "eats OMAR's sandwich", "steps into RAJ's office" put the owner's
  *  face in the take, told the desk shot "Only @RAJ is in this shot", and hid his real entrance two shots later. A name with
  *  's counts as the person only before a part of them, their shape or something they wear. LEAN_OWNED=on: always. */

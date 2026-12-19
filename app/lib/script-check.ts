@@ -65,7 +65,8 @@ export function scriptCheck(o: { scenes: ReadonlyArray<CheckShot>; cast?: Readon
     const runs = leanRunSeconds(scenes, want, o.genre || undefined, o.env);
     // (…and "held to the length asked" only when it is: a script too short to be stretched that far runs short, in red)
     const near = Math.abs(runs - want) <= Math.max(4, want * 0.1);
-    out.push({ ok: near, text: `Runs about ${runs} s of the ${want} s asked${near && own < runs ? " (held to the length asked)" : ""}` });
+    // (…and only when the run is IN the length asked — the review, 12-19: today's-engine timing overshoots and was called held)
+    out.push({ ok: near, text: `Runs about ${runs} s of the ${want} s asked${near && own < runs && runs <= want ? " (held to the length asked)" : ""}` });
   }
 
   // 4) seating — only when the script was asked for it (it carries a length asked: a lean film's)

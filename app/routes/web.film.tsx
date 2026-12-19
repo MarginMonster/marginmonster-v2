@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -944,7 +944,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           //  whose words name no man or woman still gets one of our actors — the maker sees who above Generate and can change
           //  it. Only a child is drawn: we have no child actors.)
           for (const f of figs) {
-            if (figureStock[f.id] || /\b(child|kid|boy|girl|toddler|baby|teen(ager)?)\b/i.test(f.look)) continue;
+            if (figureStock[f.id] || childLook(f.look)) continue;
             const free = roster.find((r) => ![...taken, ...Object.values(figureStock)].includes(r.id));
             if (free) figureStock[f.id] = free.id;
           }

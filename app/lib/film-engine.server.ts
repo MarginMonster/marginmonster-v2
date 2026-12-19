@@ -1871,10 +1871,10 @@ export async function previewFilmTreatment(opts: {
   // (…and AGAIN after each reviewer's answer — the review, 12-19: a line the head writer or the fit returned was taken as it
   //  came, so "(whispering) Daniel. The window." reached the engine inside the spoken quote.)
   const capNames = [...new Set([...picked.map((c) => c.name), ...threatNames].map((n) => String(n || "").trim()).filter(Boolean))];
-  const captionsShaped = <T extends { caption?: unknown; tone?: unknown; visual?: unknown }>(shots: T[]): { shots: T[]; shaped: number } => {
+  const captionsShaped = <T extends { caption?: unknown; tone?: unknown; visual?: unknown; where?: unknown }>(shots: T[]): { shots: T[]; shaped: number } => {
     let shaped = 0;
     const out = shots.map((s) => {
-      const c = leanCaption(s.caption, s.tone, s.visual, capNames);
+      const c = leanCaption(s.caption, s.tone, s.visual, capNames, { creatures: threatNames, where: String(s.where ?? "") });
       if (c.caption === String(s.caption ?? "").replace(/\s+/g, " ").trim() && c.visual === String(s.visual ?? "").trim()) return s;
       shaped++;
       return { ...s, caption: c.caption, visual: c.visual, ...(c.tone ? { tone: c.tone } : {}) };
@@ -2706,7 +2706,10 @@ export async function previewFilmTreatment(opts: {
   // (ONE WORDING A PLACE BEFORE THE HEAD WRITER READS IT — the review, 12-19: given one place in two wordings, the head writer
   //  made them the same by copying one, and the things only the other had — the big front window the creature stands outside —
   //  were gone before the merge at the end could join them. A lean script only.)
-  if (asWritten) { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: true }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name (before the head writer) — ${r.merged.join("; ")}`); } }
+  // (…and the places found here ARE the places filmed: the later merges keep each of them as it is, and only a WHERE a later
+  //  pass changed joins one — the review, 12-19, places-5: merged twice, the bedroom became the living room)
+  let placesSettled: Set<string> | undefined;
+  if (asWritten) { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: true }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name (before the head writer) — ${r.merged.join("; ")}`); } placesSettled = new Set((list as Array<{ where?: string }>).map((s) => String(s.where || "").trim()).filter(Boolean)); }
   let headNote: { problems: string[]; changed: number } | undefined;
   if (freeLines && list.length) {
     try {
@@ -2742,7 +2745,7 @@ export async function previewFilmTreatment(opts: {
         }
         // (THE ROOM CHECK — head-writer.ts → roomCheckNote: no talk from another room, no cutting back to a place)
         let rooms = "";
-        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>, process.env, { byName: asWritten }).scenes, process.env, asWritten && threatNames.length > 1 ? headCast.filter((c) => !threatNames.some((t) => nameTok(String(c)) === nameTok(t))) : headCast, { lean: asWritten }); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
+        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>, process.env, { byName: asWritten, fixed: placesSettled }).scenes, process.env, asWritten && threatNames.length > 1 ? headCast.filter((c) => !threatNames.some((t) => nameTok(String(c)) === nameTok(t))) : headCast, { lean: asWritten }); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
         const note = [blind, beats, rooms].filter(Boolean).join("\n");
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
@@ -2784,11 +2787,13 @@ export async function previewFilmTreatment(opts: {
         const runs = leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key, runEnv);
         if (runs > asked * 1.1 && runs - asked >= 4) {
           const { fitAsk, takeFit, FIT_SCHEMA } = await import("./head-writer");
-          const raw3 = await anthropicText(fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked, lean: asWritten }), {
+          // (the fit reads seconds the way the ENGINE that films it does — the review, 12-19: a lean film not written on the page
+          //  had every shorter line taken, though no shot got shorter)
+          const raw3 = await anthropicText(fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked, lean: !!leanFilm }), {
             model: "claude-opus-5", maxTokens: 2500,
             jsonSchema: { name: "fit", schema: FIT_SCHEMA as unknown as Record<string, unknown> },
           });
-          const fit = takeFit(list, JSON.parse(raw3), { lean: asWritten });
+          const fit = takeFit(list, JSON.parse(raw3), { lean: !!leanFilm });
           list = asWritten ? captionsShaped(fit.scenes).shots : fit.scenes;
           console.log(`[film] the fit: ran ${runs} s of ${asked} asked — ${fit.dropped} shot(s) dropped, ${fit.shortened} line(s) shortened → ${leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key, runEnv)} s`);
         }
@@ -2796,7 +2801,7 @@ export async function previewFilmTreatment(opts: {
     }
   }
   // (ONE ROOM, ONE NAME — film-length.ts → oneRoomOneName: a corner of the basement is the basement, drawn once)
-  { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: asWritten }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
+  { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: asWritten, fixed: placesSettled }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
   // (NO TALKING FROM ANOTHER ROOM — head-writer.ts → presentOnlyLines: a line from someone the place never shows is dropped)
   if (acted) { try { const { presentOnlyLines } = await import("./head-writer"); const r = presentOnlyLines(list as Array<{ visual?: string; caption?: string; where?: string }>); if (r.dropped.length) { list = r.scenes as typeof list; console.log(`[film] no talking from another room — dropped ${r.dropped.join("; ")}`); } } catch { /* as written */ } }
   // (THE UNNAMED CREATURE, NAMED — head-writer.ts → nameTheUnnamed: round 10's Lullaby was only "a pale shape" and never drawn)
