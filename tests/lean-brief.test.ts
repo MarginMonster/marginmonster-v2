@@ -32,7 +32,7 @@ test("the lean brief keeps the maker's own lines word for word and drops the old
   assert.ok(!lean.includes("ALWAYS THE SAME TWO"));
   assert.ok(!lean.includes("NOT one of the two who talk"));
   assert.ok(lean.includes(LEAN_BRIEF_RULES_SHORT));
-  assert.ok(LEAN_BRIEF_RULES_SHORT.length < 1400, String(LEAN_BRIEF_RULES_SHORT.length));
+  assert.ok(LEAN_BRIEF_RULES_SHORT.length < 2000, String(LEAN_BRIEF_RULES_SHORT.length));
 });
 
 test("the rules are one page, and a brief it cannot read falls back to the long one", () => {

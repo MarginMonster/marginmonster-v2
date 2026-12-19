@@ -26,6 +26,11 @@ export const LEAN_BRIEF_RULES_SHORT = [
   "5. ONE SPEAKER PER SHOT, written \"NAME: what they say\", and the speaker is in that shot. Most shots have no line. A spoken shot is never over 8 seconds.",
   "6. AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
   "7. THE SHOTS ADD UP to the length given.",
+  // (12-19 — the garage and the laundromat: an "empty" shot was filmed with a person staring at the lens, people stood calm
+  //  beside the creature, and the film stopped with nothing decided. The owner: "FIX THE SCRIPTERS… MAKE THE SHIT RIGHT".)
+  "8. EVERY SHOT SHOWS A PERSON, THE CREATURE, OR ONE OBJECT MOVING. Never just an empty place. Say which way they face or move: toward the car, toward the window, away from the door.",
+  "9. FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it.",
+  "10. THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle.",
 ].join("\n");
 
 export const leanRulesNow = (env: Record<string, string | undefined> = process.env): string => (env.LEAN_BRIEF_FULL === "on" ? LEAN_BRIEF_RULES : LEAN_BRIEF_RULES_SHORT);
