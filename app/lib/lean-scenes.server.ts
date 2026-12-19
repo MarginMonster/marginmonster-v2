@@ -131,6 +131,9 @@ export type LeanDeps = {
   /** the clip at `url`, downloaded into the render folder — its local path */
   fetchClip: (url: string, tag: string) => Promise<string>;
   onDisk: (localPath: string) => boolean;
+  /** THE DRAWN FIRST SIGHT, LOOKED AT (round 40: drawn into the room, he stood in the open, lit and large): true when the
+   *  figure is small, partly hidden and in shadow; null when it cannot be read (the picture is then taken as it is) */
+  lookSight?: (url: string) => Promise<boolean | null>;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
@@ -387,10 +390,16 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const thing = c.elements[0];
         const face = thing ? filesFor(thing.id)?.frontalImage : "";
         const behind = (String(c.shots[0]?.prompt || "").match(/hidden behind (the [a-z ]{3,30}?),/) || [])[1] || "";
-        const drawn = face ? await deps.drawPlace({
-          visual: `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added: ${thing.name}, exactly the character in the reference photo, standing perfectly still far back in the darkest corner of the room${behind ? `, more than half of the body hidden behind ${behind}` : ", half hidden behind what stands there"}. Small in the frame, in deep shadow, away from the lamp and not lit by it, only an edge of the face catching a little light. No glow. Nobody else in the picture.`,
-          sceneHint: o.template.sceneHint || "", faces: [face], names: [thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]),
-        }).catch(() => null) : null;
+        const sightVisual = `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added, and it is HIDING: ${thing?.name}, exactly the character in the reference photo, stands perfectly still at the very back of the room behind ${behind || "the largest thing that stands there (the stairs, a shelf, a water heater)"}, so that only the hooded head and one shoulder show past its edge; the rest of the body is covered by it. The figure is SMALL — no taller than a quarter of the picture's height — and in shadow, darker than everything around it, never in the open floor and never under the lamp. No glow. Nobody else in the picture.`;
+        let drawn: string | null = null;
+        for (let n = 0; face && n < 2; n++) {
+          const d = await deps.drawPlace({ visual: sightVisual, sceneHint: o.template.sceneHint || "", faces: [face], names: [thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
+          if (!d) continue;
+          drawn = d;
+          const ok = deps.lookSight ? await deps.lookSight(absOf(base, d)).catch(() => null) : null;
+          deps.log(`[lean] scene ${c.scene + 1} — first-sight picture ${n + 1} looked at: ${ok === null ? "could not be read" : ok ? "hidden, small, in shadow" : "in the open — drawn again"}`);
+          if (ok !== false) break;
+        }
         if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — the first sight drawn into the room's own picture; the take starts on it`); }
         else deps.log(`[lean] scene ${c.scene + 1} — the first sight could not be drawn; the empty room as before`);
       }
@@ -646,6 +655,13 @@ export const liveDeps: LeanDeps = {
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
     return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect, ...(p.room ? { roomRefUrl: p.room } : {}) });
+  },
+  lookSight: async (url) => {
+    const { anthropicVision } = await import("./anthropic.server");
+    const raw = await anthropicVision("One picture of a room with a hooded skull-faced figure somewhere in it. Answer with JSON only: {\"small\": true|false, \"hidden\": true|false, \"dark\": true|false}. small: the figure is no taller than a third of the picture's height. hidden: part of its body is covered by something in the room in front of it. dark: it stands in shadow, not lit by a lamp and not on open floor in the middle of the room.", [url], { maxTokens: 80, model: "claude-sonnet-4-6" });
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { const j = JSON.parse(m[0]) as { small?: boolean; hidden?: boolean; dark?: boolean }; return !!j.small && (!!j.hidden || !!j.dark); } catch { return null; }
   },
   submit: falQueueSubmit,
   poll: async (model, rid, maxMs) => (await import("./fal-video.server")).falVideoPoll(model, rid, maxMs),
