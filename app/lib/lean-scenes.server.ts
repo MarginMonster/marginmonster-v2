@@ -754,6 +754,10 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   // Before the end fade, so the bed fades with the film. Never fatal: a clip without one is left as it was.
   try { const { withAmbience } = await import("./lean-ambience.server"); clips = await withAmbience({ clips, calls, jobId: o.jobId, continues: f.continues }); }
   catch (e) { console.error(`[lean] room sound not laid: ${why(e)}`); }
+  // (THE FINISH'S OWN COPIES — 12-20, the renders disk filled to 100%: every room-sound and end-fade copy made here is cleared
+  //  once the film's record is written, unless that record names it as one of the film's shots. The takes themselves stay.
+  //  LEAN_KEEP_COPIES=on keeps them all.)
+  const made = new Set(clips.filter((c, i) => c !== f.clips[i]));
   // the very end fades (picture and sound) — never fatal: the film then ends as the clip does
   try {
     const last = clips[clips.length - 1];
@@ -762,7 +766,7 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
       const out = last.replace(/\.mp4$/i, "-end.mp4");
       const st = (d - LEAN_END_FADE).toFixed(2);
       const r = await runFfmpeg(["-y", "-i", last, "-vf", `fade=t=out:st=${st}:d=${LEAN_END_FADE}`, "-af", `afade=t=out:st=${st}:d=${LEAN_END_FADE}`, "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
-      if (r.status === 0 && fs.existsSync(out) && Math.abs(ffprobeDuration(out) - d) < 0.15) clips[clips.length - 1] = out;
+      if (r.status === 0 && fs.existsSync(out) && Math.abs(ffprobeDuration(out) - d) < 0.15) { clips[clips.length - 1] = out; made.add(out); }
     }
   } catch (e) { console.error(`[lean] the end fade could not be made: ${why(e)}`); }
   const outName = `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`;
@@ -853,6 +857,10 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
       }),
     },
   });
+  if (process.env.LEAN_KEEP_COPIES !== "on") {
+    const named = new Set(clips.map((c) => path.basename(c)));
+    for (const c of made) if (!named.has(path.basename(c))) { try { fs.rmSync(c, { force: true }); } catch { /* best effort */ } }
+  }
   return asset.id;
 }
 

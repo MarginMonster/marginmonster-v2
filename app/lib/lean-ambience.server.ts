@@ -66,6 +66,8 @@ async function bedFor(where: string, file: string, waitMs: number = WAIT_MS): Pr
     `atrim=1.5:${AMBIENCE_SECONDS - 1.5},asetpts=PTS-STARTPTS,aloop=loop=1:size=${(AMBIENCE_SECONDS - 3) * 48000},atrim=0:${AMBIENCE_SECONDS},asetpts=PTS-STARTPTS`;
   const r = await runFfmpeg(["-y", "-hide_banner", "-i", raw, "-filter_complex", steady, file]);
   if (r.status !== 0 || !fs.existsSync(file)) fs.copyFileSync(raw, file);
+  // (the raw file is only ever read here, to make the bed — 12-20, the renders disk filled: 119 of them, 1 GB, never cleared)
+  try { fs.rmSync(raw, { force: true }); } catch { /* best effort */ }
   return file;
 }
 

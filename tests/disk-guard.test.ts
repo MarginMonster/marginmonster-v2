@@ -49,3 +49,27 @@ test("the disk report's kinds: ids and numbers fold away, the shape of the name 
   assert.equal(diskKindOf("lean-cmxvrqgjx0001oobgzfcksbaf-c1-amb.mp4"), "lean-{job}-c#-amb.mp4");
   assert.equal(diskKindOf("old-1.mp4"), "old-#.mp4");
 });
+
+test("WORKING COPIES: only a take's room-sound and end-fade copies and the sound model's raw files — never a take, a film or a picture", async () => {
+  const { isWorkingCopy } = await import("../app/lib/disk-guard.ts");
+  for (const n of ["lean-1797729192130-2-0-b80599594a18-amb.mp4", "lean-1797729192130-2-0-b80599594a18-amb-end.mp4", "lean-1797729192130-2-0-b80599594a18-end.mp4", "amb-cmxvrqgjx0001oobgzfcksbaf-b80599594a18-raw.wav", "amb-room-9cf580e4e4-raw.wav"]) assert.ok(isWorkingCopy(n), n);
+  for (const n of ["lean-1797729192130-2-0-b80599594a18.mp4", "lean-1797729192130-2-0-b80599594a18-dark.mp4", "tm-1797729192130-b80599594a18.mp4", "amb-room-9cf580e4e4.wav", "img-1797744720186-07ccbfba88bdc043e1.jpg", "uploads/lean-x-amb.mp4"]) assert.ok(!isWorkingCopy(n), n);
+});
+
+test("names a record keeps: every media file a film's record or a job's checkpoint names, however it is pathed", async () => {
+  const { namesIn } = await import("../app/lib/disk-guard.ts");
+  const got = namesIn(JSON.stringify({ videoUrl: "/renders/tm-1-a.mp4", shots: [{ url: "/renders/lean-1-amb.mp4" }], ckLean: JSON.stringify({ calls: { "0.0": { clip: "/app/data/renders/lean-1.mp4" } } }) }), new Set());
+  assert.deepEqual([...got].sort(), ["lean-1-amb.mp4", "lean-1.mp4", "tm-1-a.mp4"]);
+});
+
+test("the finish clears its own copies once the film's record is written, keeping every one the record names; the raw sound goes once its bed is made", () => {
+  const lean = fs.readFileSync(path.join(here, "..", "app", "lib", "lean-scenes.server.ts"), "utf8").replace(/\r\n/g, "\n");
+  const create = lean.indexOf("const asset = await db.asset.create(");
+  const clear = lean.indexOf('if (process.env.LEAN_KEEP_COPIES !== "on")', create);
+  const ret = lean.indexOf("return asset.id;", create);
+  assert.ok(create > 0 && clear > create && ret > clear, "cleared after the record is written, before the finish returns");
+  assert.ok(lean.slice(clear, ret).includes("if (!named.has(path.basename(c)))"), "a copy the record names stays");
+  const amb = fs.readFileSync(path.join(here, "..", "app", "lib", "lean-ambience.server.ts"), "utf8").replace(/\r\n/g, "\n");
+  const made = amb.indexOf("if (r.status !== 0 || !fs.existsSync(file)) fs.copyFileSync(raw, file);");
+  assert.ok(made > 0 && amb.indexOf("fs.rmSync(raw, { force: true })", made) > made, "the raw file goes only after the bed exists");
+});

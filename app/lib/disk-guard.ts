@@ -31,6 +31,20 @@ export function diskGuardWhy(freeGb: number | null | undefined, minGb: number): 
   return freeGb < minGb ? DISK_FULL_MESSAGE : "";
 }
 
+/** THE ENGINE'S WORKING COPIES — the one kind of file the owner said may be cleared (12-20): a lean take's room-sound copy
+ *  ("-amb.mp4"), its end-fade copies ("-end.mp4", "-amb-end.mp4"), and the sound model's raw file a room's bed is made from
+ *  ("amb-…-raw.wav"). Never a take itself, never a film, never a picture. (Whether one is still NAMED by a film's record or a
+ *  job is the caller's to check: web.lab.disk.tsx keeps every named one.) */
+export function isWorkingCopy(name: string): boolean {
+  return /^lean-.+-(?:amb|amb-end|end)\.mp4$/.test(name) || /^amb-.+-raw\.wav$/.test(name);
+}
+
+/** Every media file name in a stored text (a film's record, a job's checkpoints), added to `into`. */
+export function namesIn(text: string | null | undefined, into: Set<string>): Set<string> {
+  for (const m of String(text || "").matchAll(/[A-Za-z0-9_.{}-]+\.(?:mp4|mov|webm|jpe?g|png|webp|gif|wav|mp3|m4a|aac|zip)/g)) into.add(m[0]);
+  return into;
+}
+
 /** A file name's KIND, for the admin disk report (web.lab.disk.tsx): a job id → {job}, a long hex id → *, a run of digits
  *  → #, any other long id → ~ — so "tm-1797729192130-b80599594a18.mp4" and every film like it read "tm-#-*.mp4". */
 export function diskKindOf(name: string): string {
