@@ -457,6 +457,8 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
   const hall = useRef<HTMLElement | null>(null);
   const [wing, setWing] = useState<Wing>("studio");
   const [tray, setTray] = useState<Tray>(null);
+  // (a closed picker asks again: the tap it was waiting on is dropped — RoomCasting.disarm, 12-20)
+  useEffect(() => { if (!tray) casting?.disarm?.(); }, [tray]); // eslint-disable-line react-hooks/exhaustive-deps
   /** (v2) whose cast file is open: their place in the hall */
   const [file, setFile] = useState<number | null>(null);
   /** (v2) a phone (≤ 600 px): the cast is a swipe stage, the tellings a swipe row, the file and the trays bottom sheets */

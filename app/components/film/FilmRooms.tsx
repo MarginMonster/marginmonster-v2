@@ -55,6 +55,9 @@ export type RoomCasting = {
   /** the tap that is waiting for its second (it would start a written script over): a face's id, "" for "we cast
    *  it", "monster:<id>" / "monster:" in the monster's tray — or null */
   armed: string | null;
+  /** the picker closed (Done, ✕, a tap outside): a tap waiting for its second is dropped, so the next one asks again — never a
+   *  script thrown away by one tap, a while after its warning was closed (12-20) */
+  disarm?: () => void;
   /** a slot takes a face (the same face again steps out) — or null: that place is ours to cast again */
   onStar: (slot: number, id: string | null) => void;
   onMonster: (id: string | null) => void;
@@ -302,6 +305,8 @@ function RoomSample({ clip, on }: { clip: RoomSampleClip; on: boolean }) {
  *  place nobody is picked for is never "invented" in words — we cast it. What the engine does with it is unchanged. */
 function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
   const [open, setOpen] = useState<number | "monster" | null>(null);
+  // (a closed tray asks again: its waiting tap is dropped — RoomCasting.disarm)
+  useEffect(() => { if (open === null) casting.disarm?.(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const { stars, monster } = casting;
   const cols = { ["--n" as string]: Math.min(3, Math.max(1, stars.length)) } as CSSProperties;
   return (

@@ -3891,6 +3891,7 @@ export default function FilmStudio() {
     roster: starRoster.map(roomFace),
     monster: monsterOn ? { picked: pickedMonster ? roomFace(pickedMonster) : null, roster: monsterRoster.map(roomFace) } : null,
     armed: wipeArm.startsWith("cast:") ? wipeArm.slice(5) : null,
+    disarm: () => setWipeArm((a) => (a.startsWith("cast:") ? "" : a)),
     onStar: roomStar,
     onMonster: roomMonster,
     // (the house's picker makes somebody new too — the music video's Create and Upload; drawn by v2's hall only)
