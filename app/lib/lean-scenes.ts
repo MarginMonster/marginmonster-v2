@@ -2114,13 +2114,17 @@ export function noBreath(text: string): string {
   //  of "MOTHMAN sits in the back seat behind HANA, two red eyes open" and "charges at DANIEL, jerking and twisting")
   if (wholeShots() && !/\bbreath/i.test(src)) return src;
   return src
+    // (EVERY SPELLING — Room Nine, 12-20: "Cold breath-fog drifts out." reached Kling: the sentence, or the clause, where breath
+    //  fogs, mists, clouds or steams goes — "breath-fog", "her breath comes out in white clouds", "a fog of breath")
+    .replace(/,\s*[^,.;!?—]*?\b(?:breath[-\s]?(?:fog|mist|cloud|steam|vapou?r|smoke|plume|frost)\w*|(?:fog|mist|cloud|steam|vapou?r|plume|puff)s?\s+of\s+(?:\w+\s+)?breath\b|breath\b[^.;!?—,]{0,40}?\b(?:fog|mist|cloud|steam|vapou?r|plume)\w*)[^,.;!?—]*/giu, "")
+    .replace(/(^|[.;!?—]\s*)[^.;!?—]*?\b(?:breath[-\s]?(?:fog|mist|cloud|steam|vapou?r|smoke|plume|frost)\w*|(?:fog|mist|cloud|steam|vapou?r|plume|puff)s?\s+of\s+(?:\w+\s+)?breath\b|breath\b[^.;!?—,]{0,40}?\b(?:fog|mist|cloud|steam|vapou?r|plume)\w*)[^.;!?—]*(?:[.;!?]|—)?/giu, "$1")
     .replace(/,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?breath(?:s)?\s+(?:already\s+|suddenly\s+|now\s+)?(?:fogging|fogs?|clouding|clouds?|steaming|steams?|misting|mists?|smoking|going|showing|shows?|hanging|hangs?|visible|white|grey|gray|pluming)[^,.;—]*/giu, "")
     .replace(/,?\s*(?:a\s+)?(?:cloud|puff|plume)s?\s+of\s+(?:white\s+|visible\s+)?breath[^,.;—]*/giu, "")
     .replace(/:\s*[,.;]\s*(?:and\s+)?/g, ": ")
     .replace(/\s*(?:huffs?|lets?|blows?|breathes?)\s+out\s+a\s+breath\s+that\s+(?:fogs|clouds|steams|mists|hangs)[^,.;—]*?(?=\s+and\b|[,.;—]|$)(?:\s+and(?=\s))?/giu, "")
     .replace(/\b(\p{Lu}[\p{L}]+),\s+(?=\p{Ll})(?![^,]*,)/gu, "$1 ")
     .replace(/,?\s*(?:as\s+)?(?:he|she|they)\s+(?:can\s+)?see(?:s)?\s+(?:his|her|their)\s+(?:own\s+)?breath[^,.;—]*/giu, "")
-    .replace(/\s{2,}/g, " ").replace(/\s+([,.;])/g, "$1");
+    .replace(/\s{2,}/g, " ").replace(/\s+([,.;])/g, "$1").replace(/^\s+/, "");
 }
 
 /** THE FIRST SIGHT, LOCKED: the whole shot, in the words a video model follows first. */
