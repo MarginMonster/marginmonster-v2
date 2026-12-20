@@ -387,6 +387,33 @@ export function mergeRoomCast(all: RoomCastMemory | null | undefined, room: stri
 }
 export const packRoomCast = (all: RoomCastMemory): string => JSON.stringify(readRoomCast(all));
 
+/** 5b · THE LAST WAY AND SHAPE, REMEMBERED PER ROOM (12-20 — the owner's editor notes: "the hub resets to Narrated/Vertical
+ *  after a send"). A convenience of this browser, like the cast: written when Start is pressed, read once a visit. Which
+ *  telling the room's card was on, and the film's shape. One key: { horror: { pick: "acted", aspect: "16:9" } }. */
+export const ROOM_WAY_KEY = "mm-room-way-v1";
+export type RoomWayPick = { pick: string; aspect: "16:9" | "9:16" | "1:1" };
+/** What the browser kept, read: anything that is not that shape is nothing (never thrown). */
+export function readRoomWay(raw: unknown): Record<string, RoomWayPick> {
+  let v: unknown = raw;
+  if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { return {}; } }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Record<string, RoomWayPick> = {};
+  for (const [room, e] of Object.entries(v as Record<string, unknown>).slice(0, 40)) {
+    if (!/^[a-z0-9]{1,40}$/.test(room) || !e || typeof e !== "object" || Array.isArray(e)) continue;
+    const pick = idOf((e as { pick?: unknown }).pick);
+    const aspect = (e as { aspect?: unknown }).aspect;
+    if (pick && (aspect === "16:9" || aspect === "9:16" || aspect === "1:1")) out[room] = { pick, aspect };
+  }
+  return out;
+}
+/** The memory with one room's way and shape put in (the other rooms' kept as they were). */
+export function mergeRoomWay(all: unknown, room: string, way: RoomWayPick): Record<string, RoomWayPick> {
+  const next = readRoomWay(all);
+  const one = readRoomWay({ [room]: way })[room];
+  if (one) next[room] = one;
+  return next;
+}
+
 /* ---- THE HOUSE (2026-11-30 — the owner, of mock-up B, "The House": "I like this one, it just needs further polished
  * and built from") ----
  * A room that is BOTH phase one and dark is drawn as a HOUSE (components/film/HorrorHouse.tsx): the whole page goes dark,

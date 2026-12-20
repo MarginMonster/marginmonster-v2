@@ -936,12 +936,15 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const chained = chainOn(o.targetSeconds);
   const shotHead = (n: number): string => String(scenes[n]?.visual || "").split(":")[0];
   const noFrame = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || partClose(String(scenes[n]?.visual || "")) || /\bPOV\b/i.test(shotHead(n));
+  // (a take may OPEN on a close of a hand — startsOn's goesOn — though never end on one: a small price, as a close-up's)
+  const noStart = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || /\bPOV\b/i.test(shotHead(n));
   const saidAt = (n: number): string => String(scenes[n]?.visual || "").replace(/"[^"]*"/g, " ");
   const whoAt = (n: number): Set<string> => new Set(shownIn(String(scenes[n]?.visual || ""), String(scenes[n]?.where || ""), o.people).map((p) => nameToken(p.name)));
   const seamCost = (a: number, b: number): number => {
     let cost = 0;
     if (noFrame(a)) cost += 6;
-    if (noFrame(b) || TIME_PASSED.test(saidAt(b))) cost += 6;
+    if (noStart(b) || TIME_PASSED.test(saidAt(b))) cost += 6;
+    else if (partClose(String(scenes[b]?.visual || ""))) cost += 2;
     if (/^\s*(?:extreme\s+|tight\s+|big\s+)?close/i.test(shotHead(a))) cost += 2;
     const was = whoAt(a);
     const now = whoAt(b);
@@ -1770,7 +1773,12 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
   const first = c.shots[0];
   if (env.LEAN_CARRY_SAME === "off" || !wholeShots(env) || !first || first.shows === undefined) return legacy();
   if (env.LEAN_RETURN_FRAME === "off" && continuedFrom(calls, i) < 0) return -1;
-  if (first.sight || first.kind === "insert" || !first.shows.length || partClose(first.plain) || povShot(first, env)) return -1;
+  // (…but a take of a long film that goes on from the take just before it — ONE MINUTE IN TAKES, chainOn, 12-20 — may open on a
+  //  close of a hand: the frame it starts on is the people where they stand ("Close on DANIEL's hand yanking the chain" after
+  //  "DANIEL pulls her toward the front door"), and Kling cuts in. Started from the room instead, it put them anywhere. A take is
+  //  still never carried FROM such a close. LEAN_CHAIN=off: as before.)
+  const goesOn = oneTake(env) && env.LEAN_CHAIN !== "off" && continuedFrom(calls, i) === i - 1;
+  if (first.sight || first.kind === "insert" || !first.shows.length || (partClose(first.plain) && !goesOn) || povShot(first, env)) return -1;
   const said = String(first.plain || "").replace(/"[^"]*"/g, " ");
   if (TIME_PASSED.test(said)) return -1;
   const want = new Set(first.shows);

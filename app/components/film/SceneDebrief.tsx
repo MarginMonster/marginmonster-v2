@@ -17,7 +17,8 @@ const CSS = `
 .sd-face.heard{opacity:.55;filter:grayscale(.6)}
 .sd-sum{flex:1;min-width:0;font-size:12.5px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .sd-sum b{color:#0C7A46;font-weight:700}
-.sd-open{flex:0 0 auto;border:1.5px solid #0C7A46;color:#0C7A46;background:#fff;border-radius:999px;padding:4px 11px;font:600 12px Poppins,system-ui,sans-serif}
+.sd-open{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;border:1.5px solid #0C7A46;color:#fff;background:#0C7A46;border-radius:999px;padding:6px 13px;font:700 12.5px Poppins,system-ui,sans-serif;box-shadow:0 1px 2px rgba(20,32,26,.18)}
+.sd-bar:disabled .sd-open{opacity:.5}
 .sd-body{display:grid;gap:12px;padding:4px 12px 14px}
 .sd-k{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:#5f6b61;font-weight:700;margin:0 0 6px}
 .sd-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -34,7 +35,7 @@ const CSS = `
 .sd-go small{display:block;font-weight:400;font-size:11px;opacity:.88}
 .sd-go:disabled{opacity:.5;cursor:default}
 [data-theme="dark"] .sd{background:linear-gradient(180deg,#14201A,#101a15);color:#EDE6D3;border-color:#2b3a31}
-[data-theme="dark"] .sd-chip,[data-theme="dark"] .sd-in,[data-theme="dark"] .sd-what,[data-theme="dark"] .sd-open{background:#1b2a22;color:#EDE6D3;border-color:#2b3a31}
+[data-theme="dark"] .sd-chip,[data-theme="dark"] .sd-in,[data-theme="dark"] .sd-what{background:#1b2a22;color:#EDE6D3;border-color:#2b3a31}
 `;
 
 export function SceneDebrief({ debrief, cast, faceOf, held, n, onEdit, t }: {
@@ -63,7 +64,7 @@ export function SceneDebrief({ debrief, cast, faceOf, held, n, onEdit, t }: {
           {debrief.heard.map((p) => <span key={`h-${p}`} className="sd-face heard" title={t("{name} is heard, not seen", { name: p })} style={faceOf(p) ? { backgroundImage: `url(${JSON.stringify(faceOf(p))})` } : undefined}>{faceOf(p) ? "" : p.slice(0, 1)}</span>)}
         </span>
         <span className="sd-sum" dir="auto"><b>{debrief.inScene.join(", ") || t("Nobody seen")}</b>{debrief.heard.length ? ` · ${t("heard: {names}", { names: debrief.heard.join(", ") })}` : ""} — {first}</span>
-        <span className="sd-open">{open ? t("Close") : t("Edit scene")}</span>
+        <span className="sd-open">{open ? t("Close") : <><span aria-hidden="true">✎</span>{t("Edit scene")}</>}</span>
       </button>
       {open && (
         <div className="sd-body">

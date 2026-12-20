@@ -83,7 +83,7 @@ import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms
 import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
 // (2026-11-30) PHASE ONE, THE FIVE — the owner: "Do all five ideas": the total on Start, three seconds of each telling on
 // its card, the length and the shape picked in the room, "Surprise me", and the room's last cast remembered (film-rooms.ts)
-import { ROOM_CAST_KEY, ROOM_SHAPES, cleanRoomCast, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast, roomSamples, roomSurprise, roomTotal, startWrites, surpriseDeals, type RoomCastPick } from "../lib/film-rooms";
+import { ROOM_CAST_KEY, ROOM_SHAPES, ROOM_WAY_KEY, cleanRoomCast, lengthSaid, mergeRoomCast, mergeRoomWay, packRoomCast, readRoomCast, readRoomWay, roomSamples, roomSurprise, roomTotal, startWrites, surpriseDeals, type RoomCastPick, type RoomWayPick } from "../lib/film-rooms";
 import type { RoomShape } from "../components/film/FilmRooms";
 // (2026-11-30) THE HOUSE — a phase-one room that runs dark (Horror) is drawn as the hub its owner picked, mock-up B: the
 // whole page dark, a hallway with the cast standing in it and a monster of the cast in the far doorway, the wings as its
@@ -3913,6 +3913,33 @@ export default function FilmStudio() {
    * deleted since is simply not there). `roomCastSeen` is a mark, not a cast: the cast is still only `storyPick` and
    * `storyMonster`. */
   const roomCastSeen = useRef<string | null>(null);
+  // (the remembered shape, waiting for the builder to become the remembered telling — then put in, once)
+  const wayKept = useRef<RoomWayPick | null>(null);
+  useEffect(() => {
+    const way = wayKept.current;
+    if (!way || !room || pageHasWork) return;
+    const op = room.options.find((x) => x.key === way.pick);
+    if (!op || op.heroId !== heroId) return;
+    wayKept.current = null;
+    setFilmAspect(way.aspect);
+    setStoryDone((sd) => ({ ...sd, shape: true }));
+  }, [heroId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (…THE ROOM'S LAST WAY AND SHAPE, read once a visit — film-rooms.ts → ROOM_WAY_KEY, 12-20: the room's card is put on the
+  //  telling the last film here was started with, and its shape put in once the builder is that telling (wayKept, above).
+  //  Never over a link's ?way=, never under work on the page.)
+  const roomWaySeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomKey) { roomWaySeen.current = null; return; }
+    if (entered || anim === "in" || !room?.phase1 || !roomSynced || roomWaySeen.current === roomKey) return;
+    roomWaySeen.current = roomKey;
+    if (pageHasWork || d.openWay) return;
+    let way: RoomWayPick | undefined;
+    try { way = readRoomWay(window.localStorage.getItem(ROOM_WAY_KEY))[roomKey]; } catch { way = undefined; /* a private window */ }
+    const op = way ? room.options.find((x) => x.key === way!.pick) : undefined;
+    if (!way || !op) return;
+    if (op.heroId === heroId) { setFilmAspect(way.aspect); setStoryDone((sd) => ({ ...sd, shape: true })); }
+    else { wayKept.current = way; setRoomPick(way.pick); }
+  }, [roomKey, roomSynced, entered]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // (the room is left: the next walk in starts the hall's revolving cast over)
     if (!roomKey) { roomCastSeen.current = null; setHallTurn(0); setHallHeld(false); setHallSaved(false); return; }
@@ -4145,6 +4172,8 @@ export default function FilmStudio() {
         const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: hallPicks, monster: pickedMonster?.id ?? null });
         window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));
       } catch { /* not remembered, still started */ }
+      // (…AND THE WAY AND SHAPE it was started with — the next visit opens on them: film-rooms.ts → ROOM_WAY_KEY)
+      try { if (roomPick) window.localStorage.setItem(ROOM_WAY_KEY, JSON.stringify(mergeRoomWay(window.localStorage.getItem(ROOM_WAY_KEY), room.key, { pick: roomPick, aspect: filmAspect }))); } catch { /* not remembered, still started */ }
     }
     enterFormat(go.heroId, go.rung);
     // START WRITES THE SCRIPT (2026-12-01, going through the Horror room as a customer: Start landed on a page whose
@@ -5633,8 +5662,10 @@ export default function FilmStudio() {
   // …and when the film is sent
   useEffect(() => {
     if (!draftOn || !draftKeeps || !draftRoom || !actionData?.ok || actionData.queued !== "film") return;
+    // (KEPT, no longer forgotten — 12-20, the owner's editor notes: "the board is gone once a film is sent". The board stays in
+    //  this browser for its room, so the maker can come back, fix one shot and send it again: the next script written there,
+    //  Start over, or FILM_DRAFT_HOURS replace it. The script sent is not written down again.)
     draftSent.current = scriptNow.current;
-    forgetDraft(draftRoom);
   }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
   /** THE OFFER: the kept draft of the room open (or of this builder's room, while it has no script), for a hero this page
    *  is still offered — never over work on the page, a script being written, a next episode or a story being edited */

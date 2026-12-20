@@ -383,8 +383,10 @@ test("AUDIT 1: the film's LAST shot — the reveal, wordless, with its ending �
   const sheet = sheets(draw(boardProps()))[1];
   assert.ok(sheet.includes('<span class="fk-seen">In the dark corner a test figure stands facing the wall, one eye sliding toward them</span><span class="fk-seen-s fk-num">5s</span>'), sheet.slice(sheet.lastIndexOf("fk-unsaid") - 200, sheet.lastIndexOf("fk-unsaid") + 600));
   assert.ok(!sheet.includes("Seen, not said"));
-  // a long one is cut at a word, as every planned beat is
-  assert.ok(seenOf({ visual: `${"TEST word ".repeat(20)}end`, button: "blackout" }).endsWith("…"));
+  // a very long one is cut at a word past 600 letters, as every planned beat is (12-20, the owner's editor notes: the card
+  // shows the whole shot — it was cut at 160 with "…")
+  assert.ok(!seenOf({ visual: `${"TEST word ".repeat(20)}end`, button: "blackout" }).endsWith("…"));
+  assert.ok(seenOf({ visual: `${"TEST word ".repeat(70)}end`, button: "blackout" }).endsWith("…"));
   // …and a shot somebody simply left without a line is what it always was
   assert.equal(seenOf({ visual: "Somebody left this line empty.", caption: "" }), "");
   assert.equal(seenOf({ visual: "x", button: "  " }), "", "an empty ending is no ending");

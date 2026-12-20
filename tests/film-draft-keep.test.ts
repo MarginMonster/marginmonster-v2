@@ -267,9 +267,10 @@ test("E4 · the page: written as it changes, under the hero's room — never for
   assert.equal(count(ui, "window.localStorage.setItem(FILM_DRAFT_KEY"), 1);
   assert.equal(count(ui, "localStorage.removeItem(FILM_DRAFT_KEY)"), 0, "forgetting one room keeps the others");
   assert.equal(FILM_DRAFT_KEY, "mm-film-draft-v1");
-  // FORGOTTEN when the film is sent — and the script that was sent is not written down again
+  // KEPT when the film is sent (12-20, the owner's editor notes: "the board is gone once a film is sent") — and the script
+  // that was sent is not written down again
   const sent = between(ui, "  // …and when the film is sent\n", "}, [actionData]);");
-  assert.ok(sent.includes("draftSent.current = scriptNow.current;\n    forgetDraft(draftRoom);"));
+  assert.ok(sent.includes("draftSent.current = scriptNow.current;") && !sent.includes("forgetDraft("));
   assert.ok(ui.includes("if (draftSent.current && draftSent.current === scriptNow.current) return;"));
   // …and when the maker starts over: a kept script on the page, thrown away (never the restore's own clearing)
   const over = between(ui, "  const draftWas = useRef<{ key: string | null; had: boolean }>({ key: null, had: false });", "}, [!treatment]);");

@@ -177,6 +177,23 @@ test("chainParts: the fewest takes that fit, cut where the next can start on the
   assert.equal(odd.flat().length, 15);
 });
 
+test("a take of a long film may open on a close of a hand, going on from the frame before — never end on one", () => {
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined }, () => {
+    const ROOM = "Motel room: two beds, one lamp, front door with a chain lock, bathroom door in the back corner";
+    const both = (v: string, secs = 4) => ({ visual: v, where: ROOM, secs });
+    const MIN = [
+      ...Array.from({ length: 6 }, () => both("Medium: DANIEL and MEI sit on the bed, listening to the wall.")),
+      ...Array.from({ length: 5 }, () => both("Wide: DANIEL and MEI back away from the bathroom door toward the front door.")),
+      both("Close on DANIEL's hand yanking the chain on the front door. The chain stays tight.", 3),
+      ...Array.from({ length: 5 }, () => both("Medium: DANIEL and MEI pound on the front door, looking back over their shoulders.")),
+    ];
+    const calls = leanCalls({ scenes: MIN, people: PEOPLE, genre: "horror", targetSeconds: 60 } as never);
+    const k = calls.findIndex((c) => /yanking the chain/.test(String(c.shots[0]?.plain || "")));
+    if (k > 0) assert.equal(startsOn(calls, k), k - 1, "it goes on from the frame of the two of them before it");
+    for (let i = 1; i < calls.length; i++) assert.doesNotMatch(String(calls[i - 1].shots[calls[i - 1].shots.length - 1]?.plain || ""), /yanking the chain/, "no take ends on the hand");
+  });
+});
+
 test("a take that goes on from the one before is joined with a dissolve, its room sound running on; a film of one take is cut as before", () => {
   const src = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && !f.continues?.[i]));"));

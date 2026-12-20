@@ -47,7 +47,9 @@ export function seenOf(s: FlowScene): string {
   const thing = (s.thing || "").replace(/\s+/g, " ").trim();
   const reads = (s.reads || "").replace(/\s+/g, " ").trim();
   const words = beat === "insert" && thing ? `${thing.charAt(0).toUpperCase()}${thing.slice(1)}${reads ? ` — ${reads}` : ""}` : (s.visual || "").replace(/\s+/g, " ").trim();
-  return words.length > 160 ? `${words.slice(0, 157).replace(/[\s,;:.]+\S*$/, "")}…` : words;
+  // (THE WHOLE SHOT — 12-20, the owner's editor notes: the card cut a shot off at 160 letters with "…". Held only past 600,
+  //  the scene editor's own limit — scene-edit.ts → debriefOf.)
+  return words.length > 600 ? `${words.slice(0, 597).replace(/[\s,;:.]+\S*$/, "")}…` : words;
 }
 /** How long a shot with no line runs: the writer's seconds (3–12), else a glance for an insert, a breath for the rest. */
 export function wordlessSeconds(s: FlowScene): number {
@@ -93,7 +95,9 @@ export function flowOf(scenes: ReadonlyArray<FlowScene> | null | undefined): Flo
     //  horror film ends on the blackout either way (acted-grammar.ts → buttonOf), and it is filmed from these words: it says
     //  what is seen, as a marked one does. A line somebody added and left empty has a label, and stays "Seen, not said".
     //  The review of 2026-12-02.)
-    const seen = line ? "" : seenOf(idx === all.length - 1 && !speaker && !(s.button || "").trim() ? { ...s, button: "end" } : s);
+    // (…AND EVERY SILENT SHOT THE WRITER TIMED says what is seen — 12-20, the owner's editor notes: since the lean writer stopped
+    //  marking beats, every silent shot of a film said only "Seen, not said". A line somebody added and left empty keeps it.)
+    const seen = line ? "" : seenOf(idx === all.length - 1 && !speaker && !(s.button || "").trim() ? { ...s, button: "end" } : s) || (!speaker && Number(s.secs) > 0 ? (s.visual || "").replace(/\s+/g, " ").trim() : "");
     // (only a PLANNED beat carries these: a shot somebody simply left without a line is what it always was)
     ang.beats.push({ idx, speaker, line, ...(seen ? { seen, secs: wordlessSeconds(s) } : {}) });
   });

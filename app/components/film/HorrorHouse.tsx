@@ -815,11 +815,11 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
       <div className="fr-tray hv-pick is-mon" role="group" aria-label={t("Pick an anomaly")}>
         <p className="hv-tray-top"><b>{t("Pick an anomaly")}</b></p>
         <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: plainName(m.picked.name) }) : t("Add anomaly")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        {c.armed !== null && c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={ANOM_ICONS}
           auto={{ label: t("None"), title: t("None"), on: !m.picked, onPick: () => c.onMonster(null) }}
           faces={m.roster.map((f) => ({ key: f.id, img: f.img, name: plainName(f.name), on: m.picked?.id === f.id }))}
           onPick={(f) => c.onMonster(f.key)} />
-        {c.armed !== null && c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
       </div>
     );
   };
@@ -830,12 +830,12 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
         <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
           auto={{ label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
           create={c.maker?.create} upload={c.maker?.upload}
           faces={c.roster.map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); return { key: f.id, img: f.img, name: plainName(f.name), on: where === slot, note: where >= 0 && where !== slot ? t("in the film") : undefined }; })}
           onPick={(f) => c.onStar(slot, f.key)} />
-        {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
       </div>
     );
   };
