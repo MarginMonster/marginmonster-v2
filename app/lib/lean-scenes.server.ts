@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -343,6 +343,24 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       pictures[k] = boardPics[k];
       deps.log(`[lean] "${k.slice(0, 40)}" — no empty room drawn: the film opens on the board's own picture`);
       continue;
+    }
+    // (THE EMPTY ROOM IS THE BOARD'S ROOM — 12-20, "Room Nine, Thin Walls": a film of several takes in one place opens on the
+    //  board's picture, and a take that does not go on from a frame is given the place's empty room — drawn afresh from the
+    //  words, a second drawing of them and so never quite the board's room. With a board picture, the empty room is that picture
+    //  with its people taken out (renderFigureInto, no figure — lean-scenes.ts → EMPTY_THE_BOARD): the same room in every take.
+    //  Tried on a real frame first: both draws kept the room exactly. LEAN_EMPTY_FROM_BOARD=off, or LEAN_BOARD_START=off: drawn
+    //  from the words, as before.)
+    if (emptyPlace && boardPics[k] && deps.drawInto && process.env.LEAN_EMPTY_FROM_BOARD !== "off" && process.env.LEAN_BOARD_START !== "off") {
+      const boardKey = `emptyOfBoard:${k}`;
+      if (state.places[boardKey]) { pictures[k] = state.places[boardKey]; continue; }
+      const emptied = await deps.drawInto({ room: absOf(base, boardPics[k]), figure: "", ask: EMPTY_THE_BOARD, aspect: o.aspect }).catch(() => null);
+      if (emptied) {
+        pictures[k] = state.places[boardKey] = emptied;
+        deps.log(`[lean] "${k.slice(0, 40)}" — the empty room is the board's own picture with its people taken out: the same room in every take`);
+        await save();
+        continue;
+      }
+      deps.log(`[lean] "${k.slice(0, 40)}" — the board's picture could not be emptied: the empty room is drawn from the words`);
     }
     if (emptyPlace) {
       const real = String(deps.env().LEAN_PLACE_REAL || "").trim().toLowerCase() !== "off";

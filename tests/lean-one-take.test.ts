@@ -286,7 +286,8 @@ test("the take says where the creature really is, and what lies beyond the room"
     assert.match(text, /Keep the room exactly as in the picture\. Beyond it: a dark hallway\./);
     const lines = text.split("\n");
     const alone = lines.find((l) => /at the far end of the dark hallway/.test(l)) || "";
-    assert.match(alone, /is really there in this place, in its light, never in front of a plain studio wall like in its photos\./);
+    // (12-20, Room Nine: the far end of a DARK hallway is dark — "in the dark", never "in its light")
+    assert.match(alone, /is really there in this place, in the dark: only a little light from the room reaches @Element\d, and behind @Element\d is black — never in front of a plain studio wall like in its photos\./);
     for (const l of lines.filter((x) => /^\d+–\d+ s:/.test(x) && x !== alone)) assert.doesNotMatch(l, /plain studio wall/, "only the shot of the creature alone: " + l);
     process.env.LEAN_THING_IN_PLACE = "off"; process.env.LEAN_BEYOND = "off";
     const off = gp94(leanCalls({ scenes: LIFT_SHOTS, people: LIFT_PEOPLE, genre: "horror", targetSeconds: 16 } as never)[0], "horror");
@@ -315,5 +316,98 @@ test("ROOM NINE (12-20): a take never goes on from a close of a face — Kling b
   withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined, LEAN_CLOSE_CARRY: "on" }, () => {
     const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
     assert.equal(startsOn(calls, 1), 0, "as before: from the face");
+  });
+});
+
+// ROOM NINE, THIN WALLS (12-20): the same room in every take; a creature alone in the dark is shown in the dark; a call through
+// the wall is said to no one here; knuckles are their owner's; a close of a bare wall is filmed wider.
+import { EMPTY_THE_BOARD, bareClose, calledUnseen, darkPlaceSaid, widenBareClose } from "../app/lib/lean-scenes.ts";
+const MOTEL = "Motel room: two beds with floral bedspreads, a lamp between them, a bathroom door in the back corner";
+const MLINES = ["MEI: Long drive.", "", "OMAR: You hear that?", "", "MEI: It is the pipes.", "", "OMAR: Hey. You okay in there?", "", "MEI: Come sit down.", "", "OMAR: Fine.", ""];
+const MSCENES = MLINES.map((c, i) => ({ visual: i % 2 ? "Close on MEI's face, listening." : "Medium: MEI and OMAR sit on the beds, facing each other.", caption: c, where: MOTEL, secs: 4 }));
+const motelRun = async (env: Record<string, string>) => {
+  const key = leanCalls({ scenes: MSCENES, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "horror", targetSeconds: 48 } as never)[0].placeKey;
+  const asked: Array<Record<string, unknown>> = [], logs: string[] = [], into: Array<Record<string, unknown>> = [];
+  const saved: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
+  try {
+    const d = {
+      env: () => ({}), base: () => "https://easymodeapp.com", falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+      sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
+      drawInto: async (p: Record<string, unknown>) => { into.push(p); return `/renders/drawn-${into.length}.jpg`; },
+      lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+      lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`, frameAt: async (clip: string, s: number) => `/renders/at${s}-${String(clip).split("/").pop()}.jpg`,
+      submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${asked.length}`; },
+      poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`, fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+      onDisk: () => true, finish: async () => "asset-lean-9", log: (l: string) => { logs.push(l); },
+    } as unknown as LeanDeps;
+    const film = {
+      shopId: "shop-1", jobId: "job-motel", topic: "mei and omar hear crying through the motel wall",
+      template: { key: "horror", name: "Horror Story", sceneHint: "a dark scene" },
+      treatment: { title: "Thin Walls", scenes: MSCENES, targetSeconds: 48, cast: ["MEI, a woman wearing a cream sweater", "OMAR, a man wearing a grey hoodie"] },
+      cast: [{ name: "Mei", faceUrl: "/avatars/mei_0.jpg" }, { name: "Omar", faceUrl: "/avatars/omar_0.jpg" }],
+      photoreal: true, engine: "kling3", aspect: "16:9", chosen: "kling4",
+      resume: { ckMasters: JSON.stringify({ [key]: { url: "/renders/board-9.jpg", a: "MEI", b: "OMAR", aOnLeft: true } }) }, ckpt: async () => {},
+    } as unknown as LeanFilmIn;
+    assert.equal(await leanFilm(film, d), "asset-lean-9");
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  return { asked, logs, into };
+};
+test("a film of several takes in one room: its empty room is the board's own picture with the people taken out", async () => {
+  const { asked, logs, into } = await motelRun({});
+  assert.ok(asked.length >= 2, `several takes (${asked.length})`);
+  const emptied = into.filter((p) => p.ask === EMPTY_THE_BOARD);
+  assert.equal(emptied.length, 1, "emptied once, for the one room");
+  assert.match(String(emptied[0].room), /\/renders\/board-9\.jpg$/);
+  assert.equal(emptied[0].figure, "", "no figure: the room's own picture alone");
+  assert.ok(logs.some((l) => /with its people taken out/.test(l)), logs.join("\n"));
+  assert.ok(!logs.some((l) => /drawn EMPTY/.test(l)), "never drawn afresh from the words");
+  assert.match(String(asked[0].start_image_url), /\/renders\/board-9\.jpg$/, "the film still opens on the board's picture");
+  for (const b of asked.slice(1)) assert.ok(!(b.image_urls as string[]).some((u) => /lean-place-1/.test(u)), "no take is shown the room drawn from words");
+});
+test("…switched off (LEAN_EMPTY_FROM_BOARD=off): the empty room drawn from the words, as before", async () => {
+  const { logs, into } = await motelRun({ LEAN_EMPTY_FROM_BOARD: "off" });
+  assert.ok(!into.some((p) => p.ask === EMPTY_THE_BOARD));
+  assert.ok(logs.some((l) => /drawn EMPTY/.test(l)), logs.join("\n"));
+});
+test("a creature alone in the dark is told it stands in the dark; in a lit room, its light", () => {
+  assert.ok(darkPlaceSaid("MOURNING MARY alone, standing in the dark bathroom doorway, head bowed."));
+  assert.ok(darkPlaceSaid("The door swings open into total darkness."));
+  assert.ok(darkPlaceSaid("The lights go out. She is there."));
+  assert.ok(!darkPlaceSaid("A man in a dark coat waits by the car."), "a dark coat is not a dark place");
+  assert.ok(!darkPlaceSaid("MEI with dark hair turns to the window."));
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
+  const all = calls.map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.match(all, /standing in the dark bathroom doorway[^\n]*is really there in this place, in the dark: only a little light from the room reaches/);
+  withEnv({ LEAN_THING_DARK: "off" }, () => {
+    const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+    assert.doesNotMatch(off, /in the dark: only a little light/);
+  });
+});
+test("a line called through a wall or a door is said to no one in the shot", () => {
+  assert.ok(calledUnseen("Hey. You okay in there?"));
+  assert.ok(calledUnseen("Hello? Who is there?"));
+  assert.ok(calledUnseen("Is anybody home?"));
+  assert.ok(!calledUnseen("What is in there?"), "asked of the person beside you");
+  assert.ok(!calledUnseen("Hello, Mei."));
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  const all = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.match(all, /@Element1 says \(calm, loud\): "Hey\. You okay in there\?"/);
+  assert.doesNotMatch(all, /says to @Element2 \(calm, loud\): "Hey\. You okay in there\?"/);
+});
+test("a close of someone's knuckles shows them; a close of a bare wall is filmed wider", () => {
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  const all = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.match(all, /Close on @Element1's knuckles resting against the wall\.[^\n]*Only @Element1 is in this shot\./);
+  assert.match(all, /Medium shot of the thin wall beside the bed, with the furniture beside it in frame\./);
+  assert.ok(bareClose("Extreme close-up of the floorboards."));
+  assert.ok(!bareClose("Close on the bathroom door. It opens."), "a door reads as a door");
+  assert.equal(widenBareClose("Close on MEI's hands."), "Close on MEI's hands.");
+  withEnv({ LEAN_WALL_CLOSE: "off" }, () => {
+    const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+    assert.match(off, /Close on the thin wall beside the bed\./);
   });
 });

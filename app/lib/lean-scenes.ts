@@ -1272,6 +1272,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         let raw = lockedShot
           ? `Static locked camera, nobody else in the frame. ${ownWords || `${firstSightOf!.name} stands still, far back, half hidden, in shadow.`}`
           : oneLine(noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(povPlain(String(s.visual || "")), o.genre)));
+        // (A CLOSE OF A BARE WALL IS FILMED WIDER — 12-20, "Room Nine, Thin Walls": a close of a wall, the wallpaper, the floor or
+        //  the ceiling came out as a blur nobody could read; it is a medium shot with what stands beside it. LEAN_WALL_CLOSE=off.)
+        if (!lockedShot && process.env.LEAN_WALL_CLOSE !== "off") raw = widenBareClose(raw);
         // (someone the words name only to say they are GONE is not tagged — a tag is a face: "the sidewalk is empty, the figure gone")
         for (const p of namedIn([raw], o.people)) if (!shown.includes(p) && !offScreen.includes(p) && shownIn(raw, "", [p]).length === 0) {
           raw = raw.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])(?:the\\s+)?${escapeRe(nameToken(p.name))}(?![\\p{L}\\p{N}_])(?!['’]s\\s+(?!${OWN_PART}))`, "giu"), p.creature ? "the figure" : "the other person");
@@ -1284,7 +1287,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           //  exactly ONE other person, that person: "Mei, what? There's nothing." lost its "to MEI" once the creature the words
           //  call gone was the first other name in them. Never the creature, never to oneself.)
           const rest = shown.filter((p) => !p.creature && tag(p.name) !== who);
-          const toP = listenerP && !listenerP.creature && shown.includes(listenerP) && listener !== who ? listenerP : !alone && !selfTalk && rest.length === 1 ? rest[0] : undefined;
+          // (A LINE CALLED TO SOMEONE NOT SEEN — 12-20, "Room Nine, Thin Walls": "Hey. You okay in there?" said to the wall went to
+          //  MEI as "says to @Element2". Said to no one here, unless it names someone in the shot. LEAN_CALLED_UNSEEN=off: as before.)
+          const unseen = process.env.LEAN_CALLED_UNSEEN !== "off" && calledUnseen(t.line) && !shown.some((p) => addressedIn(t.line, p.name));
+          const toP = unseen ? undefined : listenerP && !listenerP.creature && shown.includes(listenerP) && listener !== who ? listenerP : !alone && !selfTalk && rest.length === 1 ? rest[0] : undefined;
           // (…unless the shot has them look at a THING as they speak: said still looking at it, to no one — lookedAtThing)
           const eyes = n === 0 ? lookedAtThing(String(s.visual || ""), t.speaker || "", o.people) : "";
           // (…and still said TO them when the line names them: "Mei, what? There's nothing." — to her, eyes on the window)
@@ -1313,7 +1319,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         //  far end of the dark hallway" came out as her reference photo, the same grey studio wall and pose: the hallway was in
         //  no picture the take had. Every creature portrait stands on a plain studio wall. LEAN_THING_IN_PLACE=off: as before.)
         const inPlace = process.env.LEAN_THING_IN_PLACE !== "off" && !lockedShot && shownThing && shown.every((p) => p.creature)
-          ? ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.` : "";
+          // (…IN THE DARK WHEN THE WORDS SAY SO — 12-20, "Room Nine, Thin Walls": "MOURNING MARY alone, standing in the dark
+          //  bathroom doorway" after the door swung open "into total darkness", and Kling 4 lit her in a warm, tiled bathroom —
+          //  "in its light" was read as light. LEAN_THING_DARK=off: as before.)
+          ? (process.env.LEAN_THING_DARK !== "off" && darkPlaceSaid(written)
+            ? ` ${tag(shownThing.name)} is really there in this place, in the dark: only a little light from the room reaches ${tag(shownThing.name)}, and behind ${tag(shownThing.name)} is black — never in front of a plain studio wall like in its photos.`
+            : ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.`) : "";
         // (THEY TURN TO SEE IT — 12-20, "Level Five, Row Ten": "MOURNING MARY suddenly stands right behind them … MEI screams"
         //  said nothing of anyone looking at her, so the scream went to the lens with her behind them. A shot that shows the
         //  creature with people, where someone screams, freezes or backs away and nobody looks at anything, says who turns.)
@@ -1642,6 +1653,41 @@ export function returnedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part
 export const partClose = (words: unknown): boolean => {
   const head = oneLine(words).split(":")[0];
   return /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\b/i.test(head) && /\b(?:hands?|fingers?|fingertips?|fists?|palms?|thumbs?|wrists?|feet|foot|toes?|shoes?|boots?|heels?|knees?|legs?|ankles?|pockets?|sleeves?)\b/i.test(head);
+};
+/** A LINE CALLED TO SOMEONE NOT SEEN (12-20, "Room Nine, Thin Walls"): "Hey. You okay in there?", knocked on the wall, was
+ *  sent as said "to @Element2" — MEI, on the bed behind him. "you … in there", "anyone out there", "who's there",
+ *  "anybody home", a line that opens "Hello?" — never "What's in there?", which is asked of the person beside you. */
+export const calledUnseen = (line: unknown): boolean => {
+  const w = oneLine(line);
+  return /\b(?:you|anyone|anybody|someone|somebody)\b[^.?!]{0,20}?\b(?:in|out) there\b/i.test(w)
+    || /\bwho(?:'s|’s| is)\s+(?:there|in there|out there)\b/i.test(w)
+    || /\b(?:any|some)(?:one|body)\s+(?:home|there)\b/i.test(w)
+    || /^\W*hello\W*\?/i.test(w);
+};
+/** A CLOSE OF A BARE SURFACE (12-20, "Room Nine, Thin Walls"): "Close on the thin wall beside the bed… The lamp light trembles
+ *  on the wallpaper" came out as four seconds of yellow blur a viewer could not read. A close of a wall, the wallpaper, the
+ *  floor, the ceiling or a carpet — never a door, a window, a hand or a thing someone holds. */
+export const bareClose = (words: unknown): boolean => {
+  const head = oneLine(words).split(/[.:;]/)[0];
+  return /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\s+(?:on|of)\s+(?:the\s+)?(?:[a-z-]+\s+){0,2}(?:walls?|wallpaper|floor(?:boards?)?|ceiling|carpet|rug|plaster)\b/i.test(head);
+};
+/** …filmed as a medium shot with what stands beside it, so it reads as this room. Anything else: as written. */
+export const widenBareClose = (words: string): string => {
+  if (!bareClose(words)) return words;
+  const wide = words.replace(/^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\s+(?:on|of)\s+/i, "Medium shot of ");
+  return /^[^.]*\./.test(wide) ? wide.replace(/^([^.]*)\./, "$1, with the furniture beside it in frame.") : `${wide}, with the furniture beside it in frame.`;
+};
+/** THE EMPTY ROOM FROM THE BOARD'S PICTURE (12-20, "Room Nine, Thin Walls") — the ask that takes the board's people out of its
+ *  picture and keeps everything else, so a take that does not go on from a frame is shown the SAME room the film opened on.
+ *  Tried first on a real frame of that film: both draws kept the beds, bedspreads, lamp, curtains and open door exactly. */
+export const EMPTY_THE_BOARD = "Keep picture 1 exactly: the same room, the same furniture, beds and bedding, lamps, walls, doors, windows, curtains, light and the same camera position and lens. Remove every person from it, and everything they carry. Nobody is left in the room; where they stood or sat now shows what was behind them. Change nothing else.";
+/** THE PLACE IS DARK WHERE THIS SHOT IS — "standing in the dark bathroom doorway", "into total darkness", "the lights are out" —
+ *  never a dark coat, dark hair or a black robe. */
+export const darkPlaceSaid = (words: unknown): boolean => {
+  const w = oneLine(words);
+  return /\b(?:in|into|from|out of|through|toward|towards)\s+(?:the\s+)?(?:total\s+|pitch\s+|near\s+|complete\s+)?(?:dark(?:ness)?|black(?:ness)?|shadows?)\b/i.test(w)
+    || /\bdark\s+(?:room|doorway|door|hall(?:way)?|corridor|bathroom|basement|stairs?|stairwell|corner|end|window|garage|lot|car|kitchen|bedroom|closet|attic|space|interior|house|landing|cellar|street|alley|woods|yard)\b/i.test(w)
+    || /\b(?:unlit|pitch[- ]black|(?:lights?|lamps?|bulbs?)\s+(?:are\s+|is\s+|go\s+|goes\s+)?(?:off|out|dead))\b/i.test(w);
 };
 /** A CLOSE OF ANYTHING — a face, a hand, a thing ("Close on MEI's face", "Extreme close-up of the lock"): a frame that shows
  *  little of the room. (partClose is the narrower close of a hand or a foot.) */
@@ -2077,7 +2123,7 @@ export function shownIn(visual: string, where: string, people: ReadonlyArray<Lea
   return namedIn([v], people);
 }
 /** What of a person is the person in the picture: a part of them, their shape, or what they wear (two describing words may come first). */
-const OWN_PART = "(?:[\\p{L}-]+\\s+){0,2}(?:hands?|fingers?|fingertips?|fists?|palms?|thumbs?|wrists?|face|eyes?|mouth|lips|jaw|teeth|throat|head|hair|back|shoulders?|arms?|elbows?|legs?|knees?|feet|foot|chest|neck|body|skin|cheeks?|ears?|nose|brow|forehead|chin|lap|side|profile|expression|smile|grin|frown|gaze|stare|silhouette|shadow|reflection|figure|shape|outline|grip|jacket|coat|shirt|sweater|hoodie|hood|sleeves?|collar|dress|skirt|pants|jeans|pockets?|shoes?|boots?|hat|cap|glasses|scarf|gloves?|uniform|apron|robe|costume|mask)(?![\\p{L}])";
+const OWN_PART = "(?:[\\p{L}-]+\\s+){0,2}(?:hands?|fingers?|fingertips?|fingernails?|nails?|knuckles?|fists?|palms?|thumbs?|wrists?|forearms?|face|eyes?|mouth|lips|jaw|teeth|throat|head|hair|back|shoulders?|arms?|elbows?|legs?|knees?|ankles?|toes?|heels?|feet|foot|chest|neck|body|skin|cheeks?|ears?|nose|brow|forehead|chin|lap|side|profile|expression|smile|grin|frown|gaze|stare|silhouette|shadow|reflection|figure|shape|outline|grip|jacket|coat|shirt|sweater|hoodie|hood|sleeves?|collar|dress|skirt|pants|jeans|pockets?|shoes?|boots?|hat|cap|glasses|scarf|gloves?|uniform|apron|robe|costume|mask)(?![\\p{L}])";
 const OWNED = new RegExp(`(?<![\\p{L}\\p{N}_@-])(?:the\\s+)?\\p{Lu}[\\p{L}\\p{N}-]*['’]s\\s+(?!${OWN_PART})`, "gu");
 
 /** …and the WHOLE-SHOT engine's own reading (12-19, the review): the place is set on the stairs only by its NAME, and whose
