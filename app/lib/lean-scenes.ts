@@ -1539,6 +1539,28 @@ export function outsideSightOf(call: Pick<LeanCall, "elements" | "shots"> & { wh
   const out = /\b(?:outside|out on the|on the (?:far|other) side of the (?:[a-z-]+\s+){0,2}(?:window|windowpane)|beyond the (?:[a-z-]+\s+){0,2}(?:window|windowpane)|(?:staring|peering|looking) in(?=\s*(?:[,.;!?]|at\b|through\b|$))|on the (?:[a-z-]+\s+){0,2}(?:sidewalk|street|lawn|porch|road|driveway|yard|pavement|parking lot|curb|kerb)|across the (?:[a-z-]+\s+){0,2}(?:street|road|lot|yard|parking lot)|in the (?:[a-z-]+\s+){0,2}(?:yard|street|driveway|parking lot|rain|snow))\b/i.test(near);
   return out ? { thing: call.elements[0], words } : null;
 }
+/** THE SAME THING LOOKS THE SAME (2026-12-20 — the Room Nine rerun: "Close on the bathroom door" at 6–9 s was an olive door
+ *  with a round knob, and "Close on the bathroom door" at 12–17 s of the same take a white one with a lever). A close on a thing
+ *  an earlier shot of the take already showed up close says so, with that shot's seconds, right after its first sentence.
+ *  Only "Close on the <thing>" (never a person's hand or face: their element keeps them). LEAN_SAME_THING=off: as before. */
+export function closeThingOf(text: string): string {
+  const m = /\bclose(?:-up| up)?\s+(?:shot\s+)?on\s+(the\s+[a-z][a-z' -]*?)(?=\s+(?:in|on|at|by|beside|near|behind|under|over|of|with|as|that|which|where|while|and)\b|\s*[.,;:!?\u2014\u2013]|$)/i.exec(String(text || ""));
+  return m ? m[1].toLowerCase().replace(/\s+/g, " ").trim() : "";
+}
+export function sameThingNotes(texts: ReadonlyArray<string>, spans: ReadonlyArray<readonly [number, number]>, env: Env = process.env): string[] {
+  if (env.LEAN_SAME_THING === "off") return texts.slice();
+  const seen = new Map<string, number>();
+  return texts.map((t, i) => {
+    const thing = closeThingOf(t);
+    if (!thing) return t;
+    const j = seen.get(thing);
+    if (j === undefined) { seen.set(thing, i); return t; }
+    if (/\bthe same\b/i.test(t) || !spans[j]) return t;
+    const note = `It is the same ${thing.replace(/^the /, "")} as at ${spans[j][0]}\u2013${spans[j][1]} s, and looks exactly the same.`;
+    const m = /[.!?](?=\s|$)/.exec(t);
+    return m ? `${t.slice(0, m.index + 1)} ${note}${t.slice(m.index + 1)}` : `${t.replace(/\s+$/, "")}. ${note}`;
+  });
+}
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1581,7 +1603,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
-      ...(() => { let at = 0; return call.shots.map((x) => { const a = at; at += x.seconds; return `${a}–${at} s: ${x.plain !== undefined ? x.plain : strip(x.prompt)}`; }); })(),
+      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
       // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
