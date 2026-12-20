@@ -1280,12 +1280,20 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           && /\b(?:screams?|screaming|shrieks?|shrieking|gasps?|freezes|frozen|backs? (?:up|away)|backing (?:up|away)|recoils?|recoiling|stumbles? back|stumbling back|flinch(?:es|ing)?)\b/i.test(unquoted)
           && !/\b(?:looks?|looking|stares?|staring|turns?|turning|spins?|spinning|whirls?|whirling|fac(?:es|ing)|sees?|seeing|watch(?:es|ing)?|glances?|glancing|peers?|peering)\b/i.test(unquoted)
           ? ` Whoever screams, freezes or backs away turns to face ${tag(shownThing.name)}.` : "";
+        // (THE DROP IS A REAL DROP — 12-20, "he is dropping his keys from like two inches off of the ground": "Close on DANIEL's
+        //  hand … the car keys slip out of his fingers and fall onto the concrete floor" was framed down by the tire. Not when
+        //  the one who drops it crouches, kneels or sits.)
+        const realDrop = process.env.LEAN_REAL_DROP !== "off" && /\b(?:hand|hands|fingers|grip)\b/i.test(unquoted)
+          && /\b(?:slips?|slipping|falls?|falling|drops?|dropping|tumbles?|tumbling|clatters?|clattering)\b/i.test(unquoted)
+          && /\b(?:floor|ground|concrete|pavement|asphalt|tiles?)\b/i.test(unquoted)
+          && !/\b(?:crouch\w*|kneel\w*|knelt|squat\w*|sits?|sitting|seated|lying|lies)\b/i.test(unquoted)
+          ? " It falls from the hand at their side, all the way down to the floor." : "";
         // (THE DEAD LIGHT, ONCE: the long sentence went on every dark shot of a take, over the writer's own "In the dark, lit only
         //  by the moon:" — and argued with it: "the only light the spill from a doorway, a phone or a flashlight". Said once a
         //  take, short, and only on a shot whose own words do not already open in the dark. The dark START PICTURE carries it.)
         const darkP = dark && !/^\s*(?:[A-Za-z -]{0,24}:\s*)?in (?:the |near |total |complete |pitch )?dark/i.test(written) && !saidDark ? " The lights in this room are out and stay out." : "";
         if (darkP) saidDark = true;
-        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}${turnsToIt}`);
+        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}${turnsToIt}${realDrop}`);
       }
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], ...(plain !== undefined ? { plain } : {}), ...(cut.length ? { cut } : {}), ...(lockedShot ? { sight: { behind: hidesBehind(s.visual), words: sightWords } } : {}), ...(wholeShots() ? { shows: (lockedShot ? [firstSightOf!] : shownIn(String(s.visual || ""), String(s.where || ""), elements)).map((p) => p.name) } : {}), prompt: prompt + empty + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf && (!wholeShots() || !sightOutside) ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
@@ -2026,4 +2034,28 @@ export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): s
     living ? "Evening, the lamps on and warm." : "",
     timeSentence(w, light),
   ].filter(Boolean).join(" ");
+}
+
+/** THE WORDS FIT THE PICTURE (12-20, "Level Five, Row Ten (3)"): the look at the frame a take starts on gives small changes —
+ *  {from, to} — for words that put someone beside a thing that is not beside them there. Each is applied only when it is safe:
+ *  its words are in the shot exactly once and outside every quoted line, it is short, and it names nobody new (no @Element tag
+ *  the words it replaces did not have) and puts no new quote in. At most three. Anything else is dropped. */
+export function applyFitChanges(text: string, changes: ReadonlyArray<{ from?: unknown; to?: unknown }> | null | undefined): { text: string; applied: Array<{ from: string; to: string }> } {
+  let out = String(text || "");
+  const applied: Array<{ from: string; to: string }> = [];
+  const tagsOf = (s: string) => new Set(s.match(/@Element\d+/g) || []);
+  for (const c of (changes || []).slice(0, 3)) {
+    const from = typeof c?.from === "string" ? c.from.trim() : "";
+    const to = typeof c?.to === "string" ? c.to.trim() : "";
+    if (!from || from.length > 140 || to.length > 140 || from === to || /["“”]/.test(from + to)) continue;
+    const at = out.indexOf(from);
+    if (at < 0 || out.indexOf(from, at + 1) >= 0) continue;
+    // (never inside a quoted line: an even number of quote marks before it)
+    if (((out.slice(0, at).match(/["“”]/g) || []).length) % 2 === 1) continue;
+    const had = tagsOf(from);
+    if ([...tagsOf(to)].some((t) => !had.has(t))) continue;
+    out = out.slice(0, at) + to + out.slice(at + from.length);
+    applied.push({ from, to });
+  }
+  return { text: out, applied };
 }

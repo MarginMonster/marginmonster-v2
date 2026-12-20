@@ -38,7 +38,7 @@ import {
   PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
+import { applyFitChanges, leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -145,6 +145,9 @@ export type LeanDeps = {
    *  glowing; false when it came out a doll, floating or pasted; null when it cannot be read (the picture is then taken) */
   /** true: right; false: wrong (a doll, child-sized, twice, floating, pasted, glowing); "small": real, but shorter than its size */
   lookReveal?: (url: string, size?: string, before?: string, where?: { words: string; moved: boolean }) => Promise<boolean | "small" | null>;
+  /** THE WORDS FIT THE PICTURE: the frame a take goes on from, and its first shot's words (with who each @Element is) → small
+   *  {from, to} changes for words that put someone beside a thing that is not beside them there; null when it could not look */
+  fitToStart?: (url: string, words: string, who: Record<string, string>) => Promise<Array<{ from: string; to: string }> | null>;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
@@ -401,6 +404,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     let rid = had.rid || "";
     if (!rid) {
       let start = "";
+      // (the take goes on from a REAL frame filmed before — the words of its first shot are checked against it below)
+      let carried = false;
       // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
       // (…and only when that frame shows the people this take's first shot shows — lean-scenes.ts → startsOn)
       // (THE PEOPLE WHO ARE THERE STAY THERE — lean-scenes.ts → peopleThere: the creature's take starts on their own frame)
@@ -412,7 +417,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
-        if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
+        if (frame) { start = absOf(base, frame); carried = true; deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
       if (there) {
         await gates[there.take].p;
@@ -420,7 +425,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const grab = there.last && deps.lastFrame ? deps.lastFrame(clip) : deps.frameAt ? deps.frameAt(clip, there.at) : deps.lastFrame!(clip);
         const frame = await grab.catch((e) => { deps.log(`[lean] scene ${c.scene + 1} — no frame of ${there.names.join(" and ")} from scene ${calls[there.take].scene + 1}: ${why(e)} — the place's picture`); return ""; });
         const many = there.names.length > 1;
-        if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1} — ${there.names.join(" and ")} ${many ? "are" : "is"} still here: the take starts on ${many ? "their" : "the"} own frame from scene ${calls[there.take].scene + 1} (${there.at} s in), and ${many ? "they stay" : "stays"} where it shows ${many ? "them" : "them"}`); }
+        if (frame) { start = absOf(base, frame); carried = true; deps.log(`[lean] scene ${c.scene + 1} — ${there.names.join(" and ")} ${many ? "are" : "is"} still here: the take starts on ${many ? "their" : "the"} own frame from scene ${calls[there.take].scene + 1} (${there.at} s in), and ${many ? "they stay" : "stays"} where it shows ${many ? "them" : "them"}`); }
         else c.staying = undefined;
       }
       // (EVERYONE STILL THERE STAYS — startsOn's "staying", 12-19: the frame this take starts on shows its people AND others nothing
@@ -588,6 +593,17 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  take with the start picture alone, and with the start picture as @Image1 too, opened EXACTLY on it, both of them, and
       //  kept them where they stood. LEAN_START_IS_PLACE=off: the room's picture, as before.)
       else if (start && process.env.LEAN_START_IS_PLACE !== "off") placeImg = start;
+      // (THE WORDS FIT THE PICTURE — 12-20, "Level Five, Row Ten (3)": the take went on from a frame where nothing stood beside
+      //  them, and its first shot said "stand frozen beside the gray car" — Kling made a car appear. One look at the frame it
+      //  starts on; words that put someone beside a thing that is not there are changed to fit it. LEAN_FIT_START=off: as before.)
+      if (carried && start && !c.ownPicture && deps.fitToStart && process.env.LEAN_FIT_START !== "off" && typeof c.shots[0]?.plain === "string") {
+        const was = String(c.shots[0].plain);
+        const who = Object.fromEntries(c.elements.map((e, k) => [`@Element${k + 1}`, e.name]));
+        const changes = await deps.fitToStart(start, was, who).catch(() => null);
+        const fit = applyFitChanges(was, changes);
+        if (fit.applied.length) { c.shots[0].plain = fit.text; deps.log(`[lean] scene ${c.scene + 1} — its first shot fitted to the frame it starts on: ${fit.applied.map((x) => `"${x.from}" → "${x.to}"`).join("; ").slice(0, 400)}`); }
+        else deps.log(`[lean] scene ${c.scene + 1} — its first shot ${changes === null ? "could not be checked against" : "already fits"} the frame it starts on`);
+      }
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
@@ -885,6 +901,15 @@ export const liveDeps: LeanDeps = {
     console.log(`[lean] reveal check ${String(url).split("/").pop()}: ${(m ? m[0] : raw).replace(/\s+/g, " ").slice(0, 160)}`);
     if (!m) return null;
     try { const j = JSON.parse(m[0]) as { ok?: boolean; same?: boolean; tall?: boolean; placed?: boolean; added?: boolean }; return typeof j.ok !== "boolean" ? null : !j.ok || j.same === false || j.placed === false || j.added === true ? false : j.tall === false ? "small" : true; } catch { return null; }
+  },
+  fitToStart: async (url, words, who) => {
+    const { anthropicVision } = await import("./anthropic.server");
+    const names = Object.entries(who).map(([t, n]) => `${t} is ${n}`).join(", ");
+    const ask = `Picture 1 is the exact first frame of the next take of a film; the take goes straight on from it, with no jump in time. Below are the words for the take's first shot (${names}). Find words that put a person or a creature beside, at, against or next to a THING — a car, a pump, a door, a table, a wall, a counter — that is NOT next to them in picture 1. For each, give a short change so the words fit picture 1: "stand frozen beside the gray car" when no car is next to them becomes "stand frozen where they are". Change nothing else: not what anyone does, not a spoken line, not the camera words, not a name or an @Element tag. A thing far away or out of the picture is fine when the words do not put anyone next to it. Answer with JSON only: {"changes": [{"from": "the exact words from the shot", "to": "the new words"}]} — an empty list when the words already fit picture 1. The words: ${words.replace(/\s+/g, " ").slice(0, 1200)}`;
+    const raw = await anthropicVision(ask, [url], { maxTokens: 300, model: "claude-sonnet-4-6" });
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { const j = JSON.parse(m[0]) as { changes?: Array<{ from: string; to: string }> }; return Array.isArray(j.changes) ? j.changes : null; } catch { return null; }
   },
   lookOutside: async (url) => {
     const { anthropicVision } = await import("./anthropic.server");

@@ -274,3 +274,90 @@ test("a kept creature keeps its spot in the room, solid; the drawing asks nano-b
   const lean = fs2.readFileSync("app/lib/lean-scenes.ts", "utf8");
   assert.match(lean, /const roomSpot = process\.env\.LEAN_THING_ROOM_SPOT !== "off" && tags\.every\(\(x\) => x\.p\.creature\)/);
 });
+
+// THE WORDS FIT THE PICTURE (12-20, the owner on "Level Five, Row Ten (3)": "There was a car that appear beside them out of thin
+// air"): the take went on from a frame where nothing stood beside them, and its first shot said "stand frozen beside the gray car".
+test("THE WORDS FIT THE PICTURE: only safe changes are applied to a shot", async () => {
+  const { applyFitChanges } = await import("../app/lib/lean-scenes.ts");
+  const shot = 'Medium: @Element1 and @Element2 stand frozen beside the gray car, staring down the row. @Element1 says to @Element2 (shaky, low): "Just get in the car. Slow."';
+  const ok = applyFitChanges(shot, [{ from: "stand frozen beside the gray car", to: "stand frozen where they are" }]);
+  assert.equal(ok.applied.length, 1);
+  assert.match(ok.text, /@Element1 and @Element2 stand frozen where they are, staring down the row\./);
+  assert.match(ok.text, /"Just get in the car\. Slow\."/, "the spoken line untouched");
+  // never inside a spoken line, never words found twice, never a new name, never a new quote, never words not in the shot
+  assert.equal(applyFitChanges(shot, [{ from: "get in the car", to: "run" }]).applied.length, 0);
+  assert.equal(applyFitChanges("A car. A car.", [{ from: "A car", to: "A van" }]).applied.length, 0);
+  assert.equal(applyFitChanges(shot, [{ from: "beside the gray car", to: "beside @Element3" }]).applied.length, 0);
+  assert.equal(applyFitChanges(shot, [{ from: "staring down the row", to: 'saying "hi"' }]).applied.length, 0);
+  assert.equal(applyFitChanges(shot, [{ from: "not in the shot", to: "x" }]).applied.length, 0);
+  assert.equal(applyFitChanges(shot, null).text, shot);
+  assert.equal(applyFitChanges(shot, [{ from: 5, to: "x" }] as never).applied.length, 0);
+  // (at most three)
+  const many = applyFitChanges("a b c d e", [{ from: "a", to: "A" }, { from: "b", to: "B" }, { from: "c", to: "C" }, { from: "d", to: "D" }]);
+  assert.equal(many.text, "A B C d e");
+});
+
+test("THE WORDS FIT THE PICTURE: a take that goes on from a real frame is checked against it; the first take never is", async () => {
+  const asked: Array<Record<string, unknown>> = [];
+  const looks: Array<{ url: string; words: string; who: Record<string, string> }> = [];
+  const logs: string[] = [];
+  let n = 0;
+  const d = {
+    env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+    sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
+    drawInto: async () => "/renders/drawn-1.jpg", lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    fitToStart: async (url: string, words: string, who: Record<string, string>) => { looks.push({ url, words, who }); return /stand frozen at the folding table/.test(words) ? [{ from: "stand frozen at the folding table", to: "stand frozen where they are" }] : []; },
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`, frameAt: async () => "/renders/at-1.jpg",
+    submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${++n}`; },
+    poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`,
+    fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+    onDisk: () => true, finish: async () => "asset-lean-1", log: (s: string) => logs.push(s),
+  } as unknown as LeanDeps;
+  const scenes = [
+    { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: WHERE, secs: 4 },
+    { visual: "Close on MEI's face: she stops folding and listens.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, perfectly still.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Medium: MEI and OMAR stand frozen at the folding table, facing the far end of the row of dryers. MEI backs up a step.", caption: "OMAR: Who is that?", where: WHERE, secs: 3 },
+  ];
+  assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+  assert.ok(looks.length >= 1, "a carried take was looked at");
+  for (const l of looks) {
+    assert.doesNotMatch(l.url, /lean-place-1/, "only a real frame filmed before, never the empty room");
+    assert.ok(Object.keys(l.who).every((k) => /^@Element\d+$/.test(k)) && Object.values(l.who).some((v) => /^mei$/i.test(v)));
+  }
+  assert.ok(!looks.some((l) => /fold towels at the folding table/.test(l.words)), "the first take starts on no frame: never looked at");
+  const react = asked.find((b) => /stand frozen/.test(String(b.prompt)));
+  assert.ok(react);
+  assert.match(String(react!.prompt), /stand frozen where they are, facing the far end of the row of dryers/);
+  assert.doesNotMatch(String(react!.prompt), /stand frozen at the folding table/);
+  assert.ok(logs.some((l) => /its first shot fitted to the frame it starts on: "stand frozen at the folding table" → "stand frozen where they are"/.test(l)), logs.join("\n"));
+  // (the way back)
+  process.env.LEAN_FIT_START = "off";
+  try {
+    looks.length = 0; asked.length = 0;
+    assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+    assert.equal(looks.length, 0);
+  } finally { delete process.env.LEAN_FIT_START; }
+});
+
+test("the live look at the frame a take goes on from", () => {
+  const src = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8");
+  const live = src.slice(src.indexOf("  fitToStart: async (url, words, who) => {"), src.indexOf("  lookOutside: async (url) => {"));
+  assert.match(live, /that is NOT next to them in picture 1/);
+  assert.match(live, /Change nothing else: not what anyone does, not a spoken line, not the camera words, not a name or an @Element tag/);
+  assert.match(live, /model: "claude-sonnet-4-6"/);
+});
+
+// THE DROP IS A REAL DROP (12-20: "he is dropping his keys from like two inches off of the ground")
+test("THE DROP IS A REAL DROP: a thing a standing person drops falls all the way to the floor", async () => {
+  const { leanCalls, guidePrompt } = await import("../app/lib/lean-scenes.ts");
+  const people = [{ name: "DANIEL", id: "own-daniel", look: "a heavyset bearded man in a trucker cap" }, { name: "MEI", id: "mei" }];
+  const textOf = (visual: string) => leanCalls({ scenes: [{ where: "Parking garage top floor: concrete floor, a row of parked cars", beat: "hold", secs: 3, visual }] as never, people: people as never, genre: "horror", targetSeconds: 3 }).map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.match(textOf("Close on DANIEL's hand shaking. The car keys slip out of his fingers and fall onto the concrete floor beside the gray car's tire."), /It falls from the hand at their side, all the way down to the floor\./);
+  assert.doesNotMatch(textOf("DANIEL crouches, reaching for the keys on the floor; they slip from his fingers."), /all the way down/);
+  assert.doesNotMatch(textOf("Wide: DANIEL and MEI walk side by side toward the gray car."), /all the way down/);
+  process.env.LEAN_REAL_DROP = "off";
+  try { assert.doesNotMatch(textOf("Close on DANIEL's hand. The keys fall to the floor."), /all the way down/); }
+  finally { delete process.env.LEAN_REAL_DROP; }
+});
+
