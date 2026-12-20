@@ -1274,6 +1274,11 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           : byPronoun || thingByWord ? ""
           : ` Only ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]} are` : `${tags[0]} is`} in this shot.`;
         const shownThing = shown.find((p) => p.creature);
+        // (THE CREATURE IS IN THE PLACE, NOT ITS PHOTO — 12-20, "Wrong Floor, Doors Closing": "Wide: THE BENT WOMAN alone at the
+        //  far end of the dark hallway" came out as her reference photo, the same grey studio wall and pose: the hallway was in
+        //  no picture the take had. Every creature portrait stands on a plain studio wall. LEAN_THING_IN_PLACE=off: as before.)
+        const inPlace = process.env.LEAN_THING_IN_PLACE !== "off" && !lockedShot && shownThing && shown.every((p) => p.creature)
+          ? ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.` : "";
         // (THEY TURN TO SEE IT — 12-20, "Level Five, Row Ten": "MOURNING MARY suddenly stands right behind them … MEI screams"
         //  said nothing of anyone looking at her, so the scream went to the lens with her behind them. A shot that shows the
         //  creature with people, where someone screams, freezes or backs away and nobody looks at anything, says who turns.)
@@ -1295,7 +1300,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         //  take, short, and only on a shot whose own words do not already open in the dark. The dark START PICTURE carries it.)
         const darkP = dark && !/^\s*(?:[A-Za-z -]{0,24}:\s*)?in (?:the |near |total |complete |pitch )?dark/i.test(written) && !saidDark ? " The lights in this room are out and stay out." : "";
         if (darkP) saidDark = true;
-        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}${turnsToIt}${realDrop}`);
+        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}${inPlace}${turnsToIt}${realDrop}`);
       }
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], ...(plain !== undefined ? { plain } : {}), ...(cut.length ? { cut } : {}), ...(lockedShot ? { sight: { behind: hidesBehind(s.visual), words: sightWords } } : {}), ...(wholeShots() ? { shows: (lockedShot ? [firstSightOf!] : shownIn(String(s.visual || ""), String(s.where || ""), elements)).map((p) => p.name) } : {}), prompt: prompt + empty + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf && (!wholeShots() || !sightOutside) ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
@@ -1516,7 +1521,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,
-      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. Keep the room exactly as in the picture.`,
+      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. Keep the room exactly as in the picture.${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
@@ -1896,6 +1901,17 @@ export const PROMPT_MAX_K4 = 26000;
  *  cut inside it from the timed shots: it sees the whole film at once and keeps it together. The page holds an acted film to
  *  20 seconds (film-length.ts → ACTED_MAX_SECONDS), so a film in one place is one take. LEAN_ONE_TAKE=off: the calls as before. */
 export const oneTake = (env: Env = process.env): boolean => env.LEAN_ONE_TAKE !== "off";
+
+/** WHAT LIES BEYOND THE ROOM (12-20, "Wrong Floor, Doors Closing"): the WHERE line names the place by its first word
+ *  ("Elevator"), so the place's own "a dark hallway outside" never reached Kling — and a shot out there had no place to be.
+ *  The parts of the place's words that lie outside it ("… outside", "… beyond", "through the window …"), without the word. */
+export function beyondRoom(where: string): string {
+  const rest = String(where || "").replace(/\s+/g, " ").split(":").slice(1).join(":");
+  return rest.split(",").map((x) => x.trim())
+    .filter((x) => /\b(?:outside|beyond|out the window|through the (?:door|doors|window|windows|glass))\b/i.test(x))
+    .map((x) => x.replace(/\s+(?:outside|beyond)$/i, "").replace(/[.;]+$/, "").trim())
+    .filter(Boolean).join(", ");
+}
 export const guideMax = (env: Env = process.env): number => Math.max(900, Math.min(PROMPT_MAX_K4 - 1000, Math.round(Number(env.LEAN_GUIDE_MAX)) || 20000));
 export const GUIDE_HEAD_CHARS = 420;
 export const guideShotChars = (s: { visual?: unknown; caption?: unknown; thing?: unknown } | null | undefined, dark = false): number => oneLine(s?.visual || s?.thing).length + oneLine(s?.caption).length + 110 + (dark ? 170 : 0);

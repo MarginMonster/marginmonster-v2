@@ -143,3 +143,40 @@ test("…switched off, the empty room as before", async () => {
   assert.equal(asked[0].start_image_url, undefined);
   assert.match(String((asked[0].image_urls as string[])[0]), /\/renders\/lean-place-1\.jpg$/);
 });
+
+// THE CREATURE IS IN THE PLACE, NOT ITS PHOTO (12-20, "Wrong Floor, Doors Closing": the Bent Woman's hallway shot came out as her
+// reference photo's grey studio wall; the WHERE line had cut "a dark hallway outside" to "Elevator")
+import { beyondRoom, guidePrompt as gp94 } from "../app/lib/lean-scenes.ts";
+const LIFT = "Elevator: steel walls, closed sliding doors, button panel with a close button, a dim ceiling light, a dark hallway outside";
+const LIFT_SHOTS = [
+  { visual: "Medium: DANIEL and MEI stand side by side in the elevator, both facing the closed doors.", caption: "DANIEL: Sixth floor, finally.", where: LIFT, secs: 4 },
+  { visual: "Medium: the elevator doors slide open on a dark hallway. DANIEL and MEI stand frozen inside, facing out.", caption: "MEI: Wait, this isn't our floor.", where: LIFT, secs: 4 },
+  { visual: "Wide: THE BENT WOMAN alone at the far end of the dark hallway, standing bent hard to one side. She is still.", caption: "", where: LIFT, secs: 4 },
+  { visual: "Wide: the doors slide closing. THE BENT WOMAN lurches forward, fast. DANIEL and MEI scream.", caption: "", where: LIFT, secs: 4 },
+];
+const LIFT_PEOPLE = [{ name: "DANIEL", id: "own-daniel" }, { name: "MEI", id: "mei" }, { name: "The Bent Woman", id: "crook", creature: true }];
+test("what lies beyond the room is read from the place's own words", () => {
+  assert.equal(beyondRoom(LIFT), "a dark hallway");
+  assert.equal(beyondRoom("Gas station: empty lot at night, two fuel pumps, dark road beyond"), "dark road");
+  assert.equal(beyondRoom("Kitchen: a table, a fridge, a window"), "");
+  assert.equal(beyondRoom("Living room"), "");
+});
+test("the take says where the creature really is, and what lies beyond the room", () => {
+  const prev = process.env.LEAN_ONE_TAKE; delete process.env.LEAN_ONE_TAKE;
+  try {
+    const calls = leanCalls({ scenes: LIFT_SHOTS, people: LIFT_PEOPLE, genre: "horror", targetSeconds: 16 } as never);
+    assert.equal(calls.length, 1);
+    const text = gp94(calls[0], "horror");
+    assert.match(text, /Keep the room exactly as in the picture\. Beyond it: a dark hallway\./);
+    const lines = text.split("\n");
+    const alone = lines.find((l) => /at the far end of the dark hallway/.test(l)) || "";
+    assert.match(alone, /is really there in this place, in its light, never in front of a plain studio wall like in its photos\./);
+    for (const l of lines.filter((x) => /^\d+–\d+ s:/.test(x) && x !== alone)) assert.doesNotMatch(l, /plain studio wall/, "only the shot of the creature alone: " + l);
+    process.env.LEAN_THING_IN_PLACE = "off"; process.env.LEAN_BEYOND = "off";
+    const off = gp94(leanCalls({ scenes: LIFT_SHOTS, people: LIFT_PEOPLE, genre: "horror", targetSeconds: 16 } as never)[0], "horror");
+    assert.doesNotMatch(off, /plain studio wall|Beyond it:/);
+  } finally {
+    delete process.env.LEAN_THING_IN_PLACE; delete process.env.LEAN_BEYOND;
+    if (prev === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = prev;
+  }
+});
