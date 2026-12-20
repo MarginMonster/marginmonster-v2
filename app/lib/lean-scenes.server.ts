@@ -875,7 +875,7 @@ export const liveDeps: LeanDeps = {
       + (size ? ` tall: judged by perspective, as if it stood where the people stand, its size reads as ${size}; false when it would be shorter than that beside them.` : " tall: true.")
       // (WHERE, AND NOTHING ELSE — 12-19 "Keys on Concrete": a car was added and the figure left far back, and this passed it)
       + (where && process.env.LEAN_REVEAL_PLACED !== "off"
-        ? ` Also answer "placed" and "added" in the same JSON. placed: the figure stands where these words put it: "${where.words.replace(/"/g, "'").slice(0, 300)}" — near the camera when they put it close to the lens or right behind or beside someone, far back when they put it at the far end or in the distance; false only when it stands somewhere else than they say.`
+        ? ` Also answer "placed" and "added" in the same JSON. placed: the figure stands as near the camera or as far back as these words put it: "${where.words.replace(/"/g, "'").slice(0, 300)}" — near when they put it close to the lens or right behind or beside someone, far back when they put it at the far end or in the distance; the exact spot (which car, which door) does not matter; false only when it is near where they say far, or far where they say near.`
           + (two ? ` added: picture 2 has a new object that is not in picture 1, besides that one figure — a car, a door, a wall, furniture; light and shadow do not count.` : "")
           + (where.moved && two ? ` This same character may already stand in picture 1, farther away: in picture 2 it must be gone from that spot — ONE of it in picture 2; ok is false when picture 2 still shows it there as well.` : "")
         : "");

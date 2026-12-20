@@ -194,10 +194,11 @@ test("the run: the room's sound is asked for once, as soon as the takes are know
 test("the live reveal check is told WHERE the words put the figure and fails anything else added (\"Keys on Concrete\": a car)", () => {
   const src = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8");
   const live = src.slice(src.indexOf("  lookReveal: async (url, size, before, where) => {"), src.indexOf("  lookOutside: async (url) => {"));
-  assert.match(live, /placed: the figure stands where these words put it/);
   assert.match(live, /added: picture 2 has a new object that is not in picture 1, besides that one figure — a car, a door, a wall, furniture; light and shadow do not count/);
   // (12-20: "false when it stands far away instead" failed every first sight at the far end — both ways now)
-  assert.match(live, /far back when they put it at the far end or in the distance; false only when it stands somewhere else than they say/);
+  // (12-20, Level Five (3): "between two parked cars" failed a right drawing — near or far is judged, never the exact spot)
+  assert.match(live, /placed: the figure stands as near the camera or as far back as these words put it/);
+  assert.match(live, /the exact spot \(which car, which door\) does not matter; false only when it is near where they say far, or far where they say near/);
   assert.doesNotMatch(live, /false when it stands far away instead|or the room itself changed/);
   assert.match(live, /console\.log\(`\[lean\] reveal check /);
   assert.match(live, /in picture 2 it must be gone from that spot — ONE of it in picture 2/);
