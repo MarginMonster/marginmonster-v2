@@ -1172,6 +1172,19 @@ async function runJob(
     include: { brandProfile: true, activePlan: true },
   });
 
+  // THE DISK GUARD (disk-guard.ts, 12-20 — the renders disk at 100%: "Room Nine" paid Kling for three takes and could not
+  // write the film): a job that writes pictures, video or sound never STARTS on a disk too full to hold what it makes. It
+  // fails here, at once, before any model is asked — and the worker gives the tokens back. RENDER_MIN_FREE_GB sets the floor.
+  {
+    const { MEDIA_JOB_TYPES, diskGuardWhy, diskMinFreeGb } = await import("./disk-guard");
+    if (MEDIA_JOB_TYPES.has(type)) {
+      let freeGb: number | null = null;
+      try { const st = fs.statfsSync(path.join(process.cwd(), "data", "renders")); freeGb = (st.bavail * st.bsize) / 1e9; } catch { freeGb = null; }
+      const stop = diskGuardWhy(freeGb, diskMinFreeGb(process.env));
+      if (stop) { console.error(`[disk-guard] ${type} for ${shopId} not started: ${freeGb === null ? "?" : freeGb.toFixed(2)} GB free on the renders disk`); throw new Error(stop); }
+    }
+  }
+
   switch (type) {
     case "GENERATE_BRAND_PROFILE": {
       if (!shop) throw new Error("Shop not found");

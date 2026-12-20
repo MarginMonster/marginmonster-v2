@@ -210,7 +210,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom, speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
   if (!cast.ok) { deps.log(`[lean] not this film — ${cast.why}: today's engine`); return null; }
   const kept = leanKeptOf(await deps.kept(o.jobId, "ckLean"));
-  if (kept.failed) { deps.log(`[lean] this film's lean run failed before (${kept.failed.slice(0, 120)}) — today's engine`); return null; }
+  // (A FAILED FINISH IS TRIED AGAIN WITH ITS OWN TAKES — 12-20, "Room Nine": its three takes came back, paid, and the join could
+  //  not be written (the disk was full); every retry then went to today's engine, which drew everything again and failed. When
+  //  every take of the run is back and still on the disk, the run goes on: its takes are kept (nothing is asked of Kling again)
+  //  and only the finish is made again. LEAN_RETRY_FINISH=off: today's engine, as before.)
+  const takesBack = !!kept.total && Object.keys(kept.calls).length >= kept.total && Object.values(kept.calls).every((x) => !!x.clip && deps.onDisk(x.clip));
+  if (kept.failed && !(takesBack && deps.env().LEAN_RETRY_FINISH !== "off")) { deps.log(`[lean] this film's lean run failed before (${kept.failed.slice(0, 120)}) — today's engine`); return null; }
+  if (kept.failed) deps.log(`[lean] this film's ${kept.total} take(s) all came back before it failed (${kept.failed.slice(0, 120)}) — the same takes, joined again (nothing asked of Kling again)`);
   const engine: LeanEngine = chosen || (kept.engine ? leanEngineOf(kept.engine) : null) || LEAN_ENGINES.kling4;
   const base = deps.base();
   if (!base || !deps.falEnabled()) { deps.log("[lean] no fal key or no site address — today's engine"); return null; }

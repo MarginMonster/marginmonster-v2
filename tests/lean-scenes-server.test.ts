@@ -502,3 +502,22 @@ test("a take that fails in the queue is asked again ONCE, the same request — a
   try { assert.equal(await leanFilm(film(), off.deps), null); assert.equal(off.asked.length, 3); }
   finally { delete process.env.LEAN_TAKE_RETRY; }
 });
+
+test("A FAILED FINISH IS TRIED AGAIN WITH ITS OWN TAKES (12-20, the disk was full): every take back and on disk → the same takes are joined again and nothing is asked of Kling; a take gone, or LEAN_RETRY_FINISH=off → today's engine, as before", async () => {
+  const calls = { "0.0": { rid: "old-1", clip: "/data/renders/old-1.mp4" }, "1.0": { rid: "old-2", clip: "/data/renders/old-2.mp4" }, "2.0": { rid: "old-3", clip: "/data/renders/old-3.mp4" } };
+  const kept = JSON.stringify({ engine: "kling4", places: {}, calls, total: 3, failed: "the film could not be joined whole" });
+  const s = stand({ admin: true, kept: { ckLean: kept } });
+  const f = film();
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.equal(s.asked.length, 0, "no take is bought again");
+  assert.deepEqual(s.finished[0].rids, ["old-1", "old-2", "old-3"]);
+  assert.ok(s.logs.some((l) => /all came back before it failed/.test(l)));
+  assert.equal(lastLean(f).failed, undefined, "the run's record no longer says it failed");
+  const gone = stand({ admin: true, kept: { ckLean: kept }, onDisk: (p) => !/old-2/.test(p) });
+  assert.equal(await leanFilm(film(), gone.deps), null);
+  assert.equal(gone.asked.length, 0);
+  assert.ok(gone.logs.some((l) => /failed before/.test(l)));
+  const off = stand({ admin: true, kept: { ckLean: kept }, env: { LEAN_RETRY_FINISH: "off" } });
+  assert.equal(await leanFilm(film(), off.deps), null);
+  assert.equal(off.asked.length, 0);
+});
