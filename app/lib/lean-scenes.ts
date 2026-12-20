@@ -525,6 +525,11 @@ export type LeanCall = {
   placeKey: string;
   /** set by the run (lean-scenes.server.ts) when this take really starts on the AT-WINDOW picture of its creature outside */
   atWindow?: boolean;
+  /** set by the run when the take starts on a picture made for it alone (the view at a window, a close shot of a thing): that
+   *  picture is its @Image1 too, never the room's wide */
+  ownPicture?: boolean;
+  /** set by the run: who joined this take because they are still in the frame it starts on (startsOn's "staying") */
+  staying?: string[];
   where: string;
   /** which scene of the film (a run of shots in one place), from 0 */
   scene: number;
@@ -1472,6 +1477,12 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
       ...(() => { let at = 0; return call.shots.map((x) => { const a = at; at += x.seconds; return `${a}–${at} s: ${x.plain !== undefined ? x.plain : strip(x.prompt)}`; }); })(),
+      // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
+      ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
+        const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
+        const one = tags.length === 1;
+        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}.`] : [];
+      })() : []),
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long
       //  rumble, the loudest sound in "Spin Cycle Visitor". LEAN_NO_STINGER=off: as before.)
@@ -1544,6 +1555,17 @@ export const partClose = (words: unknown): boolean => {
  *  when the words say time has passed. No such frame: none is sent, and the take starts from the place's picture and its own
  *  people, as the first take of a place does. The index of the take to carry from, or -1.
  *  LEAN_CARRY_SAME=off (or without whole shots): continuedFrom, else returnedFrom, as before. */
+const GONE_SAID = /\b(?:gone|vanish\w*|disappear\w*|(?:has|have|had) left|left the (?:room|house|building|place)|leaves|leaving|walks? (?:out|off|away)|runs? (?:out|off|away)|is no longer|no longer there|nobody (?:is )?there|no one (?:is )?there|empty|alone|by (?:him|her|them)sel(?:f|ves)|on (?:his|her|their) own)\b/i;
+/** …and the frame before is not kept from when its own words have someone go: "OMAR walks out the door" is in that shot, not in
+ *  its last frame. */
+const GOES_SAID = /\b(?:walks? (?:out|off|away)|runs? (?:out|off|away)|storms? (?:out|off)|leaves|exits?|vanish\w*|disappear\w*|slips? (?:out|away)|steps? out|backs? out|(?:is|are) gone)\b/i;
+/** A CLOSE SHOT OF A THING, NOBODY IN IT (12-19, "Open Door Hours": "Close on one dryer door… It slowly swings open by itself",
+ *  told "no cuts… never shows the rest of the room", and Kling cut to a wide of the EMPTY laundromat — DANIEL and MEI gone from
+ *  it). Such a take starts on its own close picture, drawn from the room's (lean-scenes.server.ts), and that picture is its
+ *  @Image1, so there is no wide to cut to. The take: nobody in any of its shots, and its first shot framed close. */
+export const closeOnThing = (call: Pick<LeanCall, "elements" | "shots">): boolean =>
+  !call.elements.length && call.shots.length > 0 && call.shots.every((x) => !(x.shows || []).length && !x.sight)
+  && /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\b/i.test(oneLine(call.shots[0].plain ?? "").split(":")[0]);
 export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey" | "shots"> & { elements?: ReadonlyArray<LeanPerson> }>, i: number, env: Env = process.env): number {
   const c = calls[i];
   if (!c) return -1;
@@ -1577,7 +1599,13 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     const had = new Set(last.shows);
     const same = had.size === want.size && [...had].every((n) => want.has(n));
     const arrives = had.size < want.size && [...had].every((n) => want.has(n)) && arrivalSaid(said);
-    return same || arrives ? k : -1;
+    // (EVERYONE STILL THERE STAYS — 12-19, "Open Door Hours": the take after THE KEEPER stood inside, of DANIEL and MEI only, began
+    //  from the room's picture, and Kling's wide showed the room without him as MEI cried "it's in here". When the frame before
+    //  shows this take's people AND others, and this shot's words never say those others went, the take starts on that frame and
+    //  the others stay in it — lean-scenes.server.ts adds them, told to stay where they are. LEAN_CARRY_STAYING=off: as before.)
+    const staying = env.LEAN_CARRY_STAYING !== "off" && had.size > want.size && [...want].every((n) => had.has(n)) && !GONE_SAID.test(said)
+      && !GOES_SAID.test(String(last.plain || "").replace(/"[^"]*"/g, " "));
+    return same || arrives || staying ? k : -1;
   }
   return -1;
 }

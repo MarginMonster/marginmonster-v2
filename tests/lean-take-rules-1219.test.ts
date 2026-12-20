@@ -191,14 +191,30 @@ test("the creature outside the window is drawn INTO the room's picture from its 
   assert.equal(await leanFilm(outsideFilm(OUTSIDE), deps(into, asked, drawn)), "asset-lean-1");
   assert.equal(into.length, 1, "drawn once");
   assert.match(into[0].figure, /\/cast-elements\/keeper\/front\.jpg(?:\?v=\d+)?$/, "picture 2 is the Keeper's own photo");
-  assert.match(into[0].room, /\/renders\/lean-place-\d\.jpg$/, "picture 1 is the room's own picture");
-  assert.match(into[0].ask, /looking straight out through the glass/);
+  assert.equal(into[0].room, "", "the view at the window is drawn from words and the photo — an image editor never moves picture 1's camera");
+  assert.match(into[0].ask, /^A photograph from inside the laundromat at night, the camera close to its window and looking straight out through the glass/);
+  assert.match(into[0].ask, /the character in picture 1, exactly as in picture 1/);
+  assert.doesNotMatch(into[0].ask, /picture 2/);
   assert.match(into[0].ask, /small and perfectly still/);
   assert.doesNotMatch(into[0].ask, /POV through|Nobody speaks|There is only ONE/, "the writer's framing label and the take's own sentences stay out of the picture's ask");
   assert.ok(drawn.every((v) => !/KEEPER|Keeper/.test(v)), "the empty room is never asked for the creature by name");
   const keeperTake = asked.find((b) => b.start_image_url === `${BASE}/renders/keeper-outside.jpg`);
   assert.ok(keeperTake, "the Keeper's take starts on the drawn picture");
   assert.match(String(keeperTake!.prompt), /the camera stays at the window, looking out through the glass/);
+  assert.deepEqual(keeperTake!.image_urls, [`${BASE}/renders/keeper-outside.jpg`], "@Image1 is the window view too — never the room's wide behind the camera");
+  if (process.env.SHOW_LEAN_LOG) console.log("ASK:", into[0].ask);
+});
+
+test("the creature outside the room's WIDE is drawn into the room's own picture — no window line, the room's camera", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const wide = [OUTSIDE[0], { visual: "Wide on the whole empty laundromat: every dryer still. Outside the front window, THE KEEPER stands on the sidewalk, watching.", where: WHERE }, OUTSIDE[2]];
+  assert.equal(await leanFilm(outsideFilm(wide), deps(into, asked, drawn)), "asset-lean-1");
+  assert.equal(into.length, 1);
+  assert.match(into[0].room, /\/renders\/lean-place-\d\.jpg$/, "picture 1 is the room's own picture");
+  assert.match(into[0].ask, /^Keep picture 1 exactly/);
+  const keeperTake = asked.find((b) => b.start_image_url === `${BASE}/renders/keeper-outside.jpg`);
+  assert.ok(keeperTake);
+  assert.doesNotMatch(String(keeperTake!.prompt), /stays at the window/);
 });
 
 test("LEAN_DRAW_INTO=off: as before — the room path, never the two-picture call", async () => {
@@ -207,4 +223,71 @@ test("LEAN_DRAW_INTO=off: as before — the room path, never the two-picture cal
   try { assert.equal(await leanFilm(outsideFilm(OUTSIDE), deps(into, asked, drawn)), "asset-lean-1"); } finally { delete process.env.LEAN_DRAW_INTO; }
   assert.equal(into.length, 0);
   assert.ok(drawn.some((v) => /exactly as in the reference photo|the character in the reference photo/.test(v)));
+});
+
+// (the review of "Open Door Hours", 12-19: the dryer close-up cut to a wide of the EMPTY laundromat, and the last take — DANIEL
+//  and MEI only — showed the room without THE KEEPER, who had just stood inside)
+test("everyone still in the frame stays: the take after the creature stood inside starts on that frame and keeps it in", () => {
+  const W = "Laundromat: folding table, a row of dryers along the back wall, front glass window, bright buzzing lights";
+  const people = [{ name: "DANIEL", id: "own-daniel" }, { name: "MEI", id: "mei" }, { name: "THE KEEPER", id: "keeper", creature: true }];
+  const film = (last: string) => leanCalls({ scenes: [
+    { visual: "Wide: DANIEL and MEI stand at the folding table, folding towels.", caption: "MEI: Last load.", where: W },
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. DANIEL and MEI by the folding table cling together.", where: W },
+    { visual: last, caption: "MEI: Oh my god, Dan, it's in here!", where: W },
+  ], people, genre: "horror", targetSeconds: 12 } as never);
+  const calls = film("Medium: DANIEL and MEI press together against the folding table, facing the dryers.");
+  const i = calls.findIndex((c) => c.shots.some((s) => s.index === 2));
+  const k = calls.findIndex((c) => c.shots.some((s) => s.index === 1));
+  assert.notEqual(i, k, "its own take");
+  assert.equal(startsOn(calls, i), k, "starts on the frame with THE KEEPER still in it");
+  const gone = film("Medium: DANIEL and MEI press together against the folding table, staring at the empty end of the row.");
+  assert.equal(startsOn(gone, gone.findIndex((c) => c.shots.some((s) => s.index === 2))), -1, "the words say it went");
+  assert.equal(startsOn(calls, i, { ...process.env, LEAN_CARRY_STAYING: "off" }), -1);
+  const alone = film("Medium: MEI stands alone at the folding table, facing the dryers.");
+  assert.equal(startsOn(alone, alone.findIndex((c) => c.shots.some((s) => s.index === 2))), -1, "alone: nobody else is kept");
+  const walked = leanCalls({ scenes: [
+    { visual: "Wide: DANIEL and MEI stand at the folding table, folding towels.", caption: "MEI: Last load.", where: W },
+    { visual: "Wide: DANIEL and MEI at the folding table; DANIEL walks out the front door into the night.", where: W },
+    { visual: "Medium: MEI keeps folding, facing the dryers.", caption: "MEI: Fine. Go.", where: W },
+  ], people, genre: "horror", targetSeconds: 12 } as never);
+  assert.equal(startsOn(walked, walked.findIndex((c) => c.shots.some((s) => s.index === 2))), -1, "he walked out in the shot before: not kept");
+  const keeper = calls[k].elements.find((e) => e.creature)!;
+  const c = { ...calls[i], elements: [...calls[i].elements, keeper], staying: [keeper.name] };
+  assert.match(guidePrompt(c, "horror"), /@Element3 is still there, exactly where the first picture shows it\./);
+  assert.doesNotMatch(guidePrompt(calls[i], "horror"), /still there/);
+});
+
+test("the close shot of a thing starts on its own close picture, drawn from the room's — and that picture is its place", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const d = { ...deps(into, asked, drawn), drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return p.figure ? "/renders/keeper-outside.jpg" : "/renders/close-thing.jpg"; } } as LeanDeps;
+  const scenes = [OUTSIDE[0], { visual: "Close on one dryer door in the row along the wall. It slowly swings open by itself, and stops.", where: WHERE }, OUTSIDE[2]];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  const close = into.filter((p) => !p.figure);
+  assert.equal(close.length, 1, "drawn once, with no figure");
+  assert.match(close[0].room, /\/renders\/lean-place-\d\.jpg$/, "picture 1 is the room's own picture");
+  assert.match(close[0].ask, /^A NEW photograph, taken in the place shown in picture 1, for the first instant of this shot of a film: "Close on one dryer door in the row along the wall\."/);
+  assert.match(close[0].ask, /Nothing has moved yet: what happens next in the shot \("It slowly swings open by itself, and stops\."\) has not begun\./);
+  assert.doesNotMatch(close[0].ask, /Nobody speaks/);
+  const take = asked.find((b) => b.start_image_url === `${BASE}/renders/close-thing.jpg`);
+  assert.ok(take, "the take starts on it");
+  assert.deepEqual(take!.image_urls, [`${BASE}/renders/close-thing.jpg`], "and it is the take's @Image1 — no wide to cut to");
+  // (a take of people is never given it)
+  assert.ok(asked.filter((b) => b !== take).every((b) => (b.image_urls as string[])[0] !== `${BASE}/renders/close-thing.jpg`));
+});
+
+test("the run keeps everyone still in the carried frame in the take: THE KEEPER stays where he stands", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const d = { ...deps(into, asked, drawn), lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg` } as LeanDeps;
+  const scenes = [
+    OUTSIDE[0], OUTSIDE[1], OUTSIDE[2],
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. MEI and OMAR by the folding table cling together.", where: WHERE },
+    { visual: "Medium: MEI and OMAR press together against the folding table, facing the dryers.", caption: "MEI: Oh my god, it's in here!", where: WHERE },
+  ];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  const take = asked.find((b) => /it's in here/.test(String(b.prompt)));
+  assert.ok(take);
+  assert.match(String(take!.start_image_url), /\/renders\/last-/, "it starts on the frame before it");
+  assert.equal((take!.elements as unknown[]).length, 3, "MEI, OMAR and THE KEEPER");
+  assert.match(String(take!.prompt), /@Element3 is still there, exactly where the first picture shows it\./);
+  if (process.env.SHOW_LEAN_LOG) console.log(String(take!.prompt));
 });

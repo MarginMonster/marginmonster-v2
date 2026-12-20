@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, throughGlass,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, throughGlass, closeOnThing, sentencesOf,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -118,7 +118,8 @@ export type LeanDeps = {
   sizeOf: (url: string) => Promise<[number, number]>;
   drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect; /** a picture of the room to keep exactly (the figure is drawn INTO it) */ room?: string; /** an EMPTY place: its own words whole, no two-shot staging line */ empty?: boolean }) => Promise<string | null>;
   /** draw ONE figure INTO a picture — picture 1 the place, picture 2 the figure's own photo (image-generation.server.ts →
-   *  renderFigureInto). The first sight and the creature outside go here: drawPlace's room path dropped the photo. */
+   *  renderFigureInto). The first sight and the creature outside go here: drawPlace's room path dropped the photo. `room` ""
+   *  draws from the words and the figure's photo alone (picture 1 is then the figure) — the view at a window. */
   drawInto?: (o: { room: string; figure: string; ask: string; aspect: FilmAspect }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
@@ -401,6 +402,19 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
+      // (EVERYONE STILL THERE STAYS — startsOn's "staying", 12-19: the frame this take starts on shows its people AND others nothing
+      //  said left — THE KEEPER inside, in "Open Door Hours". They join the take, told to stay where the frame shows them, so the
+      //  wide never loses them. LEAN_CARRY_STAYING=off: as before.)
+      if (start && prev >= 0 && process.env.LEAN_CARRY_STAYING !== "off") {
+        const mine = new Set(c.elements.map((e) => nameToken(e.name)));
+        const lastShows = new Set((calls[prev].shots[calls[prev].shots.length - 1]?.shows || []).map((n) => nameToken(n)));
+        const extra = calls[prev].elements.filter((e) => !mine.has(nameToken(e.name)) && lastShows.has(nameToken(e.name)));
+        if (extra.length) {
+          c.elements = [...c.elements, ...extra];
+          c.staying = extra.map((e) => e.name);
+          deps.log(`[lean] scene ${c.scene + 1} — ${c.staying.join(" and ")} still in the frame it starts on: kept in the take, where ${extra.length > 1 ? "they stand" : "they are"}`);
+        }
+      }
       // THE FIRST SIGHT IS DRAWN, NOT ASKED FOR (12-18 — the owner, after rounds 33-38 each fixed it with more words: "getting hung
       //  up on the same shit over and over… doing the same thing expecting different result is insanity"). Kling, given the empty
       //  room and told where the creature stands, put him where it liked: under the lamp, in the open. Now the creature is drawn
@@ -444,29 +458,49 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const acts = /\b(?:press\w*|pound\w*|bang\w*|knock\w*|hammer\w*|slam\w*|claw\w*|scratch\w*|tap\w*|palms?|fists?|hands? (?:on|against)|climb\w*|runs?|running|walks?|walking|moves?|moving)\b/i.test(said);
         const stillness = acts ? "doing just what the script's words below say" : "small and perfectly still";
         // (AT THE WINDOW only when the writer framed the view THROUGH the glass — a POV, "through the front window"; a writer's wide
-        //  of the room keeps the room's own camera: the review of 12-19 found the window crop forced on every outside take. Picture 1
-        //  is the room, picture 2 the creature's own photo — renderFigureInto; drawPlace's room path dropped the photo.)
+        //  of the room keeps the room's own camera: the review of 12-19 found the window crop forced on every outside take. The
+        //  room's wide: picture 1 the room, picture 2 the creature's own photo — renderFigureInto. The view AT the window is drawn
+        //  from words and the photo alone: an image editor keeps picture 1's camera — the live run of 12-19 asked it to move to
+        //  the window and it pasted the Keeper into the room's wide instead, twice; drawn from words he stood on the sidewalk.)
         const atWindow = throughGlass(outside.words);
+        // (the place's own name from the writer's label — "Laundromat: folding table…" is "the laundromat"; "Daniel's kitchen"
+        //  keeps its owner's name)
+        const placeName = String(c.where || "").replace(/\s+/g, " ").split(":")[0].replace(/\s+(?:at|by|in|on|during)\s+.*$/i, "").replace(/^(?:the|a|an)\s+/i, "").trim();
+        const placeWord = !placeName ? "the place" : /^[A-Z][\w-]*'s\s/.test(placeName) ? placeName.replace(/^([A-Z][\w-]*'s)\s+(.*)$/, (_m, who: string, rest: string) => `${who} ${rest.toLowerCase()}`) : `the ${placeName.toLowerCase()}`;
         const night = c.light === "night" ? " in the dark of night" : "";
         const who = "the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes";
         const outVisual = atWindow
-          ? `Make a photograph from inside the place in picture 1, standing close to its window and looking straight out through the glass: the window glass and its frame fill the picture, with none of the room's floor or furniture in it, and the view outside is the one picture 1 shows. Beyond the glass, OUTSIDE, stands ONE figure: ${who}. It is ${stillness}, lit only by the light out there${night}. Faint reflections of the room's own lights lie on the glass between the camera and the figure. Nobody is inside. The script's own words for this moment: "${said}"`
+          ? `A photograph from inside ${placeWord}${c.light === "night" ? " at night" : ""}, the camera close to its window and looking straight out through the glass: the window glass and its frame fill the picture, and what is outside is what the script's words below say. Beyond the glass, OUTSIDE, stands ONE figure: the character in picture 1, exactly as in picture 1 — the same face, head, body and clothes. It is ${stillness}, lit only by the light out there${night}. Faint reflections of the lights inside lie on the glass between the camera and the figure. Nobody is inside. It is a real photograph of an ordinary place, shot on an 85mm lens with natural film grain. The script's own words for this moment: "${said}"`
           : `Keep picture 1 exactly — the same room, the same camera position and framing, the same light — and add ONE figure: ${who}. It stands OUTSIDE, on the far side of the window glass, seen through it, ${stillness}, lit only by the light out there${night}. Faint reflections of the room's own lights lie on the glass in front of it. Nobody is inside. The script's own words for this moment: "${said}"`;
         let drawn: string | null = null;
         for (let n = 0; face && n < 2; n++) {
           const d = deps.drawInto && process.env.LEAN_DRAW_INTO !== "off"
-            ? await deps.drawInto({ room: absOf(base, pictures[c.placeKey]), figure: absOf(base, face), ask: outVisual, aspect: o.aspect }).catch(() => null)
-            : await deps.drawPlace({ visual: outVisual.replace(/picture 2/g, "the reference photo").replace(/picture 1/g, "the reference picture"), sceneHint: o.template.sceneHint || "", faces: [face], names: [outside.thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
+            ? await deps.drawInto({ room: atWindow ? "" : absOf(base, pictures[c.placeKey]), figure: absOf(base, face), ask: outVisual, aspect: o.aspect }).catch(() => null)
+            : await deps.drawPlace({ visual: outVisual.replace(/picture 2/g, "the reference photo").replace(/picture 1/g, atWindow ? "the reference photo" : "the reference picture"), sceneHint: o.template.sceneHint || "", faces: [face], names: [outside.thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
           if (!d) continue;
           const ok = deps.lookOutside ? await deps.lookOutside(absOf(base, d)).catch(() => null) : null;
           deps.log(`[lean] scene ${c.scene + 1} — the creature outside${atWindow ? ", seen from the window" : ""}, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok ? "outside, beyond the glass" : "INSIDE the room — drawn again"}`);
           if (ok !== false) { drawn = d; break; }
         }
-        if (drawn) { start = absOf(base, drawn); if (atWindow) c.atWindow = true; deps.log(`[lean] scene ${c.scene + 1} — the creature drawn outside the glass${atWindow ? ", seen from the window" : " into the room's own picture"}; the take starts on it`); }
+        if (drawn) { start = absOf(base, drawn); if (atWindow) { c.atWindow = true; c.ownPicture = true; } deps.log(`[lean] scene ${c.scene + 1} — the creature drawn outside the glass${atWindow ? ", seen from the window" : " into the room's own picture"}; the take starts on it`); }
         else deps.log(`[lean] scene ${c.scene + 1} — the creature outside could not be drawn there; filmed as written`);
       }
       // (A CALL THAT OPENS IN THE DARK STARTS FROM A DARK PICTURE — round 16: the bulb died, and the next call began on the lit
       //  room and Kling lit it again. Its first frame, or the place, darkened. LEAN_DARK_START=off: as before.)
+      // THE CLOSE SHOT OF A THING STARTS ON ITS OWN PICTURE (12-19 — "Open Door Hours": the dryer close-up cut to a wide of the
+      //  EMPTY laundromat, DANIEL and MEI gone from it, though told "no cuts"). Drawn from the room's own picture (picture 1 —
+      //  renderFigureInto with no figure): the same things and light, close, at the first instant, before what the shot says
+      //  happens. The take starts on it and it is the take's @Image1, so there is no wide to cut to. LEAN_CLOSE_FRAME=off: as before.
+      if (!start && process.env.LEAN_CLOSE_FRAME !== "off" && process.env.LEAN_DRAW_INTO !== "off" && deps.drawInto && pictures[c.placeKey] && closeOnThing(c)) {
+        const words = String(c.shots[0].plain ?? "").replace(/\s+/g, " ").replace(/\s*(?:Nobody speaks\.|No words — [^.]*\.|Nobody is in this shot\.)/g, "").replace(/["“”]/g, "'").trim();
+        const [head = words, ...more] = sentencesOf(words);
+        const rest = more.join(" ").slice(0, 240);
+        const lit = c.light === "night" ? ", at night" : c.light === "day" ? ", by day" : "";
+        const ask = `A NEW photograph, taken in the place shown in picture 1, for the first instant of this shot of a film: "${head.slice(0, 240)}" The camera stands close to that one thing, so it fills most of the frame; this is never the wide view of picture 1. The same things, colours, walls and light as picture 1${lit}.${rest ? ` Nothing has moved yet: what happens next in the shot ("${rest}") has not begun.` : ""} Nobody is in the picture. It is a real photograph of an ordinary place, shot on an 85mm lens with natural film grain.`;
+        const d = await deps.drawInto({ room: absOf(base, pictures[c.placeKey]), figure: "", ask, aspect: o.aspect }).catch(() => null);
+        if (d) { start = absOf(base, d); c.ownPicture = true; deps.log(`[lean] scene ${c.scene + 1} — the close shot starts on its own close picture, drawn from the room's: "${head.slice(0, 80)}"`); }
+        else deps.log(`[lean] scene ${c.scene + 1} — the close picture could not be drawn; filmed as written`);
+      }
       let placeImg = pictures[c.placeKey];
       if (process.env.LEAN_DARK_START !== "off" && deps.darken && /light here is DEAD/.test(String(c.shots[0]?.prompt || ""))) {
         const rel = start ? start.replace(base, "") : placeImg;
@@ -476,6 +510,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         //  still the lit room with its lamp glowing, and Kling lit the basement again. LEAN_DARK_PLACE=off: as before.)
         if (start && process.env.LEAN_DARK_PLACE !== "off" && placeImg) { const dp = await deps.darken(placeImg).catch(() => ""); if (dp) placeImg = dp; }
       }
+      // (A PICTURE MADE FOR THIS TAKE ALONE IS ITS PLACE TOO — 12-19: the view at the window, the close shot of a thing. The take
+      //  starts on it and @Image1 is that same picture, so "Keep the room exactly as in the picture" keeps it, never the room's
+      //  wide behind the camera. LEAN_OWN_PICTURE=off: the room's picture, as before.)
+      if (c.ownPicture && start && process.env.LEAN_OWN_PICTURE !== "off") placeImg = start;
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)

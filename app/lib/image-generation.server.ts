@@ -4886,10 +4886,14 @@ export async function renderSceneSeedChained(prompt: string, roomRefUrl: string,
  *  SAME people": the creature was drawn from its name. Returns a /renders URL, or null. */
 export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; ask: string; aspect?: string }): Promise<string | null> {
   try {
-    if (!process.env.REPLICATE_API_TOKEN || !o.roomUrl || !o.figureUrl) return null;
+    if (!process.env.REPLICATE_API_TOKEN || (!o.roomUrl && !o.figureUrl)) return null;
     const ar = CREATE_ASPECT_VALUES.includes(String(o.aspect || "")) ? String(o.aspect) : "9:16";
-    const prompt = `${String(o.ask || "").replace(/\s+/g, " ").trim().slice(0, 1400)} Picture 2 only shows WHO the figure is: never copy its background, frame, pose or light. No text anywhere, no watermark.`;
-    const url = await repRun("google/nano-banana", { prompt, image_input: [o.roomUrl, o.figureUrl], aspect_ratio: ar, output_format: "jpg" });
+    // (no room picture: the place is drawn from the words, and the figure's photo is picture 1 — an image editor never moves
+    //  picture 1's camera, so a view the room's picture does not show is asked for in words. No figure: the room's own picture
+    //  alone — a close shot of a thing in it, the same things and light)
+    const who = o.figureUrl ? `${o.roomUrl ? "Picture 2" : "Picture 1"} only shows WHO the figure is: never copy its background, frame, pose or light. ` : "";
+    const prompt = `${String(o.ask || "").replace(/\s+/g, " ").trim().slice(0, 1400)} ${who}No text anywhere, no watermark.`;
+    const url = await repRun("google/nano-banana", { prompt, image_input: [o.roomUrl, o.figureUrl].filter(Boolean), aspect_ratio: ar, output_format: "jpg" });
     const durable = await persistRemote(url, "jpg");
     artLog("image-ad", `figure drawn into a picture (${ar})`);
     return durable;
