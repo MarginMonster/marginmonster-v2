@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // (THE TAKES AS THEY WERE CUT BEFORE 2026-12-19 — these tests pin other things (framing, lengths, restarts, the board's picture)
 //  on scripts with inserts in them. Since 12-19 a shot with nobody in it is a take of its own, sent no faces; that grouping,
 //  and what a take starts on, are pinned in lean-whole-shot.test.ts. LEAN_EMPTY_TAKE=off is the kept way back.)

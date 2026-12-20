@@ -34,6 +34,22 @@ export const MAX_FILM_SECONDS = 300;
  *  turns shots into time takes that pace as its last argument, so a page can be honest about a slow voice. */
 export const SHOT_SECONDS: Record<FilmWay, number> = { acted: 5.8, narrated: 9.5 };
 
+/** ONE TAKE (2026-12-20 — the owner: "Do Max of 23 second film… Anything after that will need to be a continuation or series /
+ *  next episode type deal"; then "First let's just try max of 20"). An acted film runs at most ACTED_MAX_SECONDS: Kling 4 films
+ *  all of it as ONE take and makes every cut itself (lean-scenes.ts → oneTake). The acted slider stops at the stop that reaches
+ *  it, and that stop says 0:20 (heldStops, heldSeconds). A music video keeps its song's length (the page asks these only for an
+ *  acted story). */
+export const ACTED_MAX_SECONDS = 20;
+/** The acted slider's last stop: the fewest shots that reach ACTED_MAX_SECONDS. */
+export const actedTopShots = (): number => Math.ceil(ACTED_MAX_SECONDS / SHOT_SECONDS.acted);
+/** An acted slider's stops held to ACTED_MAX_SECONDS: every stop under it, then the one that reaches it. */
+export function heldStops(stops: ReadonlyArray<number>): number[] {
+  const top = actedTopShots();
+  return [...stops.filter((n) => n < top), top];
+}
+/** How long an acted film of so many shots runs, held to ACTED_MAX_SECONDS. */
+export const heldSeconds = (n: number, per?: number): number => Math.min(ACTED_MAX_SECONDS, secondsFor("acted", n, per));
+
 /* EIGHT SECONDS IS WHERE A STORY STARTS (the owner, 2026-12-15: "30 seconds being the defualt is no good. default needs to be
  * 8 Seconds as the default minimum"). A told story may be ONE scene — one picture, one or two sentences, one clip — and
  * then it runs 8 seconds at the usual narrator's pace (ONE_SCENE_SECONDS; a slower voice, in proportion), not a full

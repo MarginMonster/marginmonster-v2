@@ -51,7 +51,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
 
 test("a place is asked for by NAME and by what is in it; the count is the writer's, the seconds the engine's", () => {
   const r = leanRulesFor({ genre: "comedy" });
-  assert.match(r, /4\. WHERE is written "Name: the few things in it" \("Basement: concrete floor, wooden stairs, one metal shelf"\), in the SAME words every time we are there\. Whatever a shot uses \(a door, a window, the stairs\) is in its WHERE\. At most three places\./);
+  assert.match(r, /4\. WHERE is written "Name: the few things in it" \("Basement: concrete floor, wooden stairs, one metal shelf"\), in the SAME words every time we are there\. Whatever a shot uses \(a door, a window, the stairs\) is in its WHERE\. ONE place for the whole film: it is filmed as one continuous take with no time passing, and the video model makes the cuts between your shots\./);
   assert.match(r, /7\. EXACTLY THE NUMBER OF SHOTS ASKED\. A silent shot runs about 3 seconds; a spoken shot as long as its line\./);
   assert.match(r, /3\. NAME EVERYONE WHO IS IN THE SHOT, in capitals, in that shot's own words — never only "he" or "she"\. Name NOBODY who is not in it/);
 });

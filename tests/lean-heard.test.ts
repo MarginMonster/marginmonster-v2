@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leanCalls, type LeanScriptShot } from "../app/lib/lean-scenes.ts";

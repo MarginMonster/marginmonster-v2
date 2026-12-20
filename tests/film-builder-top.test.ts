@@ -304,7 +304,7 @@ const lengthPanel = () => between(ui, "            {storyCard === \"length\" && 
 
 test("the Length step's panel is the slider — up to five minutes, by the way the story is told", () => {
   assert.ok(page.includes("import { LengthSlider } from \"../components/film/LengthSlider\";"));
-  assert.ok(page.includes("import { lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from \"../lib/film-length\";"));
+  assert.ok(page.includes("import { ACTED_MAX_SECONDS, heldSeconds, heldStops, lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from \"../lib/film-length\";"));
   // the panel's opener is kept to the byte: it is also where the Cast panel ends (tests/film-one-cast.test.ts,
   // tests/film-cast-picker-width.test.ts)
   assert.equal(count(ui, "\n            {storyCard === \"length\" && (\n"), 1);
@@ -316,8 +316,10 @@ test("the Length step's panel is the slider — up to five minutes, by the way t
   // acted or told: the way, and a told story's narrator's own pace
   assert.ok(ui.includes("const lenWay: FilmWay = narrated ? \"narrated\" : \"acted\";"));
   assert.ok(ui.includes("const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;"));
-  assert.ok(ui.includes("const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);"));
-  assert.ok(ui.includes("const lenStops = stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes);"));
+  // (ONE TAKE, 12-20: an acted story is held to 20 seconds; a music video keeps its song — film-length.ts → heldStops)
+  assert.ok(ui.includes("const lenHeld = !narrated && !tmpl?.lipSyncSinger;"));
+  assert.ok(ui.includes("const lenSecs = (n: number) => (lenHeld ? heldSeconds(n, lenPer) : secondsFor(lenWay, n, lenPer));"));
+  assert.ok(ui.includes("const lenStops = stopsWith(lenHold(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer })), scenes);"));
   // every story format's strip starts at its floor and ends at exactly five minutes
   for (const min of [1, 2]) {
     const s = lengthStops("acted", { min });

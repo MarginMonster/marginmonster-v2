@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // THE PEOPLE WHO ARE THERE STAY THERE (12-19 — "Top Floor, Late" and "Pump Four": DANIEL and MEI vanished in the creature's own
 // take and stood there again in the next — "scene is good but the cast again teleported"; the owner's way: start on their last
 // frame and let the words do the rest). A take of the creature alone, in the place where the people were last filmed, starts on

@@ -179,7 +179,7 @@ import { applySceneEdit, debriefOf } from "../lib/scene-edit";
 // stops, seconds, tokens and render minutes are film-length.ts's: the very numbers both engines hold a film to.
 import { LengthSlider } from "../components/film/LengthSlider";
 import { filmClock, seenOf, wordlessSeconds } from "../lib/film-flow";
-import { lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
+import { ACTED_MAX_SECONDS, heldSeconds, heldStops, lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
 // (the sixth film, 2026-12-01: the board's total is the engine's own sum of the script — every shot as it is cut)
 import { filmSeconds, grammarOn, lengthFitOn } from "../lib/acted-grammar";
 // (…and only where the engine fits the length at all: a photographed acted film with the beats — ACTED_STAGING=off, none)
@@ -884,7 +884,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (a film the lean engine will make is written in lines of any natural length — natural-lines.ts)
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
       // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
-      const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(scenes)) : scenes;
+      // (ONE TAKE — 12-20: at most ACTED_MAX_SECONDS, whatever was posted: film-length.ts)
+      const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(Math.min(scenes, ACTED_MAX_SECONDS / OLD_SHOT_SECONDS))) : scenes;
       // (…and WHICH ENGINE WILL FILM IT — the prediction the price is made with (lean-fallback.ts → leanFallbackWhy), from the
       //  cast this request sends: a creature, a cartoon or a face the lean engine is not open to for this maker sends the film
       //  to today's engine, and a script for today's engine is written and checked as it always was. 12-19.)
@@ -902,7 +903,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         leanMode: leanMode(process.env), admin: isAdminEmail(account.email), leanCustom: leanCustomMode(process.env),
         ownFigures: storyCast.length && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [],
       })));
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(ACTED_MAX_SECONDS, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -4290,7 +4291,10 @@ export default function FilmStudio() {
   // picked, what the scenes come to. They decide the scenes (toldScenesFor) and each scene's share (toldPerFor).
   // (a told story goes at its narrator's pace: a slow, performed voice takes longer a scene — and still stops at 5:00)
   const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;
-  const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);
+  // (ONE TAKE — 12-20: an acted story is at most ACTED_MAX_SECONDS, one Kling take; a music video keeps its song's length)
+  const lenHeld = !narrated && !tmpl?.lipSyncSinger;
+  const lenHold = (stops: number[]): number[] => (lenHeld ? heldStops(stops) : stops);
+  const lenSecs = (n: number) => (lenHeld ? heldSeconds(n, lenPer) : secondsFor(lenWay, n, lenPer));
   const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" });
   // what the film will cost: while films are free, the ESTIMATE film-length.ts makes (said beside "free while we
   // finish films" — the page's FREE badges stay); the day a price is set, that price (plan-config.ts →
@@ -4351,7 +4355,7 @@ export default function FilmStudio() {
     free: cost === 0,
     disabled: writing, // (12-17: "after hitting write scenes then going back… the control for the length" was locked — a new length arms, then writes again)
   } : roomLenOn && roomTelling ? {
-    stops: stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes),
+    stops: stopsWith(lenHold(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer })), scenes),
     value: scenes,
     onChange: pickLen,
     secondsOf: lenSecs,
@@ -6837,7 +6841,7 @@ export default function FilmStudio() {
       {isStoryboard && (() => {
         // HOW LONG (film-length.ts): the slider's stops, from the format's own floor to five minutes — with the length
         // the film HAS among them, wherever that falls (a script taken to twelve lines on the board)
-        const lenStops = stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes);
+        const lenStops = stopsWith(lenHold(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer })), scenes);
         // …and the card says what the slider says: "≈ 1:44 · 18 shots". (A shot is 5.8 s, as the films of 2026-11-25
         // ran — the card said 5, and every one ran longer than its card; a told scene 9.5 s, more in a slow voice.)
         const lenLabel = (n: number) => `≈ ${filmClock(lenSecs(n))}`;

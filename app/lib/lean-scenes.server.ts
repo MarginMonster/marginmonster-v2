@@ -38,7 +38,7 @@ import {
   PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { applyFitChanges, leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
+import { applyFitChanges, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -516,7 +516,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // THE CREATURE OUTSIDE IS DRAWN THERE, NOT ASKED FOR (12-19, "Spin Cycle Visitor": told "stands alone on the empty sidewalk
       //  outside", Kling stood THE KEEPER inside, in front of the glass). The room's own picture with the creature drawn beyond its
       //  window glass — looked at, and the take starts on it only when the figure IS outside. LEAN_OUTSIDE_FRAME=off: as before.
-      const outside = !lockedSight && !start ? outsideSightOf(c) : null;
+      // (ONE TAKE: the whole film is this call — its picture stays the room, never a view drawn for one shot of it: oneTake)
+      const outside = !lockedSight && !start && !oneTake() ? outsideSightOf(c) : null;
       if (outside && pictures[c.placeKey]) {
         const face = filesFor(outside.thing.id)?.frontalImage || "";
         // (the script's words for the picture, without the writer's framing label — "Wide from inside, through the front glass:"
@@ -564,7 +565,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  EMPTY laundromat, DANIEL and MEI gone from it, though told "no cuts"). Drawn from the room's own picture (picture 1 —
       //  renderFigureInto with no figure): the same things and light, close, at the first instant, before what the shot says
       //  happens. The take starts on it and it is the take's @Image1, so there is no wide to cut to. LEAN_CLOSE_FRAME=off: as before.
-      if (!start && process.env.LEAN_CLOSE_FRAME !== "off" && process.env.LEAN_DRAW_INTO !== "off" && deps.drawInto && pictures[c.placeKey] && closeOnThing(c)) {
+      if (!start && !oneTake() && process.env.LEAN_CLOSE_FRAME !== "off" && process.env.LEAN_DRAW_INTO !== "off" && deps.drawInto && pictures[c.placeKey] && closeOnThing(c)) {
         const words = String(c.shots[0].plain ?? "").replace(/\s+/g, " ").replace(/\s*(?:Nobody speaks\.|No words — [^.]*\.|Nobody is in this shot\.)/g, "").replace(/["“”]/g, "'").trim();
         const [head = words, ...more] = sentencesOf(words);
         const rest = more.join(" ").slice(0, 240);

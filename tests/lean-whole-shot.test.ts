@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // THE WHOLE SHOT IS SENT (2026-12-19). The owner, of two films that "make no sense": "HOW ABOUT THE FUCKING ENTIRE THING
 // PROPERLY SENT FOR SURE". Read off the take text: the engine kept only the FIRST SENTENCE of every shot and then told the
 // creature and the people what to do in words of its own. These pin what the video model is told now: all the writer wrote

@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 /* KLING'S OWN PROMPT STRUCTURE (2026-12-09 — research for the owner's "accuracy… perfect quality"): a call sent as ONE prompt
  * in the order Kling's 4.0 guide gives — asset roles, the cast count, the look, timed shots, audio — instead of multi_prompt
  * shots capped at 512 characters each. Operators first (LEAN_PROMPT unset = "admin-guide"), the A/B before everyone. */

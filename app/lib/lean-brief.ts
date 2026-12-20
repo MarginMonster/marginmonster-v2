@@ -39,7 +39,7 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     "TELL THIS IDEA. The same people, the same events, in the same order. Add only what joins them.",
     "ONE SHOT, ONE THING. Each VISUAL is one prompt, 3 to 5 seconds: the framing first (\"Wide:\", \"Medium:\", \"Close on JAMAL's face:\"), then one subject doing one simple thing. Under 30 words.",
     `NAME EVERYONE WHO IS IN THE SHOT, in capitals, in that shot's own words — never only "he" or "she". Name NOBODY who is not in it: write "the sidewalk is empty", never a name.${creature ? " The creature is named the same way." : ""} A name puts that face in the picture; no name, no face.`,
-    "WHERE is written \"Name: the few things in it\" (\"Basement: concrete floor, wooden stairs, one metal shelf\"), in the SAME words every time we are there. Whatever a shot uses (a door, a window, the stairs) is in its WHERE. At most three places.",
+    "WHERE is written \"Name: the few things in it\" (\"Basement: concrete floor, wooden stairs, one metal shelf\"), in the SAME words every time we are there. Whatever a shot uses (a door, a window, the stairs) is in its WHERE. ONE place for the whole film: it is filmed as one continuous take with no time passing, and the video model makes the cuts between your shots.",
     `ONE SPEAKER PER SHOT, written "NAME: what they say", and the speaker is in that shot.${horror ? " Most shots have no line." : ""} A spoken shot is never over 8 seconds.`,
     "AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
     "EXACTLY THE NUMBER OF SHOTS ASKED. A silent shot runs about 3 seconds; a spoken shot as long as its line.",

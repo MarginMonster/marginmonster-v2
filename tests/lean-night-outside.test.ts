@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // THE LAUNDROMAT, ROUND 2 (12-19, "Spin Cycle Visitor" — the film, frame by frame): the idea said "late at night" and the room
 // was drawn by day; the dryer door's close-up, sent nobody, cut to the whole laundromat with the two who were folding gone; and
 // THE KEEPER, told "outside on the sidewalk, through the glass", stood inside in front of the window.

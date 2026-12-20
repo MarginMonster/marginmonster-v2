@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // THE TAKE'S OWN WORDS NEVER ARGUE WITH THE WRITER'S (12-19 — the code review of the laundromat fixes, every case its reviewers
 // ran): a scream is heard only when a person screams; a line is said looking at a thing only when the SPEAKER looks there and
 // stays; a name is "called" only where it is called; trousers are added only to a line that names nothing but a top; a creature

@@ -883,7 +883,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   //  LEAN_FIRST_SIGHT=off: as before.)
   const creatures = o.people.filter((p) => p.creature);
   // (…the first shot that SHOWS it: "the hallway is empty, no sign of THE KEEPER" is not a sighting — shownIn)
-  const firstSight = process.env.LEAN_FIRST_SIGHT === "off" || !creatures.length ? -1 : scenes.findIndex((x) => (wholeShots() ? shownIn(String(x?.visual || ""), String(x?.where || ""), creatures) : namedIn([String(x?.visual || "")], creatures)).length > 0);
+  const firstSight = process.env.LEAN_FIRST_SIGHT === "off" || !creatures.length || oneTake() ? -1 : scenes.findIndex((x) => (wholeShots() ? shownIn(String(x?.visual || ""), String(x?.where || ""), creatures) : namedIn([String(x?.visual || "")], creatures)).length > 0);
   // (SEEN THROUGH GLASS IS FILMED AS WRITTEN — 12-19, the laundromat: "beyond the glass on the sidewalk, THE KEEPER stands…" was
   //  swapped for the hidden-in-this-room first sight, and the film showed a dark laundromat instead of the window. The lock is
   //  for a creature hiding INSIDE the room. LEAN_SIGHT_OUTSIDE=lock: as before.)
@@ -936,6 +936,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     namedIn([seenLean(String(scenes[i]?.visual || ""), String(scenes[i]?.where || ""))], o.people).forEach((p) => { seenRun.add(nameToken(p.name)); lastAt.set(nameToken(p.name), keys[i]); });
     while (j < scenes.length && keys[j] === keys[i]) {
       const here = namedIn([seenLean(String(scenes[j]?.visual || ""), String(scenes[j]?.where || ""))], o.people).map((p) => nameToken(p.name));
+      // (ONE TAKE: nothing inside a place starts a new call — oneTake)
+      if (oneTake()) { here.forEach((t) => { seenRun.add(t); lastAt.set(t, keys[i]); }); j++; continue; }
       // (only someone ARRIVING — last seen in another place: two people first named one shot apart in a talk are both there)
       // (THE LIGHT DIES, A NEW CALL — round 17: the bulb burst mid-call and Kling lit the room again two shots later; the shots
       //  after the death start from the burst's last frame, darkened. LEAN_DARK_SPLIT=off: as before.)
@@ -1887,6 +1889,13 @@ export function scriptShotSeconds(s: { caption?: string | null; beat?: string | 
  *  every sentence sent measured 4,358, so the limit is a guard, not a budget: 20,000. LEAN_GUIDE_MAX: another limit. A shot is
  *  counted as its words and line plus what the guide adds around them (the timing, "says", who is in it). */
 export const PROMPT_MAX_K4 = 26000;
+/** ONE TAKE (2026-12-20 — the owner: "First let's just try max of 20 get that shit working"; "Let Kling do all of the cuts within
+ *  the 20 seconds"). Every film so far was cut into many separate Kling calls — a new call for each arrival, each creature, each
+ *  new face, each first sight — and every join between two calls was a place for it to break: people jumping sides of the car,
+ *  a car out of thin air, MEI out of the car. Now a place's shots are ONE call, up to Kling 4's 30 seconds, and Kling makes every
+ *  cut inside it from the timed shots: it sees the whole film at once and keeps it together. The page holds an acted film to
+ *  20 seconds (film-length.ts → ACTED_MAX_SECONDS), so a film in one place is one take. LEAN_ONE_TAKE=off: the calls as before. */
+export const oneTake = (env: Env = process.env): boolean => env.LEAN_ONE_TAKE !== "off";
 export const guideMax = (env: Env = process.env): number => Math.max(900, Math.min(PROMPT_MAX_K4 - 1000, Math.round(Number(env.LEAN_GUIDE_MAX)) || 20000));
 export const GUIDE_HEAD_CHARS = 420;
 export const guideShotChars = (s: { visual?: unknown; caption?: unknown; thing?: unknown } | null | undefined, dark = false): number => oneLine(s?.visual || s?.thing).length + oneLine(s?.caption).length + 110 + (dark ? 170 : 0);

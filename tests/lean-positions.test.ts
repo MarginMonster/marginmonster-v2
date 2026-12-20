@@ -1,3 +1,5 @@
+// (these tests pin the calls as they were cut before ONE TAKE — lean-scenes.ts → oneTake)
+process.env.LEAN_ONE_TAKE ??= "off";
 // WHERE THINGS AND PEOPLE ARE (12-19, the laundromat — the owner: "That dryer door that opened was floating"; "They were at the
 // window looking through then the monster shifted to inside, but they were not at the window anymore"). Each take is filmed
 // apart, so where a person stands and what a thing is part of is carried from shot to shot by the words alone.
