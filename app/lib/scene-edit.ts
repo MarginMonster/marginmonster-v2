@@ -112,15 +112,51 @@ export function parseSceneEdit(raw: unknown, cast: ReadonlyArray<string>): { vis
   return out;
 }
 
+/** KEPT LINES KEEP HOW THEY ARE SAID (2026-12-19 — "Top Floor, Late": adding one sound to one shot came back with every
+ *  line's delivery wiped — "tired, half joking", "frightened whisper" — and every shot the FIRST shot's seconds, so the film
+ *  grew 5 s). The writer hands back only what we see, who speaks and the line; a new shot that is plainly an old one — the
+ *  same line, or most of the same words — keeps that shot's delivery and seconds. A shot that is new takes neither: its
+ *  line is timed by its words, a wordless shot by the flow's own default. Which old shot a new one is: -1 for none. */
+const wordsOf = (s: string): Set<string> => new Set(String(s || "").toLowerCase().match(/[\p{L}\p{N}']{3,}/gu) || []);
+const overlap = (a: Set<string>, b: Set<string>): number => {
+  if (!a.size || !b.size) return 0;
+  let both = 0;
+  for (const w of a) if (b.has(w)) both++;
+  return both / (a.size + b.size - both);
+};
+export function keptShot(old: ReadonlyArray<{ visual?: string; caption?: string }>, shot: { visual: string; caption: string }, used: ReadonlySet<number>): number {
+  const [who, line] = lineOf(shot.caption);
+  const plain = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  let best = -1, score = 0;
+  old.forEach((o, i) => {
+    if (used.has(i)) return;
+    const [ow, ol] = lineOf(o.caption);
+    if (!!line !== !!ol) return;
+    if (line && ow.toLowerCase() !== who.toLowerCase()) return;
+    const j = line ? (plain(line) === plain(ol) ? 1 : overlap(wordsOf(line), wordsOf(ol))) : overlap(wordsOf(shot.visual), wordsOf(String(o.visual || "")));
+    if (j > score) { score = j; best = i; }
+  });
+  return score >= (line ? 0.6 : 0.5) ? best : -1;
+}
+
 /** The script with scene `placeIndex` replaced by its new shots, all set in `where`. */
 export function applySceneEdit<S extends FlowScene>(scenes: ReadonlyArray<S>, placeIndex: number, shots: ReadonlyArray<{ visual: string; caption: string }>, where: string): S[] {
   const loc = flowOf(scenes)[placeIndex];
   if (!loc || !shots.length) return scenes.slice();
   const base = scenes[loc.firstIdx];
   const at = tidy(where, PLACE_WORDS_MAX) || loc.where;
+  const old = scenes.slice(loc.firstIdx, loc.lastIdx + 1) as ReadonlyArray<S & { tone?: string; secs?: number; caption?: string; visual?: string }>;
+  const used = new Set<number>();
   const next = shots.map((s) => {
-    const o = { ...base, visual: s.visual, caption: s.caption, where: at } as S & { tone?: string; shot?: string; beat?: string };
-    delete o.tone; delete o.shot; delete o.beat;
+    const o = { ...base, visual: s.visual, caption: s.caption, where: at } as S & { tone?: string; shot?: string; beat?: string; secs?: number };
+    delete o.tone; delete o.shot; delete o.beat; delete o.secs;
+    const k = keptShot(old, s, used);
+    if (k >= 0) {
+      used.add(k);
+      const was = old[k];
+      if (was.tone && lineOf(s.caption)[1]) o.tone = was.tone;
+      if (typeof was.secs === "number") o.secs = was.secs;
+    }
     return o as S;
   });
   return [...scenes.slice(0, loc.firstIdx), ...next, ...scenes.slice(loc.lastIdx + 1)];

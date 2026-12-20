@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applySceneEdit, debriefOf, editSceneBrief, parseSceneEdit } from "../app/lib/scene-edit.ts";
+import { applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
 
 const scenes = [
   { where: "the living room", visual: "Daniel hangs an ornament while Mei untangles lights.", caption: "Mei: Star's in the basement." },
@@ -45,4 +45,33 @@ test("the board shows it under each scene's picture, and the page wires the edit
   const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
   assert.ok(board.includes("<SceneDebrief debrief={props.debriefs[li]!}"));
   assert.ok(page.includes('intent === "editFilmScene"') && page.includes("applySceneEdit(ss, placeIndex, shots, where)"));
+});
+
+test("a rewritten scene keeps how its kept lines are said and how long its kept shots run — a new shot takes neither", () => {
+  // ("Top Floor, Late", 12-19: one sound added to one shot came back with every delivery wiped and every shot 4 s)
+  const W = "Garage top floor: concrete floor, parked cars";
+  const before = [
+    { where: W, visual: "Wide: DANIEL and MEI walk toward the camera between parked cars.", caption: "DANIEL: Quiet up here, huh.", tone: "tired, half joking", secs: 4 },
+    { where: W, visual: "Close on MEI's face, listening, eyes wide.", caption: "MEI: Wait... is someone crying?", tone: "whispered, uneasy", secs: 4 },
+    { where: W, visual: "Wide: MOURNING MARY stands alone at the far end of the row of parked cars, beside the last car, still, long black hair, torn dress.", caption: "", secs: 3 },
+    { where: W, visual: "Close on DANIEL's hand, shaking, car keys slip and fall to the concrete floor.", caption: "", secs: 3 },
+  ];
+  const back = [
+    { visual: "Wide: DANIEL and MEI walk toward the camera, passing between parked cars.", caption: "Daniel: Quiet up here, huh." },
+    { visual: "Close on MEI's face, listening, eyes wide.", caption: "MEI: Wait... is someone crying?" },
+    { visual: "Wide: DANIEL and MEI stand still while faint crying echoes from somewhere down the row.", caption: "" },
+    { visual: "Wide: MOURNING MARY stands alone at the far end of the row of parked cars, beside the last car, perfectly still, long black hair, torn dress.", caption: "" },
+    { visual: "Close on DANIEL's hand, shaking, as the car keys slip from his fingers and fall to the concrete floor.", caption: "" },
+  ];
+  const next = applySceneEdit(before, 0, back, W) as Array<{ tone?: string; secs?: number; visual: string }>;
+  assert.equal(next.length, 5);
+  assert.equal(next[0].tone, "tired, half joking"); assert.equal(next[0].secs, 4);
+  assert.equal(next[1].tone, "whispered, uneasy"); assert.equal(next[1].secs, 4);
+  assert.equal(next[2].tone, undefined, "a new shot has no delivery"); assert.equal(next[2].secs, undefined, "…and no seconds copied from the first shot");
+  assert.equal(next[3].secs, 3, "the same picture keeps its 3 s"); assert.equal(next[3].tone, undefined);
+  assert.equal(next[4].secs, 3);
+  // (a line that changed past recognition keeps nothing; one old shot is never kept twice)
+  assert.equal(keptShot(before, { visual: "x", caption: "MEI: Run. Now." }, new Set()), -1);
+  assert.equal(keptShot(before, { visual: "Close on MEI's face, listening, eyes wide.", caption: "MEI: Wait... is someone crying?" }, new Set([1])), -1);
+  assert.equal(keptShot(before, { visual: "y", caption: "DANIEL: Wait... is someone crying?" }, new Set()), -1, "another speaker's line is not theirs");
 });
