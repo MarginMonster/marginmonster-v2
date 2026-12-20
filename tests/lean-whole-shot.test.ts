@@ -290,14 +290,18 @@ test("the dead light is said once a take, short — and never over the writer's 
   assert.doesNotMatch(t, /lit only by the moon: @Element\d backs against the glass door\. Nobody speaks\.[^\n]*lights in this room are out/);
 });
 
-import { emptyPlaceVisual, startsOn } from "../app/lib/lean-scenes.ts";
+import { emptyPlaceVisual, revealOf, startsOn } from "../app/lib/lean-scenes.ts";
 
 test("a take starts on an earlier frame only when that frame shows who its first shot shows", () => {
   // (the laundromat as the live writer wrote it: the take after the sighting says the creature is GONE — it never starts on
   //  the frame with the creature standing at the window; the sighting never starts on a close-up of MEI's face)
   const calls = takes(LAUNDROMAT);
   assert.deepEqual(calls.map((c) => c.shots.map((s) => s.index)), [[0, 1, 2], [3], [4], [5, 6]]);
-  assert.deepEqual(calls.map((_, i) => startsOn(calls, i)), [-1, -1, -1, -1]);
+  // (…and the creature revealed INSIDE is drawn into the frame before — the two pressed back where they stood (revealOf, 12-19);
+  //  never into the close-up of MEI's face, and never the creature outside the glass)
+  assert.deepEqual(calls.map((_, i) => startsOn(calls, i)), [-1, -1, -1, 2]);
+  assert.equal(revealOf(calls, 1, 0), "", "never into MEI's close-up, never the creature outside");
+  assert.match(revealOf(calls, 3, 2), /KEEPER/i);
   // (the same people again after a shot with nobody in it: carried from the last frame that shows them, past the empty take)
   const scenes: LeanScriptShot[] = [
     { where: WHERE, visual: "Medium: DANIEL and MEI fold towels at the folding table.", caption: "DANIEL: Last load." },

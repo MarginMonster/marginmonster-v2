@@ -5,7 +5,7 @@
 // OWN photo (renderFigureInto) — never from its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
 
 const PEOPLE = [
@@ -290,4 +290,50 @@ test("the run keeps everyone still in the carried frame in the take: THE KEEPER 
   assert.equal((take!.elements as unknown[]).length, 3, "MEI, OMAR and THE KEEPER");
   assert.match(String(take!.prompt), /@Element3 is still there, exactly where the first picture shows it\./);
   if (process.env.SHOW_LEAN_LOG) console.log(String(take!.prompt));
+});
+
+// (the owner, of "Open Door Hours", 12-19: "They are in the room, not in the room, changing positions in different scenes")
+test("the creature revealed inside: the take starts on the frame before, with the creature drawn into it — the people stay put", () => {
+  const W = "Laundromat: folding table, a row of dryers along the back wall, front glass window, bright buzzing lights";
+  const people = [{ name: "DANIEL", id: "own-daniel" }, { name: "MEI", id: "mei" }, { name: "THE KEEPER", id: "keeper", creature: true }];
+  const film = (reveal: string) => leanCalls({ scenes: [
+    { visual: "Wide: DANIEL and MEI stand at the folding table, folding towels.", caption: "MEI: Last load.", where: W },
+    { visual: "Medium: DANIEL turns his head to the window and steps back against the table. MEI backs away beside him.", caption: "DANIEL: Wait, where'd it go?", where: W },
+    { visual: reveal, where: W },
+  ], people, genre: "horror", targetSeconds: 12 } as never);
+  const calls = film("Wide: THE KEEPER stands inside at the far end of the row of dryers. DANIEL and MEI by the folding table cling together.");
+  const i = calls.findIndex((c) => c.shots.some((s) => s.index === 2));
+  const k = calls.findIndex((c) => c.shots.some((s) => s.index === 1));
+  assert.equal(startsOn(calls, i), k, "starts on the frame before");
+  assert.match(revealOf(calls, i, k), /KEEPER/i, "with the creature drawn into it");
+  const walksIn = film("Wide: THE KEEPER walks in through the front door. DANIEL and MEI by the folding table cling together.");
+  const wi = walksIn.findIndex((c) => c.shots.some((s) => s.index === 2));
+  assert.equal(revealOf(walksIn, wi, walksIn.findIndex((c) => c.shots.some((s) => s.index === 1))), "", "walking in is filmed, never drawn in");
+  assert.equal(startsOn(calls, i, { ...process.env, LEAN_REVEAL_FRAME: "off" }), -1);
+});
+
+test("the run draws the revealed creature into the frame before and starts there; the take after keeps it in", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const d = {
+    ...deps(into, asked, drawn),
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return /\/renders\/last-/.test(p.room) ? "/renders/revealed.jpg" : "/renders/keeper-outside.jpg"; },
+    lookReveal: async () => true,
+  } as LeanDeps;
+  const scenes = [
+    OUTSIDE[0], OUTSIDE[1], OUTSIDE[2],
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. MEI and OMAR by the folding table cling together.", where: WHERE },
+    { visual: "Medium: MEI and OMAR press together against the folding table, facing the dryers.", caption: "MEI: Oh my god, it's in here!", where: WHERE },
+  ];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  const rev = into.filter((p) => /\/renders\/last-/.test(p.room));
+  assert.equal(rev.length, 1, "drawn once into the frame before");
+  assert.match(rev[0].figure, /\/cast-elements\/keeper\/front\.jpg(?:\?v=\d+)?$/, "from its own photo");
+  assert.match(rev[0].ask, /^Keep picture 1 exactly — the same room, the same 2 people in the same places and the same poses/);
+  assert.match(rev[0].ask, /stands inside at the far end of the row of dryers/);
+  assert.match(rev[0].ask, /a full-size figure, as tall as a person standing there would be/);
+  const revealTake = asked.find((b) => b.start_image_url === `${BASE}/renders/revealed.jpg`);
+  assert.ok(revealTake, "the reveal take starts on the drawn frame");
+  const lastTake = asked.find((b) => /it's in here/.test(String(b.prompt)));
+  assert.equal((lastTake!.elements as unknown[]).length, 3, "and the take after keeps THE KEEPER in");
 });

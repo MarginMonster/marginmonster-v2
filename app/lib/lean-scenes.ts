@@ -1559,6 +1559,24 @@ const GONE_SAID = /\b(?:gone|vanish\w*|disappear\w*|(?:has|have|had) left|left t
 /** …and the frame before is not kept from when its own words have someone go: "OMAR walks out the door" is in that shot, not in
  *  its last frame. */
 const GOES_SAID = /\b(?:walks? (?:out|off|away)|runs? (?:out|off|away)|storms? (?:out|off)|leaves|exits?|vanish\w*|disappear\w*|slips? (?:out|away)|steps? out|backs? out|(?:is|are) gone)\b/i;
+/** THE CREATURE THIS TAKE REVEALS IN THE FRAME BEFORE (startsOn's "revealed"): the name of the ONE creature its first shot adds
+ *  to the people the frame of take k already shows, when nothing says it walks in — or "". */
+// (…never into a close-up of a face — "Close on MEI's face: she freezes", then the creature at the window: a creature drawn into
+//  that frame would stand at her cheek; and never a creature OUTSIDE the glass — that take has its own picture: outsideSightOf)
+export function revealOf(calls: ReadonlyArray<Pick<LeanCall, "shots"> & { elements?: ReadonlyArray<LeanPerson>; where?: string }>, i: number, k: number, env: Env = process.env): string {
+  const c = calls[i], a = calls[k];
+  if (!c || !a || env.LEAN_REVEAL_FRAME === "off") return "";
+  const first = c.shots[0], last = a.shots[a.shots.length - 1];
+  if (!first?.shows?.length || !last?.shows?.length || first.sight || first.kind === "insert") return "";
+  if (/^\s*(?:extreme\s+|tight\s+|big\s+)?close(?:-up|\s+up)?\b/i.test(oneLine(last.plain ?? "").split(":")[0]) || outsideSightOf({ elements: [...(c.elements || [])], shots: c.shots, where: c.where })) return "";
+  const had = new Set(last.shows.map((n) => nameToken(n)));
+  const want = first.shows.map((n) => nameToken(n));
+  if (![...had].every((n) => want.includes(n))) return "";
+  const added = first.shows.filter((n) => !had.has(nameToken(n)));
+  if (added.length !== 1) return "";
+  const thing = (c.elements || []).find((p) => p.creature && nameToken(p.name) === nameToken(added[0]));
+  return thing && !arrivalSaid(String(first.plain || "")) ? thing.name : "";
+}
 /** A CLOSE SHOT OF A THING, NOBODY IN IT (12-19, "Open Door Hours": "Close on one dryer door… It slowly swings open by itself",
  *  told "no cuts… never shows the rest of the room", and Kling cut to a wide of the EMPTY laundromat — DANIEL and MEI gone from
  *  it). Such a take starts on its own close picture, drawn from the room's (lean-scenes.server.ts), and that picture is its
@@ -1605,7 +1623,13 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     //  the others stay in it — lean-scenes.server.ts adds them, told to stay where they are. LEAN_CARRY_STAYING=off: as before.)
     const staying = env.LEAN_CARRY_STAYING !== "off" && had.size > want.size && [...want].every((n) => had.has(n)) && !GONE_SAID.test(said)
       && !GOES_SAID.test(String(last.plain || "").replace(/"[^"]*"/g, " "));
-    return same || arrives || staying ? k : -1;
+    // (THE CREATURE REVEALED IN THE FRAME BEFORE — 12-19, "Open Door Hours": the take where THE KEEPER is suddenly inside began
+    //  from the room's picture, and Kling stood DANIEL and MEI somewhere new, hugging by the window — the owner: "They are in the
+    //  room, not in the room, changing positions in different scenes". When the only one this shot adds is a creature and nothing
+    //  says it walks in, the take starts on the frame before, with the creature drawn into it where the words put it
+    //  (lean-scenes.server.ts → revealOf). LEAN_REVEAL_FRAME=off: as before.)
+    const revealed = revealOf(calls, i, k, env) !== "";
+    return same || arrives || staying || revealed ? k : -1;
   }
   return -1;
 }

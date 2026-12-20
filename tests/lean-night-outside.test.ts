@@ -3,7 +3,7 @@
 // THE KEEPER, told "outside on the sidewalk, through the glass", stood inside in front of the window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, oneShotLine, outdoorPlace, outsideSightOf, silentTail, startsOn, throughGlass, timeSentence, wearOf, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, oneShotLine, outdoorPlace, outsideSightOf, revealOf, silentTail, startsOn, throughGlass, timeSentence, wearOf, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { lightIn } from "../app/lib/film-length.ts";
 
 const PEOPLE = [
@@ -94,8 +94,13 @@ test("after a cutaway to the creature alone, the two carry on from their own las
   assert.deepEqual(calls[afterIt].shots[0].shows, ["DANIEL", "MEI"]);
   const lastTwo = calls.slice(0, keeperOut).map((c, n) => ({ c, n })).filter(({ c }) => { const s = c.shots[c.shots.length - 1].shows || []; return s.length === 2 && s.includes("DANIEL") && s.includes("MEI"); }).pop()!.n;
   assert.equal(startsOn(calls, afterIt), lastTwo, "the take after THE KEEPER's cutaway starts on the two's own last frame");
-  // (the last take has THE KEEPER in it: never carried from a frame without him)
-  assert.equal(startsOn(calls, calls.length - 1), -1);
+  // (the last take has THE KEEPER in it: never carried from a frame without him — unless he is DRAWN into it, 12-19: the owner,
+  //  "They are in the room, not in the room, changing positions in different scenes". The frame before is the two's own, and
+  //  THE KEEPER is drawn into it where the words put him: revealOf)
+  const lastIn = startsOn(calls, calls.length - 1);
+  assert.equal(lastIn, calls.length - 2, "the two's own frame, just before");
+  assert.match(revealOf(calls, calls.length - 1, lastIn), /KEEPER/i, "with THE KEEPER drawn into it");
+  env("LEAN_REVEAL_FRAME", "off", () => assert.equal(startsOn(calls, calls.length - 1), -1));
   env("LEAN_CARRY_PAST_THING", "off", () => assert.equal(startsOn(calls, afterIt), -1));
 });
 
