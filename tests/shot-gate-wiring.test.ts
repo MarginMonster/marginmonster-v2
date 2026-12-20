@@ -253,7 +253,9 @@ test("CLOSED_BACK · said with the place's notes where airSaid is set — the no
   const line = "    const airSaid = [clearAir(where, action, opts.topic), stagingAt.get(locKey) === \"walk\" ? closedBackWalk(backSaid) : backSaid].filter(Boolean).join(\" \");\n";
   assert.equal(count(ENG, back + line), 1);
   assert.ok(ENG.includes("import { closedBackWalk } from \"./acted-grammar\";\n"));
-  assert.ok(ENG.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"), "the notes line, as pinned");
+  // (UPDATED 2026-12-20, Room Nine: the head's last item is what a LATER shot there opens, said shut in this picture —
+  //  place-state.ts → shutTillOpened, "" with ACTED_SHUT_TILL_OPENED=off or nothing opened: tests/board-cap-door.test.ts)
+  assert.ok(ENG.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid, shutNow], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"), "the notes line, as pinned");
   assert.ok(ENG.includes("action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's own words, as pinned");
   // evaluated from its own source: off — exactly what it was; on — the closed background after it (a horror film, not a walk)
   const backExpr = /const backSaid = (.*);\n$/.exec(back)![1];
