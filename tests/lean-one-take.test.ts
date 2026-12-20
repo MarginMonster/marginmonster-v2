@@ -91,3 +91,55 @@ test("Start says what the slider says: an acted story's total is held to 20 seco
   assert.equal(roomTotal({ acted: true, shots: top, held: true }, () => 0)?.seconds, 20);
   assert.equal(roomTotal({ acted: true, shots: top }, () => 0)?.seconds, 23, "unheld (a music video's own length) as before");
 });
+
+// ONE TAKE OPENS ON THE BOARD'S PICTURE (12-20, "Pump Seven, Midnight": the empty room drawn for the film had the car away from
+// the pump with its door open; the board's picture, the one the maker approved, had it right)
+import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
+const LAUNDRY = "Laundromat: folding table, a row of dryers along the back wall, front glass window, bright buzzing lights";
+const LSCENES = [
+  { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: LAUNDRY, secs: 4 },
+  { visual: "Close on MEI's face: she stops folding and listens.", caption: "", where: LAUNDRY, secs: 3 },
+  { visual: "Medium: OMAR turns toward the row of dryers, frozen.", caption: "OMAR: Who's there?", where: LAUNDRY, secs: 3 },
+];
+const boardRun = async (env: Record<string, string>) => {
+  const key = leanCalls({ scenes: LSCENES, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "horror", targetSeconds: 10 } as never)[0].placeKey;
+  const asked: Array<Record<string, unknown>> = [], logs: string[] = [];
+  const saved: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
+  try {
+    const d = {
+      env: () => ({}), base: () => "https://easymodeapp.com", falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+      sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg", drawInto: async () => "/renders/drawn-1.jpg",
+      lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+      lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`, frameAt: async (clip: string, s: number) => `/renders/at${s}-${String(clip).split("/").pop()}.jpg`,
+      submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${asked.length}`; },
+      poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`, fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+      onDisk: () => true, finish: async () => "asset-lean-1", log: (l: string) => { logs.push(l); },
+    } as unknown as LeanDeps;
+    const film = {
+      shopId: "shop-1", jobId: "job-board", topic: "mei and omar fold towels late at night",
+      template: { key: "horror", name: "Horror Story", sceneHint: "a dark scene" },
+      treatment: { title: "Open Late", scenes: LSCENES, targetSeconds: 10, cast: ["MEI, a woman wearing a cream sweater", "OMAR, a man wearing a grey hoodie"] },
+      cast: [{ name: "Mei", faceUrl: "/avatars/mei_0.jpg" }, { name: "Omar", faceUrl: "/avatars/omar_0.jpg" }],
+      photoreal: true, engine: "kling3", aspect: "16:9", chosen: "kling4",
+      resume: { ckMasters: JSON.stringify({ [key]: { url: "/renders/board-1.jpg", a: "MEI", b: "OMAR", aOnLeft: true } }) }, ckpt: async () => {},
+    } as unknown as LeanFilmIn;
+    assert.equal(await leanFilm(film, d), "asset-lean-1");
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  return { asked, logs };
+};
+test("a one-take film opens on the board's own picture, which is its place picture too", async () => {
+  const { asked, logs } = await boardRun({});
+  assert.equal(asked.length, 1, "one call");
+  assert.match(String(asked[0].start_image_url), /\/renders\/board-1\.jpg$/);
+  assert.match(String((asked[0].image_urls as string[])[0]), /\/renders\/board-1\.jpg$/);
+  assert.ok(logs.some((l) => /opens on the board's own picture/.test(l)), logs.join("\n"));
+});
+test("…switched off, the empty room as before", async () => {
+  const { asked } = await boardRun({ LEAN_BOARD_START: "off" });
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].start_image_url, undefined);
+  assert.match(String((asked[0].image_urls as string[])[0]), /\/renders\/lean-place-1\.jpg$/);
+});

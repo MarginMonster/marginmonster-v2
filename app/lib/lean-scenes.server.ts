@@ -313,11 +313,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const save = async (): Promise<void> => { try { await o.ckpt({ ckLean: JSON.stringify(state), ckBeat: Date.now() }); } catch { /* a beat that fails is skipped */ } };
   await save();
   const pictures: Record<string, string> = {};
+  // (ONE TAKE OPENS ON THE BOARD'S PICTURE — 12-20: the picture the maker approved, per place, unless its words changed since)
+  const boardPics: Record<string, string> = {};
   for (const c of calls) {
     const k = c.placeKey;
     if (pictures[k]) continue;
     const p = prints[k];
     const stale = !!p && p.words !== placePrint(scenes, k, { topic: o.topic, solo: !!p.solo });
+    if (!stale) { const bp = typeof masters[k]?.url === "string" ? (masters[k].url as string) : typeof solos[k]?.url === "string" ? (solos[k].url as string) : ""; if (bp) boardPics[k] = bp; }
     // THE PLACE IS DRAWN EMPTY (2026-12-07 — the owner: "Why does the second Omar keep popping up"): @Image1 is a reference
     // Kling reads PEOPLE from, and the board's pictures (and the place drawn with the cast in it) have the cast standing there
     // — in their own clothes, from their own portraits. Kling filmed them as extra people beside the elements: the man in a
@@ -413,6 +416,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       const prev = there ? -1 : startsOn(calls, i);
       const back = prev >= 0 && continuedFrom(calls, i) !== prev ? prev : -1;
       if (!there && prev < 0 && (continuedFrom(calls, i) >= 0 || returnedFrom(calls, i) >= 0)) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} — no first frame carried: the frame filmed before it in "${c.placeKey.slice(0, 40)}" does not show who its first shot shows`);
+      // ONE TAKE OPENS ON THE BOARD'S PICTURE (12-20 — "Pump Seven, Midnight": the empty room drawn for the film had the car away
+      //  from the pump with its door open, and the film kept it; the board's own picture had everything right). The first take
+      //  in a place starts on the picture the maker approved, and it is the take's @Image1 too (LEAN_START_IS_PLACE, below).
+      //  LEAN_BOARD_START=off: the empty room, as before.
+      if (!start && !there && prev < 0 && oneTake() && process.env.LEAN_BOARD_START !== "off" && boardPics[c.placeKey] && calls.findIndex((x) => x.placeKey === c.placeKey) === i) {
+        start = absOf(base, boardPics[c.placeKey]);
+        deps.log(`[lean] scene ${c.scene + 1} opens on the board's own picture — the one the maker approved — and it is the take's place picture too`);
+      }
       const lockedSight = String(c.shots[0]?.prompt || "").includes("Static locked camera, wide, nobody else in the frame");
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
