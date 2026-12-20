@@ -150,6 +150,8 @@ export type LeanDeps = {
   lastFrame?: (clipPath: string) => Promise<string>;
   /** a frame at a second of a clip — the people's own frame before a cutaway to the creature (lean-scenes.ts → peopleThere) */
   frameAt?: (clipPath: string, seconds: number) => Promise<string>;
+  /** the room's sound asked for as soon as the takes are known (lean-ambience.server.ts → warmAmbience); live only */
+  warmSound?: (calls: ReadonlyArray<{ where: string; placeKey: string }>, log: (s: string) => void) => void;
   /** the same /renders picture with its light gone (acted-grammar.ts → LIGHTS_OUT_GRADE) — a call that opens in the dark */
   darken?: (rel: string) => Promise<string>;
   /** the clip graded down to the dead light (Kling lights a dark call again; the grade keeps it dark) — its new path */
@@ -300,6 +302,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const boardPeople = String(deps.env().LEAN_EMPTY_PLACE || "").trim().toLowerCase() === "off" || !wholeShots() || process.env.LEAN_BOARD_PRESENT === "on";
   if (!boardPeople && Object.keys(present).length) deps.log(`[lean] the board's pictures show people in ${Object.keys(present).length} place(s) — not told to the takes: each take is given the EMPTY room and who its own shots show`);
   const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present: boardPeople ? present : {}, sides: boardPeople ? sides : {}, maxSeconds: engine.maxSeconds });
+  // (THE ROOM'S SOUND IS ASKED FOR NOW — lean-ambience.server.ts → warmAmbience: the bed has the whole render to be made)
+  try { deps.warmSound?.(calls, deps.log); } catch { /* never fatal */ }
   if (!calls.length) return null;
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
   const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, total: calls.length, ...(Object.keys(faces).length ? { faces } : {}) };
@@ -438,6 +442,11 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  as before. LEAN_REVEAL_FRAME=off: as before.)
       const lockedThere = !!there && !!start && !!c.shots[0]?.sight;
       const reveal = start && prev >= 0 ? revealOf(calls, i, prev) : lockedThere ? (c.elements.find((e) => e.creature)?.name || "") : "";
+      // (KEPT IN THE TAKE BEFORE — 12-19, "Keys on Concrete", read free: the creature was kept far back in the take before, so it
+      //  may still be in the frame this one starts on — or that take's last shot may have turned away from it. It is drawn where the
+      //  words now put it, and the ask says there is only ONE of it: if it is already in picture 1, it has moved. The check below
+      //  throws out a drawing with two of it. LEAN_REVEAL_KEPT=off: asked as before.)
+      const keptBefore = !!reveal && prev >= 0 && process.env.LEAN_REVEAL_KEPT !== "off" && (calls[prev].staying || []).includes(reveal);
       if (reveal) {
         const thing = c.elements.find((e) => e.creature && e.name === reveal)!;
         const face = filesFor(thing.id)?.frontalImage || "";
@@ -450,6 +459,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         let ask = `Keep picture 1 exactly — the same room, ${people === 1 ? "the same person in the same place and the same pose" : `the same ${people} people in the same places and the same poses`}, the same camera position, framing and light; nothing else changes. Add ONE figure: the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes. Where and how, in the script's own words: "${own}" If a place those words name is not in picture 1, it stands at the nearest place in picture 1 that fits — the camera never moves, turns or zooms to show it, and nobody moves. ${size ? (far ? `It stands on the floor at the back of the room, beyond the people. Its size: ${size}, were it standing beside them — it only looks smaller than the people because it is farther from the camera, in true perspective.` : `Its size: ${size}, in true perspective, its feet on the same floor as theirs.`) : far ? "It stands on the floor at the back of the room, beyond the people: a full-size figure, as tall as a person standing there would be — it only looks smaller than the people because it is farther from the camera, in true perspective." : "A full-size figure, as tall as a person standing there would be, in true perspective."} It is lit only by the room's own light, as real as everything else in the picture, never glowing, never pasted on.`;
         // (the creature's FIRST sight, into the people's own frame: still, half hidden, in shadow — never in the open)
         if (lockedThere && process.env.LEAN_SIGHT_HIDDEN !== "off") { const hid = c.shots[0]?.sight?.behind || ""; ask += ` This is the first moment it is seen: it stands perfectly still, half hidden${hid ? ` behind ${hid}` : ""}, in shadow — only its outline and a faint edge of its face catch the light.`; }
+        if (keptBefore) { ask += ` If the character in picture 2 is already somewhere in picture 1, it is no longer there — there is only ONE of it in the whole picture, now where the words say.`; deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} was kept in the take before: drawn where the words now put it, only one of it`); }
         let drawn: string | null = null, reserve: string | null = null;
         for (let n = 0; face && deps.drawInto && process.env.LEAN_DRAW_INTO !== "off" && n < 3; n++) {
           const d = await deps.drawInto({ room: start, figure: absOf(base, face), ask, aspect: o.aspect }).catch(() => null);
@@ -908,6 +918,7 @@ export const liveDeps: LeanDeps = {
     try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
     return `/renders/${name}`;
   },
+  warmSound: (calls, log) => { void import("./lean-ambience.server").then(({ warmAmbience }) => warmAmbience({ calls, log })).catch(() => {}); },
   frameAt: async (clip, seconds) => {
     const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
     // (a hair before the shot's end — still that shot, never the first frame of the next)

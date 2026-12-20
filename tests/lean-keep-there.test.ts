@@ -127,3 +127,58 @@ test("the run: the still first sight starts on the people's own frame with the c
   assert.ok(next && /\/renders\/last-/.test(String(next.start_image_url)), "the next take carries on from the sight's own last frame");
   assert.ok(logs.some((l) => /are still here: the take starts on their own frame from scene 1 \(4 s in\)/.test(l)), logs.join("\n"));
 });
+
+test("the run: a creature kept in the take before is drawn where the words now put it — and only one of it", async () => {
+  const asked: Array<Record<string, unknown>> = [], into: Array<{ room: string }> = [], logs: string[] = [];
+  let n = 0;
+  const d = {
+    env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+    sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
+    drawInto: async (p: { room: string }) => { into.push(p); return `/renders/drawn-${into.length}.jpg`; },
+    lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    frameAt: async (clip: string, s: number) => `/renders/at${s}-${String(clip).split("/").pop()}.jpg`,
+    submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${++n}`; },
+    poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`,
+    fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+    onDisk: () => true, finish: async () => "asset-lean-1", log: (l: string) => { logs.push(l); },
+  } as unknown as LeanDeps;
+  const scenes = [
+    { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: WHERE, secs: 4 },
+    { visual: "Close on MEI's face: she stops folding and listens.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, perfectly still.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Medium: MEI and OMAR stand at the folding table, staring at the far end of the row of dryers.", caption: "OMAR: Who is that?", where: WHERE, secs: 3 },
+    { visual: "Wide: suddenly THE KEEPER stands right behind the folding table, close to the lens. MEI and OMAR scream.", caption: "", where: WHERE, secs: 3 },
+  ];
+  assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+  assert.equal(into.length, 2, "drawn for the first sight, then where the words put it: " + logs.filter((l) => /drawn|kept/.test(l)).join(" / "));
+  assert.match((into[1] as unknown as { ask: string }).ask, /already somewhere in picture 1, it is no longer there — there is only ONE of it/);
+  assert.doesNotMatch((into[0] as unknown as { ask: string }).ask, /already somewhere in picture 1/);
+  const last = asked.find((b) => /right behind the folding table/.test(String(b.prompt)));
+  assert.equal(String(last?.start_image_url).replace(/^.*\/renders\//, "/renders/"), "/renders/drawn-2.jpg");
+  assert.ok(logs.some((l) => /was kept in the take before: drawn where the words now put it, only one of it/.test(l)), logs.join("\n"));
+});
+
+test("the run: the room's sound is asked for once, as soon as the takes are known — before the first take is sent", async () => {
+  const order: string[] = [];
+  let n = 0;
+  const d = {
+    env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+    sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
+    drawInto: async () => "/renders/drawn-1.jpg", lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    lastFrame: async () => "/renders/last-1.jpg", frameAt: async () => "/renders/at-1.jpg",
+    warmSound: (calls: ReadonlyArray<{ where: string }>) => { order.push(`warm:${calls.length}:${calls.every((c) => !!c.where)}`); },
+    submit: async () => { order.push("submit"); return `rid-${++n}`; },
+    poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`,
+    fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+    onDisk: () => true, finish: async () => "asset-lean-1", log: () => {},
+  } as unknown as LeanDeps;
+  const scenes = [
+    { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: WHERE, secs: 4 },
+    { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, perfectly still.", caption: "", where: WHERE, secs: 3 },
+  ];
+  assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+  assert.equal(order.filter((x) => x.startsWith("warm:")).length, 1, order.join(" "));
+  assert.match(order[0], /^warm:\d+:true$/, "asked for before the first take is sent: " + order.join(" "));
+  assert.equal(Number(order[0].split(":")[1]), order.filter((x) => x === "submit").length, "every take's place is asked for");
+});
