@@ -195,7 +195,11 @@ test("the live reveal check is told WHERE the words put the figure and fails any
   const src = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8");
   const live = src.slice(src.indexOf("  lookReveal: async (url, size, before, where) => {"), src.indexOf("  lookOutside: async (url) => {"));
   assert.match(live, /placed: the figure stands where these words put it/);
-  assert.match(live, /added: picture 2 has anything else that is not in picture 1 besides that one figure — a car, a door, a wall, furniture/);
+  assert.match(live, /added: picture 2 has a new object that is not in picture 1, besides that one figure — a car, a door, a wall, furniture; light and shadow do not count/);
+  // (12-20: "false when it stands far away instead" failed every first sight at the far end — both ways now)
+  assert.match(live, /far back when they put it at the far end or in the distance; false only when it stands somewhere else than they say/);
+  assert.doesNotMatch(live, /false when it stands far away instead|or the room itself changed/);
+  assert.match(live, /console\.log\(`\[lean\] reveal check /);
   assert.match(live, /in picture 2 it must be gone from that spot — ONE of it in picture 2/);
   assert.match(live, /!j\.ok \|\| j\.same === false \|\| j\.placed === false \|\| j\.added === true \? false/);
 });
