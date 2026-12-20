@@ -1595,7 +1595,8 @@ export function roomThingNotes(texts: ReadonlyArray<string>, env: Env = process.
     const e1 = /[.!?](?=\s|$)/.exec(String(t || ""));
     const head = e1 ? String(t).slice(0, e1.index + 1) : String(t || "");
     const m = ROOM_THING.exec(head);
-    if (!m || !closeFraming(t) || /@Image1|\bthe same\b/i.test(t)) return t;
+    // (a close on someone's face is of the face — the wall they turn toward is not what the camera is close on)
+    if (!m || !closeFraming(t) || /@Image1|\bthe same\b/i.test(t) || /^\s*close(?:-up| up)?(?: shot)? on \S+?(?:'s|\u2019s) (?:face|eyes|mouth)\b/i.test(head)) return t;
     const thing = m[1].toLowerCase().replace(/\s+/g, " ").replace(/^(?:thin|far|wooden|metal) /, "");
     // (a bare "the door" after "the front door" in the same take is that door)
     const noun = thing.split(" ").pop() || thing;

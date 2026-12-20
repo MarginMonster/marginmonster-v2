@@ -22,4 +22,8 @@ test("the first close on part of the room is told it is the room picture's own; 
   assert.equal(two[0], "Close on @Element2's face. She listens toward the wall.");
   assert.equal(two[1], "Close on @Element1's hand on the front door. The front door looks exactly as it does in @Image1.");
   assert.equal(two[2], "Close on @Element1's face as he falls back against the door.");
+  // (Chain Still On, 12-20: a face close that turns toward the wall is of the face; the hand flat on the wall gets the note)
+  const three = roomThingNotes(["Close on @Element2's face, her brush stopping as she turns her head toward the wall.", "Close on @Element1's hand resting flat on the wall. The crying has stopped."], {});
+  assert.equal(three[0], "Close on @Element2's face, her brush stopping as she turns her head toward the wall.");
+  assert.equal(three[1], "Close on @Element1's hand resting flat on the wall. The wall looks exactly as it does in @Image1. The crying has stopped.");
 });
