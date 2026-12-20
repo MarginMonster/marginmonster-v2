@@ -799,16 +799,40 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && (!f.continues?.[i] || opensClose(i))));
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
+  // 24p — THE TAKES' OWN FRAMES (2026-12-20 — the review of the Room Nine rerun: "every 5th frame of the 30 fps film repeats the
+  //  frame before it … all motion hitches six times a second"). The takes are joined at 30 (assembleTestMovie); when every take
+  //  WAS made at 24, decimate=cycle=5 drops the one in five the join repeated — never interpolation — the step today's engine's
+  //  finish takes (film-finish.ts → allAt24, picturePassArgs). Folded into the grain's encode. LEAN_24P=off: the film stays at 30.
+  let at24 = false;
+  if (process.env.LEAN_24P !== "off") {
+    try {
+      const { allAt24, rateOf } = await import("./film-finish");
+      const { ffprobeBin } = await import("./ugc-ad-pipeline.server");
+      const { spawnSync } = await import("node:child_process");
+      const rates = clips.map((c) => { try { return rateOf(String(spawnSync(ffprobeBin(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", c], { encoding: "utf8", timeout: 15_000 }).stdout || "").trim()); } catch { return null; } });
+      at24 = allAt24(rates);
+      if (!at24) console.log(`[lean] 24 fps — none: the takes are at ${rates.map((r) => (r == null ? "?" : r.toFixed(2))).join(", ")}; the film stays at ${FILM_FPS}`);
+    } catch (e) { console.error(`[lean] 24 fps not checked: ${why(e)}`); }
+  }
   // FILM GRAIN (12-19 — the owner: "a cinematic grain could help hide some of the obvious ai shit"): one light, moving grain over
   //  the whole film, so every take and the drawn-in first sight share one texture. LEAN_GRAIN=off: none; LEAN_GRAIN_AMOUNT: 1-20.
   if (process.env.LEAN_GRAIN !== "off") {
     try {
       const g = outPath.replace(/\.mp4$/i, "-grain.mp4");
       const amount = Math.min(20, Math.max(1, Number(process.env.LEAN_GRAIN_AMOUNT) || 7));
-      const r = await runFfmpeg(["-y", "-i", outPath, "-vf", `noise=alls=${amount}:allf=t`, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", g]); // (uncapped, grain at crf 19 made 6 s weigh 51 MB — measured 12-19)
-      if (r.status === 0 && fs.existsSync(g) && ffprobeDuration(g) > 1) { fs.renameSync(g, outPath); console.log(`[lean] film grain laid (${amount})`); }
+      const r = await runFfmpeg(["-y", "-i", outPath, "-vf", `${at24 ? "decimate=cycle=5," : ""}noise=alls=${amount}:allf=t`, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", g]); // (uncapped, grain at crf 19 made 6 s weigh 51 MB — measured 12-19)
+      if (r.status === 0 && fs.existsSync(g) && ffprobeDuration(g) > 1) { fs.renameSync(g, outPath); console.log(`[lean] film grain laid (${amount})${at24 ? " — at 24 fps, the takes' own frames (one in five that the join repeated, dropped)" : ""}`); }
       else console.error("[lean] film grain not laid — the film as it was");
     } catch (e) { console.error(`[lean] film grain not laid: ${why(e)}`); }
+  }
+  // (no grain asked: the 24p step on its own)
+  if (at24 && process.env.LEAN_GRAIN === "off") {
+    try {
+      const g = outPath.replace(/\.mp4$/i, "-24.mp4");
+      const r = await runFfmpeg(["-y", "-i", outPath, "-vf", "decimate=cycle=5", "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", g]);
+      if (r.status === 0 && fs.existsSync(g) && ffprobeDuration(g) > 1) { fs.renameSync(g, outPath); console.log("[lean] 24 fps — the takes' own frames (one in five that the join repeated, dropped)"); }
+      else console.error("[lean] 24 fps not made — the film stays at 30");
+    } catch (e) { console.error(`[lean] 24 fps not made: ${why(e)}`); }
   }
   // the maker's captions: each shot's line, timed by the shot lengths asked, stretched to each call's real length
   let captioned = "off";

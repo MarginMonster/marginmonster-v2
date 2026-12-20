@@ -63,6 +63,7 @@ import { castForWriter } from "./dialogue-cast";
 import { trimTitle } from "./text-trim";
 import { parseStoryCast, storyCastPrompt } from "./story-picture";
 import { EVENT_MAX, EVENT_MAX_LAST, FILM_FPS, HEARD_NOT_DRAWN, NOBODY_SPEAKS, SILENT_SHOT_SECONDS, clipEvent, clipHearsFirst, clipMoves, clipSilent, dealStagings, faceNote, heardIn, heardSeconds, heardTalk, isActedStaging, joinCheck, kinLooks, nightSetting, openAirPlace, revealPicture, sceneEvent, seenBefore, silentRules, stagedRules, twoOnScreen, wordless, type ActedStaging, type SeamKind } from "./acted-staging";
+import { WEAR_READ, withLegs, withoutChosenLegs } from "./lean-scenes";
 // THE SIGHTING, AND THE FILM'S THING (2026-11-25 — acted-staging.ts → sightingOf, storyThreat; dialogue-cast.ts → castThreat)
 import { couldBeThing, figureIn, sightingOf, sightingPicture, storyThreat, threatFromWords, threatPortrait, type Sighting, type ThingRef } from "./acted-staging";
 // …AND EVERY ACTED GENRE'S FIGURE, on the same machinery in plain words (2026-11-26 — acted-staging.ts → FIGURE_GENRES)
@@ -1417,10 +1418,10 @@ export async function generateTestMovie(opts: {
       const v = await anthropicVision(
         isCreature(c)
           ? "Describe this character's visible look in ONE short phrase for a film's casting sheet: what kind of creature or cartoon character it is, its fur or skin and colours, its eyes, anything it wears. Begin with 'a' or 'an'. No name, nothing about the picture itself. Example: a huge upright werewolf with shaggy dark-grey fur, glowing yellow eyes and bared fangs, in the torn remains of a red plaid shirt"
-          : "Describe this person's visible look in ONE short phrase for a film's casting sheet: apparent age range, hair colour, hair length and style, any facial hair or glasses, " + (process.env.ACTED_HEADWEAR_READ === "off" ? "" : `${LOOK_HEAD_CLAUSE}, `) + "and what they are wearing. Begin with 'a' or 'an'. No name, no guess at who they are, nothing about the photo itself. Example: a man in his forties with short grey hair and a trimmed beard, wearing a navy blazer over a white shirt",
-        [faceAbs], { maxTokens: 90 }
+          : "Describe this person's visible look in ONE short phrase for a film's casting sheet: apparent age range, hair colour, hair length and style, any facial hair or glasses, " + (process.env.ACTED_HEADWEAR_READ === "off" ? "" : `${LOOK_HEAD_CLAUSE}, `) + "and what they are wearing" + (process.env.ACTED_WHOLE_LOOK === "off" ? "" : WEAR_READ) + ". Begin with 'a' or 'an'. No name, no guess at who they are, nothing about the photo itself. Example: a man in his forties with short grey hair and a trimmed beard, wearing a navy " + (process.env.ACTED_WHOLE_LOOK === "off" ? "blazer over a white shirt" : "wool blazer over a white open-collar cotton shirt"),
+        [faceAbs], { maxTokens: process.env.ACTED_WHOLE_LOOK === "off" ? 90 : 130 }
       );
-      let look = (v || "").replace(/\s+/g, " ").replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 220);
+      let look = (v || "").replace(/\s+/g, " ").replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, process.env.ACTED_WHOLE_LOOK === "off" ? 220 : 300);
       // (A CAP IS PART OF THE ACTOR WE CAST — cast-headwear.ts, Room Nine 2026-12-20: Daniel's read said "dark brown hair… a
       //  plaid shirt" and four board pictures drew him bare-headed. When the read names nothing on the head, one short question
       //  asks what the photo shows there, said FIRST in what they wear. ACTED_HEADWEAR_READ=off: the read as it came.)
@@ -1428,6 +1429,9 @@ export async function generateTestMovie(opts: {
         const hw = headwearFrom(await anthropicVision(HEADWEAR_ASK, [faceAbs], { maxTokens: 40 }).catch(() => ""));
         if (hw) { look = withHeadwear(look, hw).slice(0, 320); console.log(`[testmovie] ${c.name.trim()}: on their head in the photo — ${hw}`); }
       }
+      // (ONE WHOLE OUTFIT — lean-scenes.ts → withLegs: a read that names nothing for the legs gets one plain choice here, before the
+      //  board is drawn, so the board and every take dress them the same. ACTED_WHOLE_LOOK=off: the read as it came.)
+      if (!isCreature(c) && look.length > 12) look = withLegs(look).slice(0, 360);
       if (look.length > 12) castLooks[k] = look;
     } catch (e) {
       console.error(`[testmovie] couldn't read ${c.name}'s cast photo — their side is assumed, not checked: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
@@ -1606,7 +1610,7 @@ export async function generateTestMovie(opts: {
       const v = await anthropicVision(
         creature
           ? `Two characters are in this image. Is ONE of them ${look}? Judge by what kind of creature it is, its fur or skin and colours, and what it wears — a human being is NOT it; ignore pose, camera angle, lighting and expression. Answer YES or NO and nothing else.`
-          : `Two people are in this image. Is ONE of them ${look}? Judge by hair colour, hair length and style, and clothing; ignore pose, camera angle, lighting and expression. Answer YES or NO and nothing else.`,
+          : `Two people are in this image. Is ONE of them ${withoutChosenLegs(look)}? Judge by hair colour, hair length and style, and clothing; ignore pose, camera angle, lighting and expression. Answer YES or NO and nothing else.`,
         [twoShotAbs], { maxTokens: 4 }
       );
       return !/^\s*no\b/i.test(v || "");

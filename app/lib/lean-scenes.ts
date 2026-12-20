@@ -25,6 +25,7 @@ import { feelingOf, lightDies, lightsOutShots, readsOf } from "./acted-grammar.t
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters.ts";
 import { ACTED_CALL_MAX_SECONDS, lightIn } from "./film-length.ts";
+import { namedAgain, placeChangeIn, placeStateAt, sameOpening } from "./place-state.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
 
@@ -249,7 +250,7 @@ const WEAR_WORDS = /\b(shirt|blouse|suit|dress|jacket|sweater|jumper|hoodie|coat
 export function wearOf(entry: string | null | undefined): string {
   const s = String(entry || "").replace(/\s+/g, " ").replace(/["“”()]/g, "");
   // (the first "wearing …", else the first "in a/his/her …" whose first few words name a garment — "in his fifties" is not one)
-  const said = /\b(?:wearing|dressed in)\s+([^.;]{3,120})/i.exec(s)?.[1];
+  const said = /\b(?:wearing|dressed in)\s+([^.;]{3,170})/i.exec(s)?.[1];
   const inA = [...s.matchAll(/\bin (?:a|an|her|his|their) (?=([^.;,]{3,120}))/gi)].map((x) => x[1]).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")));
   // (…else a clause of the entry that is only clothes — "…in her fifties, trim navy blazer and a leather portfolio")
   const clause = s.split(/,|;/).map((x) => x.trim()).slice(1).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")) && !/\b(?:in|with) (?:her|his|their) (?:twenties|thirties|forties|fifties|sixties|seventies)/i.test(x));
@@ -257,8 +258,8 @@ export function wearOf(entry: string | null | undefined): string {
   if (!got) return "";
   const what = got.replace(/\s+(?:who|with (?:a|an|his|her) (?:smile|grin|frown|beard|look))\b.*$/i, "").trim();
   // (…cut at a whole piece of clothing, never mid-phrase: "…a white cotton t-shirt, a long flowing" lost the skirt it was about —
-  //  the review of 12-19; up to 100 characters)
-  const cut = what.length <= 100 ? what : ((): string => { const s = what.slice(0, 100); const at = Math.max(s.lastIndexOf(", "), s.lastIndexOf(" and "), s.lastIndexOf(" with ")); return at > 20 ? s.slice(0, at) : s.replace(/[,\s]+\S*$/, ""); })();
+  //  the review of 12-19; up to 140 characters since 12-20, so the legs withLegs adds and a cap said first both survive)
+  const cut = what.length <= 140 ? what : ((): string => { const s = what.slice(0, 140); const at = Math.max(s.lastIndexOf(", "), s.lastIndexOf(" and "), s.lastIndexOf(" with ")); return at > 20 ? s.slice(0, at) : s.replace(/[,\s]+\S*$/, ""); })();
   return cut ? `wearing ${cut.replace(/[,\s]+$/, "")}` : "";
 }
 
@@ -284,6 +285,26 @@ export function wholeOutfit(wear: string, full = ""): string {
   // (dark TROUSERS, never jeans: the one choice that fits a laundromat, an office and an old-world story alike)
   return `${w} and dark trousers`;
 }
+/** ONE WHOLE OUTFIT FROM THE CASTING READ (2026-12-20 — the review of the Room Nine rerun: Daniel's read named a shirt and a cap
+ *  and nothing for his legs, so the board drew blue jeans and the later takes dark trousers; Mei's "cream-colored top" became a
+ *  ribbed knit sweater). The read now asks for the top's fabric and neckline, and for the legs only when the photo shows them
+ *  (WEAR_READ). When it names nothing for the legs, ONE plain choice is added to the look here — before the board is drawn — so
+ *  the board and every take dress them the same. ACTED_WHOLE_LOOK=off: the read as it came. */
+export const LEGS_CHOSEN = "dark trousers";
+export const WEAR_READ = ": the top's colour, fabric and neckline (a silky round-neck blouse, a ribbed knit sweater, a plaid flannel shirt over a grey t-shirt), and what is on their legs only if the photo shows their legs";
+export function withLegs(look: string, env: Env = process.env): string {
+  const s = String(look || "").replace(/\s+/g, " ").trim();
+  if (env.ACTED_WHOLE_LOOK === "off") return s;
+  const at = s.search(/\b(?:wearing|dressed in)\s/i);
+  if (at < 0) return s;
+  const wear = s.slice(at);
+  // (already dressed below the waist or all over — jeans, a skirt, a dress, a robe, a uniform — or nothing on top: left alone)
+  if (LOWER_WEAR.test(wear) || /\b(?:only|nothing|bare|naked|topless|shirtless)\b/i.test(wear)) return s;
+  if (!new RegExp(String.raw`\b${TOP_WORDS}`, "i").test(wear)) return s;
+  return `${s.replace(/[,.\s]+$/, "")} and ${LEGS_CHOSEN}`;
+}
+/** The look as the board's person check asks about it: without the legs withLegs chose (in a picture they may be hidden). */
+export const withoutChosenLegs = (look: string): string => String(look || "").replace(new RegExp(`,? and ${LEGS_CHOSEN}$`, "i"), "");
 /** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
  *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
 export function shortLook(look: string): string {
@@ -1046,7 +1067,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   }
 
   // 2) each call's people and words
-  return keepThere(drafts.map((d, dn) => {
+  return stillOpen(o.scenes, keepThere(drafts.map((d, dn) => {
     const shots = d.idx.map((i) => scenes[i] || {});
     const turnsAt = shots.map((s) => scriptTurns(s));
     // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
@@ -1373,7 +1394,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const seconds = secs.reduce((a, b) => a + b, 0);
     const light = lightOf.get(d.placeKey);
     return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
-  }), o.people);
+  }), o.people));
 }
 
 /* ---- the request ------------------------------------------------------------------------------------------------------- */
@@ -1561,6 +1582,30 @@ export function sameThingNotes(texts: ReadonlyArray<string>, spans: ReadonlyArra
     return m ? `${t.slice(0, m.index + 1)} ${note}${t.slice(m.index + 1)}` : `${t.replace(/\s+$/, "")}. ${note}`;
   });
 }
+/** A CLOSE ON PART OF THE ROOM IS THE ROOM'S OWN (2026-12-20 — the review of the Room Nine rerun: take 3 opened close on the
+ *  chain, and the front door, cream-painted with a silver lever in the board, came out honey-oak wood). The first close shot in
+ *  a take that shows a door, window, wall, lamp or mirror of the room is told, after its first sentence, that it looks exactly as
+ *  it does in @Image1 — the room's picture. A later close on the same thing has sameThingNotes. LEAN_ROOM_THING=off: as before. */
+const ROOM_THING = /\bthe ((?:(?:front|back|side|bathroom|closet|bedroom|kitchen|cellar|basement|hall|hallway|motel|hotel|apartment|thin|far|wooden|metal)\s+)?(?:door|window|wall|lamp|mirror|curtains?|headboard|wardrobe|cupboard|stairs|staircase))\b/i;
+export function roomThingNotes(texts: ReadonlyArray<string>, env: Env = process.env): string[] {
+  if (env.LEAN_ROOM_THING === "off") return texts.slice();
+  const seen = new Set<string>();
+  return texts.map((t) => {
+    // (what the shot is OF: its first sentence — "Close on her face. She listens toward the wall." is a face, not the wall)
+    const e1 = /[.!?](?=\s|$)/.exec(String(t || ""));
+    const head = e1 ? String(t).slice(0, e1.index + 1) : String(t || "");
+    const m = ROOM_THING.exec(head);
+    if (!m || !closeFraming(t) || /@Image1|\bthe same\b/i.test(t)) return t;
+    const thing = m[1].toLowerCase().replace(/\s+/g, " ").replace(/^(?:thin|far|wooden|metal) /, "");
+    // (a bare "the door" after "the front door" in the same take is that door)
+    const noun = thing.split(" ").pop() || thing;
+    if (seen.has(thing) || (thing === noun && [...seen].some((x) => x.endsWith(` ${noun}`) || x === noun))) return t;
+    seen.add(thing);
+    const note = `The ${thing} looks exactly as it does in @Image1.`;
+    const e = /[.!?](?=\s|$)/.exec(t);
+    return e ? `${t.slice(0, e.index + 1)} ${note}${t.slice(e.index + 1)}` : `${t.replace(/\s+$/, "")}. ${note}`;
+  });
+}
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1603,7 +1648,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
-      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
+      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt))))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
       // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
@@ -1864,6 +1909,65 @@ function keepThere<T extends LeanCall>(calls: T[], people: ReadonlyArray<LeanPer
     c.multiPrompt = c.shots.map((s) => ({ prompt: s.prompt, duration: s.seconds }));
   }
   return calls;
+}
+/** WHAT OPENED STAYS OPEN (2026-12-20 — the Room Nine rerun: shot 10 swung the bathroom door open and MOURNING MARY stood in
+ *  it, and one cut later shot 12, framed like shot 9, showed it shut again with nothing closing it. No shot after the opening
+ *  said so, and every take is filmed from its words alone). A wide or medium shot after a shot that opened a door, a window or
+ *  a curtain in the same place says it still stands open (place-state.ts → endOf), unless its own words already name it or
+ *  it is the shot that changes it. Close shots are left alone. LEAN_STATE_CARRY=off: as before. */
+export function stillOpen<T extends LeanCall>(scenes: ReadonlyArray<LeanScriptShot>, calls: T[], env: Env = process.env): T[] {
+  if (env.LEAN_STATE_CARRY === "off") return calls;
+  const keyAt = (j: number): string => placeKeyOf(scenes[j]?.where);
+  // ("It slowly swings open" names its door again first — place-state.ts → namedAgain)
+  const named = scenes.map((x) => ({ ...x, visual: namedAgain(x?.visual) }));
+  for (const c of calls) {
+    let changed = false;
+    for (const s of c.shots) {
+      const i = s.index;
+      const sc = scenes[i];
+      // (close by the writer's own words — the whole shot is sent, so its frame is "own"; "inches from the lens" is close too)
+      if (!sc || closeFraming(sc.visual) || /\binches from (?:the )?(?:lens|camera)\b|\bfills? the (?:frame|screen)\b|\bclose[- ]?up\b|\bclose on\b/i.test(String(sc.visual || ""))) continue;
+      const st = placeStateAt(named, i, (j) => keyAt(j) === keyAt(i));
+      if (!st) continue;
+      const own = placeChangeIn(named[i].visual, sc.caption, { where: sc.where });
+      const words = String(s.plain !== undefined ? s.plain : s.prompt).toLowerCase();
+      const lines = st.openings
+        .filter((x) => x.now === "open" && !(own && sameOpening(own.what, x.what)))
+        .filter((x) => !words.includes(x.what.toLowerCase().replace(/^(?:the|a|an)\s+/, "")))
+        .map((x) => x.end);
+      if (!lines.length) continue;
+      if (s.plain !== undefined) s.plain = oneLine(`${s.plain} ${lines.join(" ")}`);
+      else s.prompt = oneLine(`${s.prompt} ${lines.join(" ")}`);
+      changed = true;
+    }
+    if (changed) c.multiPrompt = c.shots.map((x) => ({ prompt: x.prompt, duration: x.seconds }));
+  }
+  return calls;
+}
+/** A CLOSE SHOT IS NEVER A STILL PICTURE (2026-12-20 — the review of the Room Nine rerun: the wall, the knuckles and the
+ *  bathroom door were three dead-still inserts, about 11 seconds of the first half; the first and last frames of each were the
+ *  same). A silent close shot, or a silent shot of nobody, that says nothing of the camera gets one slow move in — the horror
+ *  insert's own grammar.
+ *  LEAN_CREEP_IN=off: as before. */
+export const CREEP_IN = "The camera creeps slowly in.";
+export function creepIn(call: Pick<LeanCall, "shots" | "elements">, texts: ReadonlyArray<string>, env: Env = process.env): string[] {
+  // (said only in the words sent to the engine — guidePrompt — never in the shot's own words: the engine reads "creeps" in a
+  //  shot as somebody moving, and a close's picture is drawn from them)
+  if (env.LEAN_CREEP_IN === "off") return texts.slice();
+  return texts.map((t, i) => {
+    const s = call.shots[i];
+    const words = String(t || "");
+    if (!s) return t;
+    // (a close, or a shot of nobody at all — the wall widened to a Medium so the furniture shows is still a picture of a wall; never
+    //  a WIDE of nobody, nor a shot the writer keeps Still)
+    const nobody = Array.isArray(s.shows) && s.shows.length === 0 && !/^\s*wide\b/i.test(words);
+    // (…or the creature alone, standing — the Room Nine rerun: Mary stood dead still in the doorway for 3 s and read as a cut-out.
+    //  Never a jump scare or a shot where it moves itself: there the camera stays with its move.)
+    const thingAlone = Array.isArray(s.shows) && s.shows.length === 1 && call.elements.some((p) => p.creature && nameToken(p.name) === nameToken(s.shows![0])) &&
+      !/\b(?:suddenly|lunges?|lunging|rush(?:es|ing)?|charges?|charging|bursts?|jumps?|grabs?|drags?|runs?|crawls?|crawling|leaps?|springs?|inches from)\b/i.test(words);
+    if (s.kind === "spoken" || s.turns.length || !(closeFraming(words) || nobody || thingAlone) || /\bcamera\b|\bstatic\b|\blocked\b/i.test(words) || /(?:^|[.!?]\s+)Still\./.test(words)) return t;
+    return oneLine(`${words} ${CREEP_IN}`);
+  });
 }
 export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey" | "shots"> & { elements?: ReadonlyArray<LeanPerson> }>, i: number, env: Env = process.env): number {
   const c = calls[i];

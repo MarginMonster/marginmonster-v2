@@ -29,22 +29,25 @@ const numbers = (rules: string): number[] => rules.split("\n").map((l) => Number
 test("the rules are the film's own: a creature's two only where there is a creature, the ending by genre, numbered in a row", () => {
   const horror = leanRulesFor({ genre: "horror", creature: true });
   assert.equal(horror, LEAN_BRIEF_RULES_SHORT);
-  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  // (UPDATED 2026-12-20: rules 10 and 11 — WRITE WHAT WE SEE, A WARNING IS ANSWERED — and rule 9's example, from the Room Nine
+  //  rerun; the owner: "Do what you think is right". Every genre has them; the creature's two and the ending are 12–14.)
+  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   assert.match(horror, /FEAR IS AN ACTION/);
   assert.match(horror, /WHEN THE CREATURE IS FIRST SEEN/);
   assert.match(horror, /Most shots have no line\./);
   assert.match(horror, /they get away, or it gets them/);
   for (const genre of ["comedy", "thriller", "action", "romance", "scifi", "fantasy", "mystery", "testmovie", "moral"]) {
     const r = leanRulesFor({ genre });
-    assert.deepEqual(numbers(r), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], genre);
+    assert.deepEqual(numbers(r), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], genre);
     assert.doesNotMatch(r, /CREATURE|creature|FEAR IS AN ACTION|Most shots have no line|it gets them/, genre);
     assert.match(r, /THE LAST SHOT ENDS IT: the story's turn lands there, and we see it\./, genre);
     // (the rules every genre shares, word for word with horror's)
-    for (const n of [1, 2, 4, 6, 7, 9]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
+    for (const n of [1, 2, 4, 6, 7, 9, 10, 11]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
     // (12-19: rules 8 and 9 — where a thing is, where everyone stays — took the page from ~2,000 to ~2,300 characters)
-    assert.ok(r.length < 2350, `${genre}: ${r.length} chars`);
+    // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
+    assert.ok(r.length < 2450, `${genre}: ${r.length} chars`);
   }
-  assert.ok(horror.length < 2450, String(horror.length));
+  assert.ok(horror.length < 2900, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example)
   // (LEAN_BRIEF_FULL=on brings the 22 back for a horror film only — another genre has no such set)
   assert.equal(leanRulesNow({ LEAN_BRIEF_FULL: "on" }, { genre: "comedy" }), leanRulesFor({ genre: "comedy" }));
 });
@@ -95,7 +98,7 @@ test("any acted genre is briefed on the page: the maker's own lines word for wor
   assert.ok(lean.includes(leanFieldsFor({ creature: false, more: true })), "outside horror the fields let in the one more person a story turns on");
   assert.doesNotMatch(lean, /ALWAYS THE SAME TWO|both are in every shot|THE THREAT|FEAR IS AN ACTION|This is FICTIONAL/);
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — added ~340 characters)
-  assert.ok(lean.length < 4400, String(lean.length));
+  assert.ok(lean.length < 4700, String(lean.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters)
   // (a long brief that cannot be read safely is used whole: no page)
   assert.equal(leanBriefFrom(LONG_COMEDY.replace(/^SAFETY:.*$/m, ""), { scenes: 7, genre: "comedy" }), null);
   // (A HORROR FILM TODAY'S ENGINE FILMS — a creature in a customer's cast — IS LEFT AS IT WAS: the rules as they stood before
@@ -145,7 +148,7 @@ test("the head writer of a page script gets the page's own rules and a short lis
   const rules = leanRulesFor({ genre: "horror", creature: true });
   const ask = headWriterAsk({ idea: "Two friends fold laundry; something watches.", genre: "Horror Film", cast: ["DANIEL, a man", "MEI, a woman"], scenes: SCRIPT, seconds: 23, rules, lean: true, creature: true });
   assert.ok(ask.includes(rules), "the same rules the writer had");
-  assert.ok(ask.length < 7000, String(ask.length));
+  assert.ok(ask.length < 7350, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters)
   assert.match(ask, /^You are the HEAD WRITER, giving a short horror film's script its last read before it is filmed\./);
   assert.match(ask, /THE IDEA'S EVENTS ARE ALL ON SCREEN, IN ORDER/);
   assert.match(ask, /THE WORLD STAYS STRAIGHT/);

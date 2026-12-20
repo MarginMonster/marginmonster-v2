@@ -25,6 +25,9 @@ const line = (lines: string[], starts: string): string => lines.find((l) => l.tr
  *   7 — the engine sets every shot's seconds itself (lean-scenes.ts → scriptShotSeconds); the writer controls the COUNT.
  *   8–12 — the garage and the laundromat (12-19): an "empty" shot filmed with a person staring at the lens, people calm beside
  *       the creature, a film that stopped with nothing decided; a first sight written with the person in it.
+ *   9, 10, 11 — the Room Nine rerun (12-20; the owner, on the three: "Do what you think is right"): MEI stood at the door in
+ *       one shot and sat on the bed in the next; "the chain … will not slide out of its track" was filmed as a chain that was
+ *       never latched; "Mei… behind you" and nobody turned. (The creature's two rules and the ending are 12–14 now.)
  *   8, 9 — the laundromat again (12-19, the owner: "That dryer door that opened was floating"; "They were at the window looking
  *       through then the monster shifted to inside, but they were not at the window anymore"): "Close on a dryer door" was
  *       filmed as a door standing alone in the middle of the room, and with nobody's place written, every take put the people
@@ -44,7 +47,9 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     "AFTER A LIGHT GOES OUT, every later VISUAL in that room starts \"In the dark, lit only by …:\".",
     "EXACTLY THE NUMBER OF SHOTS ASKED. A silent shot runs about 3 seconds; a spoken shot as long as its line.",
     `EVERY SHOT SHOWS A PERSON${creature ? ", THE CREATURE," : ""} OR ONE OBJECT MOVING. Never just an empty place. An object is shown where it really is, on what holds it: "Close on the door of one locker in the row along the wall".`,
-    `EVERYONE STAYS WHERE THEY ARE until a shot shows them move. Each VISUAL says where each person in it is and which way they face (at the sink, facing the back door). A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see ("JAMAL's POV:") or close on one thing.`,
+    `EVERYONE STAYS WHERE THEY ARE until a shot shows them move. Each VISUAL says where each person in it is and which way they face (at the sink, facing the back door). A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see ("JAMAL's POV:") or close on one thing. Someone by the door is still by the door in the next shot; to be on the bed, a shot shows them sit down there.`,
+    "WRITE WHAT WE SEE, never what does not happen. A lock that holds: \"The chain is latched across the door. JAMAL yanks at it; it holds.\" Never \"will not\" or \"can't\".",
+    "A WARNING IS ANSWERED. After \"behind you\" or \"look out\", the next shot is that person turning, seeing it and reacting.",
     ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
     horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
     ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
