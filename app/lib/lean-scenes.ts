@@ -1611,6 +1611,9 @@ export const partClose = (words: unknown): boolean => {
 const GONE_SAID = /\b(?:gone|vanish\w*|disappear\w*|(?:has|have|had) left|left the (?:room|house|building|place)|leaves|leaving|walks? (?:out|off|away)|runs? (?:out|off|away)|is no longer|no longer there|nobody (?:is )?there|no one (?:is )?there|empty|alone|by (?:him|her|them)sel(?:f|ves)|on (?:his|her|their) own)\b/i;
 /** …and the frame before is not kept from when its own words have someone go: "OMAR walks out the door" is in that shot, not in
  *  its last frame. */
+/** (someone GOES somewhere in a shot — "walks to the door", "heads down the stairs": the frame from before it is no longer
+ *  where they are — startsOn's look past a shot of only some of the people) */
+const MOVES_TO_SAID = /\b(?:walks?|walking|goes|going|heads?|heading|moves?|moving|crosses|crossing|climbs?|climbing|runs?|running|hurries|hurrying|wanders?|wandering|steps?|stepping|creeps?|creeping|sneaks?|sneaking|drives?|driving)\s+(?:to|into|toward|towards|over|across|up|down|out|away|back|through|inside|outside|around|off)\b/i;
 const GOES_SAID = /\b(?:walks? (?:out|off|away)|runs? (?:out|off|away)|storms? (?:out|off)|leaves|exits?|vanish\w*|disappear\w*|slips? (?:out|away)|steps? out|backs? out|(?:is|are) gone)\b/i;
 /** THE CREATURE THIS TAKE REVEALS IN THE FRAME BEFORE (startsOn's "revealed"): the name of the ONE creature its first shot adds
  *  to the people the frame of take k already shows, when nothing says it walks in — or "". */
@@ -1737,6 +1740,7 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
   //  it. Their own last frame, from before the cutaway, is where they still stand. LEAN_CARRY_PAST_THING=off: as before.)
   const things = new Set(calls.flatMap((x) => (x.elements || []).filter((p) => p.creature).map((p) => nameToken(p.name))));
   const wantsThing = [...want].some((n) => things.has(nameToken(n)));
+  let pastFew = 0;
   for (let k = i - 1; k >= 0; k--) {
     const a = calls[k];
     if (a.placeKey !== c.placeKey) continue;
@@ -1775,9 +1779,37 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     //  says it walks in, the take starts on the frame before, with the creature drawn into it where the words put it
     //  (lean-scenes.server.ts → revealOf). LEAN_REVEAL_FRAME=off: as before.)
     const revealed = revealOf(calls, i, k, env) !== "";
-    return same || arrives || staying || revealed ? k : -1;
+    if (same || arrives || staying || revealed) return k;
+    // (SOMEONE STILL THERE, JUST NOT IN THE SHOT BEFORE — 12-20, "Pump Light Hours": the take of DANIEL alone turning at the pump
+    //  stood between the medium of all three — MEI in the car, GREY behind DANIEL — and the close where GREY is inches from
+    //  DANIEL as MEI screams; that close began from the empty station, and Kling stood MEI at the store's glass door. A frame
+    //  that shows only SOME of this shot's people, in the one take just before, where no time passes and nobody leaves or goes
+    //  somewhere, is looked past to the last frame that shows them all. Kling 4 keeps that frame's places and moves the camera
+    //  to what the words ask (take 4 of that film: started on take 2's wide, filmed a medium, everyone where they were).
+    //  LEAN_CARRY_PAST_FEW=off: as before.)
+    // (…the frame looked back to shows them all once the people its take KEPT from the frame it started on are counted — MEI,
+    //  still in the car in take 4 of that film, was kept from take 2's frame, never named in take 4's own words)
+    if (pastFew > 0) {
+      const seen = new Set([...had, ...keptIn(calls, k, env)]);
+      if ([...want].every((n) => seen.has(n))) return k;
+    }
+    const goes = (x: { plain?: string }): boolean => { const w = String(x.plain || "").replace(/"[^"]*"/g, " "); return TIME_PASSED.test(w) || GOES_SAID.test(w) || MOVES_TO_SAID.test(w); };
+    const few = env.LEAN_CARRY_PAST_FEW !== "off" && pastFew === 0 && had.size > 0 && had.size < want.size && [...had].every((n) => want.has(n))
+      && !GONE_SAID.test(said) && !a.shots.some(goes);
+    if (few) { pastFew++; continue; }
+    return -1;
   }
   return -1;
+}
+/** (who a take KEEPS from the frame it starts on — lean-scenes.server.ts adds them, "still in the frame it starts on: kept in the
+ *  take": the people in that frame's last shot whom the take's own shots do not name. startsOn counts them when it looks back.) */
+function keptIn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey" | "shots"> & { elements?: ReadonlyArray<LeanPerson> }>, k: number, env: Env): string[] {
+  if (env.LEAN_CARRY_STAYING === "off") return [];
+  const p = startsOn(calls, k, env);
+  if (p < 0) return [];
+  const before = calls[p].shots[calls[p].shots.length - 1];
+  const mine = new Set(calls[k].shots.flatMap((x) => x.shows || []).map((n) => nameToken(n)));
+  return (before?.shows || []).filter((n) => !mine.has(nameToken(n)));
 }
 
 /** THE SAME CALL, SOFTER (2026-12-17 — fal's content checker refused a basement scene once The Keeper's pictures were sent):

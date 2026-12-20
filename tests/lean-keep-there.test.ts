@@ -361,3 +361,44 @@ test("THE DROP IS A REAL DROP: a thing a standing person drops falls all the way
   finally { delete process.env.LEAN_REAL_DROP; }
 });
 
+
+// STILL THERE, JUST NOT IN THE SHOT BEFORE (12-20, "Pump Light Hours": the last take began from the empty station because the
+// take before it showed DANIEL alone, and Kling stood MEI at the store's glass door)
+const LIGHT = "Gas station: one lit pump island, a silver car, bright white canopy lights, dark empty road behind";
+const PUMP_LIGHT = [
+  { visual: "Wide: DANIEL stands at the pump with his back to the dark road, holding the nozzle in the car, facing the car. MEI sits in the passenger seat, looking out at him. The station is empty.", caption: "MEI: Hurry up, would you? It's way too quiet.", where: LIGHT },
+  { visual: "Wide: GREY stands alone beside a dark metal post at the edge of the dark beyond the canopy light, arms hanging, torn clothes, ashen grey skin, mouth a small round hole, facing the pumps.", where: LIGHT, secs: 3 },
+  { visual: "Close on MEI's face through the passenger window, her eyes wide, staring out past the camera at the dark, her hands gripping her seat belt.", where: LIGHT, secs: 3 },
+  { visual: "Medium: GREY shuffles slowly into the light toward the pumps, torn clothes dragging, round mouth open. DANIEL is at the pump with his back to GREY, still fueling.", where: LIGHT, secs: 3 },
+  { visual: "Close on MEI inside the car, she hits the door lock button with her thumb, then slaps the window hard with her palm, facing DANIEL.", caption: "MEI: Daniel! Behind you!", where: LIGHT },
+  { visual: "Medium: DANIEL turns around fast, eyes wide, and drops the nozzle. Behind him is only the dark edge of the canopy light, and he looks up at it, gasping.", where: LIGHT, secs: 3 },
+  { visual: "Close: suddenly GREY is at the next pump, inches from DANIEL, round mouth open, grey face still. DANIEL freezes backed against the car, MEI screams behind the glass.", where: LIGHT, secs: 4 },
+];
+test("STILL THERE, JUST NOT IN THE SHOT BEFORE: the close of all three goes on from the last frame of all three", () => {
+  const calls = leanCalls({ scenes: PUMP_LIGHT, people: PEOPLE, genre: "horror", targetSeconds: 23 } as never);
+  const last = calls.length - 1;
+  const all = calls.findIndex((c) => /shuffles slowly into the light/.test(String(c.shots[0]?.plain || "")));
+  assert.ok(all > 0 && all < last - 1, calls.map((c) => String(c.shots[0]?.plain || "").slice(0, 40)).join(" | "));
+  assert.deepEqual([...(calls[last - 1].shots[calls[last - 1].shots.length - 1].shows || [])], ["DANIEL"], "the take just before ends on DANIEL alone");
+  assert.equal(startsOn(calls, last), all);
+  // (the way back)
+  assert.equal(startsOn(calls, last, { ...process.env, LEAN_CARRY_PAST_FEW: "off" }), -1);
+});
+test("…never when time passes, or someone leaves or goes somewhere, in the take looked past", () => {
+  const swap = (k: number, visual: string) => PUMP_LIGHT.map((s, n) => (n === k ? { ...s, visual } : s));
+  for (const v of [
+    "Medium: Hours later, DANIEL turns around fast, eyes wide, and drops the nozzle.",
+    "Medium: DANIEL turns around fast, eyes wide, and walks away from the pump.",
+    "Medium: DANIEL turns around fast and heads toward the store, eyes wide.",
+  ]) {
+    const calls = leanCalls({ scenes: swap(5, v), people: PEOPLE, genre: "horror", targetSeconds: 23 } as never);
+    assert.equal(startsOn(calls, calls.length - 1), -1, v);
+  }
+});
+test("the live look at the frame a take goes on from also says WHERE someone is when the words leave it unclear", () => {
+  const src = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8");
+  const live = src.slice(src.indexOf("  fitToStart: async (url, words, who) => {"), src.indexOf("  lookOutside: async (url) => {"));
+  assert.match(live, /Also find words that leave unclear WHERE a person is/);
+  assert.match(live, /"screams behind the glass" when picture 1 shows her sitting inside the car becomes "screams inside the car, behind its window"/);
+  assert.match(live, /only where someone IS, never where they go during the shot/);
+});
