@@ -1510,7 +1510,10 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
         const one = tags.length === 1;
         // (a creature kept from the frame before is there only until a shot of this take says it is gone — "Where'd she go?")
         const goes = process.env.LEAN_STAYING_GONE !== "off" && tags.every((x) => x.p.creature) && call.shots.slice(1).some((x) => /\b(?:empty|gone|vanish\w*|disappear\w*)\b|where['’]?d (?:she|he|it|they) go\b/i.test(String(x.plain !== undefined ? x.plain : x.prompt || "")));
-        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}${goes ? ", until the shot where it is gone" : ""}.`] : [];
+        // (THEY TURN TO FACE IT — 12-19 "Keys on Concrete": the take began on them facing the camera, the creature kept far behind
+        //  them, and they stared, froze and backed away from nothing. LEAN_FACE_IT=off: as before.)
+        const facing = process.env.LEAN_FACE_IT !== "off" && tags.every((x) => x.p.creature) && call.shots.some((x) => /\b(?:stares?|staring|fac(?:e|es|ing)|looks? (?:at|toward|towards|over)|watch(?:es|ing)?|frozen|freez(?:e|es)|backs? (?:up|away)|screams?)\b/i.test(String(x.plain !== undefined ? x.plain : x.prompt || "")));
+        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}${goes ? ", until the shot where it is gone" : ""}.${facing ? ` Whoever stares at ${one ? "it" : "them"}, freezes or backs away turns to face ${one ? "it" : "them"} where ${one ? "it stands" : "they stand"}.` : ""}`] : [];
       })() : []),
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long

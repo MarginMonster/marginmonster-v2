@@ -4,6 +4,7 @@
 // the people's own frame there; they join it and stay; a still first sight is drawn into that frame.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { guidePrompt, leanCalls, peopleThere, startsOn } from "../app/lib/lean-scenes.ts";
 import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
 
@@ -130,12 +131,13 @@ test("the run: the still first sight starts on the people's own frame with the c
 
 test("the run: a creature kept in the take before is drawn where the words now put it — and only one of it", async () => {
   const asked: Array<Record<string, unknown>> = [], into: Array<{ room: string }> = [], logs: string[] = [];
+  const looked: Array<{ words: string; moved: boolean }> = [];
   let n = 0;
   const d = {
     env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
     sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
     drawInto: async (p: { room: string }) => { into.push(p); return `/renders/drawn-${into.length}.jpg`; },
-    lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    lookOutside: async () => true, lookSight: async () => true, lookReveal: async (_u: string, _s?: string, _b?: string, w?: { words: string; moved: boolean }) => { if (w) looked.push(w); return true; },
     lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
     frameAt: async (clip: string, s: number) => `/renders/at${s}-${String(clip).split("/").pop()}.jpg`,
     submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${++n}`; },
@@ -152,8 +154,14 @@ test("the run: a creature kept in the take before is drawn where the words now p
   ];
   assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
   assert.equal(into.length, 2, "drawn for the first sight, then where the words put it: " + logs.filter((l) => /drawn|kept/.test(l)).join(" / "));
-  assert.match((into[1] as unknown as { ask: string }).ask, /already somewhere in picture 1, it is no longer there — there is only ONE of it/);
-  assert.doesNotMatch((into[0] as unknown as { ask: string }).ask, /already somewhere in picture 1/);
+  assert.match((into[1] as unknown as { ask: string }).ask, /may already show this same character farther away: if so, it is gone from there now — that spot is just empty floor — and it stands only where the words say\. There is only ONE of it/);
+  assert.doesNotMatch((into[0] as unknown as { ask: string }).ask, /may already show this same character/);
+  for (const a of into) assert.match((a as unknown as { ask: string }).ask, /Add nothing else: no car, door, wall or furniture that is not already in picture 1 — only the figure\./);
+  // the check is told where the words put it, and whether it was in the frame before
+  assert.equal(looked.length, 2, JSON.stringify(looked));
+  assert.equal(looked[0].moved, false);
+  assert.equal(looked[1].moved, true);
+  assert.match(looked[1].words, /right behind the folding table/);
   const last = asked.find((b) => /right behind the folding table/.test(String(b.prompt)));
   assert.equal(String(last?.start_image_url).replace(/^.*\/renders\//, "/renders/"), "/renders/drawn-2.jpg");
   assert.ok(logs.some((l) => /was kept in the take before: drawn where the words now put it, only one of it/.test(l)), logs.join("\n"));
@@ -181,4 +189,40 @@ test("the run: the room's sound is asked for once, as soon as the takes are know
   assert.equal(order.filter((x) => x.startsWith("warm:")).length, 1, order.join(" "));
   assert.match(order[0], /^warm:\d+:true$/, "asked for before the first take is sent: " + order.join(" "));
   assert.equal(Number(order[0].split(":")[1]), order.filter((x) => x === "submit").length, "every take's place is asked for");
+});
+
+test("the live reveal check is told WHERE the words put the figure and fails anything else added (\"Keys on Concrete\": a car)", () => {
+  const src = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8");
+  const live = src.slice(src.indexOf("  lookReveal: async (url, size, before, where) => {"), src.indexOf("  lookOutside: async (url) => {"));
+  assert.match(live, /placed: the figure stands where these words put it/);
+  assert.match(live, /added: picture 2 has anything else that is not in picture 1 besides that one figure — a car, a door, a wall, furniture/);
+  assert.match(live, /in picture 2 it must be gone from that spot — ONE of it in picture 2/);
+  assert.match(live, /!j\.ok \|\| j\.same === false \|\| j\.placed === false \|\| j\.added === true \? false/);
+});
+
+test("a kept creature: the people who stare at it, freeze or back away turn to face it (\"Keys on Concrete\": backs to her)", async () => {
+  const asked: Array<Record<string, unknown>> = [];
+  let n = 0;
+  const d = {
+    env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+    sizeOf: async () => [1920, 1080], drawPlace: async () => "/renders/lean-place-1.jpg",
+    drawInto: async () => "/renders/drawn-1.jpg", lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`, frameAt: async () => "/renders/at-1.jpg",
+    submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${++n}`; },
+    poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`,
+    fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+    onDisk: () => true, finish: async () => "asset-lean-1", log: () => {},
+  } as unknown as LeanDeps;
+  const scenes = [
+    { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: WHERE, secs: 4 },
+    { visual: "Close on MEI's face: she stops folding and listens.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, perfectly still.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Medium: MEI and OMAR stand frozen at the folding table, facing the far end of the row of dryers. MEI backs up a step.", caption: "OMAR: Who is that?", where: WHERE, secs: 3 },
+  ];
+  assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+  const react = asked.find((b) => /stand frozen at the folding table/.test(String(b.prompt)));
+  assert.ok(react, asked.map((b) => String(b.prompt).slice(0, 80)).join(" | "));
+  assert.match(String(react!.prompt), /is still there, exactly where the first picture shows it\. Whoever stares at it, freezes or backs away turns to face it where it stands\./);
+  // never on the take where the PEOPLE are the ones kept (the first sight)
+  for (const b of asked) if (!/stand frozen/.test(String(b.prompt))) assert.doesNotMatch(String(b.prompt), /turns to face/);
 });
