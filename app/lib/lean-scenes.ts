@@ -935,7 +935,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   //  creature appearing or leaving across the cut. chainParts weighs these against an even split.)
   const chained = chainOn(o.targetSeconds);
   const shotHead = (n: number): string => String(scenes[n]?.visual || "").split(":")[0];
-  const noFrame = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || partClose(String(scenes[n]?.visual || "")) || /\bPOV\b/i.test(shotHead(n));
+  const noFrame = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || partClose(String(scenes[n]?.visual || "")) || /\bPOV\b/i.test(shotHead(n))
+    // (…nor a close of a face: the next take cannot go on from it — startsOn, "Room Nine, Thin Walls")
+    || (process.env.LEAN_CLOSE_CARRY !== "on" && closeFraming(String(scenes[n]?.visual || "")) && !closeFraming(String(scenes[n + 1]?.visual || "")));
   // (a take may OPEN on a close of a hand — startsOn's goesOn — though never end on one: a small price, as a close-up's)
   const noStart = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || /\bPOV\b/i.test(shotHead(n));
   const saidAt = (n: number): string => String(scenes[n]?.visual || "").replace(/"[^"]*"/g, " ");
@@ -1641,6 +1643,9 @@ export const partClose = (words: unknown): boolean => {
   const head = oneLine(words).split(":")[0];
   return /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\b/i.test(head) && /\b(?:hands?|fingers?|fingertips?|fists?|palms?|thumbs?|wrists?|feet|foot|toes?|shoes?|boots?|heels?|knees?|legs?|ankles?|pockets?|sleeves?)\b/i.test(head);
 };
+/** A CLOSE OF ANYTHING — a face, a hand, a thing ("Close on MEI's face", "Extreme close-up of the lock"): a frame that shows
+ *  little of the room. (partClose is the narrower close of a hand or a foot.) */
+export const closeFraming = (words: unknown): boolean => /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\b/i.test(oneLine(words).split(":")[0]);
 /** WHAT A TAKE STARTS ON (12-19, with the whole shot sent). A start frame IS the take's first frame — the model holds it as the
  *  truth. It used to be the last frame of the nearest earlier take in that place, whatever it showed: the take whose first shot
  *  says "the sidewalk is empty, the figure gone" began on the frame with the creature standing there; a take of DANIEL and MEI
@@ -1795,6 +1800,12 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     if (!last || last.shows === undefined) return -1;
     // (nobody in it — an empty shot, a thing in close-up — or the creature's own locked sight: look further back)
     if (last.kind === "insert" || (last.sight && !last.shows.some((n) => !things.has(nameToken(n)))) || !last.shows.length || partClose(last.plain) || povShot(last, env)) continue;
+    // (NEVER FROM A CLOSE OF A FACE — 12-20, "Room Nine, Thin Walls": take 1 ended on "Close on MEI's face"; take 2 was sent that
+    //  face as its first frame and as @Image1, the room, and Kling 4 built a NEW motel room from it — white sheets for the floral
+    //  bedspread, another lamp — and opened on a medium of it, never on the face. A close is gone on from only by a take whose
+    //  own first shot is a close too; else the take is shown the room's own picture. LEAN_CLOSE_CARRY=on: as before.)
+    //  (…and never looked past, to a frame from before the close: in the take that ended on it the people may have moved)
+    if (env.LEAN_CLOSE_CARRY !== "on" && closeFraming(last.plain) && !closeFraming(first.plain)) return -1;
     if (env.LEAN_CARRY_PAST_THING !== "off" && things.size && !wantsThing && last.shows.every((n) => things.has(nameToken(n)))) {
       // (…only a take NONE of whose shots shows our people, and in which no time passes: "they scramble behind the counter" in an
       //  earlier shot of it, or "hours later, grey dawn", and the frame from before it is out of date — the review of 12-19)

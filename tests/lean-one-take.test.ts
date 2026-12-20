@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { chainOn, chainParts, guidePrompt, leanCalls, oneTake, startsOn } from "../app/lib/lean-scenes.ts";
+import { chainOn, chainParts, closeFraming, guidePrompt, leanCalls, oneTake, startsOn } from "../app/lib/lean-scenes.ts";
 import { ACTED_CALL_MAX_SECONDS, ACTED_CLIP_SECONDS, ACTED_MAX_SECONDS, actedTakes, actedTopShots, heldSeconds, heldShotsFor, heldStops, lengthStops, oneTakeMinutes } from "../app/lib/film-length.ts";
 import { ambienceMixArgs } from "../app/lib/lean-ambience.ts";
 import { roomTotal } from "../app/lib/film-rooms.ts";
@@ -295,4 +295,25 @@ test("the take says where the creature really is, and what lies beyond the room"
     delete process.env.LEAN_THING_IN_PLACE; delete process.env.LEAN_BEYOND;
     if (prev === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = prev;
   }
+});
+
+test("ROOM NINE (12-20): a take never goes on from a close of a face — Kling built a new room from MEI's face; take 2 is shown the room's own picture (LEAN_CLOSE_CARRY=on: as before)", () => {
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  assert.ok(closeFraming("Close on MEI's face, eyes wide.") && closeFraming("Extreme close-up of the chain lock.") && !closeFraming("Medium: DANIEL turns toward MEI."));
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined, LEAN_CLOSE_CARRY: undefined }, () => {
+    const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
+    assert.equal(calls.length, 3);
+    for (let i = 1; i < calls.length; i++) {
+      const k = startsOn(calls, i);
+      if (k < 0) continue;
+      const last = String(calls[k].shots[calls[k].shots.length - 1]?.plain || "");
+      assert.ok(!closeFraming(last) || closeFraming(calls[i].shots[0]?.plain), `take ${i + 1} goes on from a close: ${last.slice(0, 80)}`);
+    }
+    assert.equal(startsOn(calls, 1), -1, "take 2 is shown the room's own picture, never MEI's face");
+    assert.equal(startsOn(calls, 2), 1, "take 3 still goes on from take 2's medium at the door");
+  });
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined, LEAN_CLOSE_CARRY: "on" }, () => {
+    const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
+    assert.equal(startsOn(calls, 1), 0, "as before: from the face");
+  });
 });

@@ -414,8 +414,10 @@ test("a person's picture goes to the engine from the shot they walk in — never
   assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2, 3]]);
   assert.deepEqual(calls[0].elements.map((e) => e.name.toUpperCase()).sort(), ["MEI", "OMAR"], "the first take is sent only the two who are there");
   assert.equal(calls[1].elements.length, 3);
-  // (…and the take he walks into begins on the room as the two of them left it)
-  assert.equal(startsOn(calls, 1), 0);
+  // (…and the take he walks into is shown the room's own picture: the take before ended on "Close on MEI" — a face, and Kling 4
+  //  builds a new room from a face (12-20, "Room Nine, Thin Walls"). LEAN_CLOSE_CARRY=on: it began on that close, as before.)
+  assert.equal(startsOn(calls, 1), -1);
+  assert.equal(startsOn(calls, 1, { ...process.env, LEAN_CLOSE_CARRY: "on" }), 0);
   // (someone first NAMED later, with no arrival written, was there all along: one take)
   // (ANDRES speaks here and no words say he comes in: he is across the table from the first second)
   const there = leanCalls({ scenes: [scenes[1], { where: ROOM, visual: "Wide: OMAR and MEI sit at the long table, laptops open.", caption: "OMAR: Fine." }, { where: ROOM, visual: "Medium: ANDRES leans back in his chair across the table and folds his arms.", caption: "ANDRES: Bene." }] as LeanScriptShot[], people, genre: "comedy" });
