@@ -196,7 +196,10 @@ test("a take of a long film may open on a close of a hand, going on from the fra
 
 test("a take that goes on from the one before is joined with a dissolve, its room sound running on; a film of one take is cut as before", () => {
   const src = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
-  assert.ok(src.includes("const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && !f.continues?.[i]));"));
+  // (12-20, Room Nine: …but a take that opens on a CLOSE is cut straight — Kling leaves its start frame at once, and the dissolve
+  //  ghosted the last face over the close-up; its room sound still runs on)
+  assert.ok(src.includes("const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && (!f.continues?.[i] || opensClose(i))));"));
+  assert.ok(src.includes(`const opensClose = (i: number): boolean => process.env.LEAN_CLOSE_DISSOLVE !== "on" && closeFraming(`));
   assert.ok(src.includes("const continues = calls.map((c, i) => chainedFilm && i > 0 && c.carriedFrom === i - 1 && calls[i - 1].placeKey === c.placeKey);"));
   assert.ok(src.includes("c.carriedFrom = prev;"), "the carry marks the take");
   assert.ok(src.includes("if (had.from !== undefined && c.carriedFrom === undefined) c.carriedFrom = had.from;"), "…and a restart keeps it");
@@ -403,11 +406,49 @@ test("a close of someone's knuckles shows them; a close of a bare wall is filmed
   const all = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
   assert.match(all, /Close on @Element1's knuckles resting against the wall\.[^\n]*Only @Element1 is in this shot\./);
   assert.match(all, /Medium shot of the thin wall beside the bed, with the furniture beside it in frame\./);
-  assert.ok(bareClose("Extreme close-up of the floorboards."));
+  assert.ok(bareClose("Extreme close-up of the cracked ceiling."));
   assert.ok(!bareClose("Close on the bathroom door. It opens."), "a door reads as a door");
   assert.equal(widenBareClose("Close on MEI's hands."), "Close on MEI's hands.");
   withEnv({ LEAN_WALL_CLOSE: "off" }, () => {
     const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
     assert.match(off, /Close on the thin wall beside the bed\./);
   });
+});
+
+// ROOM NINE, THE FIVE REVIEWERS (12-20): light on a wall is its source; a lit creature alone has the room behind it; a scared
+// face shows fear (horror only)
+import { lightAsSource } from "../app/lib/lean-scenes.ts";
+test("light moving on a wall is said as its source, and with no source it is left out", () => {
+  assert.equal(lightAsSource("A faint sob comes through it. The lamp light trembles on the wallpaper."), "A faint sob comes through it. The lamp flickers.");
+  assert.equal(lightAsSource("Light from the TV flickers across the ceiling."), "The TV flickers.");
+  assert.equal(lightAsSource("A strange glow pulses on the wall."), "");
+  assert.equal(lightAsSource("MEI turns on the lamp. Warm light fills the room."), "MEI turns on the lamp. Warm light fills the room.", "light that fills a room stays");
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  const all = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.doesNotMatch(all, /trembles on the wallpaper/);
+  assert.match(all, /A faint woman's sobbing comes through it\. The lamp flickers\./);
+  withEnv({ LEAN_LIGHT_SOURCE: "off" }, () => {
+    const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+    assert.match(off, /The lamp light trembles on the wallpaper\./);
+  });
+});
+test("a creature alone in a lit shot has the room from @Image1 behind it; a scared face shows fear in horror only", () => {
+  const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
+  const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
+  const all = calls.map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.match(all, /suddenly inches from the lens[^\n]*is really there in this place, in its light, with this room behind @Element\d — never a plain studio wall like in its photos\./);
+  for (const c of calls) assert.match(guidePrompt(c, "horror"), /Nobody looks at the camera\. When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh\. Only the quoted lines are spoken\./);
+  for (const c of calls) assert.doesNotMatch(guidePrompt(c, "comedy"), /their face shows fear/, "horror only");
+  withEnv({ LEAN_THING_ROOM_BEHIND: "off", LEAN_FEAR_FACE: "off" }, () => {
+    const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");
+    assert.doesNotMatch(off, /with this room behind|their face shows fear/);
+  });
+});
+test("only a close of a bare wall or ceiling is widened — a close of a thing on it, or of the floor, stays close", () => {
+  assert.ok(bareClose("Close on the thin wall beside the bed. A sob comes through it."));
+  assert.ok(bareClose("Extreme close-up of the cracked ceiling"));
+  assert.ok(!bareClose("Close on the wall where the photo hangs."), "a thing on the wall");
+  assert.ok(!bareClose("Close on the floor where her ring lies."), "the floor: things lie there");
+  assert.ok(!bareClose("Close on the wall, a crack spreading across it."), "…something happening on it is its own shot");
+  assert.equal(widenBareClose("Close on the floor where her ring lies."), "Close on the floor where her ring lies.");
 });

@@ -1275,6 +1275,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         // (A CLOSE OF A BARE WALL IS FILMED WIDER — 12-20, "Room Nine, Thin Walls": a close of a wall, the wallpaper, the floor or
         //  the ceiling came out as a blur nobody could read; it is a medium shot with what stands beside it. LEAN_WALL_CLOSE=off.)
         if (!lockedShot && process.env.LEAN_WALL_CLOSE !== "off") raw = widenBareClose(raw);
+        // (…and light moving on a wall is said as its source — lightAsSource. LEAN_LIGHT_SOURCE=off: as written.)
+        if (!lockedShot && process.env.LEAN_LIGHT_SOURCE !== "off") raw = lightAsSource(raw);
         // (someone the words name only to say they are GONE is not tagged — a tag is a face: "the sidewalk is empty, the figure gone")
         for (const p of namedIn([raw], o.people)) if (!shown.includes(p) && !offScreen.includes(p) && shownIn(raw, "", [p]).length === 0) {
           raw = raw.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])(?:the\\s+)?${escapeRe(nameToken(p.name))}(?![\\p{L}\\p{N}_])(?!['’]s\\s+(?!${OWN_PART}))`, "giu"), p.creature ? "the figure" : "the other person");
@@ -1324,7 +1326,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           //  "in its light" was read as light. LEAN_THING_DARK=off: as before.)
           ? (process.env.LEAN_THING_DARK !== "off" && darkPlaceSaid(written)
             ? ` ${tag(shownThing.name)} is really there in this place, in the dark: only a little light from the room reaches ${tag(shownThing.name)}, and behind ${tag(shownThing.name)} is black — never in front of a plain studio wall like in its photos.`
-            : ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.`) : "";
+            // (…and IN THE ROOM WHEN IT IS LIT — 12-20, Room Nine: "MOURNING MARY, suddenly inches from the lens" came out as her
+            //  portrait on a plain grey backdrop, nothing of the motel behind her; the room is named behind it — "this room", never
+            //  "@Image1", which in a take that goes on from a frame shows the people too. LEAN_THING_ROOM_BEHIND=off: as before.)
+            : process.env.LEAN_THING_ROOM_BEHIND !== "off"
+              ? ` ${tag(shownThing.name)} is really there in this place, in its light, with this room behind ${tag(shownThing.name)} — never a plain studio wall like in its photos.`
+              : ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.`) : "";
         // (THEY TURN TO SEE IT — 12-20, "Level Five, Row Ten": "MOURNING MARY suddenly stands right behind them … MEI screams"
         //  said nothing of anyone looking at her, so the scream went to the lens with her behind them. A shot that shows the
         //  creature with people, where someone screams, freezes or backs away and nobody looks at anything, says who turns.)
@@ -1594,7 +1601,10 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long
       //  rumble, the loudest sound in "Spin Cycle Visitor". LEAN_NO_STINGER=off: as before.)
-      `Photorealistic, like real phone or film footage. Nobody looks at the camera. Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" || loudIn(call) ? "" : " No booms or stingers."} No music. No text on screen.`,
+      // (A SCARED FACE SHOWS FEAR — 12-20, Room Nine: MEI's scream at the bride read as a giggle, eyes squeezed into crescents behind
+      //  her hand, and her "That's... good, right?" ended in a broad grin: our actors' photos smile, and Kling drifts back to them.
+      //  Horror only. LEAN_FEAR_FACE=off: as before.)
+      `Photorealistic, like real phone or film footage. Nobody looks at the camera.${String(genre || "") === "horror" && process.env.LEAN_FEAR_FACE !== "off" ? " When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh." : ""} Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" || loudIn(call) ? "" : " No booms or stingers."} No music. No text on screen.`,
     ].join("\n");
   }
   return [
@@ -1665,11 +1675,12 @@ export const calledUnseen = (line: unknown): boolean => {
     || /^\W*hello\W*\?/i.test(w);
 };
 /** A CLOSE OF A BARE SURFACE (12-20, "Room Nine, Thin Walls"): "Close on the thin wall beside the bed… The lamp light trembles
- *  on the wallpaper" came out as four seconds of yellow blur a viewer could not read. A close of a wall, the wallpaper, the
- *  floor, the ceiling or a carpet — never a door, a window, a hand or a thing someone holds. */
+ *  on the wallpaper" came out as four seconds of yellow blur a viewer could not read. A close of a wall, the wallpaper or the
+ *  ceiling, with at most where it is ("beside the bed") — never a close of a thing on it ("the wall where the photo hangs"),
+ *  never the floor (a dropped ring, a key, blood lie there), a door, a window or a hand. */
 export const bareClose = (words: unknown): boolean => {
-  const head = oneLine(words).split(/[.:;]/)[0];
-  return /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\s+(?:on|of)\s+(?:the\s+)?(?:[a-z-]+\s+){0,2}(?:walls?|wallpaper|floor(?:boards?)?|ceiling|carpet|rug|plaster)\b/i.test(head);
+  const head = oneLine(words).split(/[.:;]/)[0].trim();
+  return /^(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\s+(?:on|of)\s+(?:the\s+)?(?:[a-z-]+\s+){0,2}(?:walls?|wallpaper|ceiling|plaster)(?:\s+(?:beside|behind|next to|near|above|over|by|between|across from)\s+(?:the|a|an|his|her|their)\s+[a-z-]+(?:\s+[a-z-]+)?)?$/i.test(head);
 };
 /** …filmed as a medium shot with what stands beside it, so it reads as this room. Anything else: as written. */
 export const widenBareClose = (words: string): string => {
@@ -1677,6 +1688,21 @@ export const widenBareClose = (words: string): string => {
   const wide = words.replace(/^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\s+(?:on|of)\s+/i, "Medium shot of ");
   return /^[^.]*\./.test(wide) ? wide.replace(/^([^.]*)\./, "$1, with the furniture beside it in frame.") : `${wide}, with the furniture beside it in frame.`;
 };
+/** LIGHT ON A WALL IS ITS SOURCE (12-20, "Room Nine, Thin Walls"): "The lamp light trembles on the wallpaper" was painted as a
+ *  glowing orange patch on the wall, and the patch stayed on the wall in the next shot with nothing to throw it. Light that moves
+ *  on a wall, the ceiling, the floor, a curtain or a door is said as its source — "The lamp flickers." — and, with no source
+ *  named, left out. Any other sentence: as written. */
+export function lightAsSource(words: string): string {
+  const said = sentencesOf(words);
+  let changed = false;
+  const out = said.map((x) => {
+    if (!/\b(?:light|glow|gleam|glare|reflection)\b[^.]{0,40}?\b(?:trembl\w*|flicker\w*|danc\w*|shiver\w*|waver\w*|puls\w*|play\w*|rippl\w*|crawl\w*|shift\w*|sweep\w*|pool\w*|spill\w*|quiver\w*)\b[^.]{0,25}?\b(?:on|across|over|along|up|down)\s+(?:the\s+)?(?:[a-z-]+\s+)?(?:walls?|wallpaper|ceiling|floor|carpet|curtains?|door)\b/i.test(x)) return x;
+    changed = true;
+    const src = /\b(lamp|candle|bulb|lantern|TV|television|screen|neon sign|streetlight|street lamp|flashlight|torch|fireplace|fire|monitor|phone)\b/i.exec(x)?.[1];
+    return src ? `The ${/^tv$/i.test(src) ? "TV" : src.toLowerCase()} flickers.` : "";
+  });
+  return changed ? out.filter(Boolean).join(" ") : words;
+}
 /** THE EMPTY ROOM FROM THE BOARD'S PICTURE (12-20, "Room Nine, Thin Walls") — the ask that takes the board's people out of its
  *  picture and keeps everything else, so a take that does not go on from a frame is shown the SAME room the film opened on.
  *  Tried first on a real frame of that film: both draws kept the beds, bedspreads, lamp, curtains and open door exactly. */

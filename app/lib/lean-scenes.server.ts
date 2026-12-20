@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -792,7 +792,11 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   // (every cut between calls a straight one — the cuts inside a call are Kling's own)
   // (…but a take that goes on from the one before it — ONE MINUTE IN TAKES, chainOn — dissolves in over 5 frames: the two frames
   //  are all but the same, and a straight cut between them is a jolt)
-  const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && !f.continues?.[i]));
+  // (…unless that take opens on a CLOSE — 12-20, Room Nine: Kling leaves the frame it starts on at once for a close shot, and the
+  //  5-frame dissolve laid take 2's last face, ghosted, over the chain close-up. A straight cut there; the room sound still runs on.
+  //  LEAN_CLOSE_DISSOLVE=on: the dissolve, as before.)
+  const opensClose = (i: number): boolean => process.env.LEAN_CLOSE_DISSOLVE !== "on" && closeFraming(String(f.calls[i]?.shots[0]?.plain ?? f.calls[i]?.shots[0]?.prompt ?? ""));
+  const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && (!f.continues?.[i] || opensClose(i))));
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
   // FILM GRAIN (12-19 — the owner: "a cinematic grain could help hide some of the obvious ai shit"): one light, moving grain over
