@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { guidePrompt, leanCalls, oneTake } from "../app/lib/lean-scenes.ts";
 import { ACTED_MAX_SECONDS, actedTopShots, heldSeconds, heldStops, lengthStops } from "../app/lib/film-length.ts";
+import { roomTotal } from "../app/lib/film-rooms.ts";
 
 const PEOPLE = [
   { name: "DANIEL", id: "own-daniel", look: "wearing a trucker cap and a plaid shirt" },
@@ -83,4 +84,10 @@ test("the page writes an acted film at no more than 20 seconds, and holds its sl
   assert.match(page, /leanShotCount\(Math\.min\(scenes, ACTED_MAX_SECONDS \/ OLD_SHOT_SECONDS\)\)/);
   assert.equal((page.match(/stopsWith\(lenHold\(lengthStops\(/g) || []).length, 2);
   assert.match(page, /const lenHeld = !narrated && !tmpl\?\.lipSyncSinger;/);
+});
+
+test("Start says what the slider says: an acted story's total is held to 20 seconds", () => {
+  const top = actedTopShots();
+  assert.equal(roomTotal({ acted: true, shots: top, held: true }, () => 0)?.seconds, 20);
+  assert.equal(roomTotal({ acted: true, shots: top }, () => 0)?.seconds, 23, "unheld (a music video's own length) as before");
 });

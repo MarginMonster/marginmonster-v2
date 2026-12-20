@@ -3963,7 +3963,8 @@ export default function FilmStudio() {
   const [goreOn, setGoreOn] = useState(false);
   const toldNow = narrated && toldPick !== null ? toldPick : null;
   const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
-  const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;
+  // (ONE TAKE, 12-20: an acted story is held to 20 s — Start says what the slider says: film-length.ts → heldSeconds)
+  const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes, held: !narrated && !tmpl?.lipSyncSinger }, chargeFor(roomTelling)) : null;
   const roomRuns = roomTotalNow ? lengthSaid(toldNow ?? roomTotalNow.seconds) : null;
   const roomTotalSaid = roomTotalNow && roomRuns
     ? `${t("≈ {n} tokens", { n: roomTotalNow.tokens.toLocaleString("en-US") })} · ${roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })}`
@@ -4359,7 +4360,7 @@ export default function FilmStudio() {
     value: scenes,
     onChange: pickLen,
     secondsOf: lenSecs,
-    tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,
+    tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n, held: lenHeld }, chargeFor(roomTelling))?.tokens ?? 0,
     minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" }),
     // (an acted film is metered in SECONDS — the owner, 2026-12-06: "meter by second not by shots"; a told story counts scenes)
     unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",

@@ -94,7 +94,7 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   // rung of the card that is picked — which is the rung Start opens the builder on
   assert.ok(ui.includes("const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === \"still\"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;"));
   // (UPDATED 2026-12-09, the price on: the charge is chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
-  assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;"));
+  assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes, held: !narrated && !tmpl?.lipSyncSinger }, chargeFor(roomTelling)) : null;"));
   assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);"));
   assert.ok(ui.includes("const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;"), "the pace is the Length step's own expression");
   assert.ok(ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");") && ui.includes("if (rung) setPictures(rung);"), "the builder's rung after Start is the card's");
@@ -194,7 +194,7 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   const stops = "stopsWith(lenHold(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer })), scenes)";
   assert.ok(len.includes(`stops: ${stops},`) && ui.includes(`const lenStops = ${stops};`), "one expression, the Length step's");
   assert.ok(len.includes("value: scenes,") && len.includes("onChange: pickLen,") && len.includes("secondsOf: lenSecs,"));
-  assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,"), "the figure on Start, at every stop");
+  assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n, held: lenHeld }, chargeFor(roomTelling))?.tokens ?? 0,"), "the figure on Start, at every stop");
   assert.ok(len.includes("minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" }),"));
   assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" });"), "…the Length step's, at the rung the card opens");
   assert.ok(len.includes("free: cost === 0,") && len.includes("disabled: writing, // (12-17:"));
