@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, throughGlass, closeOnThing, sentencesOf, revealOf,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -489,11 +489,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         //  room's wide: picture 1 the room, picture 2 the creature's own photo — renderFigureInto. The view AT the window is drawn
         //  from words and the photo alone: an image editor keeps picture 1's camera — the live run of 12-19 asked it to move to
         //  the window and it pasted the Keeper into the room's wide instead, twice; drawn from words he stood on the sidewalk.)
-        const atWindow = throughGlass(outside.words);
         // (the place's own name from the writer's label — "Laundromat: folding table…" is "the laundromat"; "Daniel's kitchen"
         //  keeps its owner's name)
         const placeName = String(c.where || "").replace(/\s+/g, " ").split(":")[0].replace(/\s+(?:at|by|in|on|during)\s+.*$/i, "").replace(/^(?:the|a|an)\s+/i, "").trim();
         const placeWord = !placeName ? "the place" : /^[A-Z][\w-]*'s\s/.test(placeName) ? placeName.replace(/^([A-Z][\w-]*'s)\s+(.*)$/, (_m, who: string, rest: string) => `${who} ${rest.toLowerCase()}`) : `the ${placeName.toLowerCase()}`;
+        // (…and AT THE WINDOW whenever the words never say the room itself is empty — 12-19, "Dryer Nine": "Wide: THE KEEPER stands
+        //  alone on the dark sidewalk outside the front glass window", between two shots of DANIEL and MEI at the folding table.
+        //  The room's own picture is the room WITHOUT them — the owner, of "Open Door Hours": "They are in the room, not in the
+        //  room". LEAN_OUTSIDE_AT_WINDOW=off: as before, the window only when framed through the glass.)
+        const atWindow = throughGlass(outside.words) || (process.env.LEAN_OUTSIDE_AT_WINDOW !== "off" && !roomSaidEmpty(outside.words, placeName));
         const night = c.light === "night" ? " in the dark of night" : "";
         const who = "the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes";
         const outVisual = atWindow

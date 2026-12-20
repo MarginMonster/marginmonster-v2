@@ -5,7 +5,7 @@
 // OWN photo (renderFigureInto) — never from its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, roomSaidEmpty, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
 
 const PEOPLE = [
@@ -336,4 +336,68 @@ test("the run draws the revealed creature into the frame before and starts there
   assert.ok(revealTake, "the reveal take starts on the drawn frame");
   const lastTake = asked.find((b) => /it's in here/.test(String(b.prompt)));
   assert.equal((lastTake!.elements as unknown[]).length, 3, "and the take after keeps THE KEEPER in");
+});
+
+// ("Dryer Nine", the free check of 12-19: the take where THE KEEPER stands inside started on nothing — the frame before it was
+//  DANIEL's POV out of the window, and before that THE KEEPER alone outside — so Kling would have placed the two anew)
+const NINE_W = "Laundromat: folding table, row of dryers along the right wall, front glass window onto a dark sidewalk, bright ceiling lights";
+const NINE = [
+  { visual: "Wide: DANIEL and MEI stand at a folding table in the middle of the laundromat, both facing each other, folding towels. The place is bright and empty.", caption: "MEI: God, it's so quiet in here tonight.", where: NINE_W, secs: 4 },
+  { visual: "Close on the door of one dryer in the row along the wall. It swings slowly open by itself, the empty drum showing.", where: NINE_W, secs: 3 },
+  { visual: "Medium: MEI at the folding table turns toward the dryers, a towel gripped to her chest. DANIEL beside her stares at the open door, frozen.", caption: "DANIEL: Okay, that's... that's not normal, right?", where: NINE_W, secs: 3 },
+  { visual: "Wide: THE KEEPER stands alone on the dark sidewalk outside the front glass window, in a black hooded robe, cracked bone skull face staring in, jaw hanging open.", where: NINE_W, secs: 4 },
+  { visual: "Medium: MEI at the folding table, facing the front glass window, points at it with a shaking hand and drops her towel. DANIEL beside her turns toward the window.", caption: "MEI: Daniel... someone's outside.", where: NINE_W, secs: 3 },
+  { visual: "DANIEL's POV: through the front glass window, the sidewalk is empty and dark. DANIEL's hand drops a towel onto the floor in the corner of the shot.", caption: "DANIEL: Where? There's nobody...", where: NINE_W },
+  { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, tall in its black hooded robe, jaw hanging open, beside the open dryer door. DANIEL and MEI back against the folding table, MEI clutching DANIEL's arm.", where: NINE_W, secs: 3 },
+];
+const NINE_PEOPLE = [{ name: "DANIEL", id: "own-daniel" }, { name: "MEI", id: "mei" }, { name: "THE KEEPER", id: "keeper", creature: true }];
+
+test("the creature revealed inside reaches past a POV and past the creature alone outside, to the people's own last frame", () => {
+  const calls = leanCalls({ scenes: NINE, people: NINE_PEOPLE, genre: "horror", targetSeconds: 23 } as never);
+  const at = (shot: number) => calls.findIndex((c) => c.shots.some((s) => s.index === shot));
+  const reveal = at(6), people = at(2);
+  assert.equal(at(5), at(4), "the POV rides in the take of the two at the table");
+  assert.equal(startsOn(calls, reveal), people, "the two's own last frame, from before the cutaway and the POV");
+  assert.match(revealOf(calls, reveal, people), /KEEPER/i, "with THE KEEPER drawn into it");
+  // (the switches: each one alone puts the take back on nothing)
+  for (const k of ["LEAN_POV_CARRY", "LEAN_REVEAL_PAST_THING"]) {
+    process.env[k] = "off";
+    try { assert.equal(startsOn(calls, reveal), -1, k); } finally { delete process.env[k]; }
+  }
+  // (the people ARRIVING where the creature stands: never looked past — the frame of the creature alone is theirs to walk into)
+  const walkIn = NINE.slice(0, 6).concat([{ ...NINE[6], visual: "Wide: DANIEL and MEI walk into the back room, where THE KEEPER stands alone at the far end of the row of dryers." }]);
+  const c2 = leanCalls({ scenes: walkIn, people: NINE_PEOPLE, genre: "horror", targetSeconds: 23 } as never);
+  assert.notEqual(startsOn(c2, c2.length - 1), calls.findIndex((c) => c.shots.some((s) => s.index === 2)));
+});
+
+test("a line that trails off is a question only when its LAST sentence is one", () => {
+  assert.equal(lineForTake("Where? There's nobody..."), "Where? There's nobody.");
+  assert.equal(lineForTake("Okay. Who is that..."), "Okay. Who is that?");
+  process.env.LEAN_LINE_LAST_SENTENCE = "off";
+  try { assert.equal(lineForTake("Where? There's nobody..."), "Where? There's nobody?"); } finally { delete process.env.LEAN_LINE_LAST_SENTENCE; }
+});
+
+test("the room is said empty only by words about the PLACE — never an empty sidewalk outside it", () => {
+  assert.equal(roomSaidEmpty("Wide on the whole empty laundromat: every dryer still. Outside the front window, THE KEEPER stands", "Laundromat"), true);
+  assert.equal(roomSaidEmpty("The kitchen is empty. Outside the window a shape waits.", "Daniel's kitchen"), true);
+  assert.equal(roomSaidEmpty("Nobody is inside. THE KEEPER waits on the porch.", "Farmhouse"), true);
+  assert.equal(roomSaidEmpty("Wide: THE KEEPER stands alone on the dark sidewalk outside the front glass window, staring in.", "Laundromat"), false);
+  assert.equal(roomSaidEmpty("THE KEEPER stands alone on the empty sidewalk outside", "Laundromat"), false);
+});
+
+test("the creature alone outside a room the words never call empty is seen from the window — the room's wide would lose the people", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const alone = [OUTSIDE[0], { visual: "Wide: THE KEEPER stands alone on the dark sidewalk outside the front glass window, staring in.", where: WHERE }, OUTSIDE[2]];
+  assert.equal(await leanFilm(outsideFilm(alone), deps(into, asked, drawn)), "asset-lean-1");
+  assert.equal(into.length, 1);
+  assert.equal(into[0].room, "", "drawn at the window, from words and the photo");
+  assert.match(into[0].ask, /^A photograph from inside the laundromat at night, the camera close to its window/);
+  const keeperTake = asked.find((b) => b.start_image_url === `${BASE}/renders/keeper-outside.jpg`);
+  assert.ok(keeperTake);
+  assert.match(String(keeperTake!.prompt), /the camera stays at the window, looking out through the glass/);
+  // (LEAN_OUTSIDE_AT_WINDOW=off: the room's own camera, as before)
+  const into2: Array<{ room: string; figure: string; ask: string }> = [], asked2: Array<Record<string, unknown>> = [], drawn2: string[] = [];
+  process.env.LEAN_OUTSIDE_AT_WINDOW = "off";
+  try { await leanFilm(outsideFilm(alone), deps(into2, asked2, drawn2)); } finally { delete process.env.LEAN_OUTSIDE_AT_WINDOW; }
+  assert.match(into2[0].room, /\/renders\/lean-place-\d\.jpg$/);
 });

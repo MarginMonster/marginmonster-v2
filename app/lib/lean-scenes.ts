@@ -634,7 +634,10 @@ export const lineForTake = (line: unknown): string => {
   const body = t.slice(0, end.index).replace(/\s+$/, "");
   if (/[!?]$/.test(body)) return body;
   // (…a question that trails off stays a question: "Who is that..." → "Who is that?")
-  if (/^[^\p{L}]*(?:who|what|where|why|how|is|are|was|were|do|did|does|can|could|would|will|whose|which|have|has|had)(?![\p{L}])/iu.test(body)) return `${body}?`;
+  // (…judged by its LAST sentence: "Where? There's nobody..." ends on no question, and came out "There's nobody?" — the free
+  //  check of "Dryer Nine", 12-19. LEAN_LINE_LAST_SENTENCE=off: the whole line, as before.)
+  const tail = process.env.LEAN_LINE_LAST_SENTENCE === "off" ? body : (body.split(/(?<=[.!?])\s+/).pop() || body);
+  if (/^[^\p{L}]*(?:who|what|where|why|how|is|are|was|were|do|did|does|can|could|would|will|whose|which|have|has|had)(?![\p{L}])/iu.test(tail)) return `${body}?`;
   // (…a line that breaks off mid-thought keeps its break, as a dash: "I was going to tell you, but—", never "but.")
   const last = (/([\p{L}'’]+)[^\p{L}]*$/u.exec(body)?.[1] || "").toLowerCase();
   if (/^(?:and|but|or|so|because|cause|cuz|if|when|then|than|the|a|an|to|of|for|with|we|you|i|it|could|would|should|might|must|just|maybe|is|are|was|were|am|do|did|does|can|will|me|my|your|our|their|his|her|that|this|what|who|in|on|at|about|like|from|into)$/.test(last)) return `${body}—`;
@@ -1401,6 +1404,17 @@ export function outdoorPlace(where: string): boolean {
 /** Did the writer frame the shot THROUGH the glass (a POV, "through the front window", "close on the glass")? Then the creature
  *  outside is drawn from AT the window; a writer's wide of the room keeps the room's own camera (the review of 12-19). */
 export const throughGlass = (words: string): boolean => /(?:\bPOV\b|\bthrough the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass|windshield|pane)\b|\b(?:close|tight) on the (?:[a-z-]+\s+){0,2}(?:window|windowpane|glass)\b)/i.test(String(words || ""));
+/** THE ROOM SAID EMPTY (12-19, "Dryer Nine"): do the shot's own words say the PLACE itself is empty — "Wide on the whole
+ *  empty laundromat", "the kitchen is empty", "nobody inside" — never an empty sidewalk, street or lot outside it? Only then is
+ *  the creature outside seen from the room's own camera: that picture is the room with nobody in it. */
+export function roomSaidEmpty(words: string, placeName = ""): boolean {
+  const w = oneLine(words).replace(/["“”][^"“”]*["“”]/g, " ");
+  const own = String(placeName || "").toLowerCase().split(/[^a-z]+/).filter((x) => x.length >= 3).pop() || "";
+  const nouns = ["room", "place", "house", "home", "store", "shop", "building", "interior", ...(own ? [own] : [])].join("|");
+  return new RegExp(`\\bempty\\s+(?:[a-z-]+\\s+)?(?:${nouns})\\b`, "i").test(w)
+    || new RegExp(`\\b(?:${nouns})\\s+(?:is|stands|sits|lies)\\s+(?:completely\\s+|totally\\s+|still\\s+)?empty\\b`, "i").test(w)
+    || /\b(?:nobody|no one|no-one)\s+(?:is\s+)?(?:inside|in here|in the room)\b/i.test(w);
+}
 export function outsideSightOf(call: Pick<LeanCall, "elements" | "shots"> & { where?: string }): { thing: LeanPerson; words: string } | null {
   if (process.env.LEAN_OUTSIDE_FRAME === "off" || !call.elements.length || !call.elements.every((p) => p.creature)) return null;
   const sh = call.shots[0];
@@ -1584,6 +1598,11 @@ export function revealOf(calls: ReadonlyArray<Pick<LeanCall, "shots"> & { elemen
 export const closeOnThing = (call: Pick<LeanCall, "elements" | "shots">): boolean =>
   !call.elements.length && call.shots.length > 0 && call.shots.every((x) => !(x.shows || []).length && !x.sight)
   && /^\s*(?:extreme\s+|tight\s+|big\s+)?(?:close(?:-up|\s+up)?|insert|detail|macro)\b/i.test(oneLine(call.shots[0].plain ?? "").split(":")[0]);
+/** A POV SHOT IS WHAT SOMEONE SEES (12-19, "Dryer Nine": "DANIEL's POV: through the front glass window, the sidewalk is empty
+ *  and dark. DANIEL's hand drops a towel…") — its frame is the view, never the people standing there, so it is no frame to
+ *  carry them on. LEAN_POV_CARRY=off: as before. */
+const povShot = (s: { plain?: string; prompt?: string }, env: Env): boolean =>
+  env.LEAN_POV_CARRY !== "off" && /^\s*(?:[\p{L}]+(?:\s[\p{L}]+)?['’]s\s+)?POV\b/iu.test(String(s.plain !== undefined ? s.plain : s.prompt || ""));
 export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey" | "shots"> & { elements?: ReadonlyArray<LeanPerson> }>, i: number, env: Env = process.env): number {
   const c = calls[i];
   if (!c) return -1;
@@ -1591,7 +1610,7 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
   const first = c.shots[0];
   if (env.LEAN_CARRY_SAME === "off" || !wholeShots(env) || !first || first.shows === undefined) return legacy();
   if (env.LEAN_RETURN_FRAME === "off" && continuedFrom(calls, i) < 0) return -1;
-  if (first.sight || first.kind === "insert" || !first.shows.length || partClose(first.plain)) return -1;
+  if (first.sight || first.kind === "insert" || !first.shows.length || partClose(first.plain) || povShot(first, env)) return -1;
   const said = String(first.plain || "").replace(/"[^"]*"/g, " ");
   if (TIME_PASSED.test(said)) return -1;
   const want = new Set(first.shows);
@@ -1606,7 +1625,7 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     const last = a.shots[a.shots.length - 1];
     if (!last || last.shows === undefined) return -1;
     // (nobody in it — an empty shot, a thing in close-up — or the creature's own locked sight: look further back)
-    if (last.kind === "insert" || last.sight || !last.shows.length || partClose(last.plain)) continue;
+    if (last.kind === "insert" || last.sight || !last.shows.length || partClose(last.plain) || povShot(last, env)) continue;
     if (env.LEAN_CARRY_PAST_THING !== "off" && things.size && !wantsThing && last.shows.every((n) => things.has(nameToken(n)))) {
       // (…only a take NONE of whose shots shows our people, and in which no time passes: "they scramble behind the counter" in an
       //  earlier shot of it, or "hours later, grey dawn", and the frame from before it is out of date — the review of 12-19)
@@ -1614,6 +1633,15 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
       if (cutaway && !a.shots.some((x) => TIME_PASSED.test(String(x.plain || "").replace(/"[^"]*"/g, " ")))) continue;
       return -1;
     }
+    // (THE CREATURE ALONE, THEN THE CREATURE WITH THE PEOPLE — 12-19, "Dryer Nine": THE KEEPER alone outside the glass, then
+    //  DANIEL and MEI with the empty sidewalk, then THE KEEPER inside at the end of the dryers with the two pressed back against
+    //  the table. The frame of the creature alone, at the window, is no frame of the people: it is looked past to their own last
+    //  frame, where the creature is drawn in (revealOf) — never when the people arrive where it stands, nor when time passes in
+    //  it. LEAN_REVEAL_PAST_THING=off: as before.)
+    if (env.LEAN_REVEAL_PAST_THING !== "off" && wantsThing && things.size && last.shows.every((n) => things.has(nameToken(n)))
+      && ![...want].every((n) => things.has(nameToken(n))) && !arrivalSaid(said)
+      && a.shots.every((x) => x.shows !== undefined && (x.kind === "insert" || !!x.sight || !x.shows.length || x.shows.every((n) => things.has(nameToken(n)))))
+      && !a.shots.some((x) => TIME_PASSED.test(String(x.plain || "").replace(/"[^"]*"/g, " ")))) continue;
     const had = new Set(last.shows);
     const same = had.size === want.size && [...had].every((n) => want.has(n));
     const arrives = had.size < want.size && [...had].every((n) => want.has(n)) && arrivalSaid(said);
