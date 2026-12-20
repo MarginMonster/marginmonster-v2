@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SCENE_EDIT_MAX_SHOTS, applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
+import { SCENE_EDIT_MAX_SHOTS, SCENE_EDIT_WHAT_MAX, applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
 
 const scenes = [
   { where: "the living room", visual: "Daniel hangs an ornament while Mei untangles lights.", caption: "Mei: Star's in the basement." },
@@ -33,6 +33,15 @@ test("a one-place 1:00 film (one scene of 17 shots) can be rewritten; past the c
   assert.equal(parseSceneEdit(many(17), cast)!.length, 17);
   assert.equal(parseSceneEdit(many(SCENE_EDIT_MAX_SHOTS), cast)!.length, SCENE_EDIT_MAX_SHOTS);
   assert.equal(parseSceneEdit(many(SCENE_EDIT_MAX_SHOTS + 1), cast), null);
+});
+
+test("a change at the end of a long scene (17 shots, ~2,500 characters) reaches the writer", () => {
+  const lines = Array.from({ length: 17 }, (_, i) => `Medium: shot ${i + 1}, DANIEL waits by the bed in the hospital ward, the curtain still pulled shut beside him.`);
+  lines[16] = "Wide: DANIEL grips the bed rail, staring across the room.";
+  const what = lines.join("\n");
+  assert.ok(what.length > 1200 && what.length < SCENE_EDIT_WHAT_MAX);
+  const b = editSceneBrief({ scenes, placeIndex: 1, edit: { people: ["Daniel"], where: "", what }, cast });
+  assert.ok(b.includes("DANIEL grips the bed rail, staring across the room."), "the last shot's change is in the brief");
 });
 
 test("what comes back is checked, and only the one scene is replaced", () => {

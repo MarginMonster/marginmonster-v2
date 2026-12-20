@@ -87,7 +87,7 @@ export function editSceneBrief(o: { title?: string; genre?: string; scenes: Read
     `THE CHANGE TO SCENE ${o.placeIndex + 1}:`,
     `• WHO IS IN IT: ${people.length ? people.join(", ") : "nobody from the cast"}. Each of them is SEEN in it and named by name in what we see.${out.length ? ` ${out.join(", ")} ${out.length === 1 ? "is" : "are"} NOT in it — never seen there; they may be HEARD from somewhere else only if the story needs it.` : ""}`,
     `• WHERE: ${tidy(o.edit.where, PLACE_WORDS_MAX) || tidy(loc.where, PLACE_WORDS_MAX)}.`,
-    `• WHAT HAPPENS (the director's words — every part of it happens on screen, in that order): ${tidy(o.edit.what, 1200) || "as it was, with the people above"}`,
+    `• WHAT HAPPENS (the director's words — every part of it happens on screen, in that order): ${tidy(o.edit.what, SCENE_EDIT_WHAT_MAX) || "as it was, with the people above"}`,
     `Rules: about ${had} shots (one fewer or one more is fine). Each shot: "visual" — what we see, one or two plain sentences naming everyone in it and what each does; "speaker" — who says the shot's line (one of the cast, exactly as spelled above) or "" for a shot nobody speaks in; "line" — the spoken words only, natural, under 20 words, or "". The scene still joins the one before and the one after it. Same language as the script.`,
     `Return "shots".`,
   ].join("\n\n");
@@ -96,6 +96,9 @@ export function editSceneBrief(o: { title?: string; genre?: string; scenes: Read
 /** The scene's new shots, read back — or null when they cannot be used. */
 /** The most shots one rewritten scene may come back with. */
 export const SCENE_EDIT_MAX_SHOTS = 40;
+/** The most characters of "what happens" the member may send (2026-12-20: it was 1,200, and a one-place 1:00 film's
+ *  scene is ~2,150 — a change in its second half never reached the writer, and the scene came back as it was). */
+export const SCENE_EDIT_WHAT_MAX = 8000;
 export function parseSceneEdit(raw: unknown, cast: ReadonlyArray<string>): { visual: string; caption: string }[] | null {
   let a: unknown = raw;
   if (typeof raw === "string") { try { a = JSON.parse(raw); } catch { return null; } }

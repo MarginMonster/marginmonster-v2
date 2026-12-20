@@ -5,6 +5,7 @@
  * in or out, retype the place, retype what happens, then "Rewrite this scene" (only this scene changes — lib/scene-edit.ts). */
 import { useEffect, useState } from "react";
 import type { SceneDebrief as Debrief } from "../../lib/scene-edit";
+import { SCENE_EDIT_WHAT_MAX } from "../../lib/scene-edit";
 
 type T = (s: string, v?: Record<string, string | number>) => string;
 
@@ -89,7 +90,7 @@ export function SceneDebrief({ debrief, cast, faceOf, held, n, onEdit, t }: {
           </label>
           <label>
             <p className="sd-k">{t("What happens, shot by shot")}</p>
-            <textarea className="sd-what" dir="auto" rows={Math.min(10, Math.max(4, debrief.happens.length + 1))} value={what} maxLength={1200} onChange={(e) => setWhat(e.target.value)} disabled={held} />
+            <textarea className="sd-what" dir="auto" rows={Math.min(10, Math.max(4, debrief.happens.length + 1))} value={what} maxLength={SCENE_EDIT_WHAT_MAX} onChange={(e) => setWhat(e.target.value)} disabled={held} />
           </label>
           {debrief.lines.length > 0 && (
             <div>

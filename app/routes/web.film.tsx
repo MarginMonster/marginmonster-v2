@@ -173,7 +173,7 @@ import { KNOWN_FOR_MAX, knownForClean } from "../lib/known-for";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
-import { applySceneEdit, debriefOf } from "../lib/scene-edit";
+import { SCENE_EDIT_WHAT_MAX, applySceneEdit, debriefOf } from "../lib/scene-edit";
 // (2026-11-25) HOW LONG A FILM IS — a slider up to five minutes, with what it will cost (the owner: "The how long
 // can be adjusted to a sexy slider allowing up to 5 minutes with estimated final pricing for generations"). Its
 // stops, seconds, tokens and render minutes are film-length.ts's: the very numbers both engines hold a film to.
@@ -847,7 +847,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try { const t0 = JSON.parse((form.get("approvedTreatment") as string) || ""); if (t0 && Array.isArray(t0.scenes)) { scenes = t0.scenes.slice(0, 80); title = typeof t0.title === "string" ? t0.title : undefined; } } catch { /* none */ }
     let cast: string[] = []; let edit = { people: [] as string[], where: "", what: "" };
     try { const a = JSON.parse((form.get("cast") as string) || "[]"); if (Array.isArray(a)) cast = a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 6); } catch { /* none */ }
-    try { const e = JSON.parse((form.get("edit") as string) || "{}"); edit = { people: Array.isArray(e.people) ? e.people.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 40)).slice(0, 6) : [], where: String(e.where || "").slice(0, PLACE_WORDS_MAX), what: String(e.what || "").slice(0, 1200) }; } catch { /* none */ }
+    try { const e = JSON.parse((form.get("edit") as string) || "{}"); edit = { people: Array.isArray(e.people) ? e.people.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 40)).slice(0, 6) : [], where: String(e.where || "").slice(0, PLACE_WORDS_MAX), what: String(e.what || "").slice(0, SCENE_EDIT_WHAT_MAX) }; } catch { /* none */ }
     if (!scenes.length || !(placeIndex >= 0)) return json({ error: tr(lang, REWRITE_FAILED), placeIndex });
     const shots = await editPlace({ title, genre: tmpl.name || tmpl.key, scenes, placeIndex, edit, cast });
     return shots ? json({ sceneEdit: { placeIndex, shots, where: edit.where } }) : json({ error: tr(lang, REWRITE_FAILED), placeIndex });
