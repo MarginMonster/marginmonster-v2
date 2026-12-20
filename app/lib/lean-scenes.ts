@@ -1294,7 +1294,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           && /\b(?:slips?|slipping|falls?|falling|drops?|dropping|tumbles?|tumbling|clatters?|clattering)\b/i.test(unquoted)
           && /\b(?:floor|ground|concrete|pavement|asphalt|tiles?)\b/i.test(unquoted)
           && !/\b(?:crouch\w*|kneel\w*|knelt|squat\w*|sits?|sitting|seated|lying|lies)\b/i.test(unquoted)
-          ? " It falls from the hand at their side, all the way down to the floor." : "";
+          // (…and says where the camera is — 12-20, "Keys on the Roof Deck": "Close on DANIEL's hand beside his leg … DANIEL's
+          //  boots stand beside them" framed the boots, and the hand came down to them over "from the hand at their side")
+          ? " The camera shows the leg from the hip down to the floor: the hand hangs at hip height, and it falls from there all the way down to the floor." : "";
         // (THE DEAD LIGHT, ONCE: the long sentence went on every dark shot of a take, over the writer's own "In the dark, lit only
         //  by the moon:" — and argued with it: "the only light the spill from a doorway, a phone or a flashlight". Said once a
         //  take, short, and only on a shot whose own words do not already open in the dark. The dark START PICTURE carries it.)

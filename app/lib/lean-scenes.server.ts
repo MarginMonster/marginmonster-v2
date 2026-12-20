@@ -331,6 +331,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (board) { pictures[k] = board; deps.log(`[lean] "${k.slice(0, 40)}" — the board's picture is the first frame`); continue; }
     const keptKey = emptyPlace ? `empty:${k}` : k;
     if (state.places[keptKey]) { pictures[k] = state.places[keptKey]; continue; }
+    // (NO EMPTY ROOM DRAWN FOR NOTHING — 12-20: a one-take film's only call in a place opens on the board's own picture, which
+    //  is its place picture too — the empty room was drawn and never used. Not when that call starts on something else.)
+    if (emptyPlace && boardPics[k] && oneTake() && process.env.LEAN_BOARD_START !== "off" && calls.filter((x) => x.placeKey === k).length === 1 && !calls.find((x) => x.placeKey === k)?.there) {
+      pictures[k] = boardPics[k];
+      deps.log(`[lean] "${k.slice(0, 40)}" — no empty room drawn: the film opens on the board's own picture`);
+      continue;
+    }
     if (emptyPlace) {
       const real = String(deps.env().LEAN_PLACE_REAL || "").trim().toLowerCase() !== "off";
       // (THE WHOLE ASK ARRIVES — 12-19: the picture model was handed its first 500 characters and a "TWO-SHOT… BOTH characters"

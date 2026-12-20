@@ -136,6 +136,8 @@ test("a one-take film opens on the board's own picture, which is its place pictu
   assert.match(String(asked[0].start_image_url), /\/renders\/board-1\.jpg$/);
   assert.match(String((asked[0].image_urls as string[])[0]), /\/renders\/board-1\.jpg$/);
   assert.ok(logs.some((l) => /opens on the board's own picture/.test(l)), logs.join("\n"));
+  assert.ok(logs.some((l) => /no empty room drawn/.test(l)), "the empty room is not drawn for nothing");
+  assert.ok(!logs.some((l) => /drawn EMPTY/.test(l)), logs.join("\n"));
 });
 test("…switched off, the empty room as before", async () => {
   const { asked } = await boardRun({ LEAN_BOARD_START: "off" });

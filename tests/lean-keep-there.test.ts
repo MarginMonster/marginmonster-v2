@@ -355,7 +355,7 @@ test("THE DROP IS A REAL DROP: a thing a standing person drops falls all the way
   const { leanCalls, guidePrompt } = await import("../app/lib/lean-scenes.ts");
   const people = [{ name: "DANIEL", id: "own-daniel", look: "a heavyset bearded man in a trucker cap" }, { name: "MEI", id: "mei" }];
   const textOf = (visual: string) => leanCalls({ scenes: [{ where: "Parking garage top floor: concrete floor, a row of parked cars", beat: "hold", secs: 3, visual }] as never, people: people as never, genre: "horror", targetSeconds: 3 }).map((c) => guidePrompt(c, "horror")).join("\n");
-  assert.match(textOf("Close on DANIEL's hand shaking. The car keys slip out of his fingers and fall onto the concrete floor beside the gray car's tire."), /It falls from the hand at their side, all the way down to the floor\./);
+  assert.match(textOf("Close on DANIEL's hand shaking. The car keys slip out of his fingers and fall onto the concrete floor beside the gray car's tire."), /The camera shows the leg from the hip down to the floor: the hand hangs at hip height, and it falls from there all the way down to the floor\./);
   assert.doesNotMatch(textOf("DANIEL crouches, reaching for the keys on the floor; they slip from his fingers."), /all the way down/);
   assert.doesNotMatch(textOf("Wide: DANIEL and MEI walk side by side toward the gray car."), /all the way down/);
   process.env.LEAN_REAL_DROP = "off";
