@@ -73,7 +73,7 @@ import { seenOnly } from "./lean-scenes.ts";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, shutEditAsk, shutTillOpened, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
-import { HEADWEAR_ASK, LOOK_HEAD_CLAUSE, hasHeadwear, headwearFrom, withHeadwear } from "./cast-headwear";
+import { HEADWEAR_ASK, LOOK_HEAD_CLAUSE, hasHeadwear, headwearEditAsk, headwearFrom, withHeadwear } from "./cast-headwear";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { uprightNote } from "./acted-staging";
 // NOBODY SITS ON NOTHING · STILL LIPS · THE SOUND LINE (2026-12-01 — the first film watched: items 1, 8 and 9)
@@ -1695,6 +1695,25 @@ export async function generateTestMovie(opts: {
     console.log(`[testmovie] "${place.slice(0, 40)}" — ${out ? "its kept picture edited" : "the edit did not come: kept as drawn"} — ${shutNow.slice(0, 160)}`);
     return out || "";
   };
+  /** (…and THE CAP IN THEIR PHOTO — cast-headwear.ts → headwearEditAsk: each person in the kept picture whose look names a cap
+   *  or hat gets ONE edit with their own photo as picture 2, so it is the one Kling's pictures of them have in every take.
+   *  "" when nobody's was edited. ACTED_CAP_EDIT=off: never edited.) */
+  const capEdit = async (pic: string, place: string, who: ReadonlyArray<readonly [string, "left" | "right" | ""]>): Promise<string> => {
+    if (process.env.ACTED_CAP_EDIT === "off") return "";
+    let cur = pic;
+    for (const [name, side] of who) {
+      const c = castActors.find((x) => !!x.faceUrl && firstName(x.name) === firstName(name));
+      const photo = c && !isCreature(c) && c.role !== "threat" ? abs(c.faceUrl) : undefined;
+      const ask = photo ? headwearEditAsk({ look: castLooks[firstName(name)], side }) : "";
+      const curAbs = abs(cur);
+      if (!ask || !photo || !curAbs) continue;
+      const { renderFigureInto } = await import("./image-generation.server");
+      const out = await renderFigureInto({ roomUrl: curAbs, figureUrl: photo, ask, aspect }).catch(() => null);
+      console.log(`[testmovie] "${place.slice(0, 40)}" — ${name.trim()}'s ${out ? "cap made the one in their photo" : "cap edit did not come: kept as drawn"}`);
+      if (out) cur = out;
+    }
+    return cur === pic ? "" : cur;
+  };
   /* NOBODY SITS ON NOTHING (2026-12-01 — acted-staging.ts; acted-grammar.ts → floorPoseAsk). "Nine, She Never Sleeps": one
    * nurse squatted on a corridor floor beside the standing other in every corridor shot — the corridor had been dealt TWO
    * LEVELS, with nothing in it to sit on. So (a) TWO LEVELS is dealt only where the place's or the scene's own words name
@@ -2592,6 +2611,8 @@ export async function generateTestMovie(opts: {
     }
     // (WHAT A LATER SHOT OPENS, SHUT — shutEdit, above: the kept picture, with only that changed)
     if (url) url = (await shutEdit(url, locKey)) || url;
+    // (THE CAP IN THEIR PHOTO — capEdit, above: each of the two whose look names a cap, where the sides read put them)
+    if (url) url = (await capEdit(url, locKey, [[spkA, aOnLeft ? "left" : "right"], [spkB, aOnLeft ? "right" : "left"]])) || url;
     masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };
     // (a place kept with neither try finding both as their photos is marked — no later place is drawn from it: carryFrom —
     //  and so is one the reads found NOT as their photos and kept all the same: heldWrong. ACTED_PLACE_CARRY=off: neither)
@@ -3687,6 +3708,8 @@ export async function generateTestMovie(opts: {
     if (!kept) return undefined;
     // (WHAT A LATER SHOT OPENS, SHUT — shutEdit: the kept picture, with only that changed)
     kept = (await shutEdit(kept, locKey)) || kept;
+    // (THE CAP IN THEIR PHOTO — capEdit: the one who is here, alone)
+    kept = (await capEdit(kept, locKey, [[who, ""]])) || kept;
     soloMasters[locKey] = { url: kept, who };
     await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });
     // (round 9, 3a — the one-person place's verdict on the row: not clearly them on the last try — "last"; still not as the

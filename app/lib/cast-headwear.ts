@@ -31,6 +31,22 @@ export function headwearFrom(answer: string | null | undefined): string {
   return a.slice(0, 110).replace(/[,\s]+\S*$/, (m) => (a.length > 110 ? "" : m));
 }
 
+/** THE ONE EDIT that makes a person's headwear in a kept picture the one in their own photo (picture 2) — Room Nine, 2026-12-20:
+ *  told "a cap" in words, the board drew Daniel a plain dark olive cap for his cream one with the big yellow patch, and Kling
+ *  draws him from his own photos in every later take — the cap would change at the first cut. Tried twice on the real board:
+ *  both made it his cap, nothing else changed. `side`: where they are in the picture ("" when alone). "" when their look
+ *  names nothing on the head. */
+export function headwearEditAsk(o: { look: string | null | undefined; side?: "left" | "right" | "" | null }): string {
+  const l = one(o.look);
+  const m = HEADWEAR.exec(l);
+  if (!m) return "";
+  const thing = m[0].toLowerCase().replace(/(?<=[^s])s$/, "");
+  const who = /^(?:an?|the)\s+(?:[\p{L}-]+\s+){0,2}?(man|woman|boy|girl)\b/iu.exec(l)?.[1]?.toLowerCase() || "person";
+  const where = o.side ? ` on the ${o.side}` : "";
+  const same = /^(?:cap|snapback|visor)$/.test(thing) ? "the same colours, the same front patch, the same brim" : "the same shape, colours and markings";
+  return `Keep picture 1 exactly: the same people in the same places, with the same faces, hair, clothes and poses; the same room, furniture, light and colours; the same camera position and lens. Change only this: the ${thing} worn by the ${who}${where} is exactly the ${thing} in picture 2 — ${same}. Change nothing else.`;
+}
+
 /** The look with what is on the head said FIRST in what they wear ("…, wearing a tan trucker cap, a plaid shirt…"), or
  *  after the look when it says nothing of clothes. Unchanged when it already names something on the head. */
 export function withHeadwear(look: string | null | undefined, hw: string | null | undefined): string {
