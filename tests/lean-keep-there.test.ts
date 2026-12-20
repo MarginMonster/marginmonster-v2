@@ -47,7 +47,7 @@ test("the creature's still first sight where the people are: they join it, from 
   // (the next take of DANIEL and MEI carries on from this one — MARY still there, until the shot where she is gone)
   assert.equal(startsOn(calls, i + 1), i);
   const next = { ...calls[i + 1], staying: ["MOURNING-MARY"], elements: [...calls[i + 1].elements, { ...PEOPLE[2], name: "MOURNING-MARY" }] };
-  assert.match(guidePrompt(next, "horror"), /still there, exactly where the first picture shows it, until the shot where it is gone\./);
+  assert.match(guidePrompt(next, "horror"), /still there, in the same spot in the room as in the first picture, until the shot where it is gone\. It is solid and real, lit by the room's own light\./);
 });
 
 test("the creature moving in where the people are: they join it from the wide before the insert", () => {
@@ -226,7 +226,50 @@ test("a kept creature: the people who stare at it, freeze or back away turn to f
   assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
   const react = asked.find((b) => /stand frozen at the folding table/.test(String(b.prompt)));
   assert.ok(react, asked.map((b) => String(b.prompt).slice(0, 80)).join(" | "));
-  assert.match(String(react!.prompt), /is still there, exactly where the first picture shows it\. Whoever stares at it, freezes or backs away turns to face it where it stands\./);
+  assert.match(String(react!.prompt), /is still there, in the same spot in the room as in the first picture\. It is solid and real, lit by the room's own light\. Whoever stares at it, freezes or backs away turns to face it where it stands\./);
   // never on the take where the PEOPLE are the ones kept (the first sight)
   for (const b of asked) if (!/stand frozen/.test(String(b.prompt))) assert.doesNotMatch(String(b.prompt), /turns to face/);
+});
+
+// THEY TURN TO SEE IT (12-20, "Level Five, Row Ten"): a shot that shows the creature with people, where someone screams and
+// nobody looks at anything, says who turns — a scream at the lens with the creature behind them was his old complaint.
+test("THEY TURN TO SEE IT: a scream in a shot that shows the creature turns the screamer to it", async () => {
+  const { leanCalls, guidePrompt } = await import("../app/lib/lean-scenes.ts");
+  const where = "Parking garage top floor: concrete floor, a row of parked cars, a gray car";
+  const people = [
+    { name: "DANIEL", id: "own-daniel", look: "a heavyset bearded man in a trucker cap" },
+    { name: "MEI", id: "mei" },
+    { name: "MOURNING MARY", id: "mary", creature: true },
+  ];
+  const textOf = (visual: string) => leanCalls({ scenes: [
+    { where, beat: "two", secs: 5, visual: "Wide: DANIEL and MEI walk side by side toward one gray car.", caption: "MEI: That light's getting worse." },
+    { where, beat: "hold", secs: 4, visual },
+  ] as never, people: people as never, genre: "horror", targetSeconds: 9 }).map((c) => guidePrompt(c, "horror")).join("\n");
+  const scream = textOf("Wide from the front: DANIEL crouches by the gray car's tire, MEI beside him. MOURNING MARY suddenly stands right behind them, an arm's length away. MEI screams and clutches DANIEL.");
+  assert.match(scream, /Whoever screams, freezes or backs away turns to face @Element\d\./);
+  // (someone already looks at it: the writer's words carry it, nothing added)
+  assert.doesNotMatch(textOf("Medium: MEI turns and stares at MOURNING MARY, then screams."), /Whoever screams/);
+  // (the creature alone, or nobody reacting: nothing added)
+  assert.doesNotMatch(textOf("Wide: MOURNING MARY stands alone at the far end of the row, head bowed."), /Whoever screams/);
+  assert.doesNotMatch(textOf("Wide: MOURNING MARY stands behind DANIEL and MEI, who keep walking, unaware."), /Whoever screams/);
+  // (the noun "face" is not a look)
+  assert.match(textOf("Wide: MOURNING MARY looms behind DANIEL and MEI, hair over her face. MEI freezes."), /Whoever screams, freezes or backs away turns to face @Element\d\./);
+  // (the way back)
+  process.env.LEAN_FACE_IT = "off";
+  try { assert.doesNotMatch(textOf("Wide from the front: MOURNING MARY suddenly stands right behind them. MEI screams."), /Whoever screams/); }
+  finally { delete process.env.LEAN_FACE_IT; }
+});
+
+// A CREATURE KEEPS ITS SPOT IN THE ROOM (12-20, "The one Mary was a cardboard cutout") and THE PRO DRAWS IT (the first sight
+// failed 3 of 3 on nano-banana: Mary swapped in for MEI twice, set beside them once).
+test("a kept creature keeps its spot in the room, solid; the drawing asks nano-banana-pro first", async () => {
+  const fs2 = await import("node:fs");
+  const gen = fs2.readFileSync("app/lib/image-generation.server.ts", "utf8");
+  const body = gen.slice(gen.indexOf("export async function renderFigureInto"), gen.indexOf("export async function renderTwoPanelShotReverse"));
+  const pro = body.indexOf('repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000)');
+  const plain = body.indexOf('if (!url) url = await repRun("google/nano-banana", input)');
+  assert.ok(pro > 0 && plain > pro, "pro first, nano-banana only when pro does not come");
+  assert.match(body, /process\.env\.LEAN_DRAW_PRO !== "off"/);
+  const lean = fs2.readFileSync("app/lib/lean-scenes.ts", "utf8");
+  assert.match(lean, /const roomSpot = process\.env\.LEAN_THING_ROOM_SPOT !== "off" && tags\.every\(\(x\) => x\.p\.creature\)/);
 });

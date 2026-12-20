@@ -4893,9 +4893,18 @@ export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; 
     //  alone — a close shot of a thing in it, the same things and light)
     const who = o.figureUrl ? `${o.roomUrl ? "Picture 2" : "Picture 1"} only shows WHO the figure is: never copy its background, frame, pose or light. ` : "";
     const prompt = `${String(o.ask || "").replace(/\s+/g, " ").trim().slice(0, 1400)} ${who}No text anywhere, no watermark.`;
-    const url = await repRun("google/nano-banana", { prompt, image_input: [o.roomUrl, o.figureUrl].filter(Boolean), aspect_ratio: ar, output_format: "jpg" });
+    const input = { prompt, image_input: [o.roomUrl, o.figureUrl].filter(Boolean), aspect_ratio: ar, output_format: "jpg" };
+    // (THE PRO DRAWS IT — 12-20, "Level Five, Row Ten": nano-banana swapped MEI for the creature twice and set it beside
+    //  them once; on the same frame nano-banana-pro put it small at the far end, the people and the camera untouched.
+    //  nano-banana if pro does not come. LEAN_DRAW_PRO=off: nano-banana only, as before.)
+    let url = "", by = "nano-banana";
+    if (process.env.LEAN_DRAW_PRO !== "off") {
+      try { url = await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000); by = "nano-banana-pro"; }
+      catch (e) { artLog("image-ad", `figure into a picture on nano-banana-pro did not come — ${e instanceof Error ? e.message.slice(0, 120) : e}; nano-banana instead`); }
+    }
+    if (!url) url = await repRun("google/nano-banana", input);
     const durable = await persistRemote(url, "jpg");
-    artLog("image-ad", `figure drawn into a picture (${ar})`);
+    artLog("image-ad", `figure drawn into a picture (${ar}, ${by})`);
     return durable;
   } catch (e) {
     artLog("image-ad", `figure into a picture failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`);

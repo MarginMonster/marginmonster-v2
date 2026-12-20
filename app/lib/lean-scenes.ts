@@ -657,7 +657,7 @@ export const lineForTake = (line: unknown): string => {
 const HELD_IN = /\b(?:no sound|nothing comes? out|silent(?:ly)?|soundless(?:ly)?|mute(?:d)?|without|never|not|nobody|no one|cannot|unable|refus\w*|fail\w*|tries|trying|try|about to|almost|nearly|urge|wants?|wanting|stifl\w*|muffl\w*|smother\w*|swallow\w*|suppress\w*|catch(?:es)?|caught|dies|died|stops?|stopped|before|too|holds? back|bites? back|chokes? back|keeps? from|mid-scream|in a scream|frozen in)\b|n['’]t\b/i;
 const NOT_A_VOICE = /\b(?:portraits?|posters?|paintings?|photo(?:graph)?s?|pictures?|headlines?|reads|signs?|kettles?|whistles?|sirens?|tires?|tyres?|brakes?|wind|engines?|alarms?|hinges?|floorboards?|gasp of)\b/i;
 const SCREAM_VERB = String.raw`(?:screams?|shrieks?|yells?|wails?|cries out|cry out|gasps?|lets? out an? (?:[\p{L}-]+\s+){0,2}(?:scream|shriek|yell|wail|cry|gasp))`;
-const SCREAM_SAID = new RegExp(String.raw`(?<![\p{L}\p{N}_'’@])(\p{Lu}{2,}|[Hh]e|[Ss]he|[Tt]hey|[Bb]oth(?: of them)?|[Ee]veryone|[Tt]he two)(?![\p{L}\p{N}_'’])(?:\s+and\s+(?:the\s+)?(\p{Lu}{2,})(?![\p{L}\p{N}_'’]))?(,[^,.!?;]{1,40},)?((?:[^.!?;,]{0,50}?\s+(?:and|then)\s+)|(?:\s+(?:(?:\p{L}+ly|both|all|suddenly|finally|just)\s+){0,2}))(${SCREAM_VERB})(?![\p{L}])`, "u");
+const SCREAM_SAID = new RegExp(String.raw`(?<![\p{L}\p{N}_'’@])(\p{Lu}{2,}|[Hh]e|[Ss]he|[Tt]hey|[Bb]oth(?: of them)?|[Ee]veryone|[Tt]he two)(?![\p{L}\p{N}_'’])(?:\s+and\s+(?:the\s+)?(\p{Lu}{2,})(?![\p{L}\p{N}_'’]))?(,[^,.!?;]{1,40},)?((?:[^.!?;]{0,50}?\s+(?:and|then)\s+)|(?:\s+(?:(?:\p{L}+ly|both|all|suddenly|finally|just)\s+){0,2}))(${SCREAM_VERB})(?![\p{L}])`, "u");
 export function silentTail(visual: unknown, people: ReadonlyArray<LeanPerson> = []): string {
   if (process.env.LEAN_CRY_HEARD === "off") return " Nobody speaks.";
   const creatures = new Set(people.filter((p) => p.creature).map((p) => nameToken(p.name).toLowerCase()));
@@ -1272,12 +1272,20 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           : byPronoun || thingByWord ? ""
           : ` Only ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]} are` : `${tags[0]} is`} in this shot.`;
         const shownThing = shown.find((p) => p.creature);
+        // (THEY TURN TO SEE IT — 12-20, "Level Five, Row Ten": "MOURNING MARY suddenly stands right behind them … MEI screams"
+        //  said nothing of anyone looking at her, so the scream went to the lens with her behind them. A shot that shows the
+        //  creature with people, where someone screams, freezes or backs away and nobody looks at anything, says who turns.)
+        const unquoted = written.replace(/"[^"]*"/g, " ");
+        const turnsToIt = process.env.LEAN_FACE_IT !== "off" && shownThing && !lockedShot && shown.some((p) => !p.creature)
+          && /\b(?:screams?|screaming|shrieks?|shrieking|gasps?|freezes|frozen|backs? (?:up|away)|backing (?:up|away)|recoils?|recoiling|stumbles? back|stumbling back|flinch(?:es|ing)?)\b/i.test(unquoted)
+          && !/\b(?:looks?|looking|stares?|staring|turns?|turning|spins?|spinning|whirls?|whirling|fac(?:es|ing)|sees?|seeing|watch(?:es|ing)?|glances?|glancing|peers?|peering)\b/i.test(unquoted)
+          ? ` Whoever screams, freezes or backs away turns to face ${tag(shownThing.name)}.` : "";
         // (THE DEAD LIGHT, ONCE: the long sentence went on every dark shot of a take, over the writer's own "In the dark, lit only
         //  by the moon:" — and argued with it: "the only light the spill from a doorway, a phone or a flashlight". Said once a
         //  take, short, and only on a shot whose own words do not already open in the dark. The dark START PICTURE carries it.)
         const darkP = dark && !/^\s*(?:[A-Za-z -]{0,24}:\s*)?in (?:the |near |total |complete |pitch )?dark/i.test(written) && !saidDark ? " The lights in this room are out and stay out." : "";
         if (darkP) saidDark = true;
-        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}`);
+        plain = oneLine(`${words && !/[.!?…]["'’]?$/.test(words) ? `${words}.` : words}${readsP}${saidP ? ` ${saidP}` : silentTail(written, o.people)}${heard}${presence}${process.env.LEAN_BURST === "on" ? burst : ""}${darkP}${shownThing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(shownThing.name)} in the picture.` : ""}${turnsToIt}`);
       }
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], ...(plain !== undefined ? { plain } : {}), ...(cut.length ? { cut } : {}), ...(lockedShot ? { sight: { behind: hidesBehind(s.visual), words: sightWords } } : {}), ...(wholeShots() ? { shows: (lockedShot ? [firstSightOf!] : shownIn(String(s.visual || ""), String(s.where || ""), elements)).map((p) => p.name) } : {}), prompt: prompt + empty + heard + facesIt + reacts + burst + dark + (thing && process.env.LEAN_ONE_THING !== "off" ? ` There is only ONE ${tag(thing.name)} in the picture.` : "") + (thing && d.idx[k] === firstSight && !firstSightOf && (!wholeShots() || !sightOutside) ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
@@ -1513,7 +1521,12 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
         // (THEY TURN TO FACE IT — 12-19 "Keys on Concrete": the take began on them facing the camera, the creature kept far behind
         //  them, and they stared, froze and backed away from nothing. LEAN_FACE_IT=off: as before.)
         const facing = process.env.LEAN_FACE_IT !== "off" && tags.every((x) => x.p.creature) && call.shots.some((x) => /\b(?:stares?|staring|fac(?:e|es|ing)|looks? (?:at|toward|towards|over)|watch(?:es|ing)?|frozen|freez(?:e|es)|backs? (?:up|away)|screams?)\b/i.test(String(x.plain !== undefined ? x.plain : x.prompt || "")));
-        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}${goes ? ", until the shot where it is gone" : ""}.${facing ? ` Whoever stares at ${one ? "it" : "them"}, freezes or backs away turns to face ${one ? "it" : "them"} where ${one ? "it stands" : "they stand"}.` : ""}`] : [];
+        // (A CREATURE KEEPS ITS SPOT IN THE ROOM — 12-20, "The one Mary was a cardboard cutout": "exactly where the first picture
+        //  shows it" pinned her to the picture, so a re-framed shot set her flat beside them. People keep the picture's places.)
+        const roomSpot = process.env.LEAN_THING_ROOM_SPOT !== "off" && tags.every((x) => x.p.creature);
+        const spot = roomSpot ? "in the same spot in the room as in the first picture" : `exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}`;
+        const solid = roomSpot ? ` ${one ? "It is" : "They are"} solid and real, lit by the room's own light.` : "";
+        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, ${spot}${goes ? ", until the shot where it is gone" : ""}.${solid}${facing ? ` Whoever stares at ${one ? "it" : "them"}, freezes or backs away turns to face ${one ? "it" : "them"} where ${one ? "it stands" : "they stand"}.` : ""}`] : [];
       })() : []),
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long

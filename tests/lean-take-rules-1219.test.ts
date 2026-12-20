@@ -19,7 +19,9 @@ const HEARD = " No words — the scream is heard out loud.";
 const QUIET = " Nobody speaks.";
 
 test("a scream is heard only when a PERSON screams — never one held in, a creature's face, a kettle, a portrait or a headline", () => {
-  for (const s of ["DANIEL and MEI at the folding table clutch each other and scream.", "MEI screams.", "MEI lets out a scream.", "MEI, too scared to move, screams.", "She screams and drops the towel."]) assert.equal(silentTail(s, PEOPLE), HEARD, s);
+  for (const s of ["DANIEL and MEI at the folding table clutch each other and scream.", "MEI screams.", "MEI lets out a scream.", "MEI, too scared to move, screams.", "She screams and drops the towel.",
+    // (12-20: a short run of actions, commas and all, before the scream — the customer's own words on "Level Five, Row Ten")
+    "MEI turns, sees her and screams, clutching DANIEL, who drops the keys again.", "DANIEL drops the keys, stands, then screams."]) assert.equal(silentTail(s, PEOPLE), HEARD, s);
   for (const s of [
     "Close on MEI: she tries to scream but no sound comes out.", "MEI screams, but no sound comes out.", "Close on the kettle: it screams on the stove, steam pouring out.",
     "Close on the newspaper on the floor: the headline reads SCREAM QUEEN FOUND.", "MEI opens her mouth to scream, but no sound comes out.", "MEI is too scared to scream.",
@@ -253,7 +255,7 @@ test("everyone still in the frame stays: the take after the creature stood insid
   assert.equal(startsOn(walked, walked.findIndex((c) => c.shots.some((s) => s.index === 2))), -1, "he walked out in the shot before: not kept");
   const keeper = calls[k].elements.find((e) => e.creature)!;
   const c = { ...calls[i], elements: [...calls[i].elements, keeper], staying: [keeper.name] };
-  assert.match(guidePrompt(c, "horror"), /@Element3 is still there, exactly where the first picture shows it\./);
+  assert.match(guidePrompt(c, "horror"), /@Element3 is still there, in the same spot in the room as in the first picture\. It is solid and real, lit by the room's own light\./);
   assert.doesNotMatch(guidePrompt(calls[i], "horror"), /still there/);
 });
 
@@ -289,7 +291,7 @@ test("the run keeps everyone still in the carried frame in the take: THE KEEPER 
   assert.match(String(take!.start_image_url), /\/renders\/last-/, "it starts on the frame before it");
   assert.deepEqual(take!.image_urls, [take!.start_image_url], "the frame it starts on is its @Image1 too");
   assert.equal((take!.elements as unknown[]).length, 3, "MEI, OMAR and THE KEEPER");
-  assert.match(String(take!.prompt), /@Element3 is still there, exactly where the first picture shows it\./);
+  assert.match(String(take!.prompt), /@Element3 is still there, in the same spot in the room as in the first picture\. It is solid and real, lit by the room's own light\./);
   if (process.env.SHOW_LEAN_LOG) console.log(String(take!.prompt));
 });
 
