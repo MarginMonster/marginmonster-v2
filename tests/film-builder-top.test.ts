@@ -244,7 +244,7 @@ test("RUN: when the server wrote from a dealt starter, the box holds it — and 
 });
 
 test("the nudge comes back: the box is filled with it once, while the box is what was sent — and it is not a 'new idea'", () => {
-  assert.ok(ui.includes("type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string };"));
+  assert.ok(ui.includes("type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number };"));
   const fx = between(ui, "// THE NUDGE COMES BACK (nudgeFill)", "}, [treatmentFetcher.data]);");
   assert.ok(fx.includes("if (!tr2?.nudge || !tr2.scenes?.length || topic !== sentTopic.current) return;"), "typed since it was sent: the box is theirs");
   assert.ok(fx.includes("const fill = nudgeFill(t(tr2.nudge), tr2.nudge, sentTopic.current);") && fx.includes("nudgeFilled.current = fill;\n    setTopic(fill);"));
@@ -434,7 +434,7 @@ test("A SLIDER CANNOT ASK FIRST PER VALUE: under a written script a new length w
   assert.ok(ui.includes("useEffect(() => { setWipeArm(\"\"); }, [storyCard, template, storyHasWork]);"));
   const pick = between(ui, "const pickLen = (n: number) => {", "\n  };\n");
   // nothing written, or back to the script's own length: it is simply the length
-  assert.ok(pick.includes("if (!treatment || treatment.scenes.length === n) { setLenDraft(null); orArm(\"len:\", false, () => setStoryLen(n)); return; }"));
+  assert.ok(pick.includes("if (!treatment || lenOfScript(treatment) === n) { setLenDraft(null); orArm(\"len:\", false, () => setStoryLen(n)); return; }"));
   // else held — and armed once (orArm's first tap); while armed a move only changes what is pending, never commits
   assert.ok(pick.includes("setLenDraft(n);\n    // (the first move ARMS — orArm's first tap; while armed, a move only changes what is pending)\n    if (wipeArm !== \"len:\") orArm(\"len:\", true, () => setStoryLen(n));"));
   assert.ok(!pick.includes("setScenes("), "never a length under a script without the tap");

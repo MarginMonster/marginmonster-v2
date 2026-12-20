@@ -102,7 +102,7 @@ test("mutateScenes is FUNCTIONAL: two edits in one tap both land", () => {
   assert.ok(ui.includes(line + "\n"));
   // the scene count follows the script — an acted film's (a music video's count drives resets of its own)
   assert.ok(ui.includes("const actedScript = !!treatment && isStoryboard && !narrated && !tmpl?.lipSyncSinger;"));
-  assert.ok(ui.includes("useEffect(() => { if (treatment && actedScript) setScenes(treatment.scenes.length); }, [treatment?.scenes.length]);"));
+  assert.ok(ui.includes("useEffect(() => { if (treatment && actedScript) setScenes(lenOfScript(treatment)); }, [treatment?.scenes.length]);"));
   // RUN the page's own line against a setTreatment that queues updaters as React does
   type Tr = { title?: string; scenes: FlowScene[] };
   const ts = createRequire(import.meta.url)("typescript");

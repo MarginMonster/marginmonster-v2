@@ -37,7 +37,7 @@ test("a tap that would start the story over is armed first, and done on the seco
   assert.ok(!ui.includes("orArm(\"told:") && !ui.includes("storyCard === \"told\""));
   // (2026-11-25: the Length step is a SLIDER, and a drag cannot be asked per value — a new length under a written
   //  script is held pending and ARMED once through the same orArm; only its Rewrite does it. tests/film-builder-top.test.ts)
-  assert.ok(ui.includes("if (!treatment || treatment.scenes.length === n) { setLenDraft(null); orArm(\"len:\", false, () => setStoryLen(n)); return; }"));
+  assert.ok(ui.includes("if (!treatment || lenOfScript(treatment) === n) { setLenDraft(null); orArm(\"len:\", false, () => setStoryLen(n)); return; }"));
   assert.ok(ui.includes("if (wipeArm !== \"len:\") orArm(\"len:\", true, () => setStoryLen(n));"));
   assert.ok(ui.includes("orArm(\"len:\", true, () => { setLenDraft(null); setStoryLen(n); setLenRedo({ draw: narrated && !!seeds }); });"));
   assert.ok(ui.includes("onClick={() => orArm(\"bump:-1\", !!treatment, () => bump(-1))}") && ui.includes("onClick={() => orArm(\"bump:1\", !!treatment, () => bump(1))}"));
@@ -204,4 +204,25 @@ test("each story format offers its own places — a kids' cartoon is not asked a
   assert.equal(is("Inside a parked car at night", "car"), true);
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const fmt of ["kidstv", "horror", "moral"]) for (const b of rows(fmt)) assert.equal(count(dict, `\n  ${JSON.stringify(b.label)}:`), 5, b.label);
+});
+
+test("Back from a board keeps the length asked: a lean acted script stands for the seconds it was written to, not its shot count", () => {
+  const page = ui;
+  // every place the slider is set from a script goes through lenOfScript
+  for (const line of ["setScenes(lenOfScript(tr2))", "setScenes(lenOfScript(treatment))", "lenOfScript(treatment) !== n", "lenOfScript(treatment) === n"]) assert.ok(page.includes(line), line);
+  assert.doesNotMatch(page, /setScenes\(tr2\.scenes\.length\)/);
+  // the rule, run: 23 s asked → the 0:23 stop (4 × 5.8), whatever the shot count; a told story or an old script keeps its count
+  const OLD_SHOT_SECONDS = 5.8;
+  const rule = (tr: { scenes?: unknown[]; targetSeconds?: number }, narrated = false, lipSyncSinger = false): number => {
+    const asked = Number(tr?.targetSeconds);
+    if (tr && !narrated && !lipSyncSinger && asked > 0) return Math.max(1, Math.round(asked / OLD_SHOT_SECONDS));
+    return tr?.scenes?.length || 0;
+  };
+  assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }), 4);
+  assert.equal(Math.round(4 * OLD_SHOT_SECONDS), 23, "and the server writes the next one to 23 s again");
+  assert.equal(rule({ scenes: new Array(9), targetSeconds: 41 }), 7);
+  assert.equal(rule({ scenes: new Array(7) }), 7);
+  assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }, true), 7);
+  const def = page.slice(page.indexOf("  const lenOfScript = "), page.indexOf("  const setStoryLen = "));
+  assert.match(def, /if \(tr && !narrated && !tmpl\?\.lipSyncSinger && asked > 0\) return Math\.max\(1, Math\.round\(asked \/ OLD_SHOT_SECONDS\)\);/);
 });

@@ -1703,7 +1703,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type Scene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string; kind?: "perform" | "broll"; singer?: string; /** a told story's still picture's OWN camera (CameraPick on the storyboard) */ camera?: StillCamera };
 // (`nudge`: the starter the server dealt when the idea was under three words — film-genres.ts → nudgeFor — in
 //  ENGLISH, as the dictionary keys it; the page puts it back in the idea box, said in the member's language)
-type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string };
+type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number };
 
 /** THE NUDGE COMES BACK (2026-11-25). An idea of a word or two is not written as typed: the server deals one of
  *  the genre's starters and writes from that (film-genres.ts → nudgeFor), and says which (`treatment.nudge`).
@@ -3207,7 +3207,15 @@ export default function FilmStudio() {
       return p ? { ...c, faceUrl: p.img, kind: p.kind, look: p.look, ...(p.voiceId ? { voiceId: p.voiceId, autoVoice: false } : {}) } : c;
     }));
   };
-  const setStoryLen = (n: number) => { setScenes(n); if (treatment && treatment.scenes.length !== n) { setTreatment(null); setFrames([]); setCast([]); } };
+  /* THE LENGTH A SCRIPT STANDS FOR, on the slider (12-19: Back from a 7-shot board set the slider to 0:41 — its shots at the old
+   * engine's 5.8 s each — while the script was written to 0:23, and Start then wrote the next one to 41 s). A lean acted script
+   * written to a length stands for that length; any other script for its count, as before. */
+  const lenOfScript = (tr: { scenes?: unknown[]; targetSeconds?: number } | null | undefined): number => {
+    const asked = Number(tr?.targetSeconds);
+    if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return Math.max(1, Math.round(asked / OLD_SHOT_SECONDS));
+    return tr?.scenes?.length || 0;
+  };
+  const setStoryLen = (n: number) => { setScenes(n); if (treatment && lenOfScript(treatment) !== n) { setTreatment(null); setFrames([]); setCast([]); } };
   // A TAP THAT WOULD THROW THE STORY AWAY ASKS FIRST. Another face, another way of telling it, another
   // length or "Rewrite" starts the script over — rightly: it is a different story — but it did so on ONE
   // tap, with a written (and often hand-edited) script, its casting and its drawn pictures on the page, and
@@ -3323,7 +3331,7 @@ export default function FilmStudio() {
   // When a fresh treatment arrives, adopt it (and lock the scene count to it) + cast.
   useEffect(() => {
     const tr2 = treatmentFetcher.data?.treatment;
-    if (tr2 && tr2.scenes?.length) { setTreatment(tr2); setScenes(tr2.scenes.length); setFrames([]); setCast((prev) => keepCasting(castFromSeries(castFromPicked(deriveCast(tr2))), prev)); setIdeaChanged(false); }
+    if (tr2 && tr2.scenes?.length) { setTreatment(tr2); setScenes(lenOfScript(tr2)); setFrames([]); setCast((prev) => keepCasting(castFromSeries(castFromPicked(deriveCast(tr2))), prev)); setIdeaChanged(false); }
     // (…and once a script is there, steps 5 and 6 — Captions, and the Narrator or Engine — stand ticked beside the other four:
     //  each already holds its default, and a grey "5" and "6" read as "not done yet". Still a tap from being changed. UI audit
     //  2026-12-02, the owner's "Fix all".)
@@ -4307,7 +4315,7 @@ export default function FilmStudio() {
   const [lenDraft, setLenDraft] = useState<number | null>(null);
   const lenPending = wipeArm === "len:" && lenDraft !== null ? lenDraft : null;
   const pickLen = (n: number) => {
-    if (!treatment || treatment.scenes.length === n) { setLenDraft(null); orArm("len:", false, () => setStoryLen(n)); return; }
+    if (!treatment || lenOfScript(treatment) === n) { setLenDraft(null); orArm("len:", false, () => setStoryLen(n)); return; }
     setLenDraft(n);
     // (the first move ARMS — orArm's first tap; while armed, a move only changes what is pending)
     if (wipeArm !== "len:") orArm("len:", true, () => setStoryLen(n));
@@ -5305,7 +5313,7 @@ export default function FilmStudio() {
    * count follows the script's length — an acted film's only (a music video's count drives resets of its own). */
   const mutateScenes = (fn: (scenes: Scene[]) => Scene[]) => setTreatment((tr) => (tr ? { ...tr, scenes: fn(tr.scenes.slice()) } : tr));
   const actedScript = !!treatment && isStoryboard && !narrated && !tmpl?.lipSyncSinger;
-  useEffect(() => { if (treatment && actedScript) setScenes(treatment.scenes.length); }, [treatment?.scenes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (treatment && actedScript) setScenes(lenOfScript(treatment)); }, [treatment?.scenes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the script as it stands NOW — for what is sent a moment after an edit: noteScene)
   const scriptNow = useRef<Treatment | null>(null);
   scriptNow.current = treatment;
