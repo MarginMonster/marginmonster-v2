@@ -1577,6 +1577,20 @@ const GOES_SAID = /\b(?:walks? (?:out|off|away)|runs? (?:out|off|away)|storms? (
  *  to the people the frame of take k already shows, when nothing says it walks in — or "". */
 // (…never into a close-up of a face — "Close on MEI's face: she freezes", then the creature at the window: a creature drawn into
 //  that frame would stand at her cheek; and never a creature OUTSIDE the glass — that take has its own picture: outsideSightOf)
+/** HOW BIG THE CREATURE IS, FROM ITS OWN SHEET (12-19 — the owner, of "Dryer Nine": "cinematic genius all the way up until the
+ *  last part where the keeper was child sized"). THE KEEPER is "a tall figure", and the drawing that put him into the frame was
+ *  asked for "as tall as a person standing there would be" — it made him MEI's height, and the check let it through. The size
+ *  a creature is drawn at and checked against, in words about the people beside it. "" — LEAN_CREATURE_HEIGHT=off. */
+export function creatureHeight(id: string, env: Env = process.env): string {
+  if (env.LEAN_CREATURE_HEIGHT === "off") return "";
+  const s = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((x) => x.id === id) as { desc?: string } | undefined;
+  const d = String(s?.desc || "");
+  if (/\b(?:eight|seven|nine|ten)[- ](?:foot|feet)\b|\bgiant\b/i.test(d)) return "a giant, far taller than any person — its head high above the tallest of the people";
+  if (/\b(?:huge|towering|very tall)\b/i.test(d)) return "far taller than any of the people — its head far above the tallest of them";
+  if (/\bas tall as a (?:man|person|grown man)\b|\bthe height of a man\b/i.test(d)) return "as tall as a grown man";
+  if (/\btall\b/i.test(d)) return "a full head taller than the tallest of the people";
+  return "a grown adult's full size, never child-sized";
+}
 export function revealOf(calls: ReadonlyArray<Pick<LeanCall, "shots"> & { elements?: ReadonlyArray<LeanPerson>; where?: string }>, i: number, k: number, env: Env = process.env): string {
   const c = calls[i], a = calls[k];
   if (!c || !a || env.LEAN_REVEAL_FRAME === "off") return "";

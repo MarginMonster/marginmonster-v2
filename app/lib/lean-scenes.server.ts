@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -143,7 +143,8 @@ export type LeanDeps = {
   lookOutside?: (url: string) => Promise<boolean | null>;
   /** THE CREATURE DRAWN INTO THE FRAME BEFORE, LOOKED AT: true when it stands at a believable full size, on the floor, not
    *  glowing; false when it came out a doll, floating or pasted; null when it cannot be read (the picture is then taken) */
-  lookReveal?: (url: string) => Promise<boolean | null>;
+  /** true: right; false: wrong (a doll, child-sized, twice, floating, pasted, glowing); "small": real, but shorter than its size */
+  lookReveal?: (url: string, size?: string) => Promise<boolean | "small" | null>;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
@@ -430,15 +431,20 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const named = String(c.shots[0].plain ?? "").replace(/\s+/g, " ").replace(/^[^:]{0,80}:\s*/, "").replace(/\s*(?:Nobody speaks\.|No words — [^.]*\.|There is only ONE [^.]*\.|Only [^.]* (?:is|are) in this shot\.)/g, "").replace(/@Element(\d+)/g, (_m: string, d: string) => c.elements[Number(d) - 1]?.name || "someone").replace(/["“”]/g, "'").trim();
         const own = (sentencesOf(named).filter((s) => s.includes(thing.name)).join(" ") || named).slice(0, 300);
         const far = /\b(?:far (?:end|corner|side|wall)|back of|at the end of|end of the|down the|across the|the other end|in the distance|behind them)\b/i.test(own);
-        const ask = `Keep picture 1 exactly — the same room, ${people === 1 ? "the same person in the same place and the same pose" : `the same ${people} people in the same places and the same poses`}, the same camera position, framing and light; nothing else changes. Add ONE figure: the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes. Where and how, in the script's own words: "${own}" ${far ? "It stands on the floor at the back of the room, beyond the people: a full-size figure, as tall as a person standing there would be — it only looks smaller than the people because it is farther from the camera, in true perspective." : "A full-size figure, as tall as a person standing there would be, in true perspective."} It is lit only by the room's own light, as real as everything else in the picture, never glowing, never pasted on.`;
-        let drawn: string | null = null;
-        for (let n = 0; face && deps.drawInto && process.env.LEAN_DRAW_INTO !== "off" && n < 2; n++) {
+        // (its OWN size, from its sheet — "a tall figure" was drawn MEI's height: the owner, "the keeper was child sized", 12-19)
+        const size = creatureHeight(thing.id);
+        const ask = `Keep picture 1 exactly — the same room, ${people === 1 ? "the same person in the same place and the same pose" : `the same ${people} people in the same places and the same poses`}, the same camera position, framing and light; nothing else changes. Add ONE figure: the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes. Where and how, in the script's own words: "${own}" ${size ? (far ? `It stands on the floor at the back of the room, beyond the people. Its size: ${size}, were it standing beside them — it only looks smaller than the people because it is farther from the camera, in true perspective.` : `Its size: ${size}, in true perspective, its feet on the same floor as theirs.`) : far ? "It stands on the floor at the back of the room, beyond the people: a full-size figure, as tall as a person standing there would be — it only looks smaller than the people because it is farther from the camera, in true perspective." : "A full-size figure, as tall as a person standing there would be, in true perspective."} It is lit only by the room's own light, as real as everything else in the picture, never glowing, never pasted on.`;
+        let drawn: string | null = null, reserve: string | null = null;
+        for (let n = 0; face && deps.drawInto && process.env.LEAN_DRAW_INTO !== "off" && n < 3; n++) {
           const d = await deps.drawInto({ room: start, figure: absOf(base, face), ask, aspect: o.aspect }).catch(() => null);
           if (!d) continue;
-          const ok = deps.lookReveal ? await deps.lookReveal(absOf(base, d)).catch(() => null) : null;
-          deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} drawn into the frame before, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok ? "full size, standing in the room" : "WRONG (a doll, floating, pasted or glowing) — drawn again"}`);
+          const ok = deps.lookReveal ? await deps.lookReveal(absOf(base, d), size).catch(() => null) : null;
+          deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} drawn into the frame before, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok === "small" ? "real, but shorter than asked — kept in reserve, drawn again" : ok ? "full size, standing in the room" : "WRONG (a doll, child-sized, twice, floating, pasted or glowing) — drawn again"}`);
+          if (ok === "small") { reserve = reserve || d; continue; }
           if (ok !== false) { drawn = d; break; }
         }
+        // (no drawing as tall as asked: the first real one — the people staying where they were matters more than its last inches)
+        if (!drawn && reserve) { drawn = reserve; deps.log(`[lean] scene ${c.scene + 1} — no drawing of ${thing.name} came out as tall as asked: the first real one is kept, so the people stay where they were`); }
         if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — starts on the frame before with ${thing.name} drawn into it: the people stay where they were`); }
         else { start = ""; deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} could not be drawn into the frame before; no first frame, as before`); }
       }
@@ -828,12 +834,12 @@ export const liveDeps: LeanDeps = {
     if (!m) return null;
     try { const j = JSON.parse(m[0]) as { small?: boolean; hidden?: boolean; dark?: boolean }; return !!j.small && (!!j.hidden || !!j.dark); } catch { return null; }
   },
-  lookReveal: async (url) => {
+  lookReveal: async (url, size) => {
     const { anthropicVision } = await import("./anthropic.server");
-    const raw = await anthropicVision("One picture of a room with people in it and ONE figure that is not like them (a creature). Answer with JSON only: {\"ok\": true|false}. ok: that figure stands on the floor at a believable full size for where it stands — not a doll or a figurine, not tiny, not floating, not pasted flat on the picture — and it does not glow.", [url], { maxTokens: 60, model: "claude-sonnet-4-6" });
+    const raw = await anthropicVision("One picture of a room with people in it and ONE figure that is not like them (a creature). Answer with JSON only: {\"ok\": true|false, \"tall\": true|false}. ok: that figure stands on the floor at a believable full size for where it stands — not a doll or a figurine, not child-sized, not floating, not pasted flat on the picture — it does not glow, and it is in the picture only ONCE (ok is false when it appears twice)." + (size ? ` tall: judged by perspective, as if it stood where the people stand, its size reads as ${size}; false when it would be shorter than that beside them.` : " tall: true."), [url], { maxTokens: 80, model: "claude-sonnet-4-6" });
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) return null;
-    try { const j = JSON.parse(m[0]) as { ok?: boolean }; return typeof j.ok === "boolean" ? j.ok : null; } catch { return null; }
+    try { const j = JSON.parse(m[0]) as { ok?: boolean; tall?: boolean }; return typeof j.ok !== "boolean" ? null : !j.ok ? false : j.tall === false ? "small" : true; } catch { return null; }
   },
   lookOutside: async (url) => {
     const { anthropicVision } = await import("./anthropic.server");

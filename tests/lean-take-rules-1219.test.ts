@@ -5,7 +5,7 @@
 // OWN photo (renderFigureInto) — never from its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressedIn, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, roomSaidEmpty, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, creatureHeight, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, roomSaidEmpty, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
 
 const PEOPLE = [
@@ -332,7 +332,8 @@ test("the run draws the revealed creature into the frame before and starts there
   assert.match(rev[0].figure, /\/cast-elements\/keeper\/front\.jpg(?:\?v=\d+)?$/, "from its own photo");
   assert.match(rev[0].ask, /^Keep picture 1 exactly — the same room, the same 2 people in the same places and the same poses/);
   assert.match(rev[0].ask, /stands inside at the far end of the row of dryers/);
-  assert.match(rev[0].ask, /a full-size figure, as tall as a person standing there would be/);
+  // (its OWN size, from its sheet — "a tall figure": the owner, "the keeper was child sized", 12-19)
+  assert.match(rev[0].ask, /Its size: a full head taller than the tallest of the people, were it standing beside them — it only looks smaller than the people because it is farther from the camera/);
   const revealTake = asked.find((b) => b.start_image_url === `${BASE}/renders/revealed.jpg`);
   assert.ok(revealTake, "the reveal take starts on the drawn frame");
   // (…and the drawn frame is its @Image1 too: Kling 4 opened on a start picture only when the room picture did not contradict it —
@@ -404,4 +405,61 @@ test("the creature alone outside a room the words never call empty is seen from 
   process.env.LEAN_OUTSIDE_AT_WINDOW = "off";
   try { await leanFilm(outsideFilm(alone), deps(into2, asked2, drawn2)); } finally { delete process.env.LEAN_OUTSIDE_AT_WINDOW; }
   assert.match(into2[0].room, /\/renders\/lean-place-\d\.jpg$/);
+});
+
+test("a creature is drawn at its OWN size from its sheet — the tall ones a head taller than the people, never child-sized", () => {
+  assert.match(creatureHeight("keeper"), /^a full head taller than the tallest of the people/);
+  assert.match(creatureHeight("bigfoot"), /^a giant, far taller than any person/);
+  assert.match(creatureHeight("howl"), /^far taller than any of the people/);
+  assert.equal(creatureHeight("bunny"), "as tall as a grown man");
+  assert.equal(creatureHeight("mary"), "a grown adult's full size, never child-sized");
+  assert.equal(creatureHeight("someone-unknown"), "a grown adult's full size, never child-sized");
+  process.env.LEAN_CREATURE_HEIGHT = "off";
+  try { assert.equal(creatureHeight("keeper"), ""); } finally { delete process.env.LEAN_CREATURE_HEIGHT; }
+});
+
+test("the reveal drawing is checked against the creature's size, and drawn up to three times", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const sizes: Array<string | undefined> = [];
+  let looks = 0;
+  const d = {
+    ...deps(into, asked, drawn),
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return /\/renders\/last-/.test(p.room) ? `/renders/revealed-${into.length}.jpg` : "/renders/keeper-outside.jpg"; },
+    // (the first two drawings too small, or twice over; the third right)
+    lookReveal: async (_url: string, size?: string) => { sizes.push(size); return ++looks >= 3; },
+  } as LeanDeps;
+  const scenes = [
+    OUTSIDE[0], OUTSIDE[1], OUTSIDE[2],
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. MEI and OMAR by the folding table cling together.", where: WHERE },
+  ];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  assert.equal(into.filter((p) => /\/renders\/last-/.test(p.room)).length, 3, "drawn three times");
+  assert.ok(sizes.every((x) => /a full head taller than the tallest of the people/.test(String(x))), "each check told the size");
+  const revealTake = asked.find((b) => /revealed-\d+\.jpg$/.test(String(b.start_image_url)));
+  assert.ok(revealTake, "the take starts on the third drawing");
+});
+
+test("a reveal drawing that is real but shorter than asked is kept in reserve: the people never lose their places over it", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const logs: string[] = [];
+  const d = {
+    ...deps(into, asked, drawn),
+    log: (m: string) => { logs.push(m); },
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return /\/renders\/last-/.test(p.room) ? `/renders/revealed-${into.length}.jpg` : "/renders/keeper-outside.jpg"; },
+    // (every drawing real, none as tall as asked)
+    lookReveal: async () => "small" as const,
+  } as LeanDeps;
+  const scenes = [
+    OUTSIDE[0], OUTSIDE[1], OUTSIDE[2],
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. MEI and OMAR by the folding table cling together.", where: WHERE },
+  ];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  const rev = into.filter((p) => /\/renders\/last-/.test(p.room));
+  assert.equal(rev.length, 3, "drawn three times looking for the size");
+  const first = rev.length ? asked.find((b) => /revealed-\d+\.jpg$/.test(String(b.start_image_url))) : undefined;
+  assert.ok(first, "the take still starts on a drawing");
+  assert.match(String(first!.start_image_url), /revealed-\d+\.jpg$/);
+  assert.ok(logs.some((l) => /no drawing of [A-Za-z ]+ came out as tall as asked: the first real one is kept/.test(l)), "and says so: " + logs.filter((l) => /drawn into the frame before|tall as asked/.test(l)).join(" | "));
 });
