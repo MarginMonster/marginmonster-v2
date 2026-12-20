@@ -545,6 +545,12 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  starts on it and @Image1 is that same picture, so "Keep the room exactly as in the picture" keeps it, never the room's
       //  wide behind the camera. LEAN_OWN_PICTURE=off: the room's picture, as before.)
       if (c.ownPicture && start && process.env.LEAN_OWN_PICTURE !== "off") placeImg = start;
+      // (THE PICTURE A TAKE STARTS ON IS ITS PLACE TOO — 12-19, "Dryer Nine": every carried take was sent its start picture AND
+      //  the empty room as @Image1, and Kling 4 opened on neither — it framed anew from the room, and DANIEL and MEI swapped sides
+      //  (the owner: "They are in the room, not in the room, changing positions in different scenes"). On the bench, the same
+      //  take with the start picture alone, and with the start picture as @Image1 too, opened EXACTLY on it, both of them, and
+      //  kept them where they stood. LEAN_START_IS_PLACE=off: the room's picture, as before.)
+      else if (start && process.env.LEAN_START_IS_PLACE !== "off") placeImg = start;
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)

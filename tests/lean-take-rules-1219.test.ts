@@ -287,6 +287,7 @@ test("the run keeps everyone still in the carried frame in the take: THE KEEPER 
   const take = asked.find((b) => /it's in here/.test(String(b.prompt)));
   assert.ok(take);
   assert.match(String(take!.start_image_url), /\/renders\/last-/, "it starts on the frame before it");
+  assert.deepEqual(take!.image_urls, [take!.start_image_url], "the frame it starts on is its @Image1 too");
   assert.equal((take!.elements as unknown[]).length, 3, "MEI, OMAR and THE KEEPER");
   assert.match(String(take!.prompt), /@Element3 is still there, exactly where the first picture shows it\./);
   if (process.env.SHOW_LEAN_LOG) console.log(String(take!.prompt));
@@ -334,6 +335,9 @@ test("the run draws the revealed creature into the frame before and starts there
   assert.match(rev[0].ask, /a full-size figure, as tall as a person standing there would be/);
   const revealTake = asked.find((b) => b.start_image_url === `${BASE}/renders/revealed.jpg`);
   assert.ok(revealTake, "the reveal take starts on the drawn frame");
+  // (…and the drawn frame is its @Image1 too: Kling 4 opened on a start picture only when the room picture did not contradict it —
+  //  the bench of 12-19, "Dryer Nine")
+  assert.deepEqual(revealTake!.image_urls, [`${BASE}/renders/revealed.jpg`]);
   const lastTake = asked.find((b) => /it's in here/.test(String(b.prompt)));
   assert.equal((lastTake!.elements as unknown[]).length, 3, "and the take after keeps THE KEEPER in");
 });

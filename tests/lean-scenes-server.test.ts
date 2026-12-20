@@ -274,7 +274,10 @@ test("a split scene: part 2 is asked only once part 1 is done, and starts on par
   assert.ok(s.asked.length >= 2, `split into ${s.asked.length} calls`);
   assert.equal(s.asked[0].body.start_image_url, undefined, "the first part: no first frame — the place is @Image1");
   for (let k = 1; k < s.asked.length; k++) assert.equal(s.asked[k].body.start_image_url, `${BASE}/renders/rid-${k}-last.jpg`, `part ${k + 1} on part ${k}'s last frame`);
-  assert.ok(s.asked.every((a) => (a.body.image_urls as string[])[0] === `${BASE}/renders/tm-master-0.jpg`), "every part has the place as @Image1");
+  assert.equal((s.asked[0].body.image_urls as string[])[0], `${BASE}/renders/tm-master-0.jpg`, "the first part has the place as @Image1");
+  // (…and every later part has the frame it starts on as @Image1 too — Kling 4 opened on a start picture only when it was not
+  //  contradicted by the empty room: the bench of 12-19, "Dryer Nine". LEAN_START_IS_PLACE=off: the place, as before.)
+  for (let k = 1; k < s.asked.length; k++) assert.equal((s.asked[k].body.image_urls as string[])[0], `${BASE}/renders/rid-${k}-last.jpg`, `part ${k + 1}: its start frame is its @Image1`);
   assert.ok(order.indexOf("done:rid-1") < order.indexOf("submit:rid-1-last.jpg"), order.join(" "));
   assert.ok(s.logs.some((l) => /starts where 1\.1 ended/.test(l)));
 });
