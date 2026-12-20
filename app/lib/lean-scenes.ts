@@ -1596,15 +1596,34 @@ export function roomThingNotes(texts: ReadonlyArray<string>, env: Env = process.
     const head = e1 ? String(t).slice(0, e1.index + 1) : String(t || "");
     const m = ROOM_THING.exec(head);
     // (a close on someone's face is of the face — the wall they turn toward is not what the camera is close on)
-    if (!m || !closeFraming(t) || /@Image1|\bthe same\b/i.test(t) || /^\s*close(?:-up| up)?(?: shot)? on \S+?(?:'s|\u2019s) (?:face|eyes|mouth)\b/i.test(head)) return t;
+    // (…or a shot that OPENS or SHUTS it, whatever its framing — Chain Still On, 12-20: the front door was cream in both chain
+    //  closes, and its leaf came out maroon as Daniel flung it open. Said again even when a close in the take already said it.)
+    const moved = !!m && /^(?:door|window|curtains?|wardrobe|cupboard)$/.test((m[1].toLowerCase().trim().split(/\s+/).pop() || "")) && /\b(?:opens?|opened|opening|flings?|flung|swings?|swung|shuts?|slams?|slammed|closes|closed|closing|close (?:the|it|its|her|his)|yanks? open|pulls? open|pushes open|bursts? open|creaks? open)\b/i.test(head);
+    if (!m || !(closeFraming(t) || moved) || /@Image1|\bthe same\b/i.test(t) || /^\s*close(?:-up| up)?(?: shot)? on \S+?(?:'s|\u2019s) (?:face|eyes|mouth)\b/i.test(head)) return t;
     const thing = m[1].toLowerCase().replace(/\s+/g, " ").replace(/^(?:thin|far|wooden|metal) /, "");
     // (a bare "the door" after "the front door" in the same take is that door)
     const noun = thing.split(" ").pop() || thing;
-    if (seen.has(thing) || (thing === noun && [...seen].some((x) => x.endsWith(` ${noun}`) || x === noun))) return t;
+    if (!moved && (seen.has(thing) || (thing === noun && [...seen].some((x) => x.endsWith(` ${noun}`) || x === noun)))) return t;
     seen.add(thing);
     const note = `The ${thing} looks exactly as it does in @Image1.`;
     const e = /[.!?](?=\s|$)/.exec(t);
     return e ? `${t.slice(0, e.index + 1)} ${note}${t.slice(e.index + 1)}` : `${t.replace(/\s+$/, "")}. ${note}`;
+  });
+}
+// A FACE CLOSE SAYS WHERE THE EYES GO (Chain Still On, 12-20: "Close on MEI's face as she flinches on the bed, hearing soft wet
+//  crying from the closed bathroom door" named no look, and she stared into the lens for two seconds — "Nobody looks at the
+//  camera" at the end of the take was not enough). A close on a face that names no look gets one plain line after its first sentence.
+export const EYES_OFF_LENS = "looks off to the side, not into the camera.";
+export function eyelineNotes(texts: ReadonlyArray<string>, env: Env = process.env): string[] {
+  if (env.LEAN_EYELINE === "off") return texts.slice();
+  return texts.map((t) => {
+    const s = String(t || "");
+    const m = /^\s*close(?:-up| up)?(?: shot)? on (@Element\d+)(?:'s|\u2019s) (?:face|eyes)\b/i.exec(s);
+    if (!m) return s;
+    if (/\b(?:looks?|looking|stares?|staring|glances?|glancing|peers?|peering|watch(?:es|ing)?|gaze|eyes (?:on|fixed|locked|dart|darting|flick|go)|turns?|turning)\b/i.test(s)) return s;
+    const note = `${m[1]} ${EYES_OFF_LENS}`;
+    const e = /[.!?](?=\s|$)/.exec(s);
+    return e ? `${s.slice(0, e.index + 1)} ${note}${s.slice(e.index + 1)}` : `${s.replace(/\s+$/, "")}. ${note}`;
   });
 }
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
@@ -1649,7 +1668,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
-      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt))))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
+      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(eyelineNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt)))))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
       // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));

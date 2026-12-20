@@ -26,4 +26,9 @@ test("the first close on part of the room is told it is the room picture's own; 
   const three = roomThingNotes(["Close on @Element2's face, her brush stopping as she turns her head toward the wall.", "Close on @Element1's hand resting flat on the wall. The crying has stopped."], {});
   assert.equal(three[0], "Close on @Element2's face, her brush stopping as she turns her head toward the wall.");
   assert.equal(three[1], "Close on @Element1's hand resting flat on the wall. The wall looks exactly as it does in @Image1. The crying has stopped.");
+  // (Chain Still On, 12-20: the door that opens keeps its look — said again in the shot that opens it, whatever its framing)
+  const four = roomThingNotes(["Close on the front door. The chain is latched across it.", "Medium: @Element1 flings the front door open and pulls @Element2 out into the parking lot; they run.", "Medium: @Element2 pounds the front door with her fists."], {});
+  assert.equal(four[0], "Close on the front door. The front door looks exactly as it does in @Image1. The chain is latched across it.");
+  assert.equal(four[1], "Medium: @Element1 flings the front door open and pulls @Element2 out into the parking lot; they run. The front door looks exactly as it does in @Image1.");
+  assert.equal(four[2], "Medium: @Element2 pounds the front door with her fists.");
 });
