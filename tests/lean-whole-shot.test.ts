@@ -213,7 +213,7 @@ test("the creature's first sight is filmed AS WRITTEN — swapped for 'alone, st
   assert.deepEqual(sight.elements.map((e) => e.name).sort(), ["HANA", "MOTHMAN"]);
   const g = guidePrompt(sight, "horror");
   assert.match(g, /Close on the rear-view mirror: @Element\d sits in the back seat behind @Element\d, two red eyes open in the dark\./);
-  assert.doesNotMatch(g, /Static locked camera|far back, small, half hidden/);
+  assert.doesNotMatch(g, /Static locked camera|far back, half hidden/);
   assert.ok(sight.shots.every((s) => !s.cut?.length));
 
   // (alone, still, beside something in this room: the take starts on a picture drawn for it — its words the writer's own)
@@ -550,4 +550,9 @@ test("a capital word on a sign is lettering, not the character — a name that o
 test("a room of a HOME only when the room is the place itself", () => {
   for (const w of ["Kitchen at night: a table", "The family kitchen: a table", "Basement: concrete floor", "DANIEL's garage: a workbench", "A small upstairs bedroom: a bed"]) assert.equal(homeRoom(w), true, w);
   for (const w of ["Restaurant kitchen: steel counters, a row of gas burners", "Church basement: folding chairs", "Spaceship kitchen: a steel table", "Hotel bathroom: a tub, a mirror", "Parking garage: pillars", "Laundromat: dryers"]) assert.equal(homeRoom(w), false, w);
+  // (a garage with floors, or parked cars in it, is a car park — "Top Floor, Late", 12-19)
+  for (const w of ["Garage top floor: concrete floor, a few parked cars, ceiling lights", "Underground garage: concrete pillars", "Garage roof: open sky, painted bays", "Garage: rows of cars, a pay machine"]) assert.equal(homeRoom(w), false, w);
+  for (const w of ["DANIEL's garage: a workbench, a car parked inside", "Garage: a workbench, one parked car, a freezer"]) assert.equal(homeRoom(w), true, w);
+  process.env.LEAN_GARAGE_PARKING = "off";
+  try { assert.equal(homeRoom("Garage top floor: concrete floor, a few parked cars"), true); } finally { delete process.env.LEAN_GARAGE_PARKING; }
 });

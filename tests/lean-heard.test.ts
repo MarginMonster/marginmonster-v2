@@ -178,7 +178,8 @@ test("a stock creature's own movement is told to Kling (the owner 12-17: 'The ke
   process.env.LEAN_CREATURE_WORDS = "on";
   assert.match(guidePrompt(cs[cs.length - 1], "horror"), /How it moves[^.]*GLIDES/);
   delete process.env.LEAN_CREATURE_WORDS;
-  assert.match(texts[0], /stands still, far back, small, half hidden, in shadow/);
+  assert.match(texts[0], /stands still, far back, half hidden, in shadow, at its full height/);
+  assert.doesNotMatch(texts[0], /\bsmall\b/, "never 'small' — drawn child-sized (the owner, 12-19)");
   assert.doesNotMatch(texts[0], /comes toward the people|How it moves|JAMAL/);
 });
 

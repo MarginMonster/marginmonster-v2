@@ -1454,7 +1454,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   //  JAMAL as a second cast member. The model obeyed the louder half: he walked out under the lamp, six rounds running.)
   const sight = process.env.LEAN_SIGHT_QUIET !== "off" && call.shots.length > 0 && call.shots.every((x) => /Static locked camera, wide, nobody else in the frame/.test(String(x.prompt || "")));
   const roles = call.elements.map((p, i) => sight
-    ? (p.creature ? `@Element${i + 1} is ${p.name}, the creature — exactly as in its pictures. In this shot it does NOT move: it stands still, far back, small, partly hidden, in shadow.` : "")
+    ? (p.creature ? `@Element${i + 1} is ${p.name}, the creature — exactly as in its pictures. In this shot it does NOT move: it stands still, far back, partly hidden, in shadow.` : "")
     : p.creature
     ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot${p.moves ? `; HOW IT MOVES, in every shot it moves: ${p.moves}` : ""}${process.env.LEAN_CREATURE_LIT === "off" ? "" : "; whenever it is in the picture its FACE is seen — lit by whatever light the scene has, exactly the face in its pictures — never an empty hood, a faceless dark shape or a shadow"}.`
     : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
@@ -1481,7 +1481,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   if (process.env.LEAN_PLAIN !== "off") {
     const label = oneLine(call.where).split(/[,:—]/)[0].trim();
     const plainRoles = call.elements.map((p, i) => sight && !p.creature ? "" : p.creature
-      ? `@Element${i + 1} is ${p.full || p.name}, a creature.${sight ? " It stands still, far back, small, half hidden, in shadow." : p.moves && process.env.LEAN_CREATURE_WORDS === "on" ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
+      ? `@Element${i + 1} is ${p.full || p.name}, a creature.${sight ? " It stands still, far back, half hidden, in shadow, at its full height." : p.moves && process.env.LEAN_CREATURE_WORDS === "on" ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,
@@ -1875,6 +1875,10 @@ export const homeRoom = (where: unknown): boolean => {
   const label = (oneLine(where).split(/[,:—]/)[0] || "").toLowerCase();
   const room = /\b(?:basement|cellar|attic|loft|bedroom|kitchen|living room|lounge|family room|den|dining room|bathroom|nursery|study|pantry|laundry room|utility room|playroom|shed|home office|garage)\b/.exec(label);
   if (!room || /\b(?:parking|car park|level|public|hotel|hospital|school|store|shop|station|laundromat|laundrette)\b/.test(label)) return false;
+  // (A GARAGE WITH FLOORS IS A CAR PARK — 12-19, "Top Floor, Late": "Garage top floor: concrete floor, a few parked cars…" was
+  //  asked for as a lived-in family home's room with a low ceiling. A garage with a floor, deck or roof in its name, or parked
+  //  cars in it, is not a home's. LEAN_GARAGE_PARKING=off: as before.)
+  if (room[0] === "garage" && process.env.LEAN_GARAGE_PARKING !== "off" && (/\b(?:top|upper|lower|floor|deck|roof|rooftop|underground|multi-?stor(?:e)?y|stor(?:e)?y)\b/.test(label) || /\b(?:parked cars|cars parked|rows? of (?:parked )?cars|parking (?:spaces?|bays?|spots?|lines?))\b/i.test(oneLine(where)))) return false;
   if (process.env.LEAN_HOME_ROOM_ANY === "on") return true;
   // (…and only when the room IS the place — the review, 12-19: "Restaurant kitchen", "Church basement" and "Spaceship kitchen"
   //  were asked for as a lived-in family home's room with the evening lamps on. What may stand before the room word: an
