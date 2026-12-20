@@ -47,7 +47,8 @@ test("the rules are the film's own: a creature's two only where there is a creat
     // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
     assert.ok(r.length < 2450, `${genre}: ${r.length} chars`);
   }
-  assert.ok(horror.length < 2900, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example)
+  assert.ok(horror.length < 3000, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
+  assert.match(horror, /one big move we see happen \(it grabs one of them; they run out the door\)\. Never a pose: nobody just looms, stares or cowers\./);
   // (LEAN_BRIEF_FULL=on brings the 22 back for a horror film only — another genre has no such set)
   assert.equal(leanRulesNow({ LEAN_BRIEF_FULL: "on" }, { genre: "comedy" }), leanRulesFor({ genre: "comedy" }));
 });
@@ -98,7 +99,7 @@ test("any acted genre is briefed on the page: the maker's own lines word for wor
   assert.ok(lean.includes(leanFieldsFor({ creature: false, more: true })), "outside horror the fields let in the one more person a story turns on");
   assert.doesNotMatch(lean, /ALWAYS THE SAME TWO|both are in every shot|THE THREAT|FEAR IS AN ACTION|This is FICTIONAL/);
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — added ~340 characters)
-  assert.ok(lean.length < 4700, String(lean.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters)
+  assert.ok(lean.length < 4800, String(lean.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   // (a long brief that cannot be read safely is used whole: no page)
   assert.equal(leanBriefFrom(LONG_COMEDY.replace(/^SAFETY:.*$/m, ""), { scenes: 7, genre: "comedy" }), null);
   // (A HORROR FILM TODAY'S ENGINE FILMS — a creature in a customer's cast — IS LEFT AS IT WAS: the rules as they stood before
@@ -148,7 +149,7 @@ test("the head writer of a page script gets the page's own rules and a short lis
   const rules = leanRulesFor({ genre: "horror", creature: true });
   const ask = headWriterAsk({ idea: "Two friends fold laundry; something watches.", genre: "Horror Film", cast: ["DANIEL, a man", "MEI, a woman"], scenes: SCRIPT, seconds: 23, rules, lean: true, creature: true });
   assert.ok(ask.includes(rules), "the same rules the writer had");
-  assert.ok(ask.length < 7350, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters)
+  assert.ok(ask.length < 7450, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   assert.match(ask, /^You are the HEAD WRITER, giving a short horror film's script its last read before it is filmed\./);
   assert.match(ask, /THE IDEA'S EVENTS ARE ALL ON SCREEN, IN ORDER/);
   assert.match(ask, /THE WORLD STAYS STRAIGHT/);

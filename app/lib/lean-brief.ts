@@ -25,6 +25,7 @@ const line = (lines: string[], starts: string): string => lines.find((l) => l.tr
  *   7 — the engine sets every shot's seconds itself (lean-scenes.ts → scriptShotSeconds); the writer controls the COUNT.
  *   8–12 — the garage and the laundromat (12-19): an "empty" shot filmed with a person staring at the lens, people calm beside
  *       the creature, a film that stopped with nothing decided; a first sight written with the person in it.
+ *   LAST SHOT — the owner's yes 12-20: one big move we see (Room Nine ended on Mary looming over them, a pose)
  *   9, 10, 11 — the Room Nine rerun (12-20; the owner, on the three: "Do what you think is right"): MEI stood at the door in
  *       one shot and sat on the bed in the next; "the chain … will not slide out of its track" was filmed as a chain that was
  *       never latched; "Mei… behind you" and nobody turned. (The creature's two rules and the ending are 12–14 now.)
@@ -51,7 +52,7 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     "WRITE WHAT WE SEE, never what does not happen. A lock that holds: \"The chain is latched across the door. JAMAL yanks at it; it holds.\" Never \"will not\" or \"can't\".",
     "A WARNING IS ANSWERED. After \"behind you\" or \"look out\", the next shot is that person turning, seeing it and reacting.",
     ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
-    horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
+    horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them — one big move we see happen (it grabs one of them; they run out the door). Never a pose: nobody just looms, stares or cowers. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
     ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
   ];
   return [RULES_HEAD, ...rules.map((r, i) => `${i + 1}. ${r}`)].join("\n");
@@ -76,7 +77,7 @@ export const LEAN_BRIEF_RULES_BEFORE = [
   "7. THE SHOTS ADD UP to the length given.",
   "8. EVERY SHOT SHOWS A PERSON, THE CREATURE, OR ONE OBJECT MOVING. Never just an empty place. Say which way they face or move: toward the car, toward the window, away from the door.",
   "9. FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it.",
-  "10. THE LAST SHOT ENDS IT: they get away, or it gets them. Never stop in the middle.",
+  "10. THE LAST SHOT ENDS IT: they get away, or it gets them — one big move we see happen (it grabs one of them; they run out the door). Never a pose: nobody just looms, stares or cowers. Never stop in the middle.",
 ].join("\n");
 
 export const leanRulesNow = (env: Record<string, string | undefined> = process.env, o: { genre?: string; creature?: boolean; /** today's engine films it: the rules as they stood */ before?: boolean } = {}): string =>
