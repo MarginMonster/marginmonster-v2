@@ -86,7 +86,7 @@ export function warmAmbience(o: { calls: ReadonlyArray<{ where: string; placeKey
 }
 
 /** Each clip with its place's bed under it, in order — a clip that could not have one is returned as it was. */
-export async function withAmbience(o: { clips: string[]; calls: ReadonlyArray<{ where: string; placeKey: string }>; jobId?: string; log?: (s: string) => void }): Promise<string[]> {
+export async function withAmbience(o: { clips: string[]; calls: ReadonlyArray<{ where: string; placeKey: string }>; jobId?: string; log?: (s: string) => void; /** each take that goes on from the one before (ONE MINUTE IN TAKES): its bed runs on, no fade-in */ continues?: ReadonlyArray<boolean> }): Promise<string[]> {
   const log = o.log || ((s: string) => console.log(s));
   if (!ambienceOn()) return o.clips;
   const { runFfmpeg, ffprobeDuration } = await import("./ugc-ad-pipeline.server");
@@ -123,7 +123,7 @@ export async function withAmbience(o: { clips: string[]; calls: ReadonlyArray<{ 
       if (gain == null) { log(`[lean] room sound skipped on clip ${i + 1} (no level to set it by)`); continue; }
       const seconds = ffprobeDuration(clip);
       const dest = clip.replace(/\.mp4$/i, "-amb.mp4");
-      const r = await runFfmpeg(ambienceMixArgs({ clip, bed, seconds, gainDb: gain, out: dest }));
+      const r = await runFfmpeg(ambienceMixArgs({ clip, bed, seconds, gainDb: gain, out: dest, ...(o.continues?.[i] ? { fadeIn: false } : {}) }));
       if (r.status === 0 && fs.existsSync(dest) && Math.abs(ffprobeDuration(dest) - seconds) < 0.15) { out[i] = dest; laid++; }
       else log(`[lean] room sound not laid on clip ${i + 1}: ${(r.stderr || "").slice(-160)}`);
     } catch (e) { log(`[lean] room sound not laid on clip ${i + 1}: ${why(e)}`); }

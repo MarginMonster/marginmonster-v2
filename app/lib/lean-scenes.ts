@@ -24,7 +24,7 @@ import { wordless } from "./acted-staging.ts";
 import { feelingOf, lightDies, lightsOutShots, readsOf } from "./acted-grammar.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters.ts";
-import { lightIn } from "./film-length.ts";
+import { ACTED_CALL_MAX_SECONDS, lightIn } from "./film-length.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
 
@@ -530,6 +530,9 @@ export type LeanCall = {
   ownPicture?: boolean;
   /** set by the run: who joined this take because they are still in the frame it starts on (startsOn's "staying") */
   staying?: string[];
+  /** set by the run: the take whose LAST FRAME this take starts on (startsOn) — a take that goes on from the one just before it
+   *  in the same place is joined to it with a 5-frame dissolve in a film of several takes (chainOn) */
+  carriedFrom?: number;
   /** set by leanCalls (peopleThere): a take of the creature alone, in the place where the people were last filmed — the take it
    *  starts on (its index), the second of that take's own frame of them, whether that is its last frame, and who is in it */
   there?: { take: number; at: number; last: boolean; names: string[] };
@@ -926,6 +929,30 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   // (which creatures a shot SHOWS — by the same reading the take's cast is made from: shownIn, "gone" and "empty" understood)
   const peopleAt = (n: number): string[] => shownIn(String(scenes[n]?.visual || ""), String(scenes[n]?.where || ""), o.people).filter((p) => !p.creature).map((p) => nameToken(p.name));
   const creaturesAt = (n: number): string => shownIn(String(scenes[n]?.visual || ""), String(scenes[n]?.where || ""), o.people).filter((p) => p.creature).map((p) => nameToken(p.name)).sort().join("+");
+  // (ONE MINUTE IN TAKES — chainOn: a long place is cut into takes of about 20 seconds, each cut where the next take starts
+  //  cleanly on the last frame of the one before: after a shot that shows the people — never an insert, a close-up of a thing or
+  //  of a hand, a POV, an empty shot or the creature's first sight — before a shot of the same people, no time passing, and no
+  //  creature appearing or leaving across the cut. chainParts weighs these against an even split.)
+  const chained = chainOn(o.targetSeconds);
+  const shotHead = (n: number): string => String(scenes[n]?.visual || "").split(":")[0];
+  const noFrame = (n: number): boolean => scenes[n]?.beat === "insert" || n === firstSight || !peopleAt(n).length || partClose(String(scenes[n]?.visual || "")) || /\bPOV\b/i.test(shotHead(n));
+  const saidAt = (n: number): string => String(scenes[n]?.visual || "").replace(/"[^"]*"/g, " ");
+  const whoAt = (n: number): Set<string> => new Set(shownIn(String(scenes[n]?.visual || ""), String(scenes[n]?.where || ""), o.people).map((p) => nameToken(p.name)));
+  const seamCost = (a: number, b: number): number => {
+    let cost = 0;
+    if (noFrame(a)) cost += 6;
+    if (noFrame(b) || TIME_PASSED.test(saidAt(b))) cost += 6;
+    if (/^\s*(?:extreme\s+|tight\s+|big\s+)?close/i.test(shotHead(a))) cost += 2;
+    const was = whoAt(a);
+    const now = whoAt(b);
+    if (was.size !== now.size || [...now].some((t) => !was.has(t))) {
+      cost += 1.5;
+      // (fewer: those left out stay in the frame — unless the words say they went; more: only someone said to arrive)
+      if ([...now].every((t) => was.has(t))) { if (GONE_SAID.test(saidAt(b)) || GOES_SAID.test(saidAt(a))) cost += 6; }
+      else if (!arrivalSaid(saidAt(b))) cost += 4;
+    }
+    return cost;
+  };
   for (let i = 0; i < scenes.length; ) {
     let j = i + 1;
     // (SOMEONE WALKS IN, A NEW CALL — round 13: Valentina came down at the end of the basement stretch, and as one call's element
@@ -998,7 +1025,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const run = Array.from({ length: j - i }, (_, k) => i + k);
     // (THE WHOLE TEXT FITS — with every sentence sent a long take's text could pass what Kling reads (GUIDE_MAX): such a part is
     //  cut again, evenly by its words, into takes that each fit. Nothing is ever clipped to make it fit.)
-    const bySeconds = evenParts(run.map((x) => shotSecs[x]), CALL_MAX);
+    // (…a long place of a film of more than one take: takes of about 20 seconds, cut where the next starts cleanly — chainParts)
+    const bySeconds = chained
+      ? chainParts(run.map((x) => shotSecs[x]), run.map((x, k) => (k > 0 ? seamCost(run[k - 1], x) : 0)), ACTED_CALL_MAX_SECONDS)
+      : evenParts(run.map((x) => shotSecs[x]), CALL_MAX);
     const parts = !wholeShots() ? bySeconds : bySeconds.flatMap((part) => {
       const chars = part.map((k) => guideShotChars(scenes[run[k]], darkSet.has(run[k])));
       return GUIDE_HEAD_CHARS + chars.reduce((a, b) => a + b, 0) <= guideMax() ? [part] : evenParts(chars, guideMax() - GUIDE_HEAD_CHARS).map((sub) => sub.map((n) => part[n]));
@@ -1900,9 +1930,72 @@ export const PROMPT_MAX_K4 = 26000;
  *  the 20 seconds"). Every film so far was cut into many separate Kling calls — a new call for each arrival, each creature, each
  *  new face, each first sight — and every join between two calls was a place for it to break: people jumping sides of the car,
  *  a car out of thin air, MEI out of the car. Now a place's shots are ONE call, up to Kling 4's 30 seconds, and Kling makes every
- *  cut inside it from the timed shots: it sees the whole film at once and keeps it together. The page holds an acted film to
- *  20 seconds (film-length.ts → ACTED_MAX_SECONDS), so a film in one place is one take. LEAN_ONE_TAKE=off: the calls as before. */
+ *  cut inside it from the timed shots: it sees the whole film at once and keeps it together. A film of one take (0:20) in one
+ *  place is one call; a longer one is cut into takes of about 20 seconds (chainOn). LEAN_ONE_TAKE=off: the calls as before. */
 export const oneTake = (env: Env = process.env): boolean => env.LEAN_ONE_TAKE !== "off";
+
+/** ONE MINUTE IN TAKES OF ABOUT 20 SECONDS (2026-12-20 — the owner, after the three one-take films he called "bangers": "we wire
+ *  it in so that 1 minute works but it's 3 20 second Kling clips"). A one-take film asked longer than one take
+ *  (film-length.ts → ACTED_CALL_MAX_SECONDS) has each place's shots cut into takes of about 20 seconds (chainParts); each take
+ *  starts on the last frame of the one before (startsOn, lean-scenes.server.ts) and Kling makes every cut inside it. A film of
+ *  one take is cut exactly as before. LEAN_CHAIN=off: one call a place, up to Kling 4's 30 seconds, as before. */
+export const chainOn = (target: unknown, env: Env = process.env): boolean => oneTake(env) && env.LEAN_CHAIN !== "off" && Number(target) > ACTED_CALL_MAX_SECONDS;
+
+/** WHERE A LONG PLACE IS CUT INTO TAKES (chainOn): the fewest takes that each fit `cap`, cut where the next take can start on
+ *  the last frame of the one before — `seam[j]` is what a cut just before shot j costs (0: a clean carry; see leanCalls) — and
+ *  as even as the shots allow. Never a take under Kling's 3 seconds. */
+export function chainParts(secs: ReadonlyArray<number>, seam: ReadonlyArray<number>, cap: number): number[][] {
+  const n = secs.length;
+  const total = secs.reduce((a, b) => a + b, 0);
+  if (n <= 1 || total <= cap) return [secs.map((_, i) => i)];
+  const pre = [0];
+  secs.forEach((x) => pre.push(pre[pre.length - 1] + x));
+  // (…one take more than the fewest, when the fewest can only be cut where the next take cannot start on the frame before)
+  const fewest = Math.max(2, Math.ceil(total / cap));
+  let chosen: { cost: number; parts: number[][] } | null = null;
+  for (let k = fewest; k <= n && k <= fewest + 1; k++) {
+    const got = chainSplit(secs, seam, cap, k, pre, total);
+    if (got && (!chosen || got.cost + CHAIN_EXTRA_TAKE * (k - fewest) < chosen.cost)) chosen = { cost: got.cost + CHAIN_EXTRA_TAKE * (k - fewest), parts: got.parts };
+  }
+  if (chosen) return chosen.parts;
+  for (let k = fewest + 2; k <= n; k++) {
+    const got = chainSplit(secs, seam, cap, k, pre, total);
+    if (got) return got.parts;
+  }
+  return evenParts(secs, cap);
+}
+/** What one take more than the fewest costs against a cut the next take cannot start cleanly from (chainParts). */
+const CHAIN_EXTRA_TAKE = 4;
+/** The best cut of `secs` into exactly `k` takes, each within `cap` and Kling's 3 seconds, and its cost; null when none fits. */
+function chainSplit(secs: ReadonlyArray<number>, seam: ReadonlyArray<number>, cap: number, k: number, pre: number[], total: number): { cost: number; parts: number[][] } | null {
+  const n = secs.length;
+  {
+    const goal = total / k;
+    // (best[m][j]: the least cost of the first j shots in m takes; from[m][j]: the shot the last of those takes starts on)
+    const best = Array.from({ length: k + 1 }, () => new Array<number>(n + 1).fill(Infinity));
+    const from = Array.from({ length: k + 1 }, () => new Array<number>(n + 1).fill(-1));
+    best[0][0] = 0;
+    for (let m = 1; m <= k; m++) {
+      for (let j = 1; j <= n; j++) {
+        for (let st = m - 1; st < j; st++) {
+          if (!Number.isFinite(best[m - 1][st])) continue;
+          const len = pre[j] - pre[st];
+          if (len > cap || len < CALL_MIN_SECONDS) continue;
+          const cost = best[m - 1][st] + (st > 0 ? Number(seam[st]) || 0 : 0) + ((len - goal) / 4) ** 2;
+          if (cost < best[m][j]) { best[m][j] = cost; from[m][j] = st; }
+        }
+      }
+    }
+    if (!Number.isFinite(best[k][n])) return null;
+    const parts: number[][] = [];
+    for (let m = k, j = n; m > 0; m--) {
+      const st = from[m][j];
+      parts.unshift(Array.from({ length: j - st }, (_, x) => st + x));
+      j = st;
+    }
+    return { cost: best[k][n], parts };
+  }
+}
 
 /** WHAT LIES BEYOND THE ROOM (12-20, "Wrong Floor, Doors Closing"): the WHERE line names the place by its first word
  *  ("Elevator"), so the place's own "a dark hallway outside" never reached Kling — and a shot out there had no place to be.

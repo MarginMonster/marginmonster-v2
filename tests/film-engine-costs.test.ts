@@ -143,8 +143,8 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   assert.ok(ui.includes("rate: String(quoteNow.rate), cost: cost.toLocaleString(\"en-US\"),"), "the line under Generate says the engine's own rate");
   assert.ok(!ui.includes("FILM_TOKENS_PER_SECOND"), "the page types no rate of its own");
   for (const line of [
-    "const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;",
-    "scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);",
+    "const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine, ...(lenOneTake ? { runSeconds: lenSecs(n) } : {}) }).tokens;",
+    "scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && /^kling4/.test(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);",
   ]) assert.ok(ui.includes(line), line);
   // WORKED THROUGH, for every engine and both kinds of account: what the page quotes is what the action takes
   for (const admin of [false, true]) for (const choice of [false, true]) for (const pick of FILM_ENGINE_OPTIONS.map((o) => o.key)) for (const camera of ["kling3", "veo"] as const) {

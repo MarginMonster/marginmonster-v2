@@ -48,7 +48,7 @@ export function ambienceCopies(seconds: number): number {
 }
 
 /** ffmpeg: the clip's picture untouched, its sound with the bed (looped to cover it) laid under at `gainDb`. */
-export function ambienceMixArgs(o: { clip: string; bed: string; seconds: number; gainDb: number; out: string }): string[] {
+export function ambienceMixArgs(o: { clip: string; bed: string; seconds: number; gainDb: number; out: string; /** false: no fade-in — a take that goes on from the one before (ONE MINUTE IN TAKES) */ fadeIn?: boolean }): string[] {
   const n = ambienceCopies(o.seconds);
   const head = `[1:a]aresample=48000,atrim=0:${AMBIENCE_USE},asetpts=PTS-STARTPTS${n > 1 ? `,asplit=${n}${Array.from({ length: n }, (_, i) => `[s${i}]`).join("")}` : "[x0]"}`;
   const chain: string[] = [];
@@ -57,6 +57,6 @@ export function ambienceMixArgs(o: { clip: string; bed: string; seconds: number;
     for (let i = 1; i < n; i++) { chain.push(`[${prev}][s${i}]acrossfade=d=${AMBIENCE_XFADE}[x${i}]`); prev = `x${i}`; }
   }
   const last = n > 1 ? `x${n - 1}` : "x0";
-  const tail = `[${last}]volume=${o.gainDb}dB,afade=t=in:d=0.5[bed];[0:a]aresample=48000[v];[v][bed]amix=inputs=2:duration=first:normalize=0[a]`;
+  const tail = `[${last}]volume=${o.gainDb}dB${o.fadeIn === false ? "" : ",afade=t=in:d=0.5"}[bed];[0:a]aresample=48000[v];[v][bed]amix=inputs=2:duration=first:normalize=0[a]`;
   return ["-y", "-i", o.clip, "-i", o.bed, "-filter_complex", [head, ...chain, tail].join(";"), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", o.out];
 }

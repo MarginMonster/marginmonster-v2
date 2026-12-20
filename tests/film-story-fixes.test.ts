@@ -16,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { backdropsOf } from "../app/lib/film-genres.ts";
 import { backdropIs } from "../app/lib/film-flow.ts";
+import { heldShotsFor } from "../app/lib/film-length.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // (line endings made the same: a fresh checkout on Windows has CRLF, and two tests here failed on it alone)
@@ -211,18 +212,21 @@ test("Back from a board keeps the length asked: a lean acted script stands for t
   // every place the slider is set from a script goes through lenOfScript
   for (const line of ["setScenes(lenOfScript(tr2))", "setScenes(lenOfScript(treatment))", "lenOfScript(treatment) !== n", "lenOfScript(treatment) === n"]) assert.ok(page.includes(line), line);
   assert.doesNotMatch(page, /setScenes\(tr2\.scenes\.length\)/);
-  // the rule, run: 23 s asked → the 0:23 stop (4 × 5.8), whatever the shot count; a told story or an old script keeps its count
+  // the rule, run: 23 s asked → the 0:20 stop (four shots), whatever the shot count; a told story or an old script keeps its
+  // count. (ONE MINUTE IN TAKES, 12-20: the stop is the nearest of the slider's own — heldShotsFor — so 60 s is 1:00, never a
+  // stray stop between the takes.)
   const OLD_SHOT_SECONDS = 5.8;
   const rule = (tr: { scenes?: unknown[]; targetSeconds?: number }, narrated = false, lipSyncSinger = false): number => {
     const asked = Number(tr?.targetSeconds);
-    if (tr && !narrated && !lipSyncSinger && asked > 0) return Math.max(1, Math.round(asked / OLD_SHOT_SECONDS));
+    if (tr && !narrated && !lipSyncSinger && asked > 0) return heldShotsFor(asked, 1);
     return tr?.scenes?.length || 0;
   };
   assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }), 4);
-  assert.equal(Math.round(4 * OLD_SHOT_SECONDS), 23, "and the server writes the next one to 23 s again");
+  assert.equal(Math.round(4 * OLD_SHOT_SECONDS), 23);
   assert.equal(rule({ scenes: new Array(9), targetSeconds: 41 }), 7);
+  assert.equal(rule({ scenes: new Array(17), targetSeconds: 60 }), 11);
   assert.equal(rule({ scenes: new Array(7) }), 7);
   assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }, true), 7);
   const def = page.slice(page.indexOf("  const lenOfScript = "), page.indexOf("  const setStoryLen = "));
-  assert.match(def, /if \(tr && !narrated && !tmpl\?\.lipSyncSinger && asked > 0\) return Math\.max\(1, Math\.round\(asked \/ OLD_SHOT_SECONDS\)\);/);
+  assert.match(def, /if \(tr && !narrated && !tmpl\?\.lipSyncSinger && asked > 0\) return heldShotsFor\(asked, tmpl\?\.minScenes\);/);
 });

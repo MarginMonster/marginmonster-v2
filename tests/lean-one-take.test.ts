@@ -4,8 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { guidePrompt, leanCalls, oneTake } from "../app/lib/lean-scenes.ts";
-import { ACTED_MAX_SECONDS, actedTopShots, heldSeconds, heldStops, lengthStops } from "../app/lib/film-length.ts";
+import { chainOn, chainParts, guidePrompt, leanCalls, oneTake, startsOn } from "../app/lib/lean-scenes.ts";
+import { ACTED_CALL_MAX_SECONDS, ACTED_CLIP_SECONDS, ACTED_MAX_SECONDS, actedTakes, actedTopShots, heldSeconds, heldShotsFor, heldStops, lengthStops, oneTakeMinutes } from "../app/lib/film-length.ts";
+import { ambienceMixArgs } from "../app/lib/lean-ambience.ts";
 import { roomTotal } from "../app/lib/film-rooms.ts";
 
 const PEOPLE = [
@@ -69,27 +70,123 @@ test("…two places are two calls; switched off, the calls are cut as before", (
   }
 });
 
-test("an acted film is held to 20 seconds: the slider's last stop says 0:20", () => {
-  assert.equal(ACTED_MAX_SECONDS, 20);
+test("ONE MINUTE IN TAKES: the slider stops at 0:20, 0:40 and 1:00 — whole takes — under one take, its own seconds", () => {
+  assert.equal(ACTED_CLIP_SECONDS, 20);
+  assert.equal(ACTED_MAX_SECONDS, 60);
   const stops = heldStops(lengthStops("acted", { min: 1 }));
+  assert.deepEqual(stops, [1, 2, 3, 4, 7, 11]);
   assert.equal(stops[stops.length - 1], actedTopShots());
-  assert.equal(heldSeconds(stops[stops.length - 1]), 20);
-  assert.ok(stops.every((n, k) => k === 0 || n > stops[k - 1]), "increasing");
-  assert.ok(stops.slice(0, -1).every((n) => heldSeconds(n) < 20));
+  assert.deepEqual(stops.map((n) => heldSeconds(n)), [6, 12, 17, 20, 40, 60]);
+  assert.deepEqual(heldStops(lengthStops("acted", { min: 2 })), [2, 3, 4, 7, 11], "horror's floor");
+  // (a written script stands at its own stop — 60 s is 1:00, an old 0:23 script 0:20)
+  assert.deepEqual([17, 20, 23, 40, 41, 60, 64].map((x) => heldShotsFor(x, 1)), [3, 4, 4, 7, 7, 11, 11]);
+  // (a take at a time: about seven minutes each, one after another, three to finish)
+  assert.deepEqual([20, 23, 40, 60].map((x) => actedTakes(x)), [1, 1, 2, 3]);
+  assert.deepEqual(oneTakeMinutes(20), [8, 12]);
+  assert.deepEqual(oneTakeMinutes(60), [22, 26]);
 });
 
-test("the page writes an acted film at no more than 20 seconds, and holds its slider there", () => {
+test("the page writes an acted film to whole takes — 0:20 exactly as before — and holds its slider there", () => {
   const page = fs.readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  assert.match(page, /targetSeconds: Math\.min\(ACTED_MAX_SECONDS, Math\.round\(scenes \* OLD_SHOT_SECONDS\)\)/);
-  assert.match(page, /leanShotCount\(Math\.min\(scenes, ACTED_MAX_SECONDS \/ OLD_SHOT_SECONDS\)\)/);
+  assert.ok(page.includes("const heldTo = Math.max(ACTED_CLIP_SECONDS, heldSeconds(scenes));"));
+  assert.match(page, /targetSeconds: Math\.min\(heldTo, Math\.round\(scenes \* OLD_SHOT_SECONDS\)\)/);
+  assert.match(page, /leanShotCount\(Math\.min\(scenes, heldTo \/ OLD_SHOT_SECONDS\)\)/);
+  // (0:20 — four shots on the slider — is asked for exactly as before: 20 s, written as 3.45 old shots)
+  assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(4)), 20);
+  assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(11)), 60);
+  assert.ok(page.includes("if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return heldShotsFor(asked, tmpl?.minScenes);"), "a written script at its own stop");
   assert.equal((page.match(/stopsWith\(lenHold\(lengthStops\(/g) || []).length, 2);
   assert.match(page, /const lenHeld = !narrated && !tmpl\?\.lipSyncSinger;/);
 });
 
-test("Start says what the slider says: an acted story's total is held to 20 seconds", () => {
-  const top = actedTopShots();
-  assert.equal(roomTotal({ acted: true, shots: top, held: true }, () => 0)?.seconds, 20);
-  assert.equal(roomTotal({ acted: true, shots: top }, () => 0)?.seconds, 23, "unheld (a music video's own length) as before");
+test("Start says what the slider says: an acted story's total is whole takes", () => {
+  assert.equal(roomTotal({ acted: true, shots: 4, held: true }, () => 0)?.seconds, 20);
+  assert.equal(roomTotal({ acted: true, shots: 4 }, () => 0)?.seconds, 23, "unheld (a music video's own length) as before");
+  assert.equal(roomTotal({ acted: true, shots: actedTopShots(), held: true }, () => 0)?.seconds, 60);
+  // (the price function is handed the seconds it runs: 1:00 is priced as 60 s, not eleven old shots' 64)
+  let got = 0;
+  roomTotal({ acted: true, shots: actedTopShots(), held: true }, ((n: number, secs?: number) => { got = Number(secs); return 600; }) as never);
+  assert.equal(got, 60);
+});
+
+// ONE MINUTE IN TAKES (12-20 — the owner, after the three one-take films he called "bangers": "we wire it in so that 1 minute
+// works but it's 3 20 second Kling clips"). lean-scenes.ts → chainOn, chainParts.
+const withEnv = (env: Record<string, string | undefined>, fn: () => void) => {
+  const keep: Record<string, string | undefined> = {};
+  for (const k of Object.keys(env)) { keep[k] = process.env[k]; if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; }
+  try { fn(); } finally { for (const k of Object.keys(keep)) { if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; } }
+};
+
+test("a film of one take (0:20, an old 0:23) is ONE call, exactly as before; only a longer one is cut into takes", () => {
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined }, () => {
+    assert.equal(chainOn(20), false);
+    assert.equal(chainOn(23), false);
+    assert.equal(chainOn(ACTED_CALL_MAX_SECONDS), false);
+    assert.equal(chainOn(40), true);
+    assert.equal(chainOn(60), true);
+    assert.equal(chainOn(60, { LEAN_CHAIN: "off" }), false);
+    assert.equal(chainOn(60, { LEAN_ONE_TAKE: "off" }), false);
+    assert.equal(leanCalls({ scenes: PUMP_LIGHT, people: PEOPLE, genre: "horror", targetSeconds: 20 } as never).length, 1);
+    assert.equal(leanCalls({ scenes: PUMP_LIGHT, people: PEOPLE, genre: "horror", targetSeconds: 23 } as never).length, 1);
+  });
+});
+
+test("a minute in one place is three takes of about 20 s, each going on from the last frame of the one before", () => {
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined }, () => {
+    const CAR = "Inside a parked silver car at night: two front seats, the dashboard glowing, the gas station canopy light outside";
+    const MIN = Array.from({ length: 18 }, (_, i) => ({
+      visual: i % 2 ? "Medium: DANIEL and MEI sit side by side in the front seats, talking low, glancing out at the dark." : "Wide: DANIEL and MEI sit in the front seats of the parked car under the canopy light, the dark road behind.",
+      ...(i % 3 === 0 ? { caption: i % 2 ? "MEI: Did you hear that?" : "DANIEL: It's nothing. Probably a cat." } : {}),
+      where: CAR, secs: i % 2 ? 4 : 3,
+    }));
+    const calls = leanCalls({ scenes: MIN, people: PEOPLE, genre: "horror", targetSeconds: 60 } as never);
+    const said = calls.map((c) => `${c.seconds}s/${c.shots.length}`).join(" | ");
+    assert.equal(calls.length, 3, said);
+    assert.ok(calls.every((c) => c.seconds <= ACTED_CALL_MAX_SECONDS && c.seconds >= 14), said);
+    assert.equal(calls.reduce((a, c) => a + c.shots.length, 0), MIN.length, "every shot filmed once");
+    assert.deepEqual(calls.map((c) => [c.scene, c.part]), [[0, 0], [0, 1], [0, 2]]);
+    assert.equal(startsOn(calls, 1), 0, "take 2 starts on take 1's last frame");
+    assert.equal(startsOn(calls, 2), 1, "take 3 starts on take 2's last frame");
+  });
+});
+
+test("chainParts: the fewest takes that fit, cut where the next can start on the frame before, as even as the shots allow", () => {
+  // six 4 s shots, a 24 s cap: one take
+  assert.deepEqual(chainParts([4, 4, 4, 4, 4, 4], [0, 0, 0, 0, 0, 0], 24), [[0, 1, 2, 3, 4, 5]]);
+  // twelve 4 s shots (48 s): two even takes, cut in the middle when every cut is clean
+  assert.deepEqual(chainParts(Array(12).fill(4), Array(12).fill(0), 24), [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]);
+  // …but never right before a shot it cannot carry into: the cut moves over (ten 4 s shots, 40 s: 20 + 20, or 16 + 24)
+  const seam = Array(10).fill(0); seam[5] = 12;
+  const parts = chainParts(Array(10).fill(4), seam, 24);
+  assert.equal(parts.length, 2);
+  assert.notEqual(parts[1][0], 5);
+  // …and when the fewest takes leave no room to move it (48 s in two 24 s takes), one take more
+  const tight = Array(12).fill(0); tight[6] = 12;
+  const three = chainParts(Array(12).fill(4), tight, 24);
+  assert.ok(three.every((p) => p[0] !== 6), JSON.stringify(three));
+  // (the tripled pump scene: every shot filmed once, no take over the cap)
+  const MIN = [...PUMP_LIGHT, ...PUMP_LIGHT, ...PUMP_LIGHT];
+  withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined }, () => {
+    const calls = leanCalls({ scenes: MIN, people: PEOPLE, genre: "horror", targetSeconds: 60 } as never);
+    assert.equal(calls.reduce((a, c) => a + c.shots.length, 0), MIN.length);
+    assert.ok(calls.every((c) => c.seconds <= ACTED_CALL_MAX_SECONDS), calls.map((c) => c.seconds).join(" | "));
+  });
+  // (no take over the cap, none under Kling's 3 seconds)
+  const odd = chainParts([3, 5, 2, 6, 4, 3, 5, 2, 6, 4, 3, 5, 2, 6, 4], Array(15).fill(0), 24);
+  assert.ok(odd.every((p) => { const t = p.reduce((a, i) => a + [3, 5, 2, 6, 4, 3, 5, 2, 6, 4, 3, 5, 2, 6, 4][i], 0); return t <= 24 && t >= 3; }));
+  assert.equal(odd.flat().length, 15);
+});
+
+test("a take that goes on from the one before is joined with a dissolve, its room sound running on; a film of one take is cut as before", () => {
+  const src = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && !f.continues?.[i]));"));
+  assert.ok(src.includes("const continues = calls.map((c, i) => chainedFilm && i > 0 && c.carriedFrom === i - 1 && calls[i - 1].placeKey === c.placeKey);"));
+  assert.ok(src.includes("c.carriedFrom = prev;"), "the carry marks the take");
+  assert.ok(src.includes("if (had.from !== undefined && c.carriedFrom === undefined) c.carriedFrom = had.from;"), "…and a restart keeps it");
+  const on = ambienceMixArgs({ clip: "a.mp4", bed: "b.wav", seconds: 20, gainDb: -6, out: "c.mp4" }).join(" ");
+  const off = ambienceMixArgs({ clip: "a.mp4", bed: "b.wav", seconds: 20, gainDb: -6, out: "c.mp4", fadeIn: false }).join(" ");
+  assert.match(on, /afade=t=in:d=0\.5/);
+  assert.doesNotMatch(off, /afade=t=in/);
 });
 
 // ONE TAKE OPENS ON THE BOARD'S PICTURE (12-20, "Pump Seven, Midnight": the empty room drawn for the film had the car away from

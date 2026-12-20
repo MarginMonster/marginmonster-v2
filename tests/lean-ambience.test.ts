@@ -59,7 +59,7 @@ test("the mix: the picture copied untouched, the clip's own sound first, the bed
 
 test("the lean finish lays it on every clip BEFORE the end fade, and never fails the film over it", () => {
   const src = readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
-  const at = src.indexOf("clips = await withAmbience({ clips, calls, jobId: o.jobId });");
+  const at = src.indexOf("clips = await withAmbience({ clips, calls, jobId: o.jobId, continues: f.continues });");
   assert.ok(at > 0);
   assert.ok(at < src.indexOf("// the very end fades"));
   assert.match(src, /catch \(e\) \{ console\.error\(`\[lean\] room sound not laid: \$\{why\(e\)\}`\); \}/);

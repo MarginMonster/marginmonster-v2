@@ -243,11 +243,11 @@ export function swapPick(picks: ReadonlyArray<string>, slot: number, id: string,
  *  opens with, over the seconds that length runs. `free` = nothing is charged today. Null where there is no figure. */
 export function tellingRate(
   o: { acted: boolean; /** told over its STILL pictures (or on a server whose pictures cannot move) */ still?: boolean; /** the builder's opening length: shots, or told scenes */ shots: number; /** a slow narrator's seconds a scene */ per?: number; /** ONE TAKE (12-20): an acted story held to ACTED_MAX_SECONDS, as its slider is — film-length.ts → heldSeconds */ held?: boolean },
-  charge: (shots: number) => number,
+  charge: (shots: number, /** the seconds it runs (held: 0:20, 0:40, 1:00) */ seconds?: number) => number,
 ): { tokens: number; seconds: number; perSecond: number; free: boolean } | null {
   const way = o.acted ? "acted" : "narrated";
   const seconds = o.acted && o.held ? heldSeconds(o.shots) : secondsFor(way, o.shots, o.acted ? undefined : o.per);
-  const charged = Math.max(0, Number(charge(o.shots)) || 0);
+  const charged = Math.max(0, Number(charge(o.shots, seconds)) || 0);
   const tokens = charged > 0 ? charged : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);
   if (!(seconds > 0) || !(tokens > 0)) return null;
   return { tokens, seconds, perSecond: Math.round((tokens / seconds) * 10) / 10, free: charged === 0 };

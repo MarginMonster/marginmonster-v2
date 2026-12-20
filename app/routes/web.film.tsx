@@ -179,7 +179,7 @@ import { applySceneEdit, debriefOf } from "../lib/scene-edit";
 // stops, seconds, tokens and render minutes are film-length.ts's: the very numbers both engines hold a film to.
 import { LengthSlider } from "../components/film/LengthSlider";
 import { filmClock, seenOf, wordlessSeconds } from "../lib/film-flow";
-import { ACTED_MAX_SECONDS, heldSeconds, heldStops, lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
+import { ACTED_CLIP_SECONDS, heldSeconds, heldShotsFor, heldStops, lengthStops, maxShots, oneTakeMinutes, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
 // (the sixth film, 2026-12-01: the board's total is the engine's own sum of the script — every shot as it is cut)
 import { filmSeconds, grammarOn, lengthFitOn } from "../lib/acted-grammar";
 // (…and only where the engine fits the length at all: a photographed acted film with the beats — ACTED_STAGING=off, none)
@@ -195,7 +195,7 @@ import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGIN
 import { storyToggleEngines } from "../lib/film-engine-costs";
 // (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
 import { priceEngineOfFilm } from "../lib/lean-fallback";
-import { leanCustomAllowed, leanCustomMode, leanMode, priceEnvOf } from "../lib/lean-scenes";
+import { leanCustomAllowed, leanCustomMode, leanMode, oneTake, priceEnvOf } from "../lib/lean-scenes";
 import { ownFigureReady } from "../lib/take-elements";
 import { PLACE_WORDS_MAX, sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
@@ -433,6 +433,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // (…and the switches the price reads, for the page's own sum of a written script — a browser has no process.env, and what
     //  the page quotes must be what the action takes: lean-scenes.ts → priceEnvOf, leanRunSeconds)
     leanPriceEnv: priceEnvOf(process.env),
+    // (ONE TAKE — lean-scenes.ts → oneTake: the render time is said a take at a time, about seven minutes each)
+    leanOneTake: oneTake(process.env),
     // (LEAN_CUSTOM — the maker's own avatars with a turnaround ready go to Kling 4 as elements: lean-scenes.ts → leanCastOf)
     leanCustom: leanCustomMode(process.env),
     ownFigures: custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]),
@@ -884,8 +886,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (a film the lean engine will make is written in lines of any natural length — natural-lines.ts)
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
       // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
-      // (ONE TAKE — 12-20: at most ACTED_MAX_SECONDS, whatever was posted: film-length.ts)
-      const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(Math.min(scenes, ACTED_MAX_SECONDS / OLD_SHOT_SECONDS))) : scenes;
+      // (ONE TAKE — 12-20: one take is 0:20, and a longer film is whole takes — 0:40, 1:00 (film-length.ts → heldSeconds); a film
+      //  of one take is written exactly as before)
+      const heldTo = Math.max(ACTED_CLIP_SECONDS, heldSeconds(scenes));
+      const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(Math.min(scenes, heldTo / OLD_SHOT_SECONDS))) : scenes;
       // (…and WHICH ENGINE WILL FILM IT — the prediction the price is made with (lean-fallback.ts → leanFallbackWhy), from the
       //  cast this request sends: a creature, a cartoon or a face the lean engine is not open to for this maker sends the film
       //  to today's engine, and a script for today's engine is written and checked as it always was. 12-19.)
@@ -903,7 +907,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         leanMode: leanMode(process.env), admin: isAdminEmail(account.email), leanCustom: leanCustomMode(process.env),
         ownFigures: storyCast.length && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [],
       })));
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(ACTED_MAX_SECONDS, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -3213,7 +3217,7 @@ export default function FilmStudio() {
    * written to a length stands for that length; any other script for its count, as before. */
   const lenOfScript = (tr: { scenes?: unknown[]; targetSeconds?: number } | null | undefined): number => {
     const asked = Number(tr?.targetSeconds);
-    if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return Math.max(1, Math.round(asked / OLD_SHOT_SECONDS));
+    if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return heldShotsFor(asked, tmpl?.minScenes);
     return tr?.scenes?.length || 0;
   };
   const setStoryLen = (n: number) => { setScenes(n); if (treatment && lenOfScript(treatment) !== n) { setTreatment(null); setFrames([]); setCast([]); } };
@@ -3434,8 +3438,8 @@ export default function FilmStudio() {
   /** What a told or acted film of n shots (scenes) comes to — filmQuote again, for the slider's stops and the rooms' figures
    *  (a telling's own: acted, or told at its rung and narrator's pace). FILM_PRICED=off: plan-config.ts's 0 — the rooms
    *  then show the estimate beside "free while we finish films", as before (film-rooms.ts → tellingRate). */
-  const chargeFor = (o: { acted: boolean; still?: boolean; per?: number }) => (n: number): number =>
-    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);
+  const chargeFor = (o: { acted: boolean; still?: boolean; per?: number }) => (n: number, secs?: number): number =>
+    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && /^kling4/.test(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);
   const affordable = d.tokens >= cost;
   const productReady = !tmpl?.needsProduct || !!prodImage.trim();
   const canGo = d.hasPlan && d.canFilm && affordable && productReady && !generating;
@@ -4296,7 +4300,10 @@ export default function FilmStudio() {
   const lenHeld = !narrated && !tmpl?.lipSyncSinger;
   const lenHold = (stops: number[]): number[] => (lenHeld ? heldStops(stops) : stops);
   const lenSecs = (n: number) => (lenHeld ? heldSeconds(n, lenPer) : secondsFor(lenWay, n, lenPer));
-  const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" });
+  // (…made a take at a time — Kling 4, one take: about seven minutes a take, one after another, and three to finish: film-length.ts →
+  //  oneTakeMinutes. "About 25 min to render" for a 0:20 film was the old engine's shot-by-shot sum.)
+  const lenOneTake = lenHeld && !!d.leanOneTake && /^kling4/.test(String(actedEngine));
+  const lenMinutes = (n: number): [number, number] => (lenOneTake ? oneTakeMinutes(lenSecs(n)) : storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" }));
   // what the film will cost: while films are free, the ESTIMATE film-length.ts makes (said beside "free while we
   // finish films" — the page's FREE badges stay); the day a price is set, that price (plan-config.ts →
   // estimateFilmTokens, the one function that quotes AND charges), so the slider never says one number and the
@@ -4306,7 +4313,7 @@ export default function FilmStudio() {
   const lenStill = narrated && (!d.storyMotion || pictures === "still");
   // …AND PRICED (2026-12-09): the figure is filmQuote's — what Generate says and the action takes — priced or free; while
   // FILM_PRICED=off it is the estimate beside "free while we finish films", as before (the very same number)
-  const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;
+  const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine, ...(lenOneTake ? { runSeconds: lenSecs(n) } : {}) }).tokens;
   // what the story at the slider's length comes to told each way — the two tiles under the slider (PicturesPick)
   const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;
   // …and what it comes to moved on each engine of the toggle (StoryEnginePick) — each engine's own quote, not the picked one's
@@ -4361,7 +4368,7 @@ export default function FilmStudio() {
     onChange: pickLen,
     secondsOf: lenSecs,
     tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n, held: lenHeld }, chargeFor(roomTelling))?.tokens ?? 0,
-    minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" }),
+    minutesOf: (n: number): [number, number] => (lenOneTake ? oneTakeMinutes(lenSecs(n)) : storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" })),
     // (an acted film is metered in SECONDS — the owner, 2026-12-06: "meter by second not by shots"; a told story counts scenes)
     unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",
     free: cost === 0,
@@ -7646,7 +7653,7 @@ export default function FilmStudio() {
           <div className={`fs-eta${longRender ? " is-long" : ""}`} aria-live="polite" title={t("A rough estimate — longer films and lip-sync take more time.")}>
             <span aria-hidden="true">⏱</span> {longRender
               ? t("About {time} to render. It waits in your Archive.", { time: waitSaid(renderAbout, t) })
-              : <>{t("Est. render time")} <b>{filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== "still", scenes, engine: dialogueEngine })}</b></>}
+              : <>{t("Est. render time")} <b>{filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== "still", scenes, engine: dialogueEngine, ...(lenOneTake ? { range: [renderLo, renderHi] as [number, number] } : {}) })}</b></>}
           </div>
         </Form>
         <p className="fs-cost">
@@ -7715,7 +7722,7 @@ function waitSaid(minutes: number, t: (s: string, p?: Record<string, string | nu
  *  by engine: lip-sync Music Video (OmniHuman, ~2 clips at a time — the slow lane),
  *  dialogue films (per-beat Kling/Veo clips), and sung/other (parallel i2v). Returns a
  *  friendly range string; recomputed live from scene count + template + engine. */
-function filmEta(opts: { lipSyncSinger?: boolean; dialogue?: boolean; narrated?: boolean; moves?: boolean; per?: number; scenes: number; sceneSec?: number; engine: "veo" | "kling3" }): string {
+function filmEta(opts: { lipSyncSinger?: boolean; dialogue?: boolean; narrated?: boolean; moves?: boolean; per?: number; scenes: number; sceneSec?: number; engine: "veo" | "kling3"; /** an acted film made a take at a time: the slider's own range (oneTakeMinutes) */ range?: [number, number] }): string {
   const n = Math.max(1, opts.scenes || 1);
   let lo: number, hi: number;
   if (opts.narrated) {
@@ -7731,7 +7738,7 @@ function filmEta(opts: { lipSyncSinger?: boolean; dialogue?: boolean; narrated?:
   } else if (opts.dialogue) {
     // AN ACTED FILM: the same range as its slider — its shots made one after another, 3 + 3.5 to 8 + 6.2 minutes a shot,
     // as measured 2026-12-02 (film-length.ts → renderMinutes: thirteen-shot films took 49 to 80 minutes)
-    [lo, hi] = storyMinutes("acted", n, { veo: opts.engine === "veo" });
+    [lo, hi] = opts.range || storyMinutes("acted", n, { veo: opts.engine === "veo" });
   } else {
     [lo, hi] = sungFilmMinutes(n); // sung / other (parallel scenes)
   }

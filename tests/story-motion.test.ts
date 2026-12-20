@@ -163,7 +163,7 @@ test("the wait is said honestly: a story whose pictures move takes minutes longe
   assert.ok(film.includes("[lo, hi] = storyMinutes(\"narrated\", n, { moves: opts.moves, per: opts.per });"));
   assert.ok(film.includes("const [lo, hi] = renderMinutes(way, n, { moves: o.moves, per: o.per });"));
   // (…unless its maker chose STILL pictures on the storyboard's Motion card — tests/video-ladder.test.ts)
-  assert.ok(film.includes("narrated, moves: d.storyMotion && pictures !== \"still\", scenes, engine: dialogueEngine })}"));
+  assert.ok(film.includes("narrated, moves: d.storyMotion && pictures !== \"still\", scenes, engine: dialogueEngine, ...(lenOneTake ? { range: [renderLo, renderHi] as [number, number] } : {}) })}"));
   // …and the storyboard says the pictures will move, in every language
   assert.ok(film.includes("{d.storyMotion && pictures !== \"still\" ? <> {t(\"In the finished story every picture moves.\")}</> : null}"));
   assert.equal(read("app", "lib", "ui-i18n-dict.ts").split("\n  \"In the finished story every picture moves.\": ").length - 1, 5);

@@ -38,7 +38,7 @@ import {
   PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { applyFitChanges, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
+import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -72,7 +72,7 @@ export type LeanFilmIn = {
 };
 
 /** What a lean film keeps on its job's row (ckLean), so a restart picks it up and never buys a call twice. */
-export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string; /** how many calls the film is (the Archive card's "Filming part 1 of 2" — leanStage) */ total?: number; /** each writer-cast person's drawn portrait, by figureId (lean-scenes.ts → leanFiguresOf) — drawn once */ faces?: Record<string, string> };
+export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string; /** the take whose last frame it started on */ from?: number }>; failed?: string; /** how many calls the film is (the Archive card's "Filming part 1 of 2" — leanStage) */ total?: number; /** each writer-cast person's drawn portrait, by figureId (lean-scenes.ts → leanFiguresOf) — drawn once */ faces?: Record<string, string> };
 export const leanKeptOf = (raw: unknown): LeanKept => {
   let v: unknown = raw;
   if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
@@ -82,7 +82,7 @@ export const leanKeptOf = (raw: unknown): LeanKept => {
   const calls: LeanKept["calls"] = {};
   for (const [k, c] of Object.entries((r.calls && typeof r.calls === "object" ? r.calls : {}) as Record<string, unknown>)) {
     const x = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
-    calls[k] = { ...(typeof x.rid === "string" && x.rid ? { rid: x.rid } : {}), ...(typeof x.clip === "string" && x.clip ? { clip: x.clip } : {}) };
+    calls[k] = { ...(typeof x.rid === "string" && x.rid ? { rid: x.rid } : {}), ...(typeof x.clip === "string" && x.clip ? { clip: x.clip } : {}), ...(Number.isInteger(x.from) && Number(x.from) >= 0 ? { from: Number(x.from) } : {}) };
   }
   const faces: Record<string, string> = {};
   for (const [k, u] of Object.entries((r.faces && typeof r.faces === "object" ? r.faces : {}) as Record<string, unknown>)) if (typeof u === "string" && u) faces[k] = u;
@@ -410,6 +410,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     const c = calls[i];
     const key = callKey(c);
     const had = state.calls[key] || {};
+    if (had.from !== undefined && c.carriedFrom === undefined) c.carriedFrom = had.from;
     if (had.clip && deps.onDisk(had.clip)) { clips[i] = had.clip; return; }
     let rid = had.rid || "";
     if (!rid) {
@@ -435,7 +436,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
-        if (frame) { start = absOf(base, frame); carried = true; deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
+        if (frame) { start = absOf(base, frame); carried = true; c.carriedFrom = prev; deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
       if (there) {
         await gates[there.take].p;
@@ -594,7 +595,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         else deps.log(`[lean] scene ${c.scene + 1} — the close picture could not be drawn; filmed as written`);
       }
       let placeImg = pictures[c.placeKey];
-      if (process.env.LEAN_DARK_START !== "off" && deps.darken && /light here is DEAD/.test(String(c.shots[0]?.prompt || ""))) {
+      // (…never a frame carried from a take that already ended in the dark: darkened twice it is black — ONE MINUTE IN TAKES, 12-20)
+      const darkAlready = carried && prev >= 0 && /light here is DEAD/.test(String(calls[prev]?.shots[calls[prev].shots.length - 1]?.prompt || ""));
+      if (process.env.LEAN_DARK_START !== "off" && deps.darken && !darkAlready && /light here is DEAD/.test(String(c.shots[0]?.prompt || ""))) {
         const rel = start ? start.replace(base, "") : placeImg;
         const d = rel ? await deps.darken(rel).catch(() => "") : "";
         if (d) { if (start) start = absOf(base, d); else placeImg = d; deps.log(`[lean] scene ${c.scene + 1} opens in the dark — its first picture darkened`); }
@@ -629,7 +632,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       for (const sh of c.shots) if (sh.cut?.length) deps.log(`[lean] scene ${c.scene + 1} shot ${sh.index + 1} — the creature's first sight is filmed alone; written for this shot and NOT in this take: "${sh.cut.join(" ").slice(0, 300)}"`);
       if (process.env.LEAN_LOG_PROMPTS !== "off") { const p = String((body as Record<string, unknown>).prompt ?? JSON.stringify((body as Record<string, unknown>).multi_prompt ?? "")); for (let at = 0, n = 1; at < p.length; at += 900, n++) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} prompt ${n}/${Math.ceil(p.length / 900)}: ${p.slice(at, at + 900)}`); }
       rid = await deps.submit(engine.model, body);
-      state.calls[key] = { rid };
+      state.calls[key] = { rid, ...(c.carriedFrom !== undefined ? { from: c.carriedFrom } : {}) };
       await save();
       deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} asked — ${engine.model} ${rid} (${c.seconds} s, ${c.elements.length} element(s)${engine.voices && c.voiced.some((n) => { const p = c.elements.find((e) => e.name === n); return !!p && !!voices[p.id]; }) ? (voicesLocked(c, (id) => voices[id] || "") ? ", voices bound" : ", voices NOT locked — not everyone who speaks has one") : ""})`);
     }
@@ -649,7 +652,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (!retried && bodies[i] && process.env.LEAN_TAKE_RETRY !== "off" && /failed in queue|video result 5\d\d/i.test(why(e))) {
           retried = true;
           rid = await deps.submit(engine.model, bodies[i]);
-          state.calls[key] = { rid };
+          state.calls[key] = { rid, ...(c.carriedFrom !== undefined ? { from: c.carriedFrom } : {}) };
           await save();
           deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} failed in the queue (${why(e).slice(0, 120)}) — the same take asked again, once: ${rid}`);
           attempt--;
@@ -658,7 +661,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (attempt >= 2 || process.env.LEAN_SOFTEN_RETRY === "off" || !/content checker|content_policy|could not be processed|flagged/i.test(why(e)) || !bodies[i]) throw e;
         bodies[i] = leanSoften(bodies[i], attempt + 1);
         rid = await deps.submit(engine.model, bodies[i]);
-        state.calls[key] = { rid };
+        state.calls[key] = { rid, ...(c.carriedFrom !== undefined ? { from: c.carriedFrom } : {}) };
         await save();
         deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} refused by the content checker — asked again, softer (${attempt + 1}): ${rid}`);
       }
@@ -671,7 +674,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       if (d) { clip = d; deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} graded dark (the light is dead)`); }
     }
     clips[i] = clip;
-    state.calls[key] = { rid, clip };
+    state.calls[key] = { rid, clip, ...(c.carriedFrom !== undefined ? { from: c.carriedFrom } : {}) };
     await save();
   };
   let next = 0;
@@ -698,7 +701,11 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   if (run.failed) throw new Error(run.failed);
 
   // 4) THE FILM
-  const id = await deps.finish({ o, calls, clips, engine, rids: calls.map((c) => state.calls[callKey(c)]?.rid || ""), pictures, bodies });
+  // (ONE MINUTE IN TAKES — chainOn: a take that starts on the last frame of the take just before it, in the same place, goes on
+  //  from it — joined with a 5-frame dissolve, its room sound running on. A film of one take, or of LEAN_CHAIN=off: straight cuts.)
+  const chainedFilm = chainOn(Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length));
+  const continues = calls.map((c, i) => chainedFilm && i > 0 && c.carriedFrom === i - 1 && calls[i - 1].placeKey === c.placeKey);
+  const id = await deps.finish({ o, calls, clips, engine, rids: calls.map((c) => state.calls[callKey(c)]?.rid || ""), pictures, bodies, continues });
   deps.log(`[lean] made — ${calls.length} call(s), ${leanSeconds(calls)} s on ${engine.name}: piece ${id}`);
   return id;
 }
@@ -724,7 +731,7 @@ export const noClock = (s: string): string => {
 };
 /** What all our element actors wear in their reference photos (public/cast-elements/<id>/front.jpg — looked at 2026-12-07). */
 export const PHOTO_WEAR = "wearing a plain dark crew-neck t-shirt";
-export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };
+export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each take that goes on from the one before it (chainOn): a dissolve, its room sound running on */ continues?: boolean[]; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const localOf = (u: string): string => path.join(RENDERS(), path.basename(String(u).split(/[?#]/)[0]));
 /** The seconds of fade at the very end of a lean film (its last clip's picture and sound). */
@@ -739,7 +746,7 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   let clips = [...f.clips];
   // the room's own sound under each clip (lean-ambience.ts — the owner: "no ambient sound… the only audio is vocals").
   // Before the end fade, so the bed fades with the film. Never fatal: a clip without one is left as it was.
-  try { const { withAmbience } = await import("./lean-ambience.server"); clips = await withAmbience({ clips, calls, jobId: o.jobId }); }
+  try { const { withAmbience } = await import("./lean-ambience.server"); clips = await withAmbience({ clips, calls, jobId: o.jobId, continues: f.continues }); }
   catch (e) { console.error(`[lean] room sound not laid: ${why(e)}`); }
   // the very end fades (picture and sound) — never fatal: the film then ends as the clip does
   try {
@@ -755,7 +762,9 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   const outName = `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`;
   const outPath = path.join(RENDERS(), outName);
   // (every cut between calls a straight one — the cuts inside a call are Kling's own)
-  const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0));
+  // (…but a take that goes on from the one before it — ONE MINUTE IN TAKES, chainOn — dissolves in over 5 frames: the two frames
+  //  are all but the same, and a straight cut between them is a jolt)
+  const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && !f.continues?.[i]));
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
   // FILM GRAIN (12-19 — the owner: "a cinematic grain could help hide some of the obvious ai shit"): one light, moving grain over

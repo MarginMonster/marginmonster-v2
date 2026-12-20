@@ -126,7 +126,7 @@ test("FILM_PRICED=off is the old behaviour: free, capped, said free", () => {
   const arch = read("app", "routes", "web.archive.tsx");
   assert.ok(arch.includes("freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)"));
   // the rooms' charge: plan-config's 0 → tellingRate says free (the estimate beside "free while we finish films")
-  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);"));
+  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && /^kling4/.test(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);"));
   assert.equal(tellingRate({ acted: true, shots: 4 }, estimateFilmTokens)!.free, true);
   // every "free" word of the page is behind `cost === 0` / `cost > 0` (a priced film is never 0 tokens)
   assert.ok(ui.includes('cost > 0 ? t("Generate {name} · {cost} Tokens", { name: t(heroTitle), cost }) : t("Generate {name} · Free", { name: t(heroTitle) })'));

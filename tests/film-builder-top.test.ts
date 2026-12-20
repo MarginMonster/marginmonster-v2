@@ -304,7 +304,7 @@ const lengthPanel = () => between(ui, "            {storyCard === \"length\" && 
 
 test("the Length step's panel is the slider — up to five minutes, by the way the story is told", () => {
   assert.ok(page.includes("import { LengthSlider } from \"../components/film/LengthSlider\";"));
-  assert.ok(page.includes("import { ACTED_MAX_SECONDS, heldSeconds, heldStops, lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from \"../lib/film-length\";"));
+  assert.ok(page.includes("import { ACTED_CLIP_SECONDS, heldSeconds, heldShotsFor, heldStops, lengthStops, maxShots, oneTakeMinutes, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from \"../lib/film-length\";"));
   // the panel's opener is kept to the byte: it is also where the Cast panel ends (tests/film-one-cast.test.ts,
   // tests/film-cast-picker-width.test.ts)
   assert.equal(count(ui, "\n            {storyCard === \"length\" && (\n"), 1);
@@ -364,7 +364,7 @@ test("the cost line is filmQuote's figure — priced, or with 'free while we fin
   // (UPDATED 2026-12-09, the price on: the slider's figure is filmQuote — the function the action charges with — priced
   //  or not; it was "cost > 0 ? estimateFilmTokens(n) : tokensFor(…)", the same number while films were free)
   // (…and an acted film at the rate of the engine its job will carry, 2026-12-14: film-engine-costs.ts → priceEngineOfJob)
-  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine, ...(lenOneTake ? { runSeconds: lenSecs(n) } : {}) }).tokens;"));
   // with FILM_PRICED=off the page's own price is plan-config's nothing — so the slider shows the estimate AND the tag
   assert.equal(estimateFilmTokens(52), 0);
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
@@ -472,9 +472,11 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   assert.ok(go.includes("<span aria-hidden=\"true\">⏱</span> {longRender\n              ? t(\"About {time} to render. It waits in your Archive.\", { time: waitSaid(renderAbout, t) })\n              : <>{t(\"Est. render time\")} <b>{filmEta("));
   assert.equal(count(ui, "About {time} to render"), 1);
   // ONE estimate: the slider's minutes, "Est. render time" and this line are all storyMinutes (renderMinutes)
-  assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" });"));
-  assert.ok(page.includes("[lo, hi] = storyMinutes(\"narrated\", n, { moves: opts.moves, per: opts.per });") && page.includes("[lo, hi] = storyMinutes(\"acted\", n, { veo: opts.engine === \"veo\" });"));
-  assert.ok(ui.includes("filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== \"still\", scenes, engine: dialogueEngine })"));
+  assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => (lenOneTake ? oneTakeMinutes(lenSecs(n)) : storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" }));"));
+  assert.ok(page.includes("[lo, hi] = storyMinutes(\"narrated\", n, { moves: opts.moves, per: opts.per });") && page.includes("[lo, hi] = opts.range || storyMinutes(\"acted\", n, { veo: opts.engine === \"veo\" });"));
+  assert.ok(ui.includes("filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== \"still\", scenes, engine: dialogueEngine, ...(lenOneTake ? { range: [renderLo, renderHi] as [number, number] } : {}) })"));
+  // (ONE TAKE, 12-20: a film made a take at a time says the slider own range: about seven minutes a take)
+  assert.ok(ui.includes("const lenOneTake = lenHeld && !!d.leanOneTake && /^kling4/.test(String(actedEngine));"));
   // RUN: who sees it
   const about = (way: "acted" | "narrated", n: number, o?: { moves?: boolean; per?: number; veo?: boolean }) => { const [lo, hi] = storyMinutes(way, n, o); return (lo + hi) / 2; };
   assert.deepEqual(storyMinutes("acted", 4), renderMinutes("acted", 4));

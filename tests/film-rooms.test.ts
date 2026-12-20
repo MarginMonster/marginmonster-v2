@@ -378,7 +378,7 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function â
   assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.minScenes || 1)"));
   assert.ok(rate.includes("still: tells && (!d.storyMotion || op.rung === \"still\"),") && ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");"));
   assert.ok(rate.includes("per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || \"English_Trustworth_Man\"] : undefined,"));
-  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine, ...(lenOneTake ? { runSeconds: lenSecs(n) } : {}) }).tokens;"));
   // no number is written in the view or the page: the card prints what it is handed
   assert.ok(view.includes('{t("â‰ˆ {n} tokens / second", { n: String(rates[p.key]) })}'));
   assert.ok(ui.includes("rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}"));

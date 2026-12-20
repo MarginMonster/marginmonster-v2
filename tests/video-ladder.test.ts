@@ -128,14 +128,14 @@ test("what the page promises follows the pick: the estimate (each tile's, the sl
   assert.ok(film.includes('const lenStill = narrated && (!d.storyMotion || pictures === "still");'));
   // (UPDATED 2026-12-09, the price on: filmQuote — the function the action charges with — at the rung; the same number the
   //  old "cost > 0 ? estimateFilmTokens : tokensFor(priceWay(…), lenSecs(…))" gave while films were free)
-  assert.ok(film.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
+  assert.ok(film.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine, ...(lenOneTake ? { runSeconds: lenSecs(n) } : {}) }).tokens;"));
   // each tile: the story at the length the slider shows, told that way (a length waiting on "Rewrite" included)
   assert.ok(film.includes('const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;'));
   // the slider takes lenTokens, as it always did
   assert.ok(lengthPanel().includes("tokensOf={lenTokens}"));
   // the time: the slider's, and Generate's
-  assert.ok(film.includes('const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" });'));
-  assert.ok(film.includes('narrated, moves: d.storyMotion && pictures !== "still", scenes, engine: dialogueEngine })}</b>'));
+  assert.ok(film.includes('const lenMinutes = (n: number): [number, number] => (lenOneTake ? oneTakeMinutes(lenSecs(n)) : storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" }));'));
+  assert.ok(film.includes('narrated, moves: d.storyMotion && pictures !== "still", scenes, engine: dialogueEngine, ...(lenOneTake ? { range: [renderLo, renderHi] as [number, number] } : {}) })}</b>'));
   assert.ok(film.includes('{d.storyMotion && pictures !== "still" ? <> {t("In the finished story every picture moves.")}</> : null}'));
   // the numbers the tiles show for a one-minute story, and still the quicker
   const sec = secondsFor("narrated", 6);

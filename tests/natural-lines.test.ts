@@ -153,8 +153,8 @@ test("the writer is told the SECONDS and how the model spends them — on a lean
   assert.ok(src.includes("(freeLines && Number(opts.targetSeconds) > 0 ? `${secondsBudget(Number(opts.targetSeconds))}\\n` : \"\") +"));
   assert.ok(src.includes("...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {})"));
   const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  // (ONE TAKE, 12-20: an acted film is written at no more than 20 seconds — film-length.ts → ACTED_MAX_SECONDS)
-  assert.ok(route.includes("targetSeconds: Math.min(ACTED_MAX_SECONDS, Math.round(scenes * OLD_SHOT_SECONDS))") && route.includes("clampScenes(leanShotCount(Math.min(scenes, ACTED_MAX_SECONDS / OLD_SHOT_SECONDS)))"));
+  // (ONE TAKE, 12-20: an acted film is written to whole takes — 0:20 as before, 0:40, 1:00: film-length.ts → heldSeconds)
+  assert.ok(route.includes("const heldTo = Math.max(ACTED_CLIP_SECONDS, heldSeconds(scenes));") && route.includes("targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS))") && route.includes("clampScenes(leanShotCount(Math.min(scenes, heldTo / OLD_SHOT_SECONDS)))"));
 });
 
 test("the writer believes it is a genius artistic director — faithful to the idea; the first words of every English story film", async () => {
