@@ -72,7 +72,7 @@ import { reactPicture, beatOf, beatSeconds, fillBeats, roomToneArgs, beatWho, bu
 import { seenOnly } from "./lean-scenes.ts";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
-import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, shutTillOpened, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
+import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, shutEditAsk, shutTillOpened, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { HEADWEAR_ASK, LOOK_HEAD_CLAUSE, hasHeadwear, headwearFrom, withHeadwear } from "./cast-headwear";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { uprightNote } from "./acted-staging";
@@ -1684,6 +1684,17 @@ export async function generateTestMovie(opts: {
   let placeAlsoNow = "";
   /** (…and what a LATER shot there opens, said shut in its first picture — place-state.ts → shutTillOpened; set by the caller) */
   let shutNow = "";
+  /** (…and the KEPT picture of that place, with ONLY that shut — one picture edit: told in the moment's words, the picture still
+   *  stood Room Nine's bathroom door open on a lit bathroom, 2026-12-20. "" when there is nothing to shut or the edit did not
+   *  come: the picture as drawn. ACTED_SHUT_EDIT=off: never edited.) */
+  const shutEdit = async (pic: string, place: string): Promise<string> => {
+    const picAbs = abs(pic);
+    if (!shutNow || !picAbs || process.env.ACTED_SHUT_EDIT === "off") return "";
+    const { renderFigureInto } = await import("./image-generation.server");
+    const out = await renderFigureInto({ roomUrl: picAbs, figureUrl: "", ask: shutEditAsk(shutNow), aspect }).catch(() => null);
+    console.log(`[testmovie] "${place.slice(0, 40)}" — ${out ? "its kept picture edited" : "the edit did not come: kept as drawn"} — ${shutNow.slice(0, 160)}`);
+    return out || "";
+  };
   /* NOBODY SITS ON NOTHING (2026-12-01 — acted-staging.ts; acted-grammar.ts → floorPoseAsk). "Nine, She Never Sleeps": one
    * nurse squatted on a corridor floor beside the standing other in every corridor shot — the corridor had been dealt TWO
    * LEVELS, with nothing in it to sit on. So (a) TWO LEVELS is dealt only where the place's or the scene's own words name
@@ -2579,6 +2590,8 @@ export async function generateTestMovie(opts: {
       const boxes = await facesBoxOfPic(url);
       for (const [sp, left] of [[spkA, aOnLeft], [spkB, !aOnLeft]] as Array<[string, boolean]>) await faceSameLogged(url, sp, `picture of "${locKey.slice(0, 32)}" (${left ? "left" : "right"})`, faceCropOf(boxes[left ? "left" : "right"]), (said) => { faceSaid[nameOf(sp)] = said; });
     }
+    // (WHAT A LATER SHOT OPENS, SHUT — shutEdit, above: the kept picture, with only that changed)
+    if (url) url = (await shutEdit(url, locKey)) || url;
     masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };
     // (a place kept with neither try finding both as their photos is marked — no later place is drawn from it: carryFrom —
     //  and so is one the reads found NOT as their photos and kept all the same: heldWrong. ACTED_PLACE_CARRY=off: neither)
@@ -3672,6 +3685,8 @@ export async function generateTestMovie(opts: {
       if (alone && theirs) break;
     }
     if (!kept) return undefined;
+    // (WHAT A LATER SHOT OPENS, SHUT — shutEdit: the kept picture, with only that changed)
+    kept = (await shutEdit(kept, locKey)) || kept;
     soloMasters[locKey] = { url: kept, who };
     await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });
     // (round 9, 3a — the one-person place's verdict on the row: not clearly them on the last try — "last"; still not as the

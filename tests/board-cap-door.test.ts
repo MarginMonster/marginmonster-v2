@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { hasHeadwear, headwearFrom, withHeadwear } from "../app/lib/cast-headwear.ts";
-import { namedAgain, shutTillOpened } from "../app/lib/place-state.ts";
+import { namedAgain, shutEditAsk, shutTillOpened } from "../app/lib/place-state.ts";
 import { wearOf } from "../app/lib/lean-scenes.ts";
 
 const DANIEL_READ = "A man in his thirties with dark brown hair and a full beard, wearing a brown and green plaid shirt over a grey t-shirt";
@@ -46,4 +46,16 @@ test("a door a later shot opens is shut in the place's first picture", () => {
   // (slammed shut first, so it was open when the film came: nothing to say)
   assert.equal(shutTillOpened([{ visual: "Wide: they sit." }, { visual: "She slams the door shut." }, { visual: "The door bursts open." }], 0), "");
   assert.equal(shutTillOpened([{ visual: "Wide: they sit." }, { visual: "Nothing happens." }], 0), "");
+});
+
+test("the kept picture's one edit: only what a later shot opens, shut — and wired where a place's picture is kept", () => {
+  const ask = shutEditAsk("The bathroom door is shut in this picture.");
+  assert.match(ask, /^Keep picture 1 exactly: the same people in the same places/);
+  assert.match(ask, /Change only this: the bathroom door is shut — closed in its frame/);
+  assert.match(ask, /Change nothing else\.$/);
+  assert.equal(shutEditAsk(""), "");
+  const eng = fs.readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8");
+  assert.ok(eng.includes("    if (url) url = (await shutEdit(url, locKey)) || url;\n    masters[locKey] = { url, aOnLeft,"), "the two's place");
+  assert.ok(eng.includes("    kept = (await shutEdit(kept, locKey)) || kept;\n    soloMasters[locKey] = { url: kept, who };"), "the one-person place");
+  assert.ok(eng.includes("if (!shutNow || !picAbs || process.env.ACTED_SHUT_EDIT === \"off\") return \"\";"), "nothing to shut, or off: as drawn");
 });

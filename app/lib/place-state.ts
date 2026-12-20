@@ -444,3 +444,11 @@ export function shutTillOpened(scenes: ReadonlyArray<{ visual?: string | null; c
   }
   return shut.map((w) => `${endOf(w, "shut").split(" — ")[0].replace(/[.\s]+$/, "")} in this picture.`).join(" ");
 }
+
+/** THE ONE EDIT OF A PLACE'S KEPT PICTURE that shuts what a later shot opens (shutTillOpened's sentences). Told among the
+ *  moment's many words, the first try still stood Room Nine's bathroom door open on a lit bathroom; a picture edit follows
+ *  ONE plain instruction. "" when there is nothing to shut. */
+export function shutEditAsk(shut: string | null | undefined): string {
+  const what = one(shut).replace(/\s+in this picture\.?/gi, "").split(/\.\s*/).map((x) => x.trim()).filter(Boolean).join("; ");
+  return what ? `Keep picture 1 exactly: the same people in the same places, with the same faces, hair, clothes and poses; the same room, furniture, light and colours; the same camera position and lens. Change only this: ${low(what)} — closed in its frame, so nothing of what is behind it shows. Change nothing else.` : "";
+}
