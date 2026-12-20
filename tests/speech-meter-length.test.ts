@@ -42,7 +42,8 @@ test("the Length card is fed from what films are measured to run — the figure 
   //  film-length.ts's seconds: 5.8 a shot, as the films of that morning ran; this meter's five was under every one
   //  of them — tests/film-length.test.ts. The meter itself still measures each written line, on the scene board.)
   assert.ok(ui.includes("const lenLabel = (n: number) => `≈ ${filmClock(lenSecs(n))}`;"));
-  assert.ok(ui.includes("const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);"));
+  // (ONE TAKE, 12-20: an acted story's seconds are held to 20 — film-length.ts → heldSeconds)
+  assert.ok(ui.includes("const lenSecs = (n: number) => (lenHeld ? heldSeconds(n, lenPer) : secondsFor(lenWay, n, lenPer));"));
   assert.ok(!ui.includes("`≈ ${n * 8}s`"));
   assert.ok(ui.includes("import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from \"../lib/speech-meter\";"));
   // four shots are said at what four shots come to — far nearer the made film than eight a shot was

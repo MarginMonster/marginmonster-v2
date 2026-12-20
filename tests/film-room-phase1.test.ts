@@ -190,7 +190,8 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   // its seconds; only while the builder IS the room's hero
   const len = ui.slice(ui.indexOf("  const roomLength = roomLenOn && roomTelling && narrated && toldSlider ? {"), ui.indexOf("  const roomShape: RoomShape | null"));
   assert.ok(ui.includes("const roomLenOn = roomSynced && !!roomTelling && !!tmpl;"));
-  const stops = "stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes)";
+  // (ONE TAKE, 12-20: an acted story's stops are held to 20 seconds — film-length.ts → heldStops)
+  const stops = "stopsWith(lenHold(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer })), scenes)";
   assert.ok(len.includes(`stops: ${stops},`) && ui.includes(`const lenStops = ${stops};`), "one expression, the Length step's");
   assert.ok(len.includes("value: scenes,") && len.includes("onChange: pickLen,") && len.includes("secondsOf: lenSecs,"));
   assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,"), "the figure on Start, at every stop");
