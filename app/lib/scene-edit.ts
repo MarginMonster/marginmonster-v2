@@ -94,11 +94,14 @@ export function editSceneBrief(o: { title?: string; genre?: string; scenes: Read
 }
 
 /** The scene's new shots, read back — or null when they cannot be used. */
+/** The most shots one rewritten scene may come back with. */
+export const SCENE_EDIT_MAX_SHOTS = 40;
 export function parseSceneEdit(raw: unknown, cast: ReadonlyArray<string>): { visual: string; caption: string }[] | null {
   let a: unknown = raw;
   if (typeof raw === "string") { try { a = JSON.parse(raw); } catch { return null; } }
   const shots = (a as { shots?: unknown })?.shots;
-  if (!Array.isArray(shots) || !shots.length || shots.length > 12) return null;
+  // (2026-12-20: a one-place 1:00 film is ONE scene of ~17 shots; the old cap of 12 threw away every rewrite of it)
+  if (!Array.isArray(shots) || !shots.length || shots.length > SCENE_EDIT_MAX_SHOTS) return null;
   const out: { visual: string; caption: string }[] = [];
   for (const s of shots as { visual?: unknown; speaker?: unknown; line?: unknown }[]) {
     const visual = tidy(s?.visual, 600);

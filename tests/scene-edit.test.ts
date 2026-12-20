@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
+import { SCENE_EDIT_MAX_SHOTS, applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
 
 const scenes = [
   { where: "the living room", visual: "Daniel hangs an ornament while Mei untangles lights.", caption: "Mei: Star's in the basement." },
@@ -26,6 +26,13 @@ test("the writer is told the member's change: who is in it (and who is not), whe
   const b = editSceneBrief({ scenes, placeIndex: 1, edit: { people: ["Daniel", "Lullaby"], where: "the basement corner", what: "Lullaby steps out of the dark." }, cast });
   assert.ok(b.includes("<<< THE SCENE TO WRITE AGAIN") && b.includes("WHO IS IN IT: Daniel, Lullaby") && b.includes("MEI is NOT in it"));
   assert.ok(b.includes("WHERE: the basement corner.") && b.includes("Lullaby steps out of the dark."));
+});
+
+test("a one-place 1:00 film (one scene of 17 shots) can be rewritten; past the cap it cannot", () => {
+  const many = (n: number) => ({ shots: Array.from({ length: n }, (_, i) => ({ visual: `Shot ${i + 1}: Daniel waits.`, speaker: "", line: "" })) });
+  assert.equal(parseSceneEdit(many(17), cast)!.length, 17);
+  assert.equal(parseSceneEdit(many(SCENE_EDIT_MAX_SHOTS), cast)!.length, SCENE_EDIT_MAX_SHOTS);
+  assert.equal(parseSceneEdit(many(SCENE_EDIT_MAX_SHOTS + 1), cast), null);
 });
 
 test("what comes back is checked, and only the one scene is replaced", () => {
