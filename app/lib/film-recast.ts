@@ -10,6 +10,7 @@
  *
  * The pure half (what to re-film, the new request); film-recast.server.ts films and re-cuts. */
 
+import { stagingNotesOnPrompt } from "./take-notes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken } from "./take-elements.ts";
 
 export type SavedCall = {
@@ -49,6 +50,9 @@ export function recastBody(call: SavedCall, o: { name: string; newId: string; ba
     if (Array.isArray(out.multi_prompt)) out.multi_prompt = (out.multi_prompt as Array<Record<string, unknown>>).map((s) => ({ ...s, prompt: swapLook(String(s.prompt || "")) }));
     if (typeof out.prompt === "string") out.prompt = swapLook(out.prompt);
   }
+  // (a new take is sent its saved words again — with the staging notes those words left unsaid: who is at the wheel,
+  //  a face at the window stays outside the glass. take-notes.ts, "Closer Each Time", 2026-12-20)
+  if (typeof out.prompt === "string") out.prompt = stagingNotesOnPrompt(out.prompt);
   delete out.start_image_url;
   if (o.startImage) out.start_image_url = o.startImage;
   return out;
