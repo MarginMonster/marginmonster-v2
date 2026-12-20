@@ -530,6 +530,9 @@ export type LeanCall = {
   ownPicture?: boolean;
   /** set by the run: who joined this take because they are still in the frame it starts on (startsOn's "staying") */
   staying?: string[];
+  /** set by leanCalls (peopleThere): a take of the creature alone, in the place where the people were last filmed — the take it
+   *  starts on (its index), the second of that take's own frame of them, whether that is its last frame, and who is in it */
+  there?: { take: number; at: number; last: boolean; names: string[] };
   where: string;
   /** which scene of the film (a run of shots in one place), from 0 */
   scene: number;
@@ -1006,7 +1009,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   }
 
   // 2) each call's people and words
-  return drafts.map((d, dn) => {
+  return keepThere(drafts.map((d, dn) => {
     const shots = d.idx.map((i) => scenes[i] || {});
     const turnsAt = shots.map((s) => scriptTurns(s));
     // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
@@ -1292,7 +1295,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const seconds = secs.reduce((a, b) => a + b, 0);
     const light = lightOf.get(d.placeKey);
     return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
-  });
+  }), o.people);
 }
 
 /* ---- the request ------------------------------------------------------------------------------------------------------- */
@@ -1318,16 +1321,26 @@ export const PLACE_REF = "Set in the place shown in @Image1.";
 export const PLACE_AGAIN = "In @Image1.";
 
 export type LeanElementFiles = { frontalImage: string; referenceImages: string[] };
+/** A TAKE LOCKS ITS VOICES ONLY WHEN EVERYONE WHO SPEAKS IN IT HAS ONE (12-19 — "Top Floor, Late": Daniel, a maker's own
+ *  avatar with no Kling voice, said "Where'd she go? Shit." in a woman's voice in the take where MEI's voice was locked; the
+ *  first "Dryer Nine" did the same to his line). With one voice locked and one not, Kling may read both people with the one
+ *  it has; with none locked it voices each from their own picture. LEAN_VOICES_ALL=off: each locks its own, as before. */
+export function voicesLocked(call: Pick<LeanCall, "elements" | "voiced">, voiceFor?: (id: string) => string, env: Env = process.env): boolean {
+  if (env.LEAN_VOICES_ALL === "off") return true;
+  const speakers = call.elements.filter((p) => call.voiced.includes(p.name));
+  return speakers.every((p) => !!String(voiceFor?.(p.id) || ""));
+}
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
  *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
  *  three — 1080p, the frame. */
 export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
   let voices = 0;
+  const locked = voicesLocked(call, o.voiceFor);
   const elements = call.elements.map((p) => {
     const f = o.filesFor(p.id);
     // (Flash takes no voices: never sent one)
-    const v = engine.voices && call.voiced.includes(p.name) && voices < VOICES_MAX_K4 ? String(o.voiceFor?.(p.id) || "") : "";
+    const v = engine.voices && locked && call.voiced.includes(p.name) && voices < VOICES_MAX_K4 ? String(o.voiceFor?.(p.id) || "") : "";
     if (v) voices++;
     return { frontal_image_url: f.frontalImage, reference_image_urls: f.referenceImages.filter(Boolean).slice(0, 3), ...(v ? { voice_id: v } : {}) };
   });
@@ -1495,7 +1508,9 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
         const one = tags.length === 1;
-        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}.`] : [];
+        // (a creature kept from the frame before is there only until a shot of this take says it is gone — "Where'd she go?")
+        const goes = process.env.LEAN_STAYING_GONE !== "off" && tags.every((x) => x.p.creature) && call.shots.slice(1).some((x) => /\b(?:empty|gone|vanish\w*|disappear\w*)\b|where['’]?d (?:she|he|it|they) go\b/i.test(String(x.plain !== undefined ? x.plain : x.prompt || "")));
+        return tags.length ? [`${tags.map((x) => x.t).join(" and ")} ${one ? "is" : "are"} still there, exactly where the first picture shows ${one && tags[0].p.creature ? "it" : "them"}${goes ? ", until the shot where it is gone" : ""}.`] : [];
       })() : []),
       ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       // (…and no trailer BOOM: the dryer door that "slowly swings open by itself and stops" landed with a deep impact and a long
@@ -1617,6 +1632,71 @@ export const closeOnThing = (call: Pick<LeanCall, "elements" | "shots">): boolea
  *  carry them on. LEAN_POV_CARRY=off: as before. */
 const povShot = (s: { plain?: string; prompt?: string }, env: Env): boolean =>
   env.LEAN_POV_CARRY !== "off" && /^\s*(?:[\p{L}]+(?:\s[\p{L}]+)?['’]s\s+)?POV\b/iu.test(String(s.plain !== undefined ? s.plain : s.prompt || ""));
+/** THE PEOPLE WHO ARE THERE STAY THERE (12-19 — "Top Floor, Late" and "Pump Four": the creature's own take was filmed from the
+ *  place's empty picture, from the same camera as the people's takes, so DANIEL and MEI vanished at 0:10 and stood there again at
+ *  0:12 — the owner: "scene is good but the cast again teleported"; and his way: "used last frame of clip to start next scene and
+ *  allow Kling to change the camera angles through the description… That way we know they won't lose position"). A take every
+ *  shot of which shows only creatures, in the place where the people were last filmed, starts on the people's own frame there:
+ *  the end of the last shot of an earlier take in this place that shows them — never an insert, a close-up or a POV. They join
+ *  the take and stay where that frame shows them; the creature comes into it as the shot's words say (a still first sight is
+ *  drawn into it — lean-scenes.server.ts). Not when they were filmed anywhere else since, were said to leave, or time passes; never
+ *  the creature outside the glass (drawn on the room's own picture, as before). LEAN_KEEP_THERE=off: as before. */
+export function peopleThere(
+  calls: ReadonlyArray<Pick<LeanCall, "placeKey" | "shots" | "elements"> & { where?: string }>,
+  i: number,
+  env: Env = process.env,
+): { take: number; at: number; last: boolean; names: string[] } | null {
+  const c = calls[i];
+  if (!c || env.LEAN_KEEP_THERE === "off" || !wholeShots(env) || !c.shots.length || c.shots.some((s) => s.shows === undefined)) return null;
+  const things = new Set(calls.flatMap((x) => (x.elements || []).filter((p) => p.creature).map((p) => nameToken(p.name))));
+  const isThing = (n: string): boolean => things.has(nameToken(n));
+  const people = (s: LeanShot): string[] => (s.shows || []).filter((n) => !isThing(n));
+  const words = (s: LeanShot): string => String(s.plain !== undefined ? s.plain : s.prompt || "");
+  const closeUp = (s: LeanShot): boolean => /^\s*(?:extreme\s+|tight\s+|big\s+)?close(?:-up|\s+up|\s+on)?\b|^\s*tight on\b/i.test(oneLine(words(s)));
+  // (every shot shows the creature alone — or a thing in close-up — and at least one shows it)
+  if (!things.size || !c.shots.every((s) => s.kind === "insert" || s.shows!.every(isThing)) || !c.shots.some((s) => s.shows!.some(isThing))) return null;
+  if (outsideSightOf(c as Pick<LeanCall, "elements" | "shots"> & { where?: string })) return null;
+  if (c.shots.some((s) => TIME_PASSED.test(words(s).replace(/"[^"]*"/g, " ")))) return null;
+  for (let k = i - 1; k >= 0; k--) {
+    const a = calls[k];
+    // (filmed anywhere else since: they are not here)
+    if (a.placeKey !== c.placeKey) { if (a.shots.some((s) => people(s).length)) return null; continue; }
+    let at = 0, best = -1, bestAt = 0;
+    a.shots.forEach((s, j) => {
+      at += s.seconds;
+      if (s.kind === "insert" || !people(s).length || partClose(s.plain) || closeUp(s) || povShot(s, env)) return;
+      best = j; bestAt = at;
+    });
+    if (best < 0) continue;
+    const shot = a.shots[best];
+    if (GOES_SAID.test(words(shot).replace(/"[^"]*"/g, " "))) return null;
+    return { take: k, at: Math.round(bestAt * 100) / 100, last: best === a.shots.length - 1, names: people(shot) };
+  }
+  return null;
+}
+/** (leanCalls' half of peopleThere: who is still there joins the creature's take, tagged after its own, told to stay where the
+ *  frame shows them — and the take's words lose "nobody else in the frame" and "alone") */
+function keepThere<T extends LeanCall>(calls: T[], people: ReadonlyArray<LeanPerson>, env: Env = process.env): T[] {
+  for (let i = 0; i < calls.length; i++) {
+    const t = peopleThere(calls, i, env);
+    if (!t) continue;
+    const c = calls[i];
+    const add = t.names.map((n) => people.find((p) => nameToken(p.name) === nameToken(n))).filter((p): p is LeanPerson => !!p && !!p.id && !c.elements.some((e) => nameToken(e.name) === nameToken(p.name)));
+    const joined = add.slice(0, Math.max(0, ELEMENTS_MAX_K4 - c.elements.length));
+    if (!joined.length) continue;
+    c.elements = [...c.elements, ...joined];
+    c.there = { ...t, names: joined.map((p) => p.name) };
+    c.staying = joined.map((p) => p.name);
+    const tidy = (w: string): string => w.replace(/,? nobody else in the frame(?=[:.,])/gi, "").replace(/\s*(?:No people in this (?:shot|scene)|Nobody is in this shot)\./gi, "").replace(/\s+alone\b/gi, "").replace(/\s+([.,:;])/g, "$1");
+    for (const s of c.shots) {
+      s.shows = [...(s.shows || []), ...c.there.names.filter((n) => !(s.shows || []).includes(n))];
+      s.prompt = tidy(s.prompt);
+      if (s.plain !== undefined) s.plain = tidy(s.plain);
+    }
+    c.multiPrompt = c.shots.map((s) => ({ prompt: s.prompt, duration: s.seconds }));
+  }
+  return calls;
+}
 export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey" | "shots"> & { elements?: ReadonlyArray<LeanPerson> }>, i: number, env: Env = process.env): number {
   const c = calls[i];
   if (!c) return -1;
@@ -1639,7 +1719,7 @@ export function startsOn(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | 
     const last = a.shots[a.shots.length - 1];
     if (!last || last.shows === undefined) return -1;
     // (nobody in it — an empty shot, a thing in close-up — or the creature's own locked sight: look further back)
-    if (last.kind === "insert" || last.sight || !last.shows.length || partClose(last.plain) || povShot(last, env)) continue;
+    if (last.kind === "insert" || (last.sight && !last.shows.some((n) => !things.has(nameToken(n)))) || !last.shows.length || partClose(last.plain) || povShot(last, env)) continue;
     if (env.LEAN_CARRY_PAST_THING !== "off" && things.size && !wantsThing && last.shows.every((n) => things.has(nameToken(n)))) {
       // (…only a take NONE of whose shots shows our people, and in which no time passes: "they scramble behind the counter" in an
       //  earlier shot of it, or "hours later, grey dawn", and the frame from before it is out of date — the review of 12-19)

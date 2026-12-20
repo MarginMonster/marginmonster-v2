@@ -225,12 +225,26 @@ test("the creature's first sight is filmed AS WRITTEN — swapped for 'alone, st
   const lull: LeanPerson = { name: "LULLABY", id: "lullaby", creature: true };
   const cc = leanCalls({ scenes: corner, people: [PEOPLE[0], lull], genre: "horror" });
   const locked = cc.find((c) => c.shots.some((s) => s.index === 1))!;
-  assert.deepEqual(locked.elements.map((e) => e.name), ["LULLABY"], "nobody else's face goes to a take that shows the creature alone");
-  assert.match(locked.shots[0].prompt, /Static locked camera, wide, nobody else in the frame/, "the server still knows it by its words");
+  // (THE PEOPLE WHO ARE THERE STAY THERE — 12-19, the owner: "the cast again teleported": DANIEL, last filmed at the shelf in this
+  //  basement, joins the creature's first sight and stays where his frame shows him — lean-scenes.ts → peopleThere)
+  assert.deepEqual(locked.elements.map((e) => e.name), ["LULLABY", "DANIEL"], "whoever is there stays in the creature's first sight");
+  assert.deepEqual(locked.there, { take: 0, at: locked.there!.at, last: true, names: ["DANIEL"] });
+  assert.match(locked.shots[0].prompt, /Static locked camera, wide: the dimmest far corner/);
+  assert.doesNotMatch(locked.shots[0].prompt, /nobody else in the frame/);
+  assert.ok(locked.shots[0].sight, "the server knows it by its marker");
   // (what the picture is drawn from: the thing the SCRIPT put it beside, and the script's own sentence)
   assert.deepEqual(locked.shots[0].sight, { behind: "the water heater", words: "Wide: LULLABY stands in the dark far corner beside the water heater, half hidden, head tilted, swaying slightly." });
   const lg = guidePrompt(locked, "horror");
-  assert.match(lg, /Static locked camera, nobody else in the frame\. Wide: @Element1 stands in the dark far corner beside the water heater, half hidden, head tilted, swaying slightly\./);
+  assert.match(lg, /Static locked camera\. Wide: @Element1 stands in the dark far corner beside the water heater, half hidden, head tilted, swaying slightly\./);
+  assert.match(lg, /@Element2 is still there, exactly where the first picture shows them\./);
+  // (LEAN_KEEP_THERE=off: the creature alone, as before)
+  process.env.LEAN_KEEP_THERE = "off";
+  try {
+    const old = leanCalls({ scenes: corner, people: [PEOPLE[0], lull], genre: "horror" }).find((c) => c.shots.some((s) => s.index === 1))!;
+    assert.deepEqual(old.elements.map((e) => e.name), ["LULLABY"]);
+    assert.match(old.shots[0].prompt, /Static locked camera, wide, nobody else in the frame/);
+    assert.match(guidePrompt(old, "horror"), /Static locked camera, nobody else in the frame\. Wide: @Element1 stands in the dark far corner/);
+  } finally { delete process.env.LEAN_KEEP_THERE; }
   assert.ok(!locked.shots[0].cut?.length, "nothing the writer wrote is left out");
 
   // (the same sighting written with the person in it: the shot needs him — filmed as written, both of them, nothing left out)

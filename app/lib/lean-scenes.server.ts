@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -144,10 +144,12 @@ export type LeanDeps = {
   /** THE CREATURE DRAWN INTO THE FRAME BEFORE, LOOKED AT: true when it stands at a believable full size, on the floor, not
    *  glowing; false when it came out a doll, floating or pasted; null when it cannot be read (the picture is then taken) */
   /** true: right; false: wrong (a doll, child-sized, twice, floating, pasted, glowing); "small": real, but shorter than its size */
-  lookReveal?: (url: string, size?: string) => Promise<boolean | "small" | null>;
+  lookReveal?: (url: string, size?: string, before?: string) => Promise<boolean | "small" | null>;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
+  /** a frame at a second of a clip — the people's own frame before a cutaway to the creature (lean-scenes.ts → peopleThere) */
+  frameAt?: (clipPath: string, seconds: number) => Promise<string>;
   /** the same /renders picture with its light gone (acted-grammar.ts → LIGHTS_OUT_GRADE) — a call that opens in the dark */
   darken?: (rel: string) => Promise<string>;
   /** the clip graded down to the dead light (Kling lights a dark call again; the grade keeps it dark) — its new path */
@@ -397,7 +399,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       let start = "";
       // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
       // (…and only when that frame shows the people this take's first shot shows — lean-scenes.ts → startsOn)
-      const prev = startsOn(calls, i);
+      // (THE PEOPLE WHO ARE THERE STAY THERE — lean-scenes.ts → peopleThere: the creature's take starts on their own frame)
+      const there = c.there && process.env.LEAN_KEEP_THERE !== "off" && (deps.frameAt || deps.lastFrame) ? c.there : null;
+      const prev = there ? -1 : startsOn(calls, i);
       const back = prev >= 0 && continuedFrom(calls, i) !== prev ? prev : -1;
       if (prev < 0 && (continuedFrom(calls, i) >= 0 || returnedFrom(calls, i) >= 0)) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} — no first frame carried: the frame filmed before it in "${c.placeKey.slice(0, 40)}" does not show who its first shot shows`);
       const lockedSight = String(c.shots[0]?.prompt || "").includes("Static locked camera, wide, nobody else in the frame");
@@ -405,6 +409,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
+      }
+      if (there) {
+        await gates[there.take].p;
+        const clip = clips[there.take];
+        const grab = there.last && deps.lastFrame ? deps.lastFrame(clip) : deps.frameAt ? deps.frameAt(clip, there.at) : deps.lastFrame!(clip);
+        const frame = await grab.catch((e) => { deps.log(`[lean] scene ${c.scene + 1} — no frame of ${there.names.join(" and ")} from scene ${calls[there.take].scene + 1}: ${why(e)} — the place's picture`); return ""; });
+        const many = there.names.length > 1;
+        if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1} — ${there.names.join(" and ")} ${many ? "are" : "is"} still here: the take starts on ${many ? "their" : "the"} own frame from scene ${calls[there.take].scene + 1} (${there.at} s in), and ${many ? "they stay" : "stays"} where it shows ${many ? "them" : "them"}`); }
+        else c.staying = undefined;
       }
       // (EVERYONE STILL THERE STAYS — startsOn's "staying", 12-19: the frame this take starts on shows its people AND others nothing
       //  said left — THE KEEPER inside, in "Open Door Hours". They join the take, told to stay where the frame shows them, so the
@@ -423,29 +436,35 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       //  creature drawn into that frame from its own photo, where the words put it, so the people stay exactly where they were —
       //  "They are in the room, not in the room, changing positions in different scenes", the owner. Not drawn: no first frame,
       //  as before. LEAN_REVEAL_FRAME=off: as before.)
-      const reveal = start && prev >= 0 ? revealOf(calls, i, prev) : "";
+      const lockedThere = !!there && !!start && !!c.shots[0]?.sight;
+      const reveal = start && prev >= 0 ? revealOf(calls, i, prev) : lockedThere ? (c.elements.find((e) => e.creature)?.name || "") : "";
       if (reveal) {
         const thing = c.elements.find((e) => e.creature && e.name === reveal)!;
         const face = filesFor(thing.id)?.frontalImage || "";
-        const people = (calls[prev].shots[calls[prev].shots.length - 1]?.shows || []).length;
+        const people = prev >= 0 ? (calls[prev].shots[calls[prev].shots.length - 1]?.shows || []).length : there?.names.length || 0;
         const named = String(c.shots[0].plain ?? "").replace(/\s+/g, " ").replace(/^[^:]{0,80}:\s*/, "").replace(/\s*(?:Nobody speaks\.|No words — [^.]*\.|There is only ONE [^.]*\.|Only [^.]* (?:is|are) in this shot\.)/g, "").replace(/@Element(\d+)/g, (_m: string, d: string) => c.elements[Number(d) - 1]?.name || "someone").replace(/["“”]/g, "'").trim();
         const own = (sentencesOf(named).filter((s) => s.includes(thing.name)).join(" ") || named).slice(0, 300);
         const far = /\b(?:far (?:end|corner|side|wall)|back of|at the end of|end of the|down the|across the|the other end|in the distance|behind them)\b/i.test(own);
         // (its OWN size, from its sheet — "a tall figure" was drawn MEI's height: the owner, "the keeper was child sized", 12-19)
         const size = creatureHeight(thing.id);
-        const ask = `Keep picture 1 exactly — the same room, ${people === 1 ? "the same person in the same place and the same pose" : `the same ${people} people in the same places and the same poses`}, the same camera position, framing and light; nothing else changes. Add ONE figure: the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes. Where and how, in the script's own words: "${own}" ${size ? (far ? `It stands on the floor at the back of the room, beyond the people. Its size: ${size}, were it standing beside them — it only looks smaller than the people because it is farther from the camera, in true perspective.` : `Its size: ${size}, in true perspective, its feet on the same floor as theirs.`) : far ? "It stands on the floor at the back of the room, beyond the people: a full-size figure, as tall as a person standing there would be — it only looks smaller than the people because it is farther from the camera, in true perspective." : "A full-size figure, as tall as a person standing there would be, in true perspective."} It is lit only by the room's own light, as real as everything else in the picture, never glowing, never pasted on.`;
+        let ask = `Keep picture 1 exactly — the same room, ${people === 1 ? "the same person in the same place and the same pose" : `the same ${people} people in the same places and the same poses`}, the same camera position, framing and light; nothing else changes. Add ONE figure: the character in picture 2, exactly as in picture 2 — the same face, head, body and clothes. Where and how, in the script's own words: "${own}" If a place those words name is not in picture 1, it stands at the nearest place in picture 1 that fits — the camera never moves, turns or zooms to show it, and nobody moves. ${size ? (far ? `It stands on the floor at the back of the room, beyond the people. Its size: ${size}, were it standing beside them — it only looks smaller than the people because it is farther from the camera, in true perspective.` : `Its size: ${size}, in true perspective, its feet on the same floor as theirs.`) : far ? "It stands on the floor at the back of the room, beyond the people: a full-size figure, as tall as a person standing there would be — it only looks smaller than the people because it is farther from the camera, in true perspective." : "A full-size figure, as tall as a person standing there would be, in true perspective."} It is lit only by the room's own light, as real as everything else in the picture, never glowing, never pasted on.`;
+        // (the creature's FIRST sight, into the people's own frame: still, half hidden, in shadow — never in the open)
+        if (lockedThere && process.env.LEAN_SIGHT_HIDDEN !== "off") { const hid = c.shots[0]?.sight?.behind || ""; ask += ` This is the first moment it is seen: it stands perfectly still, half hidden${hid ? ` behind ${hid}` : ""}, in shadow — only its outline and a faint edge of its face catch the light.`; }
         let drawn: string | null = null, reserve: string | null = null;
         for (let n = 0; face && deps.drawInto && process.env.LEAN_DRAW_INTO !== "off" && n < 3; n++) {
           const d = await deps.drawInto({ room: start, figure: absOf(base, face), ask, aspect: o.aspect }).catch(() => null);
           if (!d) continue;
-          const ok = deps.lookReveal ? await deps.lookReveal(absOf(base, d), size).catch(() => null) : null;
-          deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} drawn into the frame before, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok === "small" ? "real, but shorter than asked — kept in reserve, drawn again" : ok ? "full size, standing in the room" : "WRONG (a doll, child-sized, twice, floating, pasted or glowing) — drawn again"}`);
+          const ok = deps.lookReveal ? await deps.lookReveal(absOf(base, d), size, start).catch(() => null) : null;
+          deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} drawn into the frame before, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok === "small" ? "real, but shorter than asked — kept in reserve, drawn again" : ok ? "full size, standing in the room" : "WRONG (the shot re-framed or the people moved, or a doll, child-sized, twice, floating, pasted or glowing) — drawn again"}`);
           if (ok === "small") { reserve = reserve || d; continue; }
           if (ok !== false) { drawn = d; break; }
         }
         // (no drawing as tall as asked: the first real one — the people staying where they were matters more than its last inches)
         if (!drawn && reserve) { drawn = reserve; deps.log(`[lean] scene ${c.scene + 1} — no drawing of ${thing.name} came out as tall as asked: the first real one is kept, so the people stay where they were`); }
         if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — starts on the frame before with ${thing.name} drawn into it: the people stay where they were`); }
+        // (THE PEOPLE STAY EVEN WHEN THE DRAWING FAILS — 12-19: a fresh frame is where they swapped sides; the take starts on the
+        //  frame before as it was, and the creature comes into it. LEAN_REVEAL_KEEP_FRAME=off: no first frame, as before.)
+        else if (process.env.LEAN_REVEAL_KEEP_FRAME !== "off") deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} could not be drawn into the frame before without moving anyone: the take starts on that frame as it was, and ${thing.name} comes into it`);
         else { start = ""; deps.log(`[lean] scene ${c.scene + 1} — ${thing.name} could not be drawn into the frame before; no first frame, as before`); }
       }
       // THE FIRST SIGHT IS DRAWN, NOT ASKED FOR (12-18 — the owner, after rounds 33-38 each fixed it with more words: "getting hung
@@ -565,7 +584,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
       await save();
-      deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} asked — ${engine.model} ${rid} (${c.seconds} s, ${c.elements.length} element(s)${engine.voices && c.voiced.some((n) => { const p = c.elements.find((e) => e.name === n); return !!p && !!voices[p.id]; }) ? ", voices bound" : ""})`);
+      deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} asked — ${engine.model} ${rid} (${c.seconds} s, ${c.elements.length} element(s)${engine.voices && c.voiced.some((n) => { const p = c.elements.find((e) => e.name === n); return !!p && !!voices[p.id]; }) ? (voicesLocked(c, (id) => voices[id] || "") ? ", voices bound" : ", voices NOT locked — not everyone who speaks has one") : ""})`);
     }
     // (A CONTENT-CHECKER REFUSAL IS RE-ASKED, SOFTER — 12-17, round 15: with The Keeper's pictures finally sent, fal's checker
     //  refused the basement scene and the whole film fell back to today's engine. The same call, its words softened (leanSoften),
@@ -834,12 +853,18 @@ export const liveDeps: LeanDeps = {
     if (!m) return null;
     try { const j = JSON.parse(m[0]) as { small?: boolean; hidden?: boolean; dark?: boolean }; return !!j.small && (!!j.hidden || !!j.dark); } catch { return null; }
   },
-  lookReveal: async (url, size) => {
+  lookReveal: async (url, size, before) => {
     const { anthropicVision } = await import("./anthropic.server");
-    const raw = await anthropicVision("One picture of a room with people in it and ONE figure that is not like them (a creature). Answer with JSON only: {\"ok\": true|false, \"tall\": true|false}. ok: that figure stands on the floor at a believable full size for where it stands — not a doll or a figurine, not child-sized, not floating, not pasted flat on the picture — it does not glow, and it is in the picture only ONCE (ok is false when it appears twice)." + (size ? ` tall: judged by perspective, as if it stood where the people stand, its size reads as ${size}; false when it would be shorter than that beside them.` : " tall: true."), [url], { maxTokens: 80, model: "claude-sonnet-4-6" });
+    // (with the frame before: picture 1 that frame, picture 2 the drawing — "same" is whether the people stayed where they were)
+    const two = !!before && process.env.LEAN_REVEAL_SAME !== "off";
+    const ask = (two
+      ? "Two pictures. Picture 1 is a frame of a film. Picture 2 should be the same frame with ONE figure added that is not like the people (a creature). Answer with JSON only: {\"ok\": true|false, \"same\": true|false, \"tall\": true|false}. same: picture 2 keeps picture 1's camera and framing, and every person stays in the same place and pose, on the same side of the picture — false when the shot was re-framed, zoomed or turned, or anyone moved, swapped sides, sat or crouched. ok: the added figure stands on the floor at a believable full size for where it stands — not a doll or a figurine, not child-sized, not floating, not pasted flat on the picture — it does not glow, and it is in picture 2 only ONCE (ok is false when it appears twice)."
+      : "One picture of a room with people in it and ONE figure that is not like them (a creature). Answer with JSON only: {\"ok\": true|false, \"tall\": true|false}. ok: that figure stands on the floor at a believable full size for where it stands — not a doll or a figurine, not child-sized, not floating, not pasted flat on the picture — it does not glow, and it is in the picture only ONCE (ok is false when it appears twice).")
+      + (size ? ` tall: judged by perspective, as if it stood where the people stand, its size reads as ${size}; false when it would be shorter than that beside them.` : " tall: true.");
+    const raw = await anthropicVision(ask, two ? [before!, url] : [url], { maxTokens: 90, model: "claude-sonnet-4-6" });
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) return null;
-    try { const j = JSON.parse(m[0]) as { ok?: boolean; tall?: boolean }; return typeof j.ok !== "boolean" ? null : !j.ok ? false : j.tall === false ? "small" : true; } catch { return null; }
+    try { const j = JSON.parse(m[0]) as { ok?: boolean; same?: boolean; tall?: boolean }; return typeof j.ok !== "boolean" ? null : !j.ok || j.same === false ? false : j.tall === false ? "small" : true; } catch { return null; }
   },
   lookOutside: async (url) => {
     const { anthropicVision } = await import("./anthropic.server");
@@ -880,6 +905,17 @@ export const liveDeps: LeanDeps = {
     // (a hair before the very end — the last decoded frame, sharp)
     const r = await runFfmpeg(["-y", "-sseof", "-0.12", "-i", clip, "-frames:v", "1", "-q:v", "2", out]);
     if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 5_000) throw new Error(`the last frame could not be taken (${(r.stderr || "").slice(-120)})`);
+    try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+    return `/renders/${name}`;
+  },
+  frameAt: async (clip, seconds) => {
+    const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
+    // (a hair before the shot's end — still that shot, never the first frame of the next)
+    const at = Math.max(0, Number(seconds) - 0.12);
+    const name = `${path.basename(clip).replace(/\.mp4$/i, "")}-at${Math.round(at * 100)}.jpg`;
+    const out = path.join(RENDERS(), name);
+    const r = await runFfmpeg(["-y", "-ss", at.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 5_000) throw new Error(`the frame at ${at.toFixed(2)} s could not be taken (${(r.stderr || "").slice(-120)})`);
     try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
     return `/renders/${name}`;
   },

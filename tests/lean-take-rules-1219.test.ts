@@ -5,7 +5,7 @@
 // OWN photo (renderFigureInto) — never from its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressedIn, creatureHeight, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, roomSaidEmpty, silentTail, startsOn, wholeOutfit } from "../app/lib/lean-scenes.ts";
+import { addressedIn, creatureHeight, emptyPlaceVisual, guidePrompt, leanCalls, lineForTake, lookedAtThing, loudIn, outsideSightOf, revealOf, roomSaidEmpty, silentTail, startsOn, voicesLocked, wholeOutfit } from "../app/lib/lean-scenes.ts";
 import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
 
 const PEOPLE = [
@@ -462,4 +462,47 @@ test("a reveal drawing that is real but shorter than asked is kept in reserve: t
   assert.ok(first, "the take still starts on a drawing");
   assert.match(String(first!.start_image_url), /revealed-\d+\.jpg$/);
   assert.ok(logs.some((l) => /no drawing of [A-Za-z ]+ came out as tall as asked: the first real one is kept/.test(l)), "and says so: " + logs.filter((l) => /drawn into the frame before|tall as asked/.test(l)).join(" | "));
+});
+
+test("the reveal check is handed the frame before; when no drawing keeps the people in place, the take starts on that frame as it was", async () => {
+  const into: Array<{ room: string; figure: string; ask: string }> = [], asked: Array<Record<string, unknown>> = [], drawn: string[] = [];
+  const befores: Array<string | undefined> = [];
+  const logs: string[] = [];
+  const d = {
+    ...deps(into, asked, drawn),
+    log: (m: string) => { logs.push(m); },
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return /\/renders\/last-/.test(p.room) ? `/renders/revealed-${into.length}.jpg` : "/renders/keeper-outside.jpg"; },
+    // (every drawing re-framed the shot or moved someone)
+    lookReveal: async (_url: string, _size?: string, before?: string) => { befores.push(before); return false; },
+  } as LeanDeps;
+  const scenes = [
+    OUTSIDE[0], OUTSIDE[1], OUTSIDE[2],
+    { visual: "Wide: THE KEEPER stands inside at the far end of the row of dryers. MEI and OMAR by the folding table cling together.", where: WHERE },
+  ];
+  assert.equal(await leanFilm(outsideFilm(scenes), d), "asset-lean-1");
+  const rev = into.filter((p) => /\/renders\/last-/.test(p.room));
+  assert.equal(rev.length, 3);
+  assert.ok(befores.length === 3 && befores.every((b) => /\/renders\/last-/.test(String(b))), "the check sees the frame before: " + befores.join(", "));
+  assert.match(rev[0].ask, /If a place those words name is not in picture 1, it stands at the nearest place in picture 1 that fits — the camera never moves/);
+  const take = asked.find((b) => /\/renders\/last-/.test(String(b.start_image_url)));
+  assert.ok(take, "the take starts on the frame before, as it was");
+  assert.deepEqual(take!.image_urls, [take!.start_image_url]);
+  assert.ok(logs.some((l) => /could not be drawn into the frame before without moving anyone: the take starts on that frame as it was/.test(l)));
+  process.env.LEAN_REVEAL_KEEP_FRAME = "off";
+  try {
+    const asked2: Array<Record<string, unknown>> = [];
+    await leanFilm(outsideFilm(scenes), { ...d, ...deps([], asked2, []), lastFrame: d.lastFrame, drawInto: d.drawInto, lookReveal: async () => false } as LeanDeps);
+    assert.ok(!asked2.some((b) => /\/renders\/last-/.test(String(b.start_image_url)) && /in here|far end of the row of dryers/.test(String(b.prompt)) && (b.elements as unknown[]).length === 3), "off: no first frame, as before");
+  } finally { delete process.env.LEAN_REVEAL_KEEP_FRAME; }
+});
+
+test("a take locks its voices only when everyone who speaks in it has one", () => {
+  const call = { elements: [{ name: "Daniel", id: "own-daniel" }, { name: "MEI", id: "mei" }], voiced: ["Daniel", "MEI"] };
+  const has = (id: string) => (id === "mei" ? "voice-mei" : "");
+  assert.equal(voicesLocked(call, has), false, "Daniel has none: none locked");
+  assert.equal(voicesLocked({ ...call, voiced: ["MEI"] }, has), true, "only MEI speaks: hers is locked");
+  assert.equal(voicesLocked(call, (id) => "v-" + id), true);
+  process.env.LEAN_VOICES_ALL = "off";
+  try { assert.equal(voicesLocked(call, has), true); } finally { delete process.env.LEAN_VOICES_ALL; }
 });

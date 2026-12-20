@@ -309,8 +309,16 @@ test("the request body: Kling 4 — multi_prompt, the total, the place picture f
   const els = body.elements as Array<Record<string, unknown>>;
   assert.equal(els.length, 2);
   assert.equal((els[0].reference_image_urls as string[]).length, 3, "1–3 angles");
-  // OMAR has no voice yet: his element goes without one; MEI's carries hers
-  assert.deepEqual(els.map((e) => e.voice_id), [undefined, "958000000000000001"]);
+  // OMAR has no voice yet and speaks too: neither is locked (12-19 — a take locks voices only when every speaker has one;
+  //  else Kling read Daniel's line in MEI's locked voice). LEAN_VOICES_ALL=off: MEI's alone, as before.
+  assert.deepEqual(els.map((e) => e.voice_id), [undefined, undefined]);
+  process.env.LEAN_VOICES_ALL = "off";
+  try {
+    const old = leanRequestBody(c, { placeImage: `${base}/renders/tm-master.jpg`, filesFor, voiceFor: (id) => (id === "mei" ? "958000000000000001" : ""), aspect: "9:16" });
+    assert.deepEqual((old.elements as Array<Record<string, unknown>>).map((e) => e.voice_id), [undefined, "958000000000000001"]);
+  } finally { delete process.env.LEAN_VOICES_ALL; }
+  const both = leanRequestBody(c, { placeImage: `${base}/renders/tm-master.jpg`, filesFor, voiceFor: (id) => "v-" + id, aspect: "9:16" });
+  assert.ok((both.elements as Array<Record<string, unknown>>).every((e) => String(e.voice_id).startsWith("v-")), "every speaker has one: all locked");
   assert.ok(!("prompt" in body));
 });
 

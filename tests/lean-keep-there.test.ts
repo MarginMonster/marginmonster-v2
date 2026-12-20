@@ -1,0 +1,129 @@
+// THE PEOPLE WHO ARE THERE STAY THERE (12-19 — "Top Floor, Late" and "Pump Four": DANIEL and MEI vanished in the creature's own
+// take and stood there again in the next — "scene is good but the cast again teleported"; the owner's way: start on their last
+// frame and let the words do the rest). A take of the creature alone, in the place where the people were last filmed, starts on
+// the people's own frame there; they join it and stay; a still first sight is drawn into that frame.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { guidePrompt, leanCalls, peopleThere, startsOn } from "../app/lib/lean-scenes.ts";
+import { leanFilm, type LeanDeps, type LeanFilmIn } from "../app/lib/lean-scenes.server.ts";
+
+const PEOPLE = [
+  { name: "DANIEL", id: "own-daniel", look: "wearing a trucker cap and a plaid shirt" },
+  { name: "MEI", id: "mei", look: "wearing a green coat" },
+  { name: "MOURNING MARY", id: "mary", creature: true },
+  { name: "GREY", id: "grey", creature: true },
+];
+const GARAGE = "Garage top floor: rows of parked cars, concrete pillars, flickering ceiling lights";
+const TOP_FLOOR = [
+  { visual: "Wide: DANIEL and MEI walk side by side away from the stairwell door toward the camera between parked cars.", caption: "DANIEL: Quiet up here, huh.", where: GARAGE, secs: 4 },
+  { visual: "Close on MEI's face, facing left: she stops walking and turns her head toward the parked cars, listening.", caption: "MEI: Wait... is someone crying?", where: GARAGE, secs: 4 },
+  { visual: "Wide: MOURNING MARY stands alone at the far end of the row of parked cars, beside the last car, still.", caption: "", where: GARAGE, secs: 3 },
+  { visual: "Medium: MEI and DANIEL stand beside the silver car, both facing the far end of the row. MEI grabs DANIEL's arm.", caption: "MEI: Daniel... who's that?", where: GARAGE, secs: 3 },
+  { visual: "Medium: DANIEL crouches by the silver car, staring up at the empty far end of the row. MEI grips his shoulder.", caption: "DANIEL: Where'd she go?", where: GARAGE, secs: 3 },
+];
+const STATION = "Gas station: two pumps, a parked car with a passenger door and window, a dark road, one humming light";
+const PUMP = [
+  { visual: "Wide: DANIEL stands at a gas pump with his back to the dark road, holding the nozzle. MEI sits in the passenger seat of the parked car, looking at him.", caption: "MEI: Hurry up, yeah?", where: STATION, secs: 4 },
+  { visual: "Close on the nozzle in DANIEL's hand, the pump numbers ticking up.", caption: "", where: STATION, secs: 3 },
+  { visual: "Wide: GREY alone shuffles out of the dark at the edge of the road beyond the light, dragging one foot.", caption: "", where: STATION, secs: 3 },
+  { visual: "Medium: MEI inside the car freezes, her hand on the door lock.", caption: "", where: STATION, secs: 3 },
+];
+const ofThing = (calls: ReturnType<typeof leanCalls>, name: string) => calls.findIndex((c) => c.shots.length > 0 && c.shots.every((s) => (s.shows || []).includes(name)) && c.elements[0]?.name === name);
+
+test("the creature's still first sight where the people are: they join it, from their own last wide frame, and stay", () => {
+  const calls = leanCalls({ scenes: TOP_FLOOR, people: PEOPLE, genre: "horror", targetSeconds: 17 } as never);
+  const i = ofThing(calls, "MOURNING-MARY");
+  assert.ok(i > 0, "a take of the creature");
+  const c = calls[i];
+  assert.deepEqual(c.there, { take: 0, at: 4, last: false, names: ["DANIEL", "MEI"] }, "the wide of them, never MEI's close-up");
+  assert.deepEqual(c.elements.map((p) => p.name), ["MOURNING-MARY", "DANIEL", "MEI"]);
+  assert.deepEqual(c.staying, ["DANIEL", "MEI"]);
+  const g = guidePrompt(c, "horror");
+  assert.doesNotMatch(g, /nobody else in the frame/i);
+  assert.doesNotMatch(g, /\balone\b/i);
+  assert.match(g, /@Element2 and @Element3 are still there, exactly where the first picture shows them\./);
+  assert.ok(c.shots.every((s) => ["MOURNING-MARY", "DANIEL", "MEI"].every((n) => (s.shows || []).includes(n))));
+  // (the next take of DANIEL and MEI carries on from this one — MARY still there, until the shot where she is gone)
+  assert.equal(startsOn(calls, i + 1), i);
+  const next = { ...calls[i + 1], staying: ["MOURNING-MARY"], elements: [...calls[i + 1].elements, { ...PEOPLE[2], name: "MOURNING-MARY" }] };
+  assert.match(guidePrompt(next, "horror"), /still there, exactly where the first picture shows it, until the shot where it is gone\./);
+});
+
+test("the creature moving in where the people are: they join it from the wide before the insert", () => {
+  const calls = leanCalls({ scenes: PUMP, people: PEOPLE, genre: "horror", targetSeconds: 13 } as never);
+  const i = ofThing(calls, "GREY");
+  assert.ok(i > 0);
+  assert.deepEqual(calls[i].there, { take: 0, at: 4, last: false, names: ["DANIEL", "MEI"] });
+  assert.match(guidePrompt(calls[i], "horror"), /@Element1 shuffles out of the dark/);
+});
+
+test("never when they were filmed elsewhere since, are said to leave, time passes — or the switch is off", () => {
+  const away = [TOP_FLOOR[0], { visual: "Wide: DANIEL and MEI step into the stairwell and look down the stairs.", caption: "", where: "Stairwell: concrete steps, a metal rail", secs: 3 }, TOP_FLOOR[2]];
+  const a = leanCalls({ scenes: away, people: PEOPLE, genre: "horror", targetSeconds: 10 } as never);
+  assert.equal(a[ofThing(a, "MOURNING-MARY")]?.there, undefined, "filmed elsewhere since");
+  const gone = [{ ...TOP_FLOOR[0], visual: "Wide: DANIEL and MEI walk out through the stairwell door." }, TOP_FLOOR[2]];
+  const b = leanCalls({ scenes: gone, people: PEOPLE, genre: "horror", targetSeconds: 7 } as never);
+  assert.equal(b[ofThing(b, "MOURNING-MARY")]?.there, undefined, "said to leave");
+  const later = [TOP_FLOOR[0], { ...TOP_FLOOR[2], visual: "Hours later, wide: MOURNING MARY stands alone at the far end of the row, still." }];
+  const l = leanCalls({ scenes: later, people: PEOPLE, genre: "horror", targetSeconds: 7 } as never);
+  assert.equal(l[ofThing(l, "MOURNING-MARY")]?.there, undefined, "time passes");
+  process.env.LEAN_KEEP_THERE = "off";
+  try {
+    const o = leanCalls({ scenes: TOP_FLOOR, people: PEOPLE, genre: "horror", targetSeconds: 17 } as never);
+    const k = ofThing(o, "MOURNING-MARY");
+    assert.equal(o[k].there, undefined);
+    assert.deepEqual(o[k].elements.map((p) => p.name), ["MOURNING-MARY"]);
+    assert.equal(peopleThere(o, k), null);
+  } finally { delete process.env.LEAN_KEEP_THERE; }
+});
+
+const BASE = "https://easymodeapp.com";
+const WHERE = "Laundromat: folding table, a row of dryers along the back wall, front glass window, bright buzzing lights";
+function film(scenes: unknown[]): LeanFilmIn {
+  return {
+    shopId: "shop-1", jobId: "job-there", topic: "mei and omar fold towels late at night; the keeper is at the end of the dryers",
+    template: { key: "horror", name: "Horror Story", sceneHint: "a dark scene" },
+    treatment: { title: "Open Late", scenes, cast: ["MEI, a woman wearing a cream sweater and blue jeans", "OMAR, a man wearing a grey hoodie and black jeans"] },
+    cast: [{ name: "Mei", faceUrl: "/avatars/mei_0.jpg" }, { name: "Omar", faceUrl: "/avatars/omar_0.jpg" }, { name: "The Keeper", faceUrl: "/avatars/keeper_0.jpg", kind: "monster", role: "threat" }],
+    photoreal: true, engine: "kling3", aspect: "16:9", chosen: "kling4",
+    resume: {}, ckpt: async () => {},
+  } as unknown as LeanFilmIn;
+}
+
+test("the run: the still first sight starts on the people's own frame with the creature drawn far back into it; the next take carries on", async () => {
+  const asked: Array<Record<string, unknown>> = [], into: Array<{ room: string; figure: string; ask: string }> = [], at: number[] = [], logs: string[] = [];
+  let n = 0;
+  const d = {
+    env: () => ({}), base: () => BASE, falEnabled: () => true, isAdminShop: async () => true, kept: async () => undefined, voiceFor: async () => "",
+    sizeOf: async () => [1920, 1080],
+    drawPlace: async () => "/renders/lean-place-1.jpg",
+    drawInto: async (p: { room: string; figure: string; ask: string }) => { into.push(p); return `/renders/drawn-${into.length}.jpg`; },
+    lookOutside: async () => true, lookSight: async () => true, lookReveal: async () => true,
+    lastFrame: async (clip: string) => `/renders/last-${String(clip).split("/").pop()}.jpg`,
+    frameAt: async (clip: string, s: number) => { at.push(s); return `/renders/at${s}-${String(clip).split("/").pop()}.jpg`; },
+    submit: async (_m: string, body: unknown) => { asked.push(body as Record<string, unknown>); return `rid-${++n}`; },
+    poll: async (_m: string, rid: string) => `https://v3b.fal.media/files/${rid}.mp4`,
+    fetchClip: async (url: string) => `/data/renders/${url.split("/").pop()}`,
+    onDisk: () => true, finish: async () => "asset-lean-1",
+    log: (l: string) => { logs.push(l); },
+  } as unknown as LeanDeps;
+  const scenes = [
+    { visual: "Wide: MEI and OMAR fold towels at the folding table.", caption: "MEI: Almost done.", where: WHERE, secs: 4 },
+    { visual: "Close on MEI's face: she stops folding and listens.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Wide: THE KEEPER stands alone at the far end of the row of dryers, perfectly still.", caption: "", where: WHERE, secs: 3 },
+    { visual: "Medium: MEI and OMAR stand at the folding table, staring at the far end of the row of dryers.", caption: "OMAR: Who is that?", where: WHERE, secs: 3 },
+  ];
+  assert.equal(await leanFilm(film(scenes), d), "asset-lean-1");
+  assert.deepEqual(at, [4], "their own frame: the end of the wide, before MEI's close-up");
+  const sight = asked.find((b) => /far end of the row of dryers, perfectly still/.test(String(b.prompt)) && (b.elements as unknown[]).length === 3);
+  assert.ok(sight, "the sight carries the creature and both people: " + asked.map((b) => String(b.prompt).slice(0, 80)).join(" | "));
+  assert.equal(into.length, 1);
+  assert.match(into[0].room, /\/renders\/at4-/, "drawn into their own frame");
+  assert.match(into[0].ask, /the same 2 people in the same places and the same poses/);
+  assert.match(into[0].ask, /This is the first moment it is seen: it stands perfectly still, half hidden/);
+  assert.equal(sight!.start_image_url, `${BASE}/renders/drawn-1.jpg`);
+  assert.doesNotMatch(String(sight!.prompt), /nobody else in the frame|\balone\b/i);
+  const next = asked.find((b) => /Who is that\?/.test(String(b.prompt)));
+  assert.ok(next && /\/renders\/last-/.test(String(next.start_image_url)), "the next take carries on from the sight's own last frame");
+  assert.ok(logs.some((l) => /are still here: the take starts on their own frame from scene 1 \(4 s in\)/.test(l)), logs.join("\n"));
+});
