@@ -407,3 +407,40 @@ export function clothPlace(where: string | null | undefined, moment?: string | n
   const m = one(moment), w = one(where);
   return (TENT.test(w) && (IN_TENT.test(w) || !BESIDE_TENT.test(w))) || (CLOTH.test(m) && PRESSES.test(m));
 }
+
+/* ---- WHAT A LATER SHOT OPENS IS SHUT IN THE PLACE'S FIRST PICTURE (Room Nine, 2026-12-20) ----
+ * The owner's Room Nine: shot 10 is "Close on the bathroom door. It slowly swings open by itself into total darkness." —
+ * and the board's picture of the motel room, which the film opens on and every later take there grows out of, stood that
+ * door OPEN on a lit bathroom. Nothing told the picture what a LATER shot does to its place, so the door was drawn the way
+ * a picture model likes a door: open. Now the place's first picture is told it is shut (film-dialogue.server.ts → shutNow). */
+
+/** "Close on the bathroom door. It slowly swings open…": a sentence that opens on "It" after a sentence that named an
+ *  opening is about that opening — said by name here, so the change in it is read (placeChangeIn reads "it" only after a
+ *  name in the same sentence). */
+export function namedAgain(visual: string | null | undefined): string {
+  let last = "";
+  return one(visual).split(/(?<=[.!?])\s+/).map((s) => {
+    const out = last && /^It\s/.test(s) ? `${cap(last)}${s.slice(2)}` : s;
+    const m = [...out.matchAll(new RegExp(`\\b${DET}\\s+${ADJS}${OPENING}\\b`, "giu"))].pop();
+    if (m) last = `the ${m[1] || ""}${m[2]}`.replace(/\s+/g, " ");
+    return out;
+  }).join(" ");
+}
+
+/** WHAT IS SHUT WHEN THE FILM COMES TO A PLACE: every opening a LATER shot there opens (after shot `at`, the one the
+ *  place's picture is drawn from; `samePlace(j)`: shot j is in that place) that no shot there had changed before it —
+ *  "The bathroom door is shut in this picture." One sentence each; "" when no later shot opens anything. */
+export function shutTillOpened(scenes: ReadonlyArray<{ visual?: string | null; caption?: string | null; where?: string | null } | null | undefined>, at: number, samePlace: (j: number) => boolean = () => true): string {
+  const changed: string[] = [];
+  const shut: string[] = [];
+  for (let j = 0; j < scenes.length; j++) {
+    if (!samePlace(j)) continue;
+    const s = scenes[j];
+    const c = placeChangeIn(namedAgain(s?.visual), s?.caption, { where: s?.where });
+    if (!c?.now) continue;
+    const known = changed.some((w) => sameOpening(w, c.what));
+    if (j > at && c.now === "open" && !known) shut.push(c.what);
+    if (!known) changed.push(c.what);
+  }
+  return shut.map((w) => `${endOf(w, "shut").split(" — ")[0].replace(/[.\s]+$/, "")} in this picture.`).join(" ");
+}

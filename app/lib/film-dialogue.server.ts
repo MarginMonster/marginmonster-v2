@@ -72,7 +72,8 @@ import { reactPicture, beatOf, beatSeconds, fillBeats, roomToneArgs, beatWho, bu
 import { seenOnly } from "./lean-scenes.ts";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
-import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
+import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, shutTillOpened, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
+import { HEADWEAR_ASK, LOOK_HEAD_CLAUSE, hasHeadwear, headwearFrom, withHeadwear } from "./cast-headwear";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { uprightNote } from "./acted-staging";
 // NOBODY SITS ON NOTHING · STILL LIPS · THE SOUND LINE (2026-12-01 — the first film watched: items 1, 8 and 9)
@@ -1416,10 +1417,17 @@ export async function generateTestMovie(opts: {
       const v = await anthropicVision(
         isCreature(c)
           ? "Describe this character's visible look in ONE short phrase for a film's casting sheet: what kind of creature or cartoon character it is, its fur or skin and colours, its eyes, anything it wears. Begin with 'a' or 'an'. No name, nothing about the picture itself. Example: a huge upright werewolf with shaggy dark-grey fur, glowing yellow eyes and bared fangs, in the torn remains of a red plaid shirt"
-          : "Describe this person's visible look in ONE short phrase for a film's casting sheet: apparent age range, hair colour, hair length and style, any facial hair or glasses, and what they are wearing. Begin with 'a' or 'an'. No name, no guess at who they are, nothing about the photo itself. Example: a man in his forties with short grey hair and a trimmed beard, wearing a navy blazer over a white shirt",
+          : "Describe this person's visible look in ONE short phrase for a film's casting sheet: apparent age range, hair colour, hair length and style, any facial hair or glasses, " + (process.env.ACTED_HEADWEAR_READ === "off" ? "" : `${LOOK_HEAD_CLAUSE}, `) + "and what they are wearing. Begin with 'a' or 'an'. No name, no guess at who they are, nothing about the photo itself. Example: a man in his forties with short grey hair and a trimmed beard, wearing a navy blazer over a white shirt",
         [faceAbs], { maxTokens: 90 }
       );
-      const look = (v || "").replace(/\s+/g, " ").replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 220);
+      let look = (v || "").replace(/\s+/g, " ").replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 220);
+      // (A CAP IS PART OF THE ACTOR WE CAST — cast-headwear.ts, Room Nine 2026-12-20: Daniel's read said "dark brown hair… a
+      //  plaid shirt" and four board pictures drew him bare-headed. When the read names nothing on the head, one short question
+      //  asks what the photo shows there, said FIRST in what they wear. ACTED_HEADWEAR_READ=off: the read as it came.)
+      if (!isCreature(c) && look.length > 12 && process.env.ACTED_HEADWEAR_READ !== "off" && !hasHeadwear(look)) {
+        const hw = headwearFrom(await anthropicVision(HEADWEAR_ASK, [faceAbs], { maxTokens: 40 }).catch(() => ""));
+        if (hw) { look = withHeadwear(look, hw).slice(0, 320); console.log(`[testmovie] ${c.name.trim()}: on their head in the photo — ${hw}`); }
+      }
       if (look.length > 12) castLooks[k] = look;
     } catch (e) {
       console.error(`[testmovie] couldn't read ${c.name}'s cast photo — their side is assumed, not checked: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
@@ -1674,6 +1682,8 @@ export async function generateTestMovie(opts: {
   /** (…and what ELSE the place has in it, which its picture's own shot does not name: the animal a later shot there shows,
    *  and how whoever is on its stairs holds themself — items H and K of the fifth film's review; set by the caller) */
   let placeAlsoNow = "";
+  /** (…and what a LATER shot there opens, said shut in its first picture — place-state.ts → shutTillOpened; set by the caller) */
+  let shutNow = "";
   /* NOBODY SITS ON NOTHING (2026-12-01 — acted-staging.ts; acted-grammar.ts → floorPoseAsk). "Nine, She Never Sleeps": one
    * nurse squatted on a corridor floor beside the standing other in every corridor shot — the corridor had been dealt TWO
    * LEVELS, with nothing in it to sit on. So (a) TWO LEVELS is dealt only where the place's or the scene's own words name
@@ -2033,7 +2043,7 @@ export async function generateTestMovie(opts: {
       delete soloBy[locKey];
     }
     if (soloBy[locKey]) {
-      const solo = await soloMasterFor(locKey, where, action);
+      const solo = await soloMasterFor(locKey, where, shutNow ? [action, shutNow].filter(Boolean).join(" ") : action);
       if (solo) return solo;
       // (…a seed job that left it because it was told to stop does not go on to draw the two there instead)
       if (opts.seedsOnly && (await seedsStopped())) return undefined;
@@ -2093,7 +2103,7 @@ export async function generateTestMovie(opts: {
     let drawnAs: ActedStaging | undefined;
     let castOk = true;
     // (the moment as the place's picture is told it — each try adds how its people are held up: postureNote)
-    const placeAction = action;
+    const placeAction = [action, shutNow].filter(Boolean).join(" ") || undefined;
     // (ROUND 12 — runStandsPlace, below the stretch's plan: this place's two stand where its solo stretch stands — drawn as if a try
     //  had already come back with somebody low: a dealt "levels" is "depth", and its posture sentence is RUN_STANDS)
     const runStandsHere = !!runStandsPlace && locKey === runStandsPlace;
@@ -2288,7 +2298,7 @@ export async function generateTestMovie(opts: {
       const posture: string = runStandsHere && postureSaid ? RUN_STANDS : postureSaid;
       // (FACTS FIRST, above: the redraw's own words for what was wrong, then both short, then how they stand — then the scene)
       const action: string | undefined = factsOn
-        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
+        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid, shutNow], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
         : [idSay, placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl: string | null = carryFrom && staging
         ? await carryDraw(carryFrom, staging, action, nightSetting(cleanSetting(where), opts.topic, action))
@@ -3833,6 +3843,11 @@ export async function generateTestMovie(opts: {
     placeAlsoNow = beatsOn && !masters[locKeyAt(i)]?.url && masterAt >= 0
       ? [alsoInPlace({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), at: masterAt, names: [spkA, spkB, ...peopleNames] }), drawn || castHasCreature || !horror ? "" : stairsNote(whereAt[i], masterWords)].filter(Boolean).join(" ")
       : "";
+    // (WHAT A LATER SHOT OPENS IS SHUT IN THE PLACE'S FIRST PICTURE — place-state.ts → shutTillOpened, Room Nine 2026-12-20:
+    //  the bathroom door shot 10 opens "into total darkness" stood open on a lit bathroom in the board's picture. Said only to a
+    //  picture about to be drawn. ACTED_SHUT_TILL_OPENED=off: unsaid.)
+    shutNow = !masters[locKeyAt(i)]?.url && masterAt >= 0 && process.env.ACTED_SHUT_TILL_OPENED !== "off" ? shutTillOpened(scenesArr, masterAt, (j) => locKeyAt(j) === locKeyAt(i)) : "";
+    if (shutNow) console.log(`[testmovie] "${locKeyAt(i).slice(0, 40)}" — shut in its picture (a later shot opens it): ${shutNow.slice(0, 200)}`);
     if (placeAlsoNow && !(lastReveal && tr === "location")) console.log(`[testmovie] "${locKeyAt(i).slice(0, 40)}" — its picture is also told: ${placeAlsoNow.slice(0, 200)}`);
     const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);
     if (thingHere && master?.url && !firstShown) firstShown = { url: master.url, words: scene.visual || "" };

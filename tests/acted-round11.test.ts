@@ -235,7 +235,9 @@ test("CLOCK · every picture of the place is told it — the two's (facts first)
   //  `…, at: locKey });` — a Fantasy place picture was still told a red-LED clock while its insert was drawn as written)
   assert.ok(dialogue.includes("const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey, digital: !tmpl.ownWorld });"));
   assert.ok(dialogue.includes("const clockSaid = postureOn && factsFirstOn() ? clockOf(locKey) : \"\";"));
-  assert.ok(dialogue.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"));
+  // (UPDATED 2026-12-20, Room Nine: the head's last item is what a LATER shot there opens, said shut in this picture —
+  //  place-state.ts → shutTillOpened, "" with ACTED_SHUT_TILL_OPENED=off or nothing opened: tests/board-cap-door.test.ts)
+  assert.ok(dialogue.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid, shutNow], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"));
   // (ACTED_FACTS_FIRST=off: the moment as it was — tests/acted-identity-reads.test.ts)
   assert.ok(dialogue.includes(": [idSay, placeAction, posture].filter(Boolean).join(\" \") || undefined;"));
   // (UPDATED 2026-12-02, the repair of round 11: the one-person place's picture is held to the same switches as the two's)

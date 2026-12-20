@@ -144,7 +144,9 @@ test("a one-person place in the engine: never re-anchored with both photos, neve
   assert.ok(eng.includes(carry) && eng.indexOf(carry) < eng.indexOf("} else if (sinceAnchor >= ANCHOR_EVERY || (drawn && i > 0 && (!!prevFrameUrl || tr === \"angle\"))) {"));
   // a restart: the place this film already drew with the two stays theirs (checked before the one-person picture is asked for)
   const kept = "if (soloBy[locKey] && masters[locKey]?.url && !soloMasters[locKey]?.url) {";
-  assert.ok(eng.includes(kept) && eng.indexOf(kept) < eng.indexOf("const solo = await soloMasterFor(locKey, where, action);"));
+  // (UPDATED 2026-12-20, Room Nine: the one-person place's moment is told what a later shot there opens, said shut —
+  //  place-state.ts → shutTillOpened; it was `soloMasterFor(locKey, where, action)`: tests/board-cap-door.test.ts)
+  assert.ok(eng.includes(kept) && eng.indexOf(kept) < eng.indexOf("const solo = await soloMasterFor(locKey, where, shutNow ? [action, shutNow].filter(Boolean).join(\" \") : action);"));
   // its picture is never "the picture that first showed the thing" when no picture of the thing was bound into it
   assert.ok(eng.includes("if (soloName && !runSolo && !threat && firstShown?.url === master?.url) firstShown = null;"));
   // "Both faces fit this moment" is one face there

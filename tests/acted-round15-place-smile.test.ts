@@ -241,7 +241,9 @@ test("engine: the no-smile words through a portraits' redraw ONLY when it is tol
   assert.ok(MF.includes("idSay = told;\n          // (ROUND 15 · S3 — ACTED_PLACE_SMILE: a place a smile sent back keeps its no-smile words through this redraw ONLY when the\n          //  portraits give it none of theirs — the two together cut the clock's note at the head of the moment: never cut)\n          if (grinsSent && !told) idSay = PLACE_NO_SMILE;\n"));
   assert.ok(!/idSay = \[PLACE_NO_SMILE, idSay\]/.test(MF), "never the two together");
   // the moment's two head lines, as they were — idSay first in both
-  assert.ok(MF.includes("? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined"));
+  // (UPDATED 2026-12-20, Room Nine: the head's last item is what a LATER shot there opens, said shut in this picture —
+  //  place-state.ts → shutTillOpened, "" with ACTED_SHUT_TILL_OPENED=off or nothing opened: tests/board-cap-door.test.ts)
+  assert.ok(MF.includes("? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid, shutNow], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined"));
   assert.ok(MF.includes(": [idSay, placeAction, posture].filter(Boolean).join(\" \") || undefined;"));
   // keptMisses: set after the pinned [film] held lines, never between them (acted-picture-round2-repair pins their joins)
   assert.ok(MF.includes("LOOK at this place's picture${placeCarry ? \" — no later place is drawn from it\" : \"\"}`);\n          // (ROUND 15 · S3 — ACTED_PLACE_SMILE: the kept one's differences, which a try sent back only for a smile is weighed against)\n          if (smileLook) keptMisses = keepFirst && first ? first.misses : misses;\n        }"));
