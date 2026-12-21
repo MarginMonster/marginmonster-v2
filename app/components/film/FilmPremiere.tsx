@@ -12,7 +12,19 @@
  * (onOpen: a room's key). Class prefix fp-. */
 
 import { useEffect, useRef, useState } from "react";
-import { HELPURR_CSS, HelpurrSays } from "./HelpurrBar";
+import { HELPURR_CSS } from "./HelpurrBar";
+
+/** the director Helpurr, blinking now and then (the Studio's ArtistMascot, with the film cat) */
+function HelpurrPet() {
+  const [blink, setBlink] = useState(false);
+  useEffect(() => {
+    let a = 0, b = 0, alive = true;
+    const loop = () => { a = window.setTimeout(() => { if (!alive) return; setBlink(true); b = window.setTimeout(() => { if (alive) { setBlink(false); loop(); } }, 150); }, 2600 + Math.random() * 3400); };
+    loop();
+    return () => { alive = false; window.clearTimeout(a); window.clearTimeout(b); };
+  }, []);
+  return <span className="fp-tipp" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>;
+}
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 import { SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
@@ -48,6 +60,7 @@ const hall = (key: string) => `/film-rooms/${key}-hall.jpg`;
 /** a case cover: the genre poster still with its people in it (the owner, of the hall pictures: "im not a fan of the cases cover art") */
 const COVER: Readonly<Record<string, string>> = { horror: "horrorstory", drama: "testmovie", anime: "animedream", kids: "kidstv", music: "lyricvideo" };
 const poster = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}-tall.jpg` : r.img || hall(r.key); };
+const wide = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}.jpg` : r.img || hall(r.key); };
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
@@ -74,7 +87,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const [watch, setWatch] = useState<string | null>(null);
   // Helpurr's advice turns over every few seconds; a new genre brings him back to it
   const [tip, setTip] = useState(0);
-  useEffect(() => { setTip(0); const id = window.setInterval(() => setTip((x) => x + 1), 6500); return () => window.clearInterval(id); }, [cur]);
+  useEffect(() => { setTip(0); }, [cur]);
+  useEffect(() => { const id = window.setInterval(() => setTip((x) => x + 1), 8000); return () => window.clearInterval(id); }, [cur, tip]);
   const premRef = useRef<HTMLElement>(null);
   const flowRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -223,10 +237,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
           {items.map((it, i) => {
             let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
-            const a = Math.abs(o), W = narrow ? 104 : 124;
+            const a = Math.abs(o), W = narrow ? 200 : 300;
             const style: CSSProperties = {
-              transform: `translateX(${o * W}px) translateZ(${-a * 130}px) rotateY(${o === 0 ? 0 : o > 0 ? -40 : 40}deg) scale(${o === 0 ? 1.12 : 1})`,
-              zIndex: 100 - a, opacity: a > 3 ? 0 : 1, pointerEvents: a > 3 ? "none" : "auto", filter: o === 0 ? "none" : `brightness(${1 - a * 0.1})`,
+              transform: `translateX(${o * W}px) scale(${o === 0 ? 1 : 0.78})`,
+              zIndex: 100 - a, opacity: a > 2 ? 0 : a === 0 ? 1 : 0.75, pointerEvents: a > 2 ? "none" : "auto", filter: o === 0 ? "none" : "brightness(.9) saturate(.85)",
             };
             const label = it.kind === "room" ? t(it.room.name) : t("Don't know?");
             return (
@@ -234,14 +248,12 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                 style={style} aria-label={label} aria-pressed={o === 0}
                 onClick={() => (o === 0 ? open() : go(i))}>
                 <span className="fp-tray">
-                  <span className="fp-back" /><span className="fp-e fp-el" /><span className="fp-e fp-er" /><span className="fp-e fp-et" /><span className="fp-e fp-eb" />
-                  <span className="fp-spine" />
                   {it.kind === "room" ? (
                     <span className="fp-cover" style={{ ["--glow" as string]: GLOW[it.room.key] || "rgba(231,200,121,.55)" } as CSSProperties}>
-                      <img className={it.room.key === "horror" ? "fp-crop" : undefined} src={poster(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
+                      <img src={wide(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
-                          if (m && k === 0 && !/story$/.test(m)) im.src = `/landing/film-still-${m}story-tall.jpg`; else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
-                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-crop" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                          if (k === 0) im.src = poster(it.room); else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
+                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className="fp-loop" src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
                       <span className="fp-ttl"><small>{t(`Let's create ${an(label)}`)}</small>{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
                       <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
@@ -263,7 +275,17 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         </div>
         <div className="fp-floor" />
         <div className="fp-guide" aria-live="polite">
-          <HelpurrSays text={say} />
+          <div className="fp-tip">
+            <HelpurrPet />
+            <span className="fp-tipb">
+              <span className="fp-tipt" key={say}>{say}</span>
+              <span className="fp-tipn">
+                <button type="button" onClick={() => setTip((x) => (x - 1 + tips.length) % tips.length)} aria-label={t("Previous tip")}>‹</button>
+                <span>{(tip % tips.length) + 1}/{tips.length}</span>
+                <button type="button" onClick={() => setTip((x) => (x + 1) % tips.length)} aria-label={t("Next tip")}>›</button>
+              </span>
+            </span>
+          </div>
         </div>
       </section>
   );
@@ -749,6 +771,49 @@ export const FILM_PREMIERE_CSS = `
   .fp-guide .hps-bub{max-width:none}
   .fp-acts .fp-btn{min-height:46px;font-size:14px}
   .fp-pc.is-on .fp-tray{-webkit-box-reflect:none}
+}
+/* WIDE CARDS (no cases): a smooth flat slide, the picked one in front with a gold ring */
+.fp-flow{height:300px;perspective:none}
+.fp-stage{perspective:none}
+.fp-pc{top:22px;width:400px;aspect-ratio:16/9;margin-left:-200px;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s,filter .4s;will-change:transform}
+.fp-pc .fp-tray,.fp-pc.is-on .fp-tray{inset:0;transform:none;border-radius:20px;background:#0E1511;-webkit-box-reflect:none;
+  box-shadow:0 24px 40px -24px rgba(60,40,10,.55),0 0 0 1px rgba(176,133,38,.35)}
+.fp-pc.is-on .fp-tray{box-shadow:0 30px 50px -26px rgba(60,40,10,.6),0 0 0 2.5px #E7C879,0 0 40px -6px rgba(231,200,121,.65)}
+.fp-pc .fp-tray::after{display:none}
+.fp-pc .fp-cover{inset:0;left:0;border-radius:20px;box-shadow:none}
+.fp-pc .fp-cover>img,.fp-pc .fp-loop{width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+.fp-pc .fp-cover::before{display:none}
+.fp-pc .fp-cover::after{background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.25) 55%,transparent 80%),linear-gradient(0deg,rgba(0,0,0,.45),transparent 50%)}
+.fp-pc .fp-ttl{position:absolute;z-index:3;left:22px;right:auto;bottom:44px;top:auto;text-align:left;font:900 30px/1 Poppins,sans-serif;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+.fp-pc .fp-ttl small{display:block;margin-bottom:5px;font:800 10.5px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#F3D98C}
+.fp-pc .fp-tl{position:absolute;z-index:3;left:22px;bottom:20px;top:auto;right:auto;text-align:left;font:600 12.5px Inter,sans-serif;color:rgba(255,255,255,.85)}
+.fp-pc .fp-brand{display:none}
+.fp-pc .fp-rate{top:14px;right:14px;bottom:auto;left:auto}
+.fp-pc .fp-tag{display:none}
+.fp-pc.is-idea .fp-tray{background:linear-gradient(135deg,#12A85E,#0A5F38)}
+.fp-pc .fp-q{font-size:80px}
+.fp-pc .fp-ttl-low{bottom:22px}
+.fp-floor{height:96px}
+/* HELPURR'S TIP CARD — matches the Studio's */
+.fp-tip{display:flex;align-items:center;gap:8px}
+.fp-tipp{flex:0 0 auto;width:62px;height:62px;display:block}
+.fp-tipp img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(12,122,70,.16));transform-origin:50% 92%;animation:fp-bob 5s ease-in-out infinite}
+@keyframes fp-bob{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg) translateY(-1px)}}
+.fp-tipb{position:relative;background:#F0F7F2;border:1px solid #D4E8DC;border-radius:12px;border-bottom-left-radius:3px;padding:9px 13px;font:500 12.5px/1.4 Inter,sans-serif;color:#38473E;max-width:340px;pointer-events:auto}
+.fp-tipb::after{content:"";position:absolute;left:-6px;bottom:8px;border:6px solid transparent;border-right-color:#F0F7F2;border-left:0}
+.fp-tipb::before{content:"";position:absolute;left:-7px;bottom:7px;border:7px solid transparent;border-right-color:#D4E8DC;border-left:0}
+.fp-tipt{display:block;animation:fp-say .4s ease}
+.fp-tipn{display:flex;align-items:center;gap:7px;margin-top:7px}
+.fp-tipn button{width:22px;height:22px;padding:0;display:grid;place-items:center;border:1px solid #CFE2D6;background:#fff;border-radius:6px;color:#0C7A46;font-size:14px;line-height:1;cursor:pointer}
+.fp-tipn button:hover{background:#E6F3EC;border-color:#9CC3AC}
+.fp-tipn span{font:700 10.5px Inter,sans-serif;color:#6D8578;min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.fp-guide{pointer-events:auto}
+@media (max-width:760px){
+  .fp-flow{height:210px}
+  .fp-pc{width:280px;margin-left:-140px;top:14px}
+  .fp-pc .fp-ttl{font-size:22px;left:16px;bottom:36px}.fp-pc .fp-tl{left:16px;bottom:14px;font-size:11px}
+  .fp-floor{height:20px}
+  .fp-tipb{max-width:none;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
