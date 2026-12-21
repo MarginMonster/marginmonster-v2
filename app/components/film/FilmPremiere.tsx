@@ -34,7 +34,7 @@ const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style
 const LOOPS = ["horror", "horrorstory", "testmovie", "moral", "moralstory", "kidstv", "kidsmusicvideo", "musicvideo", "lyricvideo", "shortstory",
   "thriller", "comedy", "romance", "mystery", "scifi", "action", "fantasy"];
 /** the moving loop a case plays when it is the one picked: its media's own, else its genre's */
-const loopOf = (r: Room): string | null => { const m = r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
+const loopOf = (r: Room): string | null => { const m = r.key === "horror" ? "horrorstory" : r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
 const GLOW: Readonly<Record<string, string>> = {
   horror: "rgba(120,255,190,.55)", thriller: "rgba(120,180,255,.6)", drama: "rgba(255,190,120,.6)", comedy: "rgba(255,230,120,.7)",
   romance: "rgba(255,140,170,.65)", mystery: "rgba(170,255,140,.55)", scifi: "rgba(120,230,255,.7)", action: "rgba(255,150,80,.7)",
@@ -43,7 +43,8 @@ const GLOW: Readonly<Record<string, string>> = {
 const RATE: Readonly<Record<string, string>> = { horror: "R", thriller: "PG-13", action: "PG-13" };
 const hall = (key: string) => `/film-rooms/${key}-hall.jpg`;
 /** a case cover: the genre poster still with its people in it (the owner, of the hall pictures: "im not a fan of the cases cover art") */
-const poster = (r: Room) => (r.media ? `/landing/film-still-${r.media}-tall.jpg` : r.img || hall(r.key));
+const COVER: Readonly<Record<string, string>> = { horror: "horrorstory", drama: "testmovie", anime: "animedream", kids: "kidstv", music: "lyricvideo" };
+const poster = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}-tall.jpg` : r.img || hall(r.key); };
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
@@ -146,13 +147,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
     const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
     f.style.transform = `rotateY(${x * 4}deg) rotateX(${-y * 2}deg)`;
   };
-  const holo = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") return;
-    const h = e.currentTarget, r = h.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    h.style.setProperty("--mx", `${x * 100}%`); h.style.setProperty("--my", `${y * 100}%`); h.style.setProperty("--a", `${x * 360}deg`);
-    h.style.transform = `rotateY(${(x - 0.5) * 12}deg) rotateX(${-(y - 0.5) * 10}deg)`;
-  };
 
   const room = at?.kind === "room" ? at.room : null;
   const name = room ? t(room.name) : "";
@@ -252,13 +246,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           <div className="fp-sh"><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</h2><p>{t("Things no other movie app makes.")}</p></div>
           <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : trio.length === 3 ? "1.25fr 1fr 1fr" : `repeat(${trio.length},1fr)` }}>
             {trio.map((r) => {
-              const vid = r.media && LOOPS.includes(r.media) ? `/landing/film-loop-${r.media}-tall.mp4` : null;
-              const still = r.media ? stillOf(r.media).replace(/(film-still-[^.?]+)/, "$1-tall") : r.img || hall(r.key);
+              const still = poster(r);
               return (
-                <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key} onPointerMove={holo}
-                  onPointerLeave={(e) => { e.currentTarget.style.transform = ""; }}
+                <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key}
                   onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
-                  {vid ? <video src={vid} poster={still} autoPlay muted loop playsInline /> : <img src={still} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />}
+                  <img src={still} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />
                   <span className="fp-in">
                     <span className="fp-k2">{t(r.line)}</span>
                     <b>{t(r.name)}</b>
@@ -305,7 +297,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               <div className="fp-qtry"><span>{t("Try:")}</span>{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
             </div>
             <div className="fp-qr" aria-hidden="true">
-              <div className="fp-ph"><video src="/landing/film-loop-shortstory-tall.mp4" poster="/landing/film-loop-shortstory.jpg" autoPlay muted loop playsInline /><span className="fp-rec">● 0:0{secs === 10 ? "" : "5"}</span></div>
+              <div className="fp-ph"><img src="/landing/film-still-shortstory-tall.jpg" alt="" loading="lazy" /><span className="fp-rec">● 0:0{secs === 10 ? "" : "5"}</span></div>
             </div>
           </section>
         </>
@@ -333,7 +325,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-amb{position:absolute;inset:-20%;z-index:-3;background-size:cover;background-position:center;filter:blur(60px) saturate(1.8) brightness(1.3);opacity:.8;transition:background-image .6s}
 .fp-amb2{position:absolute;inset:0;z-index:-2;background:radial-gradient(60% 55% at 50% 58%,transparent,rgba(9,36,24,.75) 80%),linear-gradient(180deg,rgba(15,50,34,.35),rgba(9,30,20,.2) 40%,rgba(9,30,20,.85))}
 .fp-beam{position:absolute;z-index:-1;left:50%;top:-40px;width:900px;height:640px;transform:translateX(-50%);pointer-events:none;
-  background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(255,244,214,.26) 172deg,rgba(255,248,226,.42) 180deg,rgba(255,244,214,.26) 188deg,transparent 200deg);filter:blur(6px);mix-blend-mode:screen;animation:fp-flick 6s ease-in-out infinite}
+  background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(255,244,214,.26) 172deg,rgba(255,248,226,.42) 180deg,rgba(255,244,214,.26) 188deg,transparent 200deg);filter:blur(6px);mix-blend-mode:screen;}
 @keyframes fp-flick{0%,100%{opacity:.9}47%{opacity:.75}50%{opacity:1}53%{opacity:.8}}
 .fp-dust{position:absolute;inset:0;z-index:0;pointer-events:none;mix-blend-mode:screen;width:100%;height:100%}
 .fp-lamp{position:absolute;z-index:1;left:50%;top:-14px;width:120px;height:28px;transform:translateX(-50%);border-radius:0 0 60px 60px;background:radial-gradient(60% 120% at 50% 0%,#fff7e0,#e6c779 40%,transparent 75%);filter:blur(2px)}
@@ -356,8 +348,9 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc{position:absolute;left:50%;top:26px;width:232px;aspect-ratio:13/18.6;margin-left:-116px;border:0;padding:0;background:none;cursor:pointer;color:#fff;
   transform-style:preserve-3d;transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .7s,filter .7s}
 .fp-tray{position:absolute;inset:0;border-radius:10px 14px 14px 10px;background:linear-gradient(90deg,#050807,#141a17 12%,#0b0f0d);transform-style:preserve-3d;
-  transform:rotateY(calc(var(--tx,0deg) * .1)) rotateX(calc(var(--ty,0deg) * .1));transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s;
+  transform:none;transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s;
   box-shadow:0 34px 60px -22px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.08)}
+.fp-pc.is-on .fp-cover::before{transform:translate(var(--sx,0%),var(--sy,0%))}
 .fp-pc.is-on .fp-tray{transform:translateZ(40px) rotateY(var(--tx,0deg)) rotateX(var(--ty,0deg));box-shadow:0 44px 80px -24px rgba(0,0,0,.9),0 0 0 2px rgba(251,246,230,.85),0 0 70px rgba(231,200,121,.35)}
 .fp-back{position:absolute;inset:0;transform:translateZ(-30px);border-radius:10px 14px 14px 10px;background:#050807;box-shadow:0 40px 60px -20px rgba(0,0,0,.9)}
 .fp-e{position:absolute;pointer-events:none}
@@ -370,14 +363,14 @@ export const FILM_PREMIERE_CSS = `
 .fp-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fp-fade .6s}
 @keyframes fp-fade{from{opacity:0}}
 .fp-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fp-cover::before{content:"";position:absolute;inset:-40%;z-index:2;pointer-events:none;transform:translate(var(--sx,0%),var(--sy,0%));transition:transform .5s;
+.fp-cover::before{content:"";position:absolute;inset:-40%;z-index:2;pointer-events:none;transition:transform .5s;
   background:linear-gradient(112deg,rgba(255,255,255,.42) 0,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 78%,rgba(255,255,255,.12))}
 .fp-cover::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 30%,transparent 55%,rgba(0,0,0,.8))}
 .fp-ttl{position:absolute;z-index:3;left:8%;right:8%;top:7%;text-align:center;font:700 clamp(22px,2vw,28px)/.9 Oswald,Poppins,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;
   text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px var(--glow,rgba(231,200,121,.55))}
 .fp-ttl-low{top:auto;bottom:16%}
 .fp-tl{position:absolute;z-index:3;left:8%;right:8%;top:calc(7% + 34px);text-align:center;font:600 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.82)}
-.fp-brand{position:absolute;z-index:3;left:8%;bottom:6%;display:flex;align-items:center;gap:5px;font:800 8.5px Inter,sans-serif;letter-spacing:.16em;color:rgba(255,255,255,.85)}
+.fp-brand{position:absolute;z-index:3;left:8%;right:26%;bottom:6%;overflow:hidden;white-space:nowrap;display:flex;align-items:center;gap:5px;font:800 8.5px Inter,sans-serif;letter-spacing:.16em;color:rgba(255,255,255,.85)}
 .fp-brand img{width:14px;height:14px;object-fit:contain}
 .fp-rate{position:absolute;z-index:3;right:8%;bottom:5.5%;font:800 9px Inter,sans-serif;padding:3px 5px;border:1.5px solid rgba(255,255,255,.75);border-radius:3px;color:#fff}
 .fp-pc.is-idea .fp-cover{background:linear-gradient(160deg,#12A85E,#0b5a36)}
@@ -425,7 +418,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-qtry button{min-height:34px;padding:0 11px;border-radius:999px;border:1px dashed rgba(255,255,255,.35);background:none;color:#fff;font:600 12px Inter,sans-serif;cursor:pointer}
 .fp-qr{display:flex;align-items:center;justify-content:center}
 .fp-ph{position:relative;width:230px;aspect-ratio:9/16;border-radius:30px;overflow:hidden;border:6px solid #0b1b13;box-shadow:0 40px 70px -24px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.25),0 0 80px rgba(231,200,121,.25);transform:rotate(-3deg)}
-.fp-ph video{width:100%;height:100%;object-fit:cover}
+.fp-ph img{width:100%;height:100%;object-fit:cover}
 .fp-rec{position:absolute;top:12px;left:12px;font:800 11px Inter,sans-serif;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.5)}
 .fp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .fp-watch{position:fixed;inset:0;z-index:200;background:rgba(6,16,11,.86);display:grid;place-items:center;padding:24px}
