@@ -656,5 +656,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-shut-l{font:700 10.5px Inter,sans-serif;letter-spacing:.06em;color:rgba(255,255,255,.85)}
 .fp-phone{width:min(100%,208px);aspect-ratio:9/16.4;border-radius:34px;padding:8px}.fp-screen{border-radius:27px}.fp-ptop{padding-top:34px}
 .fp-qc.fp-qc2{gap:12px;padding:22px 20px 20px}.fp-qc2 .fp-qtry{justify-content:center;gap:6px}.fp-qc2 .fp-qtry>span{display:none}.fp-qc2 .fp-qtry button{min-height:30px;font-size:11px;padding:0 10px}
+.fp-screen .fp-ptop{padding:38px 8px 0}.fp-screen .fp-rec{display:block;width:100%;text-align:center}
+.fp-pbot textarea{overflow:hidden;font-size:12px;scrollbar-width:none}.fp-pbot textarea::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
