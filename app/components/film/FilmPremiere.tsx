@@ -118,7 +118,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
     const size = () => {
       const d = window.devicePixelRatio || 1;
       cv.width = prem.clientWidth * d; cv.height = prem.clientHeight * d;
-      P = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.4, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
+      P = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + 0.6, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
     };
     const tick = () => {
       const d = window.devicePixelRatio || 1;
@@ -127,7 +127,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         p.y -= p.v; p.x += Math.sin((p.y + p.r) * 20) * 0.0003; if (p.y < 0) p.y = 1;
         const bx = 0.5 + (p.x - 0.5) * (0.2 + p.y * 0.8);
         const inBeam = Math.abs(p.x - 0.5) < 0.12 + p.y * 0.25;
-        cx.globalAlpha = p.o * (inBeam ? 1 : 0.25); cx.fillStyle = "#fff6dc";
+        cx.globalAlpha = p.o * (inBeam ? 0.9 : 0.5); cx.fillStyle = p.r > 1.9 ? "#0C7A46" : "#C99A2E";
         cx.beginPath(); cx.arc(bx * cv.width, p.y * cv.height, p.r * d, 0, 7); cx.fill();
       }
       raf = requestAnimationFrame(tick);
@@ -141,12 +141,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const down = (e: PointerEvent) => { sx.current = e.clientX; };
   const up = (e: PointerEvent) => { if (sx.current === null) return; const d = e.clientX - sx.current; sx.current = null; if (Math.abs(d) > 40) go(cur + (d < 0 ? 1 : -1)); };
   // the room tilts a little toward the mouse
-  const tilt = (e: PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), f = flowRef.current;
-    if (!f || e.pointerType !== "mouse") return;
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    f.style.transform = `rotateY(${x * 4}deg) rotateX(${-y * 2}deg)`;
-  };
 
   const room = at?.kind === "room" ? at.room : null;
   const name = room ? t(room.name) : "";
@@ -168,8 +162,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <p>{t("Pick a room. Everything for it is inside.")}</p>
       </header>
 
-      <section ref={premRef} className="fp-prem" aria-label={t("Movies")} onPointerMove={tilt}
-        onPointerLeave={() => { if (flowRef.current) flowRef.current.style.transform = ""; }}>
+      <section ref={premRef} className="fp-prem" aria-label={t("Movies")}>
         <div className="fp-amb" style={{ backgroundImage: room ? `url(${room.media ? stillOf(room.media) : hall(room.key)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
         <div className="fp-amb2" /><div className="fp-beam" /><div className="fp-lamp" />
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
@@ -193,9 +186,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
           {items.map((it, i) => {
             let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
-            const a = Math.abs(o), W = narrow ? 122 : 200;
+            const a = Math.abs(o), W = narrow ? 108 : 150;
             const style: CSSProperties = {
-              transform: `translateX(${o * W}px) translateZ(${-a * 170}px) rotateY(${o === 0 ? 0 : o > 0 ? -38 : 38}deg) scale(${o === 0 ? 1.18 : 1})`,
+              transform: `translateX(${o * W}px) translateZ(${-a * 140}px) rotateY(${o === 0 ? 0 : o > 0 ? -38 : 38}deg) scale(${o === 0 ? 1.12 : 1})`,
               zIndex: 100 - a, opacity: a > 3 ? 0 : 1, pointerEvents: a > 3 ? "none" : "auto", filter: o === 0 ? "none" : `brightness(${1 - a * 0.13})`,
             };
             const label = it.kind === "room" ? t(it.room.name) : t("Don't know?");
@@ -443,6 +436,42 @@ export const FILM_PREMIERE_CSS = `
   .fp-holo{min-height:380px;scroll-snap-align:start}.fp-in b{font-size:30px}
   .fp-sh{flex-direction:column;gap:4px;margin-top:36px}.fp-sh h2{font-size:24px}
   .fp-qc{grid-template-columns:1fr;padding:26px 18px;border-radius:24px;gap:22px}.fp-qh{font-size:40px}.fp-qbox textarea{font-size:16px}.fp-ph{width:170px}
+}
+/* THE CREAM ROOM (2026-12-21): luminous cream, gold and green motes, a smaller wall */
+.fp-prem{background:radial-gradient(90% 120% at 50% 0%,#FFFDF6 0%,#FBF6E6 45%,#F1E9D2 100%);color:var(--ink);
+  box-shadow:0 30px 70px -40px rgba(120,96,40,.45),inset 0 0 0 1px rgba(176,133,38,.22)}
+.fp-amb{filter:blur(70px) saturate(1.4);opacity:.16}
+.fp-amb2{background:radial-gradient(55% 60% at 50% 55%,rgba(255,250,235,.0),rgba(241,233,210,.65) 85%)}
+.fp-beam{mix-blend-mode:normal;opacity:.55;background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(231,200,121,.28) 172deg,rgba(255,236,170,.42) 180deg,rgba(231,200,121,.28) 188deg,transparent 200deg)}
+.fp-dust{mix-blend-mode:normal}
+.fp-lamp{opacity:.8}
+.fp-top{padding:26px clamp(22px,3.4vw,44px) 0}
+.fp-k{color:#9A7420}
+.fp-lc{margin-top:8px;font-size:clamp(18px,1.8vw,24px);color:#B08526}
+.fp-gt{font-size:clamp(38px,4.6vw,64px);background:linear-gradient(180deg,#14201A 20%,#1F4B33);-webkit-background-clip:text;background-clip:text;filter:none}
+.fp-gt em{background:linear-gradient(180deg,#D9AE4A,#B08526 60%,#8C6614);-webkit-background-clip:text;background-clip:text}
+.fp-gl{margin-top:6px;font-size:15px;color:var(--ink2)}
+.fp-btn{min-height:44px;padding:0 18px;font-size:13.5px;border-color:rgba(12,122,70,.35);background:rgba(255,255,255,.7);color:#0A5F38}
+.fp-btn.is-main{background:#0C7A46;border-color:#0C7A46;color:#FBF6E6;box-shadow:0 12px 24px -12px rgba(12,122,70,.7)}
+.fp-flow{height:330px;margin-top:0}
+.fp-pc{top:20px;width:176px;margin-left:-88px}
+.fp-ttl{font-size:clamp(18px,1.6vw,22px)}
+.fp-tl{top:calc(7% + 40px);font-size:9px}
+.fp-pc.is-on .fp-tray{box-shadow:0 34px 60px -24px rgba(60,40,10,.6),0 0 0 2px #fff,0 0 50px rgba(231,200,121,.55)}
+.fp-tray{box-shadow:0 26px 44px -22px rgba(60,40,10,.55),inset 0 0 0 1px rgba(255,255,255,.08)}
+.fp-back{box-shadow:0 30px 44px -20px rgba(60,40,10,.5)}
+.fp-floor{height:120px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(176,133,38,.08))}
+.fp-arrow{width:44px;height:44px;border:1px solid rgba(12,122,70,.25);background:#fff;color:#0C7A46;box-shadow:0 10px 22px -12px rgba(60,40,10,.5)}
+.fp-railw{padding:2px clamp(18px,2.6vw,34px) 18px}
+.fp-cnt{color:#9A7420}
+.fp-hint{color:var(--ink2)}
+.fp-rail button{min-height:36px;padding:0 13px;font-size:12.5px;border-color:rgba(12,122,70,.22);background:rgba(255,255,255,.75);color:var(--ink)}
+.fp-rail button.is-on{background:#0C7A46;border-color:#0C7A46;color:#FBF6E6;box-shadow:0 8px 18px -10px rgba(12,122,70,.8)}
+.fp-holo{min-height:340px}
+@media (max-width:760px){
+  .fp-top{padding:22px 18px 0}.fp-gt{font-size:40px}
+  .fp-flow{height:280px}.fp-pc{width:132px;margin-left:-66px;top:16px}.fp-ttl{font-size:16px}
+  .fp-holo{min-height:320px}
 }
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
