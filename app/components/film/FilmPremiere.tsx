@@ -12,6 +12,7 @@
  * (onOpen: a room's key). Class prefix fp-. */
 
 import { useEffect, useRef, useState } from "react";
+import { HELPURR_CSS, HelpurrSays } from "./HelpurrBar";
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 import { SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
@@ -235,8 +236,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         </div>
         <div className="fp-floor" />
         <div className="fp-guide" aria-live="polite">
-          <span className="fp-gcat" aria-hidden="true"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
-          <span className="fp-gbub" key={say}>{say}</span>
+          <HelpurrSays text={say} />
         </div>
       </section>
   );
@@ -250,24 +250,31 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               <b className="fp-qh" id="fp-qh">{t("Quick")} <em>{t("Clip")}</em></b>
               <p className="fp-qp">{t("No story, no cast. Say what happens and I'll shoot it.")}</p>
             </div>
-            <div className="fp-qbox">
-              <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
-              <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
-                placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
-              <div className="fp-qopts">
-                <span className="fp-seg" role="group" aria-label={t("Length")}>
-                  {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((x) => <button key={x} type="button" className={secs === x ? "is-on" : ""} onClick={() => setSecs(x)}>{x} s</button>)}
-                </span>
-                <span className="fp-seg" role="group" aria-label={t("Shape")}>
-                  <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>▯ {t("Tall")}</button>
-                  <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>▭ {t("Wide")}</button>
-                </span>
+            <div className="fp-phone">
+              <span className="fp-notch" aria-hidden="true" />
+              <div className={`fp-screen${aspect === "16:9" ? " is-wide" : ""}`}>
+                <img className="fp-shot" src="/landing/film-still-scifi-tall.jpg" alt="" aria-hidden="true" />
+                <div className="fp-ptop">
+                  <span className="fp-rec" aria-hidden="true"><i /> REC</span>
+                  <span className="fp-seg" role="group" aria-label={t("Length")}>
+                    {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((x) => <button key={x} type="button" className={secs === x ? "is-on" : ""} onClick={() => setSecs(x)}>{x}s</button>)}
+                  </span>
+                  <span className="fp-seg" role="group" aria-label={t("Shape")}>
+                    <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>{t("Tall")}</button>
+                    <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>{t("Wide")}</button>
+                  </span>
+                </div>
+                <div className="fp-pbot">
+                  <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
+                  <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
+                    placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
+                  <button type="button" className="fp-shutter" disabled={shorts.busy || idea.trim().length < 8}
+                    aria-label={shorts.busy ? t("Starting…") : t("Make the clip")}
+                    onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}><i /></button>
+                  <span className="fp-shut-l">{shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Tap to shoot")}</span>
+                </div>
               </div>
             </div>
-            <button type="button" className="fp-btn is-main fp-qmake" disabled={shorts.busy || idea.trim().length < 8}
-              onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}>
-              {shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Make the clip")} <span aria-hidden="true">⚡</span>
-            </button>
             <span className="fp-price">{shorts.costOf(secs)}</span>
             {shorts.ok ? <p className="fp-qmsg" role="status">{t("Rolling! Your clip lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
               : shorts.error ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
@@ -277,9 +284,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 
   return (
     <div className={`fp${framed ? " is-framed" : ""}`}>
-      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS + HELPURR_CSS }} />
       <header className="fp-head">
-        <h1>{t("What are we making?")}</h1>
+        <h1 className="fp-sr">{t("What are we making?")}</h1>
       </header>
 
       <div className={`fp-row${clips ? " has-clips" : ""}`}>
@@ -613,5 +620,39 @@ export const FILM_PREMIERE_CSS = `
 .fp-qc2 .fp-qtry button{border:0;background:#fff;color:var(--ink);box-shadow:0 0 0 1px rgba(176,133,38,.3);text-align:left}
 .fp-qc2 .fp-qtry button:hover{box-shadow:0 0 0 1.5px #0C7A46}
 .fp-or{background:radial-gradient(circle at 35% 30%,#FFFDF6,#F3D98C 75%,#D9AE4A);color:#7A5710}
+.fp-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fp-head{margin:0}
+/* Helpurr: the app's own HelpurrSays */
+.fp-guide .hps-bub{max-width:300px}
+@media (max-width:760px){.fp-guide .hps-pet{width:44px}.fp-guide .hps-bub{font-size:11.5px}}
+/* QUICK CLIP: a phone, already filming */
+.fp-qc2 .fp-qtop{text-align:center}
+.fp-qc2 .fp-qp{display:none}
+.fp-phone{position:relative;align-self:center;width:min(100%,250px);aspect-ratio:9/17.5;padding:9px;border-radius:38px;
+  background:linear-gradient(145deg,#2A3A31,#0F1712 55%,#24332A);box-shadow:0 30px 50px -26px rgba(20,32,26,.7),inset 0 0 0 1.5px rgba(255,255,255,.14),0 0 0 3px #D9C38A}
+.fp-notch{position:absolute;z-index:4;top:15px;left:50%;width:70px;height:18px;margin-left:-35px;border-radius:12px;background:#0B110D}
+.fp-screen{position:relative;height:100%;border-radius:30px;overflow:hidden;background:#0B110D;display:flex;flex-direction:column;justify-content:space-between}
+.fp-shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:inset .4s}
+.fp-screen.is-wide .fp-shot{inset:30% 0}
+.fp-screen::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 26%,transparent 42%,rgba(0,0,0,.82));pointer-events:none}
+.fp-ptop,.fp-pbot{position:relative;z-index:2}
+.fp-ptop{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:40px 10px 0}
+.fp-rec{flex-basis:100%;text-align:center;font:800 10px Inter,sans-serif;letter-spacing:.14em;color:#fff}
+.fp-rec i{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:#FF4B3E;animation:fp-blinkrec 1.4s infinite}
+@keyframes fp-blinkrec{50%{opacity:.2}}
+.fp-qc2 .fp-phone .fp-seg{background:rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+.fp-qc2 .fp-phone .fp-seg button{min-height:28px;padding:0 10px;font-size:11px;color:rgba(255,255,255,.85)}
+.fp-qc2 .fp-phone .fp-seg button.is-on{background:#FBF6E6;color:#0A5F38}
+.fp-pbot{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px 14px}
+.fp-pbot textarea{width:100%;resize:none;border:0;outline:none;border-radius:14px;padding:9px 11px;background:rgba(255,255,255,.16);backdrop-filter:blur(10px);
+  color:#fff;font:600 13px/1.4 Inter,sans-serif;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.fp-pbot textarea::placeholder{color:rgba(255,255,255,.7)}
+.fp-pbot textarea:focus{box-shadow:inset 0 0 0 2px #E7C879}
+.fp-shutter{width:58px;height:58px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;cursor:pointer;transition:transform .15s}
+.fp-shutter i{width:42px;height:42px;border-radius:50%;background:#FF4B3E;transition:border-radius .2s,transform .2s}
+.fp-shutter:hover:not(:disabled){transform:scale(1.06)}
+.fp-shutter:disabled{opacity:.55;cursor:default}
+.fp-shutter:focus-visible{outline:3px solid #E7C879;outline-offset:3px}
+.fp-shut-l{font:700 10.5px Inter,sans-serif;letter-spacing:.06em;color:rgba(255,255,255,.85)}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
