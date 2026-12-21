@@ -166,7 +166,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
-            <span className="fp-k"><i /> {t("Movies · {n} genres", { n: genres.length })}</span>
+            <span className="fp-k"><i /> {t("Start a series")} · {cur + 1} / {n}</span>
             <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : t("Not sure yet?")}</span>
             <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : t("Don't know?")}</b>
             <p className="fp-gl">{room ? t(room.line) : t("We'll pitch you something")}</p>
@@ -218,6 +218,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <span className="fp-brand"><img src="/familiar-px.png" alt="" />HELPURR</span></span>
                   )}
                 </span>
+                {/* the genre name trails under its own case */}
+                <span className="fp-tag">{it.kind === "room" ? label : `? ${t("Don't know")}`}</span>
               </button>
             );
           })}
@@ -226,16 +228,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
-        <div className="fp-railw">
-          <span className="fp-cnt">{cur + 1} / {n}</span>
-          <div ref={railRef} className="fp-rail">
-            {items.map((it, i) => (
-              <button key={it.kind === "room" ? it.room.key : "idea"} type="button" className={i === cur ? "is-on" : ""} onClick={() => go(i)}>
-                {it.kind === "room" ? t(it.room.name) : `? ${t("Don't know")}`}
-              </button>
-            ))}
-          </div>
-        </div>
       </section>
   );
 
@@ -246,10 +238,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               <span className="fp-qcat" aria-hidden="true"><img src="/familiar-px-pawup.png" alt="" /></span>
               <div>
                 <span className="fp-k"><i /> {t("Quick clips")}</span>
-                <b className="fp-qh" id="fp-qh">{t("Say it. See it.")}</b>
+                <b className="fp-qh" id="fp-qh">{t("Make a quick clip")}</b>
               </div>
             </div>
-            <p className="fp-qp">{t("One line is enough. I'll shoot you a 5–10 second clip, no story or cast needed.")}</p>
+            <p className="fp-qp">{t("One sentence is enough. I'll shoot you a 5–10 second clip, no story or cast needed.")}</p>
             <div className="fp-qbox">
               <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
               <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
@@ -280,24 +272,24 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
       <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS }} />
       <header className="fp-head">
         <h1>{t("What are we making?")}</h1>
-        <p>{t("Pick a room. Everything for it is inside.")}</p>
       </header>
 
       <div className={`fp-row${clips ? " has-clips" : ""}`}>
         {hub}
+        {clips ? <span className="fp-or" aria-hidden="true">{t("or")}</span> : null}
         {clips}
       </div>
 
-      {episodes ? <div className="fp-eps">{episodes}</div> : null}
 
       {trio.length ? (
         <>
-          <div className="fp-sh"><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</h2><p>{t("Things no other movie app makes.")}</p></div>
+          <div className="fp-sh fp-sh-gold"><span className="fp-rule" aria-hidden="true" /><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")} <em aria-hidden="true">✦</em></h2><span className="fp-rule" aria-hidden="true" /></div>
           <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : `repeat(${trio.length},1fr)` }}>
             {trio.map((r) => (
               <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key}
                 onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
                 <img src={poster(r)} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />
+                <span className="fp-ribbon">✦ {t("Only on EasyMode")}</span>
                 <span className="fp-in">
                   <span className="fp-k2">{t(r.line)}</span>
                   <b>{t(r.name)}</b>
@@ -308,6 +300,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           </section>
         </>
       ) : null}
+
+      {episodes ? <div className="fp-eps">{episodes}</div> : null}
 
       {watch ? (
         <div className="fp-watch" role="dialog" aria-modal="true" aria-label={t("Watch an example")} onClick={() => setWatch(null)}>
@@ -538,5 +532,40 @@ export const FILM_PREMIERE_CSS = `
   .fp-acts{max-width:none}.fp-cat{justify-content:flex-start;flex-direction:row}.fp-catimg{width:44px;height:48px}.fp-bub{font-size:11.5px;border-radius:4px 14px 14px 14px}
   .fp-gt{font-size:36px}
 }
+/* the genre names trail under their own cases; OR between the two ways */
+.fp-tag{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);white-space:nowrap;padding:5px 12px;border-radius:999px;
+  font:800 12px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.85);box-shadow:0 6px 14px -8px rgba(60,40,10,.45),0 0 0 1px rgba(176,133,38,.22)}
+.fp-pc.is-on .fp-tag{background:#0C7A46;color:#FBF6E6;box-shadow:0 8px 18px -10px rgba(12,122,70,.8)}
+.fp-flow{height:340px}
+.fp-floor{height:90px}
+.fp-row{position:relative}
+.fp-or{position:absolute;z-index:8;top:50%;left:calc(100% - 336px - 24px);width:48px;height:48px;margin-top:-24px;border-radius:50%;display:grid;place-items:center;
+  font:900 15px Poppins,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#8C6614;background:radial-gradient(circle at 35% 30%,#FFF8E2,#F3D98C 70%,#D9AE4A);
+  box-shadow:0 10px 24px -10px rgba(120,90,20,.6),0 0 0 4px #F4F1E6}
+@media (max-width:1100px){.fp-or{top:auto;bottom:auto;left:50%;margin:0 0 0 -24px;position:relative;grid-row:2;justify-self:center;margin:-8px 0}}
+@media (max-width:760px){.fp-flow{height:300px}.fp-tag{font-size:11px;top:calc(100% + 10px)}}
+/* THE SHOWCASE: Anime, Kids, Music — gold-framed specials */
+.fp-sh-gold{display:flex;align-items:center;justify-content:center;gap:16px;margin:40px 0 18px}
+.fp-sh-gold h2{display:flex;align-items:center;gap:10px;font-size:clamp(24px,2.6vw,32px);white-space:nowrap}
+.fp-sh-gold h2 em{font-size:.7em}
+.fp-rule{flex:1;height:2px;max-width:280px;background:linear-gradient(90deg,transparent,#D9AE4A 40%,#B08526)}
+.fp-rule:last-child{background:linear-gradient(270deg,transparent,#D9AE4A 40%,#B08526)}
+.fp-trio{gap:20px}
+.fp-holo{min-height:360px;border-radius:28px;padding:0;isolation:isolate;
+  box-shadow:0 30px 60px -30px rgba(60,40,10,.6),0 0 0 2px #E7C879,0 0 0 7px #FBF6E6,0 0 0 8px rgba(176,133,38,.35);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.fp-holo:hover{transform:translateY(-6px)}
+.fp-holo img{transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
+.fp-holo:hover img{transform:scale(1.12)}
+.fp-holo::before{opacity:0;transition:opacity .4s}
+.fp-holo:hover::before{opacity:.25}
+.fp-holo::after{background:linear-gradient(180deg,rgba(14,48,32,.15),transparent 30%,transparent 42%,rgba(14,48,32,.96) 92%)}
+.fp-ribbon{position:absolute;z-index:3;top:16px;left:16px;padding:6px 11px;border-radius:999px;font:800 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;
+  color:#3b2a05;background:linear-gradient(180deg,#F6E3A8,#E7C879);box-shadow:0 6px 14px -6px rgba(0,0,0,.5)}
+.fp-in b{font-size:40px;text-shadow:0 4px 20px rgba(0,0,0,.4)}
+.fp-k2{color:#F3D98C;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.fp-in .fp-btn.is-main{background:#FBF6E6;color:#0A5F38;border-color:#FBF6E6}
+.fp-eps{margin-top:34px}
+.fp-head{margin-bottom:2px}
+@media (max-width:760px){.fp-holo{min-height:320px}.fp-in b{font-size:30px}.fp-rule{max-width:40px}}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
