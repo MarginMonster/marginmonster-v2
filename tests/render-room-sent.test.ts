@@ -21,3 +21,14 @@ test("the rolling panel shows only while the story on the page is the one that w
   assert.ok(ui.includes("const storySent = sentSig === storySig;"));
   assert.ok(ui.includes("const alreadySent = !!renderSig && sentSig === renderSig;"));
 });
+
+/* THE ROLLING CLOCK IS THIS SEND'S (2026-12-20): RenderRoom kept its start time per TITLE in the tab, so "Humming at the
+ * Door", sent an hour after a panel with that title had first shown, opened at 77:48 — "any minute now", "Last cut. Almost
+ * ready for you!". The page stamps the moment each send came back and the panel keys its clock to it. */
+const room = fs.readFileSync(path.join(root, "app/components/film/RenderRoom.tsx"), "utf8");
+test("the rolling clock starts when this send came back, not when a panel with that title first showed", () => {
+  assert.ok(ui.includes("if (actionData && sentAt.current.of !== actionData) sentAt.current = { of: actionData, at: Date.now() };"), "one stamp per answer");
+  assert.match(ui, /<RenderRoom t=\{t\}[^>]*sentAt=\{sentAt\.current\.at \|\| undefined\}/, "the panel is given the stamp");
+  assert.ok(room.includes("const key = `rr:${title}${sentAt ? `@${sentAt}` : \"\"}`;"), "the clock is kept per send");
+  assert.ok(room.includes("useState<number>(() => sentAt || Date.now())"), "and starts at the send");
+});

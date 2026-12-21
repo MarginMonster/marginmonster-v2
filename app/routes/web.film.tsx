@@ -3451,6 +3451,10 @@ export default function FilmStudio() {
   const sigAtSubmit = useRef("");
   const [sentSig, setSentSig] = useState("");
   useEffect(() => { if (actionData?.ok && sigAtSubmit.current) setSentSig(sigAtSubmit.current); }, [actionData]);
+  // (THE ROLLING CLOCK STARTS WHEN THIS SEND CAME BACK — 12-20: RenderRoom kept its start per title, so a second film with the
+  //  same title in the tab opened at 77:48, "Last cut. Almost ready". One stamp per answer, kept while that answer is shown.)
+  const sentAt = useRef<{ of: unknown; at: number }>({ of: null, at: 0 });
+  if (actionData && sentAt.current.of !== actionData) sentAt.current = { of: actionData, at: Date.now() };
   const alreadySent = !!renderSig && sentSig === renderSig;
 
   // A MUSIC VIDEO IN THE MAKING IS KEPT (mv-draft.ts). The song, the pictures, who is in each and what
@@ -7702,7 +7706,7 @@ export default function FilmStudio() {
             it renders — the panel goes, rather than putting the new story's title and cast on the film still rolling) */}
         {actionData?.ok && (storySent || alreadySent) && (<>
           <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
-          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} minutes={renderAbout} archiveHref="/web/archive" faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))} />
+          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} sentAt={sentAt.current.at || undefined} minutes={renderAbout} archiveHref="/web/archive" faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))} />
         </>)}
       </div>
       </>)}

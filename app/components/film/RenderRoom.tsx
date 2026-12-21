@@ -10,12 +10,15 @@ type T = (s: string, v?: Record<string, string | number>) => string;
 const STAGES = ["Script locked", "Drawing every scene", "Filming the shots", "Recording the voices", "Mixing the sound", "The final cut"];
 const SAYS = ["Script's locked. No more rewrites!", "Drawing every scene, one by one…", "Cameras rolling. This is the long part — grab a snack.", "Getting everyone's voice just right…", "Turning up the creaks and the quiet…", "Last cut. Almost ready for you!"];
 
-export function RenderRoom({ t, faces, title, minutes, archiveHref }: { t: T; faces: Array<{ name: string; img: string }>; title: string; minutes: number; archiveHref: string }) {
-  const key = `rr:${title}`;
-  const [start, setStart] = useState<number>(() => Date.now());
+export function RenderRoom({ t, faces, title, minutes, archiveHref, sentAt }: { t: T; faces: Array<{ name: string; img: string }>; title: string; minutes: number; archiveHref: string; sentAt?: number }) {
+  // (THE CLOCK IS THIS SEND'S — 12-20: it was kept per TITLE, so "Humming at the Door", sent an hour after a panel with that
+  //  title had first shown in the tab, opened at 77:48, "any minute now", "Last cut. Almost ready for you!". The page passes
+  //  the moment its send came back; without it, the old per-title clock.)
+  const key = `rr:${title}${sentAt ? `@${sentAt}` : ""}`;
+  const [start, setStart] = useState<number>(() => sentAt || Date.now());
   const [now, setNow] = useState<number>(() => Date.now());
   useEffect(() => {
-    try { const kept = Number(sessionStorage.getItem(key)); if (kept > 0) setStart(kept); else sessionStorage.setItem(key, String(Date.now())); } catch { /* none */ }
+    try { const kept = Number(sessionStorage.getItem(key)); if (kept > 0) setStart(kept); else sessionStorage.setItem(key, String(sentAt || Date.now())); } catch { /* none */ }
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [key]);
