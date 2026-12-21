@@ -1,0 +1,448 @@
+/* THE PREMIERE — the Movie Maker's lobby as the owner picked it (2026-12-21, mock-up N, public/_preview-movie-lander-n.html:
+ * "i like it, run it"; then "only the main case moves with mouse… maybe others do also but 90% less").
+ *
+ *   Movies       one green screening room: "Let's make a <Genre> Series", the genres as 3D DVD cases on a turning wall
+ *                (their covers are each genre's own hall picture), a bar naming every genre with "1 / 11", a projector
+ *                beam with dust, and the room glowing in the picked case's colours. The front case leans toward the mouse;
+ *                the rest lean a tenth as much. With no mouse (a phone) the cases sway a little on their own.
+ *   Only on EasyMode   the rooms that are not a genre (Anime, Kids, Music) as three big tiles with a moving shine.
+ *   Quick clips  one line → a 5–10 second clip: the page's own Short (film-shorts.ts), where the page offers it.
+ *
+ * NOTHING IS MADE OR SPENT HERE but what Quick clips' own button asks the page for. Every other tap is the page's
+ * (onOpen: a room's key). Class prefix fp-. */
+
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, MouseEvent, PointerEvent } from "react";
+import type { FilmRoom as Room } from "../../lib/film-rooms";
+import { SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
+
+type T = (source: string, params?: Record<string, string | number>) => string;
+
+/** Quick clips: the page's Short maker, handed in only where the page offers it. */
+export type PremiereShorts = {
+  busy: boolean;
+  ok?: boolean;
+  error?: string | null;
+  /** what one clip of `seconds` comes to, as the page says it */
+  costOf: (seconds: number) => string;
+  submit: (a: { idea: string; room: string; seconds: number; aspect: "9:16" | "16:9" }) => void;
+};
+
+const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
+const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
+/** example loops that exist under /landing (film-loop-<media>.mp4) */
+const LOOPS = ["horror", "horrorstory", "testmovie", "moral", "moralstory", "kidstv", "kidsmusicvideo", "musicvideo", "lyricvideo", "shortstory",
+  "thriller", "comedy", "romance", "mystery", "scifi", "action", "fantasy"];
+/** the moving loop a case plays when it is the one picked: its media's own, else its genre's */
+const loopOf = (r: Room): string | null => { const m = r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
+const GLOW: Readonly<Record<string, string>> = {
+  horror: "rgba(120,255,190,.55)", thriller: "rgba(120,180,255,.6)", drama: "rgba(255,190,120,.6)", comedy: "rgba(255,230,120,.7)",
+  romance: "rgba(255,140,170,.65)", mystery: "rgba(170,255,140,.55)", scifi: "rgba(120,230,255,.7)", action: "rgba(255,150,80,.7)",
+  fantasy: "rgba(220,170,255,.65)", moral: "rgba(255,220,160,.6)",
+};
+const RATE: Readonly<Record<string, string>> = { horror: "R", thriller: "PG-13", action: "PG-13" };
+const hall = (key: string) => `/film-rooms/${key}-hall.jpg`;
+/** a case cover: the genre poster still with its people in it (the owner, of the hall pictures: "im not a fan of the cases cover art") */
+const poster = (r: Room) => (r.media ? `/landing/film-still-${r.media}-tall.jpg` : r.img || hall(r.key));
+const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+
+type Item = { kind: "room"; room: Room } | { kind: "idea" };
+
+export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, t }: {
+  rooms: ReadonlyArray<Room>;
+  /** the app runs dark: the lobby stands on a cream panel of its own */
+  framed?: boolean;
+  ring?: string | null;
+  stillOf: (media: string) => string;
+  onOpen: (key: string) => void;
+  dontKnow?: { onOpen: () => void } | null;
+  shorts?: PremiereShorts | null;
+  t: T;
+}) {
+  const genres = rooms.filter((r) => r.kind === "genre");
+  const trio = rooms.filter((r) => r.kind !== "genre");
+  const items: Item[] = [...genres.map((room) => ({ kind: "room" as const, room })), ...(dontKnow ? [{ kind: "idea" as const }] : [])];
+  const start = Math.max(0, genres.findIndex((r) => r.key === ring));
+  const [cur, setCur] = useState(start);
+  const [narrow, setNarrow] = useState(false);
+  const [watch, setWatch] = useState<string | null>(null);
+  const premRef = useRef<HTMLElement>(null);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const dustRef = useRef<HTMLCanvasElement>(null);
+  const n = items.length;
+  const [narrowMotion, setNarrowMotion] = useState(false);
+  useEffect(() => { setNarrowMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
+  const at = items[Math.min(cur, n - 1)];
+  const go = (i: number) => setCur(((i % n) + n) % n);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const set = () => setNarrow(mq.matches);
+    set(); mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+  // the picked genre's name stays in view in the bar
+  useEffect(() => {
+    const b = railRef.current?.children[cur] as HTMLElement | undefined;
+    b?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [cur]);
+  // the cases follow the mouse anywhere on the page; with none (a phone) they sway on their own
+  useEffect(() => {
+    const flow = flowRef.current;
+    if (!flow || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let last = 0, raf = 0;
+    const set = (x: number, y: number) => {
+      flow.style.setProperty("--tx", `${x.toFixed(2)}deg`); flow.style.setProperty("--ty", `${y.toFixed(2)}deg`);
+    };
+    const move = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      last = performance.now();
+      const x = e.clientX / window.innerWidth - 0.5, y = e.clientY / window.innerHeight - 0.5;
+      set(x * 64, -y * 34);
+      flow.style.setProperty("--sx", `${(-x * 30).toFixed(1)}%`); flow.style.setProperty("--sy", `${(-y * 20).toFixed(1)}%`);
+    };
+    const sway = (tm: number) => { if (performance.now() - last > 2500) set(Math.sin(tm / 1700) * 18, Math.sin(tm / 2300) * 8); raf = requestAnimationFrame(sway); };
+    window.addEventListener("pointermove", move); raf = requestAnimationFrame(sway);
+    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(raf); };
+  }, []);
+  // dust in the projector beam
+  useEffect(() => {
+    const cv = dustRef.current, prem = premRef.current;
+    if (!cv || !prem || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cx = cv.getContext("2d");
+    if (!cx) return;
+    let raf = 0;
+    let P: { x: number; y: number; r: number; v: number; o: number }[] = [];
+    const size = () => {
+      const d = window.devicePixelRatio || 1;
+      cv.width = prem.clientWidth * d; cv.height = prem.clientHeight * d;
+      P = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.4, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
+    };
+    const tick = () => {
+      const d = window.devicePixelRatio || 1;
+      cx.clearRect(0, 0, cv.width, cv.height);
+      for (const p of P) {
+        p.y -= p.v; p.x += Math.sin((p.y + p.r) * 20) * 0.0003; if (p.y < 0) p.y = 1;
+        const bx = 0.5 + (p.x - 0.5) * (0.2 + p.y * 0.8);
+        const inBeam = Math.abs(p.x - 0.5) < 0.12 + p.y * 0.25;
+        cx.globalAlpha = p.o * (inBeam ? 1 : 0.25); cx.fillStyle = "#fff6dc";
+        cx.beginPath(); cx.arc(bx * cv.width, p.y * cv.height, p.r * d, 0, 7); cx.fill();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    size(); window.addEventListener("resize", size); raf = requestAnimationFrame(tick);
+    return () => { window.removeEventListener("resize", size); cancelAnimationFrame(raf); };
+  }, []);
+
+  // a swipe on the wall turns it
+  const sx = useRef<number | null>(null);
+  const down = (e: PointerEvent) => { sx.current = e.clientX; };
+  const up = (e: PointerEvent) => { if (sx.current === null) return; const d = e.clientX - sx.current; sx.current = null; if (Math.abs(d) > 40) go(cur + (d < 0 ? 1 : -1)); };
+  // the room tilts a little toward the mouse
+  const tilt = (e: PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), f = flowRef.current;
+    if (!f || e.pointerType !== "mouse") return;
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    f.style.transform = `rotateY(${x * 4}deg) rotateX(${-y * 2}deg)`;
+  };
+  const holo = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const h = e.currentTarget, r = h.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    h.style.setProperty("--mx", `${x * 100}%`); h.style.setProperty("--my", `${y * 100}%`); h.style.setProperty("--a", `${x * 360}deg`);
+    h.style.transform = `rotateY(${(x - 0.5) * 12}deg) rotateX(${-(y - 0.5) * 10}deg)`;
+  };
+
+  const room = at?.kind === "room" ? at.room : null;
+  const name = room ? t(room.name) : "";
+  const loop = room ? loopOf(room) : null;
+  const open = () => { if (room) onOpen(room.key); else dontKnow?.onOpen(); };
+
+  // QUICK CLIPS
+  const [idea, setIdea] = useState("");
+  const [secs, setSecs] = useState<number>(SHORT_SECONDS.min);
+  const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
+  const clipRoom = room && SHORT_ROOMS.includes(room.key) ? room.key : SHORT_ROOMS[0];
+  const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
+
+  return (
+    <div className={`fp${framed ? " is-framed" : ""}`}>
+      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS }} />
+      <header className="fp-head">
+        <h1>{t("What are we making?")}</h1>
+        <p>{t("Pick a room. Everything for it is inside.")}</p>
+      </header>
+
+      <section ref={premRef} className="fp-prem" aria-label={t("Movies")} onPointerMove={tilt}
+        onPointerLeave={() => { if (flowRef.current) flowRef.current.style.transform = ""; }}>
+        <div className="fp-amb" style={{ backgroundImage: room ? `url(${room.media ? stillOf(room.media) : hall(room.key)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
+        <div className="fp-amb2" /><div className="fp-beam" /><div className="fp-lamp" />
+        <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
+        <div className="fp-top">
+          <div>
+            <span className="fp-k"><i /> {t("Movies · {n} genres", { n: genres.length })}</span>
+            <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : t("Not sure yet?")}</span>
+            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : t("Don't know?")}</b>
+            <p className="fp-gl">{room ? t(room.line) : t("We'll pitch you something")}</p>
+          </div>
+          <div className="fp-acts">
+            <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
+              onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); open(); }}>
+              {room ? t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() }) : t("Pitch me three")}
+            </a>
+            {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">▶</span> {t("Watch an example")}</button> : null}
+          </div>
+        </div>
+
+        <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
+          {items.map((it, i) => {
+            let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
+            const a = Math.abs(o), W = narrow ? 122 : 200;
+            const style: CSSProperties = {
+              transform: `translateX(${o * W}px) translateZ(${-a * 170}px) rotateY(${o === 0 ? 0 : o > 0 ? -38 : 38}deg) scale(${o === 0 ? 1.18 : 1})`,
+              zIndex: 100 - a, opacity: a > 3 ? 0 : 1, pointerEvents: a > 3 ? "none" : "auto", filter: o === 0 ? "none" : `brightness(${1 - a * 0.13})`,
+            };
+            const label = it.kind === "room" ? t(it.room.name) : t("Don't know?");
+            return (
+              <button key={it.kind === "room" ? it.room.key : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
+                style={style} aria-label={label} aria-pressed={o === 0}
+                onClick={() => (o === 0 ? open() : go(i))}>
+                <span className="fp-tray">
+                  <span className="fp-back" /><span className="fp-e fp-el" /><span className="fp-e fp-er" /><span className="fp-e fp-et" /><span className="fp-e fp-eb" />
+                  <span className="fp-spine" />
+                  {it.kind === "room" ? (
+                    <span className="fp-cover" style={{ ["--glow" as string]: GLOW[it.room.key] || "rgba(231,200,121,.55)" } as CSSProperties}>
+                      <img src={poster(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
+                        onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
+                          if (m && k === 0 && !/story$/.test(m)) im.src = `/landing/film-still-${m}story-tall.jpg`; else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
+                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className="fp-loop" src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                      <span className="fp-ttl">{label}</span>
+                      <span className="fp-tl">{t(it.room.line)}</span>
+                      <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE PICTURES</span>
+                      <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
+                    </span>
+                  ) : (
+                    <span className="fp-cover"><b className="fp-q">?</b><span className="fp-ttl fp-ttl-low">{label}</span>
+                      <span className="fp-brand"><img src="/familiar-px.png" alt="" />HELPURR PITCHES</span></span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="fp-floor" />
+        <button type="button" className="fp-arrow is-l" aria-label={t("Previous genre")} onClick={() => go(cur - 1)}>‹</button>
+        <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
+        <div className="fp-railw">
+          <span className="fp-cnt">{cur + 1} / {n}</span>
+          <div ref={railRef} className="fp-rail">
+            {items.map((it, i) => (
+              <button key={it.kind === "room" ? it.room.key : "idea"} type="button" className={i === cur ? "is-on" : ""} onClick={() => go(i)}>
+                {it.kind === "room" ? t(it.room.name) : `? ${t("Don't know")}`}
+              </button>
+            ))}
+          </div>
+          <span className="fp-hint">{t("Swipe or tap a genre")}</span>
+        </div>
+      </section>
+
+      {trio.length ? (
+        <>
+          <div className="fp-sh"><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</h2><p>{t("Things no other movie app makes.")}</p></div>
+          <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : trio.length === 3 ? "1.25fr 1fr 1fr" : `repeat(${trio.length},1fr)` }}>
+            {trio.map((r) => {
+              const vid = r.media && LOOPS.includes(r.media) ? `/landing/film-loop-${r.media}-tall.mp4` : null;
+              const still = r.media ? stillOf(r.media).replace(/(film-still-[^.?]+)/, "$1-tall") : r.img || hall(r.key);
+              return (
+                <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key} onPointerMove={holo}
+                  onPointerLeave={(e) => { e.currentTarget.style.transform = ""; }}
+                  onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
+                  {vid ? <video src={vid} poster={still} autoPlay muted loop playsInline /> : <img src={still} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />}
+                  <span className="fp-in">
+                    <span className="fp-k2">{t(r.line)}</span>
+                    <b>{t(r.name)}</b>
+                    <span className="fp-btn is-main">{t("Open")} {t(r.name)} <span aria-hidden="true">›</span></span>
+                  </span>
+                </a>
+              );
+            })}
+          </section>
+        </>
+      ) : null}
+
+      {shorts ? (
+        <>
+          <div className="fp-sh"><h2><em aria-hidden="true">⚡</em> {t("Quick clips")}</h2><p>{t("Describe it. Get a short AI video in about a minute.")}</p></div>
+          <section className="fp-qc">
+            <div>
+              <span className="fp-k"><i /> {t("Short clip maker")}</span>
+              <b className="fp-qh">{t("Say it. See it.")}</b>
+              <p className="fp-qp">{t("One line is enough. A 5–10 second clip, no story, no cast needed.")}</p>
+              <div className="fp-qbox">
+                <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
+                <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
+                  placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
+                <div className="fp-qopts">
+                  <span className="fp-seg" role="group" aria-label={t("Length")}>
+                    {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((s) => <button key={s} type="button" className={secs === s ? "is-on" : ""} onClick={() => setSecs(s)}>{s} s</button>)}
+                  </span>
+                  <span className="fp-seg" role="group" aria-label={t("Shape")}>
+                    <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>▯ 9:16</button>
+                    <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>▭ 16:9</button>
+                  </span>
+                </div>
+                <div className="fp-qgo">
+                  <span className="fp-price">{shorts.costOf(secs)}</span>
+                  <button type="button" className="fp-btn is-main" disabled={shorts.busy || idea.trim().length < 8}
+                    onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}>
+                    {shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Make the clip")} <span aria-hidden="true">⚡</span>
+                  </button>
+                </div>
+                {shorts.ok ? <p className="fp-qmsg" role="status">{t("Rolling! Your clip lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
+                  : shorts.error ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
+              </div>
+              <div className="fp-qtry"><span>{t("Try:")}</span>{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
+            </div>
+            <div className="fp-qr" aria-hidden="true">
+              <div className="fp-ph"><video src="/landing/film-loop-shortstory-tall.mp4" poster="/landing/film-loop-shortstory.jpg" autoPlay muted loop playsInline /><span className="fp-rec">● 0:0{secs === 10 ? "" : "5"}</span></div>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {watch ? (
+        <div className="fp-watch" role="dialog" aria-modal="true" aria-label={t("Watch an example")} onClick={() => setWatch(null)}>
+          <video src={watch} autoPlay controls playsInline onClick={(e) => e.stopPropagation()} />
+          <button type="button" aria-label={t("Close")} onClick={() => setWatch(null)}>✕</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export const FILM_PREMIERE_CSS = `
+.fp{--goldhi:#E7C879;--cream:#FBF6E6;--ink:#14201A;--ink2:#4A554E;--gold:#B08526;color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:0 0 40px}
+.fp *{box-sizing:border-box}
+.fp.is-framed{background:#F4F1E6;border-radius:28px;padding:16px 16px 28px}
+.fp-head{margin:14px 0 0}
+.fp-head h1{font:900 clamp(30px,4.6vw,52px)/1.05 Poppins,sans-serif;letter-spacing:-.025em;margin:0 0 4px;color:var(--ink)}
+.fp-head p{margin:0;color:var(--ink2);font-size:16px}
+.fp-prem{position:relative;isolation:isolate;margin-top:22px;border-radius:30px;overflow:hidden;color:#fff;
+  background:radial-gradient(120% 160% at 0% 0%,#3A8660 0%,#226043 42%,#0f3222 100%);box-shadow:0 50px 90px -40px rgba(8,62,39,.75),inset 0 0 0 1px rgba(255,255,255,.1);perspective:1600px}
+.fp-amb{position:absolute;inset:-20%;z-index:-3;background-size:cover;background-position:center;filter:blur(60px) saturate(1.8) brightness(1.3);opacity:.8;transition:background-image .6s}
+.fp-amb2{position:absolute;inset:0;z-index:-2;background:radial-gradient(60% 55% at 50% 58%,transparent,rgba(9,36,24,.75) 80%),linear-gradient(180deg,rgba(15,50,34,.35),rgba(9,30,20,.2) 40%,rgba(9,30,20,.85))}
+.fp-beam{position:absolute;z-index:-1;left:50%;top:-40px;width:900px;height:640px;transform:translateX(-50%);pointer-events:none;
+  background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(255,244,214,.26) 172deg,rgba(255,248,226,.42) 180deg,rgba(255,244,214,.26) 188deg,transparent 200deg);filter:blur(6px);mix-blend-mode:screen;animation:fp-flick 6s ease-in-out infinite}
+@keyframes fp-flick{0%,100%{opacity:.9}47%{opacity:.75}50%{opacity:1}53%{opacity:.8}}
+.fp-dust{position:absolute;inset:0;z-index:0;pointer-events:none;mix-blend-mode:screen;width:100%;height:100%}
+.fp-lamp{position:absolute;z-index:1;left:50%;top:-14px;width:120px;height:28px;transform:translateX(-50%);border-radius:0 0 60px 60px;background:radial-gradient(60% 120% at 50% 0%,#fff7e0,#e6c779 40%,transparent 75%);filter:blur(2px)}
+.fp-top{position:relative;z-index:3;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:40px clamp(24px,4vw,52px) 0}
+.fp-k{display:inline-flex;align-items:center;gap:8px;font:800 12px Inter,sans-serif;color:var(--goldhi);text-transform:uppercase;letter-spacing:.12em}
+.fp-k i{width:8px;height:8px;border-radius:50%;background:#ff5252;animation:fp-rec 1.6s infinite}
+@keyframes fp-rec{0%{box-shadow:0 0 0 0 rgba(255,82,82,.6)}70%{box-shadow:0 0 0 10px rgba(255,82,82,0)}100%{box-shadow:0 0 0 0 rgba(255,82,82,0)}}
+.fp-lc{display:block;margin-top:12px;font:800 clamp(22px,2.6vw,34px)/1 Poppins,sans-serif;letter-spacing:-.02em;color:var(--goldhi)}
+.fp-gt{display:block;margin-top:2px;font:900 clamp(46px,6.6vw,96px)/.92 Poppins,sans-serif;letter-spacing:-.045em;
+  background:linear-gradient(180deg,#fff 30%,#e9f2ea 60%,#b9d3c2);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 26px rgba(0,0,0,.35));animation:fp-rise .5s cubic-bezier(.2,.8,.2,1)}
+.fp-gt em{font-style:normal;background:linear-gradient(180deg,#F6E3A8,#E7C879 55%,#B08526);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes fp-rise{from{opacity:0;transform:translateY(18px)}}
+.fp-gl{margin:10px 0 0;font-size:16px;color:rgba(255,255,255,.86);max-width:420px}
+.fp-acts{display:flex;gap:10px;flex-wrap:wrap}
+.fp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:#fff;font:800 14px Inter,sans-serif;white-space:nowrap;cursor:pointer;text-decoration:none}
+.fp-btn.is-main{background:var(--cream);border-color:var(--cream);color:#0A5F38;box-shadow:0 14px 30px -12px rgba(0,0,0,.6),0 0 40px rgba(251,246,230,.35)}
+.fp-btn:disabled{opacity:.55;cursor:default}
+.fp-btn:focus-visible,.fp-pc:focus-visible,.fp-rail button:focus-visible,.fp-holo:focus-visible{outline:3px solid var(--goldhi);outline-offset:3px}
+.fp-flow{position:relative;z-index:2;height:450px;margin-top:6px;transform-style:preserve-3d;touch-action:pan-y;transition:transform .3s}
+.fp-pc{position:absolute;left:50%;top:26px;width:232px;aspect-ratio:13/18.6;margin-left:-116px;border:0;padding:0;background:none;cursor:pointer;color:#fff;
+  transform-style:preserve-3d;transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .7s,filter .7s}
+.fp-tray{position:absolute;inset:0;border-radius:10px 14px 14px 10px;background:linear-gradient(90deg,#050807,#141a17 12%,#0b0f0d);transform-style:preserve-3d;
+  transform:rotateY(calc(var(--tx,0deg) * .1)) rotateX(calc(var(--ty,0deg) * .1));transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s;
+  box-shadow:0 34px 60px -22px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.08)}
+.fp-pc.is-on .fp-tray{transform:translateZ(40px) rotateY(var(--tx,0deg)) rotateX(var(--ty,0deg));box-shadow:0 44px 80px -24px rgba(0,0,0,.9),0 0 0 2px rgba(251,246,230,.85),0 0 70px rgba(231,200,121,.35)}
+.fp-back{position:absolute;inset:0;transform:translateZ(-30px);border-radius:10px 14px 14px 10px;background:#050807;box-shadow:0 40px 60px -20px rgba(0,0,0,.9)}
+.fp-e{position:absolute;pointer-events:none}
+.fp-el{left:0;top:0;bottom:0;width:30px;transform-origin:0 50%;transform:rotateY(90deg);background:repeating-linear-gradient(180deg,#1a2420 0 3px,#33413a 3px 5px),#1a2420;box-shadow:inset -6px 0 10px rgba(0,0,0,.6)}
+.fp-er{right:0;top:0;bottom:0;width:30px;transform-origin:100% 50%;transform:rotateY(-90deg);background:linear-gradient(90deg,#3a4a43,#6d827a 30%,#2a3631 70%,#151d19)}
+.fp-et{left:0;right:0;top:0;height:30px;transform-origin:50% 0;transform:rotateX(-90deg);background:linear-gradient(180deg,#5b6e66,#1e2824)}
+.fp-eb{left:0;right:0;bottom:0;height:30px;transform-origin:50% 100%;transform:rotateX(90deg);background:linear-gradient(0deg,#060a08,#141b17)}
+.fp-spine{position:absolute;z-index:2;left:0;top:0;bottom:0;width:7%;border-radius:10px 0 0 10px;background:repeating-linear-gradient(180deg,#0d1210 0 3px,#1c2420 3px 5px);box-shadow:inset -1px 0 0 rgba(255,255,255,.1)}
+.fp-cover{position:absolute;z-index:1;inset:0;left:6%;border-radius:4px 12px 12px 4px;overflow:hidden;box-shadow:-2px 0 0 rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.16)}
+.fp-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fp-fade .6s}
+@keyframes fp-fade{from{opacity:0}}
+.fp-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fp-cover::before{content:"";position:absolute;inset:-40%;z-index:2;pointer-events:none;transform:translate(var(--sx,0%),var(--sy,0%));transition:transform .5s;
+  background:linear-gradient(112deg,rgba(255,255,255,.42) 0,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 78%,rgba(255,255,255,.12))}
+.fp-cover::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 30%,transparent 55%,rgba(0,0,0,.8))}
+.fp-ttl{position:absolute;z-index:3;left:8%;right:8%;top:7%;text-align:center;font:700 clamp(22px,2vw,28px)/.9 Oswald,Poppins,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;
+  text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px var(--glow,rgba(231,200,121,.55))}
+.fp-ttl-low{top:auto;bottom:16%}
+.fp-tl{position:absolute;z-index:3;left:8%;right:8%;top:calc(7% + 34px);text-align:center;font:600 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.82)}
+.fp-brand{position:absolute;z-index:3;left:8%;bottom:6%;display:flex;align-items:center;gap:5px;font:800 8.5px Inter,sans-serif;letter-spacing:.16em;color:rgba(255,255,255,.85)}
+.fp-brand img{width:14px;height:14px;object-fit:contain}
+.fp-rate{position:absolute;z-index:3;right:8%;bottom:5.5%;font:800 9px Inter,sans-serif;padding:3px 5px;border:1.5px solid rgba(255,255,255,.75);border-radius:3px;color:#fff}
+.fp-pc.is-idea .fp-cover{background:linear-gradient(160deg,#12A85E,#0b5a36)}
+.fp-q{position:absolute;inset:0;z-index:3;display:grid;place-items:center;font:900 120px Poppins,sans-serif;color:rgba(255,255,255,.92)}
+.fp-floor{position:absolute;z-index:1;left:0;right:0;bottom:0;height:190px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.04) 30%,rgba(0,0,0,.35));pointer-events:none}
+.fp-arrow{position:absolute;z-index:4;top:320px;width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:#fff;font:800 22px Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
+.fp-arrow.is-l{left:22px}.fp-arrow.is-r{right:22px}
+.fp-railw{position:relative;z-index:3;display:flex;align-items:center;gap:14px;padding:4px clamp(20px,3vw,40px) 26px}
+.fp-cnt{flex:0 0 auto;font:800 13px Inter,sans-serif;color:var(--goldhi);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.fp-hint{flex:0 0 auto;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.6)}
+.fp-rail{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.fp-rail::-webkit-scrollbar{display:none}
+.fp-rail button{flex:0 0 auto;min-height:40px;padding:0 15px;border-radius:999px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:rgba(255,255,255,.85);font:700 13px Inter,sans-serif;cursor:pointer;transition:all .3s}
+.fp-rail button.is-on{background:var(--cream);border-color:var(--cream);color:#0A5F38;box-shadow:0 0 24px rgba(251,246,230,.35)}
+.fp-sh{display:flex;align-items:baseline;gap:14px;margin:48px 0 16px}
+.fp-sh h2{margin:0;font:800 28px Poppins,sans-serif;letter-spacing:-.02em;color:var(--ink)}.fp-sh h2 em{font-style:normal;color:var(--gold)}
+.fp-sh p{margin:0;color:var(--ink2);font-size:15px}
+.fp-trio{display:grid;gap:18px;perspective:1200px}
+.fp-holo{position:relative;display:block;border-radius:26px;overflow:hidden;color:#fff;min-height:420px;transform-style:preserve-3d;transition:transform .2s;text-decoration:none;
+  box-shadow:0 34px 60px -28px rgba(20,32,26,.6),0 0 0 1px rgba(255,255,255,.75)}
+.fp-holo img,.fp-holo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.06)}
+.fp-holo::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:color-dodge;opacity:.22;
+  background:conic-gradient(from var(--a,0deg) at var(--mx,30%) var(--my,20%),#ff7ad9,#7af0ff,#ffe27a,#8aff9e,#ff7ad9)}
+.fp-holo::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(20,63,43,.25),transparent 25%,transparent 45%,rgba(14,48,32,.94))}
+.fp-in{position:absolute;z-index:2;left:24px;right:24px;bottom:24px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.fp-k2{font:800 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--goldhi)}
+.fp-in b{font:900 36px/1 Poppins,sans-serif;letter-spacing:-.03em}
+.fp-in .fp-btn{min-height:46px;margin-top:6px}
+.fp-qc{position:relative;isolation:isolate;display:grid;grid-template-columns:1.2fr 1fr;gap:30px;padding:40px clamp(24px,4vw,52px);border-radius:30px;overflow:hidden;color:#fff;
+  background:radial-gradient(120% 160% at 100% 0%,#3A8660 0%,#226043 42%,#0f3222 100%);box-shadow:0 50px 90px -40px rgba(8,62,39,.75),inset 0 0 0 1px rgba(255,255,255,.1)}
+.fp-qc::before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(40% 50% at 80% 40%,rgba(231,200,121,.25),transparent 70%)}
+.fp-qh{display:block;margin-top:10px;font:900 clamp(40px,5vw,64px)/.95 Poppins,sans-serif;letter-spacing:-.04em}
+.fp-qp{margin:10px 0 18px;color:rgba(255,255,255,.85);font-size:15px;max-width:440px}
+.fp-qbox{border-radius:20px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.25);backdrop-filter:blur(14px);padding:14px}
+.fp-qbox textarea{width:100%;resize:none;border:0;background:transparent;color:#fff;font:500 17px/1.45 Inter,sans-serif;outline:none}
+.fp-qbox textarea::placeholder{color:rgba(255,255,255,.55)}
+.fp-qopts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.fp-seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.22)}
+.fp-seg button{min-height:36px;padding:0 13px;border:0;border-radius:999px;background:none;font:700 12.5px Inter,sans-serif;color:rgba(255,255,255,.8);cursor:pointer}
+.fp-seg button.is-on{background:var(--cream);color:#0A5F38}
+.fp-qgo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.fp-price{font:700 13px Inter,sans-serif;color:var(--goldhi)}
+.fp-qmsg{margin:10px 0 0;font-size:13.5px;color:#fff}.fp-qmsg a{color:var(--goldhi)}.fp-qmsg.is-err{color:#ffd1c4}
+.fp-qtry{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.65)}
+.fp-qtry button{min-height:34px;padding:0 11px;border-radius:999px;border:1px dashed rgba(255,255,255,.35);background:none;color:#fff;font:600 12px Inter,sans-serif;cursor:pointer}
+.fp-qr{display:flex;align-items:center;justify-content:center}
+.fp-ph{position:relative;width:230px;aspect-ratio:9/16;border-radius:30px;overflow:hidden;border:6px solid #0b1b13;box-shadow:0 40px 70px -24px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.25),0 0 80px rgba(231,200,121,.25);transform:rotate(-3deg)}
+.fp-ph video{width:100%;height:100%;object-fit:cover}
+.fp-rec{position:absolute;top:12px;left:12px;font:800 11px Inter,sans-serif;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.5)}
+.fp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fp-watch{position:fixed;inset:0;z-index:200;background:rgba(6,16,11,.86);display:grid;place-items:center;padding:24px}
+.fp-watch video{max-width:min(92vw,520px);max-height:86vh;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.fp-watch button{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:46px;height:46px;border-radius:50%;border:0;background:var(--cream);color:#0A5F38;font:800 18px Inter,sans-serif;cursor:pointer}
+@media (max-width:760px){
+  .fp-head p{font-size:14px}
+  .fp-prem{border-radius:24px}
+  .fp-top{flex-direction:column;align-items:flex-start;padding:28px 20px 0}
+  .fp-gt{font-size:46px}.fp-gl{font-size:14px}
+  .fp-acts{width:100%}.fp-acts .fp-btn{flex:1}
+  .fp-flow{height:330px}.fp-pc{width:156px;margin-left:-78px;top:22px}.fp-ttl{font-size:20px}.fp-tl{display:none}
+  .fp-arrow,.fp-hint{display:none}.fp-railw{padding:0 16px 20px;gap:10px}
+  .fp-trio{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px}
+  .fp-holo{min-height:380px;scroll-snap-align:start}.fp-in b{font-size:30px}
+  .fp-sh{flex-direction:column;gap:4px;margin-top:36px}.fp-sh h2{font-size:24px}
+  .fp-qc{grid-template-columns:1fr;padding:26px 18px;border-radius:24px;gap:22px}.fp-qh{font-size:40px}.fp-qbox textarea{font-size:16px}.fp-ph{width:170px}
+}
+@media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
+`;

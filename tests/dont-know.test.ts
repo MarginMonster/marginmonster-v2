@@ -259,7 +259,7 @@ test("an operator's only, behind DONT_KNOW: the page, the lobby's card, the home
   assert.equal(count(film, "dontKnow: switchOn(process.env.DONT_KNOW),"), 1);
   assert.equal(count(home, "dontKnow: switchOn(process.env.DONT_KNOW),"), 1);
   assert.ok(home.includes('{d.dontKnow ? <Link className="wd-dk" to="/web/ideas">'), "the pill only where the loader says");
-  assert.ok(film.includes("dontKnow={d.dontKnow ? { pics: HOUSE_PLATES, onOpen: () => navigate(\"/web/ideas\") } : null} t={t} />"));
+  assert.ok(film.includes("dontKnow={d.dontKnow ? { onOpen: () => navigate(\"/web/ideas\") } : null}"), "the Premiere's ? case (2026-12-21)");
   assert.ok(film.includes("const houseIdeas = genreScene && room && d.dontKnow ? wingIdeas(room.key, rooms, d.day, { houses: d.genreHouses, specials: d.genreSpecials, pick: roomPick }) : null;"), "dealt for the telling picked in the studio");
   // the house is handed its ideas — on the house only, never the plain room
   const sw = between(film, "<FilmHouse key={room.key} room={room}", "casting={roomCasting} summary={roomSummary} t={t} />");

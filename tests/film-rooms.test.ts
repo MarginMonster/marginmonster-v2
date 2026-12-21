@@ -241,7 +241,7 @@ test("the page: the lobby is the home, FILM_HUBS=off is the old rows — and Sta
   assert.ok(ui.includes("<form className=\"fs-ask\" onSubmit={(e) => { e.preventDefault(); startIdea(); }}>"));
   // the lobby and the room stand where the rows stood
   assert.ok(ui.includes("{!entered && hubs && (room ? ("));
-  assert.ok(ui.includes("<FilmLobby rooms={rooms} ring={ringDoor}"));
+  assert.ok(ui.includes("<FilmPremiere rooms={rooms} ring={ringDoor}"), "the lobby is the Premiere (2026-12-21)");
   assert.ok(ui.includes("const rooms = hubs ? filmRooms(shelves, { lyric: d.lyricVideo, cam: d.foundFootage }) : [];"), "the rooms are the page's own shelves, an operator's things an operator's");
   // START: the hero and the rung the pick stands for, through enterFormat — the idea is the page's own `topic`
   assert.ok(ui.includes("const go = room ? roomStart(room, roomPick) : null;"));
@@ -407,7 +407,7 @@ test("PHASE ONE: a dark room's builder is dark for that visit — and the member
   assert.equal(count(ui, "const theme = useTheme();"), 1, "the member's theme is still only read");
   assert.ok(!/setTheme|themeCookie|document\.cookie/.test(ui.slice(ui.indexOf("export default function FilmStudio()"))), "the app's switch is never touched");
   // the room and the lobby are framed by the member's theme, as they were
-  assert.ok(ui.includes("framed={(theme === \"dark\") !== !!room.dark}") && ui.includes("<FilmLobby rooms={rooms} ring={ringDoor} framed={theme === \"dark\"}"));
+  assert.ok(ui.includes("framed={(theme === \"dark\") !== !!room.dark}") && ui.includes("<FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === \"dark\"}"));
 });
 
 test("PHASE ONE: the cast picked in the room IS the builder's cast state — one state, the Cast step's own rules and taps", () => {

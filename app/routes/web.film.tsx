@@ -76,7 +76,8 @@ import { CAUGHT_ON_CAM, genreWayOf, heroOfTile, homeRows, rowOfWay, tileOfWay, w
 // (2026-11-29) THE LOBBY AND THE ROOMS — the home's front layer: a door per room, and behind it the idea, how it is told,
 // a look at the cast, and Start — which opens the builder the tiles opened (film-rooms.ts; FILM_HUBS=off is the old rows)
 import { defaultOption, filmRooms, roomOf, roomOfWay, roomStart, roomStarters, roomStepOnly, type FilmRoom as Room } from "../lib/film-rooms";
-import { CastFaceRow, FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
+import { CastFaceRow, FILM_ROOMS_CSS, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
+import { FilmPremiere } from "../components/film/FilmPremiere";
 // (2026-11-29) PHASE ONE — a room that does half the builder's work (film-rooms.ts → PHASE1_ROOMS: Horror, the pilot):
 // the cast is picked in the room, each telling says what a second comes to, and a dark room's builder is dark
 import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms";
@@ -6259,8 +6260,15 @@ export default function FilmStudio() {
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         )) : (
-          <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom}
-            dontKnow={d.dontKnow ? { pics: HOUSE_PLATES, onOpen: () => navigate("/web/ideas") } : null} t={t} />
+          // THE PREMIERE (the owner, 2026-12-21, of mock-up N: "i like it, run it") — the lobby: the genres as 3D DVD cases, the
+          // three Only-on-EasyMode rooms, and Quick clips (the page's own Short, where it is offered)
+          <FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === "dark"} stillOf={stillOf} onOpen={openRoom}
+            dontKnow={d.dontKnow ? { onOpen: () => navigate("/web/ideas") } : null}
+            shorts={d.filmShorts ? {
+              busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null,
+              costOf: (n) => t("Admin preview · one clip ≈ ${d}", { d: shortCost(n).pro.toFixed(2) }),
+              submit: (a) => shortFetcher.submit({ intent: "short", shortIdea: a.idea, shortRoom: a.room, shortSeconds: String(a.seconds), shortAspect: a.aspect }, { method: "post" }),
+            } : null} t={t} />
         ))}
         {/* A SHORT'S PREVIEW (film-shorts.ts — an operator's): the shot read back, free; "Make it" queues the one job */}
         {!entered && hubs && room && shortPicked && shortOpen ? (() => {
