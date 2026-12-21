@@ -495,7 +495,7 @@ test("PHASE ONE, the view: slots that swap, the story's own cast first, found fo
   const pick = view.slice(view.indexOf("function RoomCastPick("), view.indexOf("export function FilmRoom("));
   // a slot each: a button; the one in it turning where they have a kit, their portrait where they have none
   assert.ok(pick.includes("{stars.map((c, i) => (") && pick.includes('<button type="button" key={i} data-slot={i} className={`fr-fig fr-slot'));
-  assert.ok(pick.includes("{c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding=\"async\" onError={hide} />}"));
+  assert.ok(pick.includes("{c.spin ? <RoomFigure spin={c.spin} name={c.name} wait={i * 900} /> : <img src={c.img} alt={c.name} decoding=\"async\" onError={hide} />}"));
   // "We cast it for you" is what an empty slot says — and the FIRST thing its tray offers; the cast after it
   // (the tray is its own piece, RoomCastTray — the one tray a room's row and a house's hall both open)
   assert.ok(pick.includes('<b>{t("We cast it for you")}</b>'));

@@ -38,7 +38,7 @@ function loadTsx(src: string, mods: Record<string, unknown>): Record<string, unk
   const ts = requireCjs("typescript");
   const js: string = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id in mods ? mods[id] : requireCjs(id)));
+  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id === "./figure-life" ? { useFigureLife: () => undefined } : id in mods ? mods[id] : requireCjs(id)));
   return mod.exports;
 }
 const React = requireCjs("react") as { createElement: (type: unknown, props: unknown) => unknown };
@@ -50,10 +50,10 @@ const roomsMod = loadTsx(read("app", "components", "film", "FilmRooms.tsx"), { "
 const houseMods = { "./LengthSlider": sliderMod, "./FilmRooms": roomsMod, "../../lib/spin-frames": spinLib, "../../lib/presenter-kits": kitsStub, "../../lib/length-energy": energyLib, "../../lib/film-rooms": roomsLib };
 const houseMod = loadTsx(view, houseMods) as { FilmHouse: unknown };
 const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as {
-  HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR; tellChip: Record<string, string> }; HALL_V2_CSS: string; moreHref: (x: unknown, cams: unknown[]) => string | null; TURN_MS: number; FEED_START: string;
+  HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR; tellChip: Record<string, string> }; HALL_V2_CSS: string; moreHref: (x: unknown, cams: unknown[]) => string | null;  FEED_START: string;
   GO_NAME: string; INK_MS: { tall: number; wide: number }; HALL_LINE: Record<"wide" | "tall", { b: number; h: number }>;
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
-  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; LAG_S: number; SWAY_DEG: number; SWAY_MS: number; preloadRoom: (tall: boolean) => Promise<void>; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
+  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; LAG_S: number; preloadRoom: (tall: boolean) => Promise<void>; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
   HALL_SPOTS: Record<"wide" | "tall", Record<number, Array<{ x: number; b: number; h: number }>>>;
   SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL: boolean; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
   GROW: { wide: readonly number[]; tall: readonly number[] }; arriveAt: (d: number) => number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
@@ -237,19 +237,18 @@ test("V2's sheet: every rule names `.fh.is-v2`, less motion stills it, and the h
   assert.ok(!/url\((?!"data:)/.test(css.replace(/url\(%23n\)/g, "").replace(/url\(\/gstyle-rosette\.svg\)/g, "")));
 });
 
-test("THE TURN: by the clock, ~6 s a turn, only the shown one's frames, faces you when looked at, still under less motion", () => {
-  assert.equal(v2Mod.TURN_MS, 6000);
-  const turn = v2src.slice(v2src.indexOf("export function Turntable("), v2src.indexOf("const SWAP"));
-  assert.ok(turn.includes('if (calm || asleep || !onScreen || typeof window === "undefined") return;'), "under less motion, asleep, or off the screen: it stands and fetches nothing");
+test("THE DRIFT, AND ONE TURN WHEN ASKED (the owner 12-21: \"just a subtle side to side movement\"; \"on hover or tap they 360 once\")", () => {
+  const turn = read("app", "components", "film", "figure-life.ts");
+  assert.ok(v2src.includes("useFigureLife(spin, pic, lit, { start, wait, calm, asleep, front });"));
+  assert.ok(Number(/DRIFT_PCT = ([\d.]+)/.exec(turn)?.[1]) <= 4 && Number(/DRIFT_MS = (\d+)/.exec(turn)?.[1]) >= 2500, "a small, slow movement");
+  assert.ok(turn.includes("if (calm || asleep || front || !onScreen || lessMotion()) return;"), "under less motion, asleep, looked at, or off the screen: they stand");
   assert.ok(turn.includes("const io = new IntersectionObserver((seen) => setOnScreen(!!seen[seen.length - 1]?.isIntersecting));"), "on screen is asked of the browser");
-  assert.ok(turn.includes("else { order.push(wrap(start)); for (let d = 1; d <= panReach; d++) order.push(wrap(start + d), wrap(start - d)); }") && turn.includes("img.src = spinFrame(spin, i);"), "its own frames — the turn of the one shown, no one else's");
-  assert.ok(turn.includes("const perMs = n / TURN_MS;") && turn.includes("const dt = Math.min(100, now - last);"), "time-based, not frame-counted");
-  assert.ok(turn.includes("if (i !== shown && ready[i]) {"), "a frame is shown only once it is decoded");
-  assert.ok(turn.includes("pos = Math.abs(pos - start) < dt * perMs * 3 ? start : pos + Math.sign(start - pos) * dt * perMs * 3;"), "looked at: straight back to face you, and it stays");
-  // THE PAN (the owner, 2026-12-15): never round — a second facing you, one side and back, a second, the other side
-  assert.ok(v2Mod.PAN_DEG > 0 && v2Mod.PAN_DEG < 90 && v2Mod.PAN_HOLD_MS === 1000);
-  assert.ok(turn.includes("pos = start + (t < half ? off : -off);"));
-  assert.ok(turn.includes("return () => { alive = false; cancelAnimationFrame(raf); };"));
+  assert.ok(turn.includes('composite: "add"'), "added to where the figure is placed (several are placed by `translate`), never instead of it");
+  // one turn: asked for by the pointer or a tap, its pictures fetched only then, all decoded before it starts, ending on the front
+  assert.ok(turn.includes('on.addEventListener("pointerenter", ask);') && turn.includes('on.addEventListener("click", ask);'));
+  assert.ok(turn.includes("if (busy || n < 2) return;") && turn.includes("if (ok.includes(false)) { busy = false; return; }"));
+  assert.ok(turn.includes("else { show(start); busy = false; }"));
+  assert.ok(turn.includes("return () => { alive = false; cancelAnimationFrame(raf);"));
   // the house: looked at (pointer or keyboard), or their file open → front; the second of a pair waits a moment
   assert.ok(view.includes("front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />"));
   assert.ok(view.includes("wait={(i % 2) * 2900}"));
@@ -956,16 +955,7 @@ test("EACH ONE EASY TO TAP (the owner: \"easy to tap each individually with good
 });
 
 test("A SUBTLE SWAY, NEVER A SPIN (the owner: \"360 Spin is also killing me on the avatars, do subtle sway left and right\")", () => {
-  // the hall's figures (and only the hall's: look="water") sway — the front frame and a few either side, ±SWAY_DEG
-  assert.ok(v2Mod.SWAY_DEG > 0 && v2Mod.SWAY_DEG <= 15 && v2Mod.SWAY_MS >= 3000 && v2Mod.SWAY_MS <= 4000);
-  // (2026-12-12, the owner reversed it for the hall: "Make the avatars spin 360" — the hall's cast and anomaly turn all the way round again)
-  assert.equal(count(v2src, "calm={calm} look=\"water\""), 2, "the cast and the monster turn");
-  assert.equal(count(v2src, 'sway look="water"'), 0, "nobody in the water only sways");
-  assert.ok(v2src.includes("if (sway) { order.push(wrap(start)); for (let d = 1; d <= reach; d++) order.push(wrap(start + d), wrap(start - d)); }"), "only the frames near the front are fetched");
-  assert.ok(v2src.includes("pos = start + (reach + 0.49) * Math.sin(((now + wait) / SWAY_MS) * Math.PI * 2);"), "rocking about the front, each at its own phase");
-  // still under less motion or a held photograph (the turn's own rule: calm stops it), and a flat one sways in CSS only
-  // when motion is welcome; the cast file and the old stage still turn as they did
-  assert.ok(v2src.includes("if (calm || asleep || !onScreen || typeof window === \"undefined\") return;"));
+  // (12-21: nobody turns by the clock any more — every figure drifts, THE DRIFT above)
   assert.ok(v2css.includes("@media(prefers-reduced-motion:no-preference){") && v2css.includes("animation:hvSway 3.6s ease-in-out calc(var(--i,0) * -1.3s) infinite;"));
   // …and the cast FILE that a tap on one of them opens sways too (the same avatars)
   assert.ok(v2src.includes('<Turntable spin={face.spin} name="" start={0} calm={calm} sway look="file" />'));

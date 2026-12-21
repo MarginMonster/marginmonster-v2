@@ -259,7 +259,7 @@ function loadTsx(file: string[], mods: Record<string, unknown>): Record<string, 
   const ts = requireCjs("typescript");
   const js: string = ts.transpileModule(read(...file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id in mods ? mods[id] : requireCjs(id)));
+  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id === "./figure-life" ? { useFigureLife: () => undefined } : id in mods ? mods[id] : requireCjs(id)));
   return mod.exports;
 }
 const React = requireCjs("react") as { createElement: (type: unknown, props: unknown) => unknown };

@@ -29,13 +29,9 @@ import { createPortal } from "react-dom";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { MORE_HORROR, MORE_MAX, moreGroups, type MoreShelf, type MoreTile } from "../../lib/more-shelf";
 import { HouseClip, MENU_EVENT } from "./HorrorHouse";
+import { useFigureLife } from "./figure-life";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-
-/** One turn, in milliseconds (the mock-up's: 60 frames, six seconds). */
-export const TURN_MS = 6000;
-/** How much the turn slows at the front and quickens at the back (0 = even; the speed runs 1 − this … 1 + this). */
-export const TURN_EASE = 0.62;
 
 /** A STOCK actor's kit id — their figure is ours, under /kits/<id>/ (presenter-kits.ts → stockSpin, the first outfit).
  *  A member's own character's kit lives under /renders/: null — it never turns here. */
@@ -47,102 +43,13 @@ export function stockKitId(spin?: Spin | null): string | null {
 export const voiceOf = (id: string): string => `/voices/${id}.mp3`;
 
 
-/** THE SWAY (the slide room's figures): how far either side of the front they rock, and one full rock's length. */
-export const SWAY_DEG = 12;
-export const SWAY_MS = 3600;
-/** THE PAN (the owner, 2026-12-15: "the 360 is a no go, have them pan to each side, stop at center for 1 second then complete
- *  pan" — and again "the avatars are all still spinning"): every figure faces you for PAN_HOLD_MS, turns to one side and
- *  back over PAN_SIDE_MS, faces you again, then the other side. Never round. */
-export const PAN_DEG = 55;
-export const PAN_HOLD_MS = 1000;
-export const PAN_SIDE_MS = 1700;
-/** THE TURN: a stock actor's figure, turning by the clock. `look`: "hall" draws it as the house draws a figure (the
+/** A stock actor's figure, facing you: it drifts, and turns round once when asked. `look`: "hall" draws it as the house draws a figure (the
  *  same two pictures — in the hall's shadow, and in the bulb's light — so the hall's own grading lights it); "file"
  *  draws it once, for the cast file. `front`: looked at — it comes round to face you, and stops. */
 export function Turntable({ spin, name, start, wait = 0, rest = 0, calm, asleep = false, front = false, sway = false, look = "hall" }: { spin: Spin; name: string; start: number; wait?: number; /** ms it stands facing you each time round (the found-footage stage: a face, not a back, is what a glance catches); 0 = never stops */ rest?: number; calm: boolean; asleep?: boolean; front?: boolean; sway?: boolean; look?: "hall" | "file" | "stage" | "water" }) {
   const pic = useRef<HTMLImageElement | null>(null);
   const lit = useRef<HTMLImageElement | null>(null);
-  const toFront = useRef(front);
-  toFront.current = front;
-  // (ON SCREEN: a figure's frames are fetched only while it is on the screen — a hidden one, one scrolled away, or one
-  //  swiped off the stage fetches nothing and stands still)
-  const [onScreen, setOnScreen] = useState(false);
-  useEffect(() => {
-    const el = pic.current;
-    if (!el || calm || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((seen) => setOnScreen(!!seen[seen.length - 1]?.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, [calm]);
-  useEffect(() => {
-    if (calm || asleep || !onScreen || typeof window === "undefined") return;
-    const n = spin.n;
-    const wrap = (i: number) => ((Math.round(i) % n) + n) % n;
-    let alive = true;
-    // (every frame of THIS one's turn — and only theirs — the nearest first; a frame is shown only once it is decoded,
-    //  so a slow line is a figure that turns in steps, never one that blinks out)
-    const ready: boolean[] = new Array(n).fill(false);
-    const order: number[] = [];
-    // (SWAY — the owner, 2026-12-10: "360 Spin is also killing me on the avatars, do subtle sway left and right": only
-    //  the few frames either side of the front, ±SWAY_DEG, fetched; it rocks between them, slowly, never turning round)
-    const reach = Math.max(1, Math.round((n * SWAY_DEG) / 360));
-    const panReach = Math.max(1, Math.round((n * PAN_DEG) / 360));
-    if (sway) { order.push(wrap(start)); for (let d = 1; d <= reach; d++) order.push(wrap(start + d), wrap(start - d)); }
-    else { order.push(wrap(start)); for (let d = 1; d <= panReach; d++) order.push(wrap(start + d), wrap(start - d)); }
-    let next = 0;
-    const pump = () => {
-      if (!alive || next >= order.length) return;
-      const i = order[next++];
-      const img = new Image();
-      img.decoding = "async";
-      const done = () => { if (alive && img.naturalWidth) ready[i] = true; pump(); };
-      img.onload = () => { if (typeof img.decode === "function") img.decode().then(done, done); else done(); };
-      img.onerror = () => pump();
-      img.src = spinFrame(spin, i);
-    };
-    for (let k = 0; k < 4; k++) pump();
-    const perMs = n / TURN_MS;
-    let pos = start;
-    let shown = wrap(start);
-    let last = performance.now();
-    // (`wait`: the second of a pair starts its turn a moment later — two people never turn in step)
-    let held = wait;
-    let raf = 0;
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(100, now - last);
-      last = now;
-      if (sway) {
-        // (weight from one foot to the other: a sine over SWAY_MS, each figure at its own phase — `wait` — so no two
-        //  rock in step; it lingers at each end, as somebody standing does)
-        pos = start + (reach + 0.49) * Math.sin(((now + wait) / SWAY_MS) * Math.PI * 2);
-      } else if (toFront.current) {
-        // (asked to face you: straight back to the front, quickly, and it stays there)
-        pos = Math.abs(pos - start) < dt * perMs * 3 ? start : pos + Math.sign(start - pos) * dt * perMs * 3;
-      } else if (held > 0) { held -= dt; return; }
-      else if (PAN_DEG > 0) {
-        // (THE PAN: front · one side and back · front · the other side and back — each figure at its own point in it)
-        const cyc = 2 * (PAN_HOLD_MS + PAN_SIDE_MS), t = (((now + wait) % cyc) + cyc) % cyc;
-        const half = PAN_HOLD_MS + PAN_SIDE_MS, u = t % half;
-        const off = u < PAN_HOLD_MS ? 0 : (panReach + 0.49) * Math.sin(((u - PAN_HOLD_MS) / PAN_SIDE_MS) * Math.PI);
-        pos = start + (t < half ? off : -off);
-      } else {
-        const lap = Math.floor((pos - start) / n);
-        pos += dt * perMs * (1 - TURN_EASE * Math.cos(((pos - start) / n) * Math.PI * 2)); // (slow while facing you, quick while the back is to you — the owner, 2026-12-12)
-        // (`rest`: round to the front again — it stops there a while, facing you)
-        if (rest > 0 && Math.floor((pos - start) / n) > lap) { pos = start + (lap + 1) * n; held = rest; }
-      }
-      const i = wrap(pos);
-      if (i !== shown && ready[i]) {
-        shown = i;
-        const src = spinFrame(spin, i);
-        if (pic.current) pic.current.src = src;
-        if (lit.current) lit.current.src = src;
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { alive = false; cancelAnimationFrame(raf); };
-  }, [spin.base, spin.q, spin.n, start, wait, rest, calm, asleep, onScreen, sway]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFigureLife(spin, pic, lit, { start, wait, calm, asleep, front });
   const first = spinFrame(spin, start);
   if (look === "file") return <img ref={pic} className="hv-file-fig" src={first} alt={name} draggable={false} decoding="sync" />;
   // (decoded before it is painted, never after: a frame swapped in and decoded a moment later is a figure that blinks out)

@@ -105,7 +105,6 @@ test("taps are at least 44px on the stage", () => {
 test("the hall's Turntable: the front pause is optional and off by default — the hall turns as before", () => {
   const hall = readFileSync(new URL("../app/components/film/HorrorHallV2.tsx", import.meta.url), "utf8");
   assert.match(hall, /export function Turntable\(\{ spin, name, start, wait = 0, rest = 0,/);
-  assert.match(hall, /if \(rest > 0 && Math\.floor\(\(pos - start\) \/ n\) > lap\) \{ pos = start \+ \(lap \+ 1\) \* n; held = rest; \}/);
   assert.doesNotMatch(hall, /rest=\{/);
 });
 

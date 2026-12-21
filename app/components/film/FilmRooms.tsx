@@ -36,7 +36,7 @@ import type { FilmRoom as Room } from "../../lib/film-rooms";
 // (the Length slider is the builder's own — the film kit's; the room hands it the builder's own props)
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
-import { nearestLoaded, spinLoadOrder } from "../../lib/spin-frames";
+import { useFigureLife } from "./figure-life";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 /** One of the stock cast, with a turning figure. */
@@ -214,53 +214,12 @@ export function FilmLobby({ rooms, ring, framed, away, stillOf, onOpen, dontKnow
   );
 }
 
-/** How long one turn takes — the stage's own pace (components/SpinStage.tsx → TURN_MS). */
-const TURN_MS = 8000;
-/** One of the cast, turning: the kit's own frames (lib/presenter-kits.ts), fetched coarse-to-fine and shown as they
- *  land. It is a picture, not a control — nothing to drag, nothing to pick. A viewer who asked for less motion sees
- *  the figure standing still, and none of the other frames are fetched. */
-function RoomFigure({ spin, name, at }: { spin: Spin; name: string; at: number }) {
+/** One of the cast, full-body: faces you, drifts, turns round once on hover or tap (figure-life.ts). A viewer who
+ *  asked for less motion sees them standing still. */
+function RoomFigure({ spin, name, wait }: { spin: Spin; name: string; wait: number }) {
   const ref = useRef<HTMLImageElement | null>(null);
-  useEffect(() => {
-    if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let alive = true;
-    const loaded: (HTMLImageElement | null)[] = new Array(spin.n).fill(null);
-    // (THE PAN, not a turn — the owner, 2026-12-15: "the 360 is a no go, have them pan to each side, stop at center for 1
-    //  second then complete pan"): only the frames within ±55° of where it faces, the nearest first
-    const reach = Math.max(1, Math.round((spin.n * 55) / 360));
-    const order: number[] = [((at % spin.n) + spin.n) % spin.n];
-    for (let d = 1; d <= reach; d++) order.push((((at + d) % spin.n) + spin.n) % spin.n, (((at - d) % spin.n) + spin.n) % spin.n);
-    let next = 0;
-    let have = 0;
-    const pump = () => {
-      if (!alive || next >= order.length) return;
-      const i = order[next++];
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => { if (alive) { loaded[i] = img; have++; } pump(); };
-      img.onerror = () => pump();
-      img.src = spinFrame(spin, i);
-    };
-    for (let k = 0; k < 3; k++) pump();
-    let raf = 0;
-    let shown = -1;
-    let t0 = 0;
-    const tick = (now: number) => {
-      // (it starts once there are enough frames for it to read as a turn — the stage's own rule)
-      if (have >= Math.min(order.length, 3)) {
-        if (!t0) t0 = now;
-        // (front for a second · out to one side and back · front a second · the other side and back)
-        const HOLD = 1000, SIDE = 1700, half = HOLD + SIDE, t = (now - t0) % (2 * half), u = t % half;
-        const off = u < HOLD ? 0 : (reach + 0.49) * Math.sin(((u - HOLD) / SIDE) * Math.PI);
-        const i = nearestLoaded(at + (t < half ? off : -off), loaded, spin.n);
-        if (i >= 0 && i !== shown && ref.current) { shown = i; ref.current.src = spinFrame(spin, i); }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { alive = false; cancelAnimationFrame(raf); };
-  }, [spin.base, spin.q, spin.n, spin.dir, at]);
-  return <img ref={ref} src={spinFrame(spin, at)} alt={name} draggable={false} decoding="async" onError={hide} />;
+  useFigureLife(spin, ref, null, { start: 0, wait, calm: false });
+  return <img ref={ref} src={spinFrame(spin, 0)} alt={name} draggable={false} decoding="async" onError={hide} />;
 }
 
 /** PHASE ONE — THREE SECONDS OF A TELLING, at the top of its card, over the card's own picture: the poster first (a
@@ -318,7 +277,7 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
             {c ? (<>
               {c.spin ? <span className="fr-fig-turn" aria-hidden="true">↻</span> : null}
               <span className={`fr-fig-pic${c.spin ? "" : " is-flat"}`}>
-                {c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding="async" onError={hide} />}
+                {c.spin ? <RoomFigure spin={c.spin} name={c.name} wait={i * 900} /> : <img src={c.img} alt={c.name} decoding="async" onError={hide} />}
               </span>
               <b>{c.name}</b>
             </>) : (<>
@@ -519,7 +478,7 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
             {cast.slice(0, 3).map((c, i) => (
               <div className="fr-fig" key={c.id}>
                 <span className="fr-fig-turn" aria-hidden="true">↻</span>
-                <span className="fr-fig-pic"><RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /></span>
+                <span className="fr-fig-pic"><RoomFigure spin={c.spin} name={c.name} wait={i * 900} /></span>
                 <b>{c.name}</b>
               </div>
             ))}

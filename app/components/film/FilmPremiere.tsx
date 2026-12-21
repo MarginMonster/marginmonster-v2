@@ -13,6 +13,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { HELPURR_CSS } from "./HelpurrBar";
+import { Turntable } from "./HorrorHallV2";
+import { stockSpin } from "../../lib/presenter-kits";
+
+/** one of the cast standing in the hub: drifts a little, turns round once on hover or tap (HorrorHallV2 → Turntable) */
+function HubFigure({ id, wait, calm }: { id: string; wait: number; calm: boolean }) {
+  const spin = stockSpin(id);
+  return spin ? <Turntable spin={spin} name="" start={0} wait={wait} calm={calm} look="file" /> : null;
+}
 
 /** the director Helpurr, blinking now and then (the Studio's ArtistMascot, with the film cat) */
 function HelpurrPet() {
@@ -61,17 +69,30 @@ const hall = (key: string) => `/film-rooms/${key}-hall.jpg`;
 const COVER: Readonly<Record<string, string>> = { horror: "horrorstory", drama: "testmovie", anime: "animedream", kids: "kidstv", music: "lyricvideo" };
 const poster = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}-tall.jpg` : r.img || hall(r.key); };
 const wide = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}.jpg` : r.img || hall(r.key); };
-/** who stars on each genre's card — stock cast only (public/avatars/<id>_0.jpg) */
-const STARS: Readonly<Record<string, readonly string[]>> = {
-  horror: ["mei", "raj", "keeper"], thriller: ["zara", "marcus", "omar"], drama: ["valentina", "omar", "nina"],
-  comedy: ["leo", "priya", "cole"], romance: ["valentina", "leo", "zara"], mystery: ["nina", "raj", "marcus"],
-  scifi: ["priya", "cole", "mei"], action: ["marcus", "zara", "omar"], fantasy: ["mei", "leo", "grey"], moral: ["omar", "nina", "priya"],
+/** who stands in the hub, per genre — stock cast only, the Presenters line-up's own cutouts (public/kits/<id>/s00.webp),
+ *  back to front as [id, height as a share of the tallest]; the second is the one in front */
+type Star = readonly [id: string, h: number];
+const STARS: Readonly<Record<string, readonly Star[]>> = {
+  horror: [["raj", 0.94], ["mei", 0.92], ["keeper", 1.04], ["mary", 1]],
+  drama: [["omar", 1], ["valentina", 0.95], ["desmond", 0.98], ["ingrid", 0.92]],
+  comedy: [["gus", 0.97], ["rosa", 0.9], ["pip", 0.6], ["cole", 1]],
+  thriller: [["marquis", 1], ["hana", 0.92], ["andres", 0.98], ["neighbour", 1]],
+  romance: [["andres", 1], ["valentina", 0.94], ["marquis", 1], ["aditi", 0.91]],
+  fantasy: [["ingrid", 0.94], ["ash", 0.96], ["monster", 0.98], ["howl", 1.04]],
+  scifi: [["ravi", 0.97], ["lin", 0.91], ["mothman", 1.05], ["tunde", 1]],
+  action: [["tunde", 1], ["isla", 0.93], ["omar", 0.99], ["keiko", 0.91]],
+  mystery: [["desmond", 0.99], ["fatima", 0.92], ["crook", 0.97], ["esther", 0.9]],
+  moral: [["esther", 0.91], ["raj", 0.96], ["rosa", 0.9], ["omar", 1]],
 };
-const starsOf = (key: string) => STARS[key] || ["mei", "omar", "valentina"];
-const nameOf = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
+const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key || ""] || [["omar", 1], ["mei", 0.92], ["pip", 0.6], ["keeper", 1.04]];
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
-type Item = { kind: "room"; room: Room } | { kind: "idea" };
+type Item = { kind: "room"; room: Room } | { kind: "tell"; way: "still" | "told" } | { kind: "idea" };
+/** NARRATED STORIES, a card each in the row: the way it is told (a room's own option key), its picture, its words */
+const TELLS = {
+  still: { a: "Let's tell a", b: "Picture", c: "Story", line: "A narrator tells it, picture by picture", pic: "/landing/film-still-fantasystory.jpg", clip: null as string | null },
+  told: { a: "Let's tell a", b: "Moving", c: "Story", line: "A narrator tells it, and every picture moves", pic: "/landing/film-loop-moralstory.jpg", clip: "/landing/film-loop-moralstory.mp4" as string | null },
+} as const;
 
 export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, t }: {
   rooms: ReadonlyArray<Room>;
@@ -88,7 +109,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 }) {
   const genres = rooms.filter((r) => r.kind === "genre");
   const trio = rooms.filter((r) => r.kind !== "genre");
-  const items: Item[] = [...genres.map((room) => ({ kind: "room" as const, room })), ...(dontKnow ? [{ kind: "idea" as const }] : [])];
+  const items: Item[] = [...genres.map((room) => ({ kind: "room" as const, room })), ...(dontKnow ? [{ kind: "idea" as const }] : []),
+    ...(["told", "still"] as const).filter((way) => genres.some((r) => r.options.some((op) => op.key === way))).map((way) => ({ kind: "tell" as const, way }))];
   const start = Math.max(0, genres.findIndex((r) => r.key === ring));
   const [cur, setCur] = useState(start);
   const [narrow, setNarrow] = useState(false);
@@ -177,11 +199,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 
   const room = at?.kind === "room" ? at.room : null;
   const name = room ? t(room.name) : "";
-  const loop = room ? loopOf(room) : null;
-  const open = () => { if (room) onOpen(room.key, path); else dontKnow?.onOpen(); };
-  // NARRATED STORIES: their own section (the big hub is acted films)
-  const [path, setPath] = useState<"acted" | "still" | "told">("acted");
-  const told = path !== "acted";
+  const loop = room ? loopOf(room) : at?.kind === "tell" ? TELLS[at.way].clip : null;
+  const tell = at?.kind === "tell" ? at.way : null;
+  // (a genre opens acted; a narrated card asks for its genre on the page — the chips — so tapping it only picks it)
+  const open = () => { if (room) onOpen(room.key, "acted"); else if (!tell) dontKnow?.onOpen(); };
 
   // QUICK CLIPS
   const [idea, setIdea] = useState("");
@@ -215,13 +236,13 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const freePhone = () => { setShot(null); setIdea(""); };
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
-  const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : tell ? t("Pick what kind of story it is, tell me the idea, and a narrator reads it.") : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
-    shorts ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any case, to flip through the genres."),
+    shorts ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
     t("Anime, Kids and Music Video are only made here. They're just below."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
-    t("Not sure what to make? Pick the ? case and I'll pitch you three ideas."),
+    t("Want a narrator instead of actors? Pick Picture Story or Moving Story."),
   ];
   const say = tips[tip % tips.length];
   const hub = (
@@ -231,28 +252,31 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
-            <div className="fp-path" role="group" aria-label={t("How it's told")}>
-              <button type="button" className={!told ? "is-on" : ""} onClick={() => setPath("acted")}>{t("Acted")}</button>
-              <button type="button" className={told ? "is-on" : ""} onClick={() => setPath("still")}>{t("Narrated")}</button>
-              {told ? (
-                <span className="fp-sub">
-                  <button type="button" className={path === "still" ? "is-on" : ""} onClick={() => setPath("still")}>{t("Pictures")}</button>
-                  <button type="button" className={path === "told" ? "is-on" : ""} onClick={() => setPath("told")}>{t("Moving")}</button>
-                </span>
-              ) : null}
-            </div>
-            <span className="fp-k"><i /> {!told ? t("Acted by our cast") : path === "still" ? t("A narrator, over drawn scenes") : t("A narrator, and the pictures move")} · {cur + 1} / {n}</span>
-            <span className="fp-lc">{room ? (told ? t(`Let's tell ${an(name)}`) : t(`Let's make ${an(name)}`)) : t("Not sure yet?")}</span>
-            <b key={cur} className="fp-gt">{room ? <>{name} <em>{told ? t("Story") : t("Series")}</em></> : t("Don't know?")}</b>
-            <p className="fp-gl">{room ? t(room.line) : t("We'll pitch you something")}</p>
+            <span className="fp-k"><i /> {room ? t("Acted by our cast") : tell ? t("Told by a narrator") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
+            <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : tell ? t(TELLS[tell].a) : t("Not sure yet?")}</span>
+            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : tell ? <>{t(TELLS[tell].b)} <em>{t(TELLS[tell].c)}</em></> : <>{t("Pitch")} <em>{t("me one")}</em></>}</b>
+            <p className="fp-gl">{room ? t(room.line) : tell ? t(TELLS[tell].line) : t("Three ideas, picked for you")}</p>
           </div>
           <div className="fp-acts">
-            <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
+            {tell ? (
+              <span className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
+                <small>{t("What kind of story?")}</small>
+                {genres.filter((r) => r.options.some((op) => op.key === tell)).map((r) => <button key={r.key} type="button" onClick={() => onOpen(r.key, tell)}>{t(r.name)}</button>)}
+              </span>
+            ) : <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
               onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); open(); }}>
-              {room ? (told ? t(`Start ${an(name)} {g} story`, { g: name.toLowerCase() }) : t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() })) : t("Pitch me three")}
-            </a>
-            {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">▶</span> {t("Watch an example")}</button> : null}
+              {room ? t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() }) : t("Pitch me three")}
+            </a>}
+            {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">{"\u25B6\uFE0E"}</span> {t("Watch an example")}</button> : null}
           </div>
+        </div>
+
+        <div className="fp-cast" key={room?.key || tell || "idea"} aria-hidden="true">
+          {starsOf(room?.key).map(([id, h], k) => (
+            <span key={id} className={`fp-act-p${k === 1 ? " is-lead" : ""}`} style={{ ["--h" as string]: h, ["--i" as string]: k } as CSSProperties}>
+              <HubFigure id={id} wait={k * 1100} calm={narrowMotion} />
+            </span>
+          ))}
         </div>
 
         <div className="fp-stage">
@@ -262,11 +286,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
             const a = Math.abs(o), W = narrow ? 210 : 340;
             const style: CSSProperties = {
               transform: `translateX(${o * W}px) scale(${o === 0 ? 1 : 0.78})`,
-              zIndex: 100 - a, opacity: a > 2 ? 0 : a === 0 ? 1 : 0.75, pointerEvents: a > 2 ? "none" : "auto", filter: o === 0 ? "none" : "brightness(.9) saturate(.85)",
+              zIndex: 100 - a, opacity: a > 2 ? 0 : 1, pointerEvents: a > 2 ? "none" : "auto", filter: o === 0 ? "none" : "brightness(.9) saturate(.85)",
             };
-            const label = it.kind === "room" ? t(it.room.name) : t("Don't know?");
+            const label = it.kind === "room" ? t(it.room.name) : it.kind === "tell" ? `${t(TELLS[it.way].b)} ${t(TELLS[it.way].c)}` : t("Don't know");
             return (
-              <button key={it.kind === "room" ? it.room.key : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
+              <button key={it.kind === "room" ? it.room.key : it.kind === "tell" ? it.way : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
                 style={style} aria-label={label} aria-pressed={o === 0}
                 onClick={() => (o === 0 ? open() : go(i))}>
                 <span className="fp-tray">
@@ -280,24 +304,26 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <span className="fp-tl">{t(it.room.line)}</span>
                       <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
                       <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
-                      {o === 0 && !told ? (
-                        <span className="fp-stars" key={it.room.key}>
-                          <small>{t("Starring")}</small>
-                          {starsOf(it.room.key).map((id, k) => (
-                            <span key={id} className="fp-star" style={{ animationDelay: `${k * 90}ms` }}>
-                              <img src={`/avatars/${id}_0.jpg`} alt="" loading="lazy" onError={hide} /><b>{nameOf(id)}</b>
-                            </span>
-                          ))}
-                        </span>
-                      ) : null}
                     </span>
                   ) : (
-                    <span className="fp-cover"><b className="fp-q">?</b><span className="fp-ttl fp-ttl-low">{label}</span>
-                      <span className="fp-brand"><img src="/familiar-px.png" alt="" />HELPURR</span></span>
+                    it.kind === "tell" ? (
+                      <span className="fp-cover">
+                        <img src={TELLS[it.way].pic} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async" onError={hide} />
+                        {o === 0 && TELLS[it.way].clip && !narrowMotion ? <video className="fp-loop" src={TELLS[it.way].clip!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                        <span className="fp-ttl"><small>{t("Narrated")}</small>{label}</span>
+                        <span className="fp-tl">{t(TELLS[it.way].line)}</span>
+                      </span>
+                    ) : (
+                      <span className="fp-cover fp-idea">
+                        <span className="fp-wonder" aria-hidden="true"><i>?</i><i>?</i><i>?</i><img src="/helpurr-curious-a.png" alt="" /><img src="/helpurr-curious-b.png" alt="" /></span>
+                        <span className="fp-ttl"><small>{t("Not sure yet?")}</small>{label}</span>
+                        <span className="fp-tl">{t("Helpurr pitches you three")}</span>
+                      </span>
+                    )
                   )}
                 </span>
                 {/* the genre name trails under its own case */}
-                <span className="fp-tag">{it.kind === "room" ? label : `? ${t("Don't know")}`}</span>
+                <span className="fp-tag">{label}</span>
               </button>
             );
           })}
@@ -856,41 +882,47 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc .fp-ttl{font-size:38px;bottom:52px}
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
 .fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
-/* NARRATED STORIES — their own section, cream like the hub */
-.fp-told{margin-top:26px;padding:24px clamp(18px,3vw,34px);border-radius:28px;color:var(--ink);
-  background:radial-gradient(120% 110% at 0% 0%,#FFFDF6,#FBF6E6 55%,#F1E9D2);box-shadow:0 26px 60px -40px rgba(120,96,40,.45),inset 0 0 0 1px rgba(176,133,38,.22)}
-.fp-told-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
-.fp-told .fp-k{color:#9A7420}
-.fp-told-h{display:block;margin-top:6px;font:900 clamp(28px,3vw,40px)/1 Poppins,sans-serif;letter-spacing:-.03em}
-.fp-told-h em{font-style:normal;color:#C99A2E}
-.fp-told-p{margin:8px 0 0;max-width:420px;color:rgba(20,32,26,.7);font-size:14px}
-.fp-told-ways{display:flex;gap:12px}
-.fp-told-ways button{position:relative;width:200px;aspect-ratio:16/10;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:pointer;
   box-shadow:0 14px 26px -18px rgba(60,40,10,.6),0 0 0 1px rgba(176,133,38,.3);transition:transform .25s,box-shadow .25s}
-.fp-told-ways img{width:100%;height:100%;object-fit:cover;display:block}
-.fp-told-ways span{position:absolute;inset:auto 0 0 0;padding:22px 12px 10px;text-align:left;font:800 14px Poppins,sans-serif;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent)}
-.fp-told-ways button.is-on{transform:translateY(-3px);box-shadow:0 18px 30px -18px rgba(60,40,10,.6),0 0 0 3px #0C7A46}
-.fp-told-g{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
-.fp-told-g>span{font:800 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9A7420;margin-right:4px}
-.fp-told-g button{min-height:38px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(176,133,38,.3)}
-.fp-told-g button:hover{background:#0C7A46;color:#FBF6E6;box-shadow:none}
-@media (max-width:760px){.fp-told-ways{width:100%}.fp-told-ways button{flex:1;width:auto}}
-/* STARRING: real stock-cast faces on the front card */
-.fp-stars{position:absolute;z-index:4;top:14px;left:16px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;
-  background:rgba(10,16,12,.5);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(231,200,121,.35)}
-.fp-stars small{font:800 9.5px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#F3D98C;margin-right:2px}
-.fp-star{display:flex;align-items:center;gap:5px;animation:fp-star .5s cubic-bezier(.2,.8,.2,1) both}
-.fp-star img{width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 20%;box-shadow:0 0 0 2px #E7C879}
-.fp-star b{font:700 11.5px Inter,sans-serif;color:#fff}
-@keyframes fp-star{from{opacity:0;transform:translateY(6px) scale(.9)}}
-@media (max-width:760px){.fp-stars{top:10px;left:10px;gap:5px;padding:4px 8px 4px 5px}.fp-star img{width:24px;height:24px}.fp-star b{display:none}}
-/* THE PATH: Acted | Narrated (Pictures · Moving), at the top of the hub */
-.fp-path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
-.fp-path>button{min-height:34px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.75);color:var(--ink);font:800 12.5px Inter,sans-serif;cursor:pointer;
-  box-shadow:0 0 0 1px rgba(176,133,38,.3)}
-.fp-path>button.is-on{background:#0C7A46;color:#FBF6E6;box-shadow:0 8px 16px -10px rgba(12,122,70,.8)}
-.fp-sub{display:inline-flex;gap:4px;margin-left:4px;padding:3px;border-radius:999px;background:#F3ECD8}
-.fp-sub button{min-height:28px;padding:0 12px;border:0;border-radius:999px;background:none;color:rgba(20,32,26,.7);font:700 11.5px Inter,sans-serif;cursor:pointer}
-.fp-sub button.is-on{background:#fff;color:#0A5F38;box-shadow:0 2px 6px -2px rgba(60,40,10,.35)}
-@media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
+/* THE CAST STANDS IN THE HUB — the Presenters line-up, behind the cards */
+.fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:236px;box-sizing:border-box}
+.fp-acts{justify-content:flex-start;max-width:none}
+.fp-cast{position:absolute;z-index:2;top:20px;right:clamp(10px,2vw,28px);height:330px;display:flex;align-items:flex-end;pointer-events:none}
+.fp-act-p{position:relative;flex:0 0 auto;height:calc(var(--h) * 300px);margin:0 -13px;animation:fp-enter .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
+.fp-act-p img{display:block;height:100%;width:auto;filter:drop-shadow(0 14px 16px rgba(40,30,10,.22))}
+.fp-act-p{pointer-events:auto;cursor:pointer}
+.fp-act-p.is-lead{z-index:3}
+@keyframes fp-enter{from{opacity:0;transform:translateY(26px)}}
+.fp-stage{z-index:3;margin-top:0}
+@media (max-width:760px){
+  .fp-top{max-width:none;min-height:0}
+  .fp-cast{position:relative;top:auto;right:auto;height:170px;margin:4px 0 -34px;justify-content:center}
+  .fp-act-p{height:calc(var(--h) * 158px);margin:0 -5px}
+}
+/* THE DASHBOARD'S OWN CARD (web.tsx .wd-hero) — the owner, 12-21: "the background color of the card to match the actual dashboard" */
+.fp-prem,.fp-qc.fp-qc2{background:radial-gradient(130% 90% at 50% 0,#FEFDF9,#F1EEE3 80%);border-radius:24px;box-shadow:0 6px 22px rgba(12,122,70,.08),inset 0 0 0 1px #D7DCCB}
+.fp-prem .fp-amb,.fp-prem .fp-amb2,.fp-prem .fp-beam,.fp-prem .fp-lamp,.fp-qc.fp-qc2::before{display:none}
+.fp-rose{opacity:.45}
+.fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
+/* NARRATED: its kinds, where a genre's Start is */
+.fp-kinds{display:flex;flex-wrap:wrap;gap:7px;max-width:440px}
+.fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
+.fp-kinds button{min-height:40px;padding:0 15px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+.fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}
+.fp-kinds button:focus-visible{outline:3px solid #E7C879;outline-offset:2px}
+/* DON'T KNOW: Helpurr, wondering */
+.fp-pc.is-idea .fp-tray{background:#0E3B26}
+.fp-pc .fp-cover.fp-idea{background:radial-gradient(80% 90% at 74% 45%,#2C9A62 0,#12673F 45%,#0A3A25 100%)}
+.fp-pc .fp-cover.fp-idea::after{background:linear-gradient(0deg,rgba(5,24,15,.6),transparent 45%)}
+.fp-wonder{position:absolute;z-index:2;right:5%;bottom:9%;height:74%;aspect-ratio:1}
+.fp-pc .fp-wonder img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 12px 12px rgba(0,0,0,.3));animation:fp-pose-a 5s steps(1) infinite}
+.fp-pc .fp-wonder img+img{animation-name:fp-pose-b}
+@keyframes fp-pose-a{0%{opacity:1}52%,100%{opacity:0}}
+@keyframes fp-pose-b{0%{opacity:0}52%,100%{opacity:1}}
+.fp-wonder i{position:absolute;z-index:1;font:900 34px/1 Poppins,sans-serif;font-style:normal;color:#F3D98C;animation:fp-huh 3.4s ease-in-out infinite}
+.fp-wonder i:nth-child(1){left:-6%;top:2%}
+.fp-wonder i:nth-child(2){left:44%;top:-17%;font-size:46px;animation-delay:-1.1s}
+.fp-wonder i:nth-child(3){right:-5%;top:6%;font-size:26px;animation-delay:-2.2s}
+@keyframes fp-huh{0%,100%{transform:translateY(5px) rotate(-8deg);opacity:.45}50%{transform:translateY(-6px) rotate(8deg);opacity:1}}
+@media (max-width:760px){.fp-kinds{max-width:none}.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
+@media (prefers-reduced-motion:reduce){.fp-pc .fp-wonder img+img{opacity:0}.fp *{animation:none!important;transition:none!important}}
 `;
