@@ -654,5 +654,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-shutter:disabled{opacity:.55;cursor:default}
 .fp-shutter:focus-visible{outline:3px solid #E7C879;outline-offset:3px}
 .fp-shut-l{font:700 10.5px Inter,sans-serif;letter-spacing:.06em;color:rgba(255,255,255,.85)}
+.fp-phone{width:min(100%,208px);aspect-ratio:9/16.4;border-radius:34px;padding:8px}.fp-screen{border-radius:27px}.fp-ptop{padding-top:34px}
+.fp-qc.fp-qc2{gap:12px;padding:22px 20px 20px}.fp-qc2 .fp-qtry{justify-content:center;gap:6px}.fp-qc2 .fp-qtry>span{display:none}.fp-qc2 .fp-qtry button{min-height:30px;font-size:11px;padding:0 10px}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
