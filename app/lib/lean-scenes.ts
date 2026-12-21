@@ -1350,6 +1350,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           //  shot is read as outsideSightOf reads a take's first shot. LEAN_THING_OUTSIDE=off: as before.)
           ? (process.env.LEAN_THING_OUTSIDE !== "off" && outsideSightOf({ elements: [shownThing], shots: [{ prompt: written, plain: written } as unknown as LeanShot], where: String(s.where || "") })
             ? ` ${tag(shownThing.name)} is really there outside, on the other side of the glass — never in front of a plain studio wall like in its photos.`
+            // (…and HIDDEN WHEN IT IS ONLY A SHADOW BEHIND A COVERING — 12-20, "Curtain Pulled Shut": "Behind the blue cloth, a dark
+            //  shape slowly sits up. The shadow of a head rises." was told "really there in this place, in its light, with this room
+            //  behind" Grey — and Kling sat him in plain sight in front of the curtain, glowing eyes and all, two shots before his
+            //  hand comes round it. LEAN_THING_HIDDEN=off: as before.)
+            : process.env.LEAN_THING_HIDDEN !== "off" && hiddenBehindCover(written)
+            ? ` ${tag(shownThing.name)} stays hidden behind ${hiddenBehindCover(written)}: only a dark shadow of ${tag(shownThing.name)} shows through it — never the face, never in the open.`
             : process.env.LEAN_THING_DARK !== "off" && darkPlaceSaid(written)
             ? ` ${tag(shownThing.name)} is really there in this place, in the dark: only a little light from the room reaches ${tag(shownThing.name)}, and behind ${tag(shownThing.name)} is black — never in front of a plain studio wall like in its photos.`
             // (…and IN THE ROOM WHEN IT IS LIT — 12-20, Room Nine: "MOURNING MARY, suddenly inches from the lens" came out as her
@@ -1696,7 +1702,9 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       // (A SCARED FACE SHOWS FEAR — 12-20, Room Nine: MEI's scream at the bride read as a giggle, eyes squeezed into crescents behind
       //  her hand, and her "That's... good, right?" ended in a broad grin: our actors' photos smile, and Kling drifts back to them.
       //  Horror only. LEAN_FEAR_FACE=off: as before.)
-      `Photorealistic, like real phone or film footage. Nobody looks at the camera.${String(genre || "") === "horror" && process.env.LEAN_FEAR_FACE !== "off" ? " When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh." : ""} Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" || loudIn(call) ? "" : " No booms or stingers."} No music. No text on screen.`,
+      // (EYES NEVER GLOW — 12-20, "Curtain Pulled Shut": Grey's clouded milky eyes came out glowing white, the AI-monster look the
+      //  owner rules out — "a PERSON WHO IS WRONG, never AI-looking monsters". Horror takes with a creature in them. LEAN_NO_GLOW=off.)
+      `Photorealistic, like real phone or film footage. Nobody looks at the camera.${String(genre || "") === "horror" && process.env.LEAN_FEAR_FACE !== "off" ? " When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh." : ""}${String(genre || "") === "horror" && process.env.LEAN_NO_GLOW !== "off" && call.elements.some((p) => p.creature) ? " Eyes never glow." : ""} Only the quoted lines are spoken.${process.env.LEAN_NO_STINGER === "off" || loudIn(call) ? "" : " No booms or stingers."} No music. No text on screen.`,
     ].join("\n");
   }
   return [
@@ -2254,6 +2262,25 @@ export const GUIDE_HEAD_CHARS = 420;
 export const guideShotChars = (s: { visual?: unknown; caption?: unknown; thing?: unknown } | null | undefined, dark = false): number => oneLine(s?.visual || s?.thing).length + oneLine(s?.caption).length + 110 + (dark ? 170 : 0);
 /** What the script puts the creature behind, beside or under at its first sight ("beside the water heater" → "the water heater"). */
 export const hidesBehind = (visual: unknown): string => (oneLine(visual).match(/\b(?:behind|beside|by|next to|under|beneath)\s+(the\s+[a-z][a-z ]{2,28}?)(?=[,.;:]|\s+(?:where|as|in|and|while|stands?|is)\b|$)/i) || [])[1] || "";
+/** WHAT A CREATURE SEEN ONLY AS A SHAPE OR SHADOW IS HIDDEN BEHIND (12-20, "Curtain Pulled Shut"): a see-through covering —
+ *  a curtain, a cloth, a sheet, drapes, blinds, a screen, a tarp, plastic sheeting, a veil, frosted or fogged glass. Read
+ *  sentence by sentence: a shape, shadow, silhouette, outline or figure close to "behind the <covering>" ("Behind the blue
+ *  cloth, a dark shape slowly sits up"; "A tall silhouette stands behind the shower curtain"), or a shadow on, across or
+ *  against one ("her shadow falls across the frosted glass"). "" when it is none — and never when it comes out from behind
+ *  it, or the covering is pulled aside: a hand round the curtain's edge, the reveal, a person in front are seen. */
+const COVER_SRC = "(?:shower\\s+)?(?:curtains?|cloth|sheets?|drapes?|blinds?|screen|tarp|plastic(?:\\s+sheeting)?|veil|(?:frosted|fogged|misted|steamed)\\s+(?:glass|window|pane))";
+const HIDDEN_SHAPE_NEAR = new RegExp("\\b(?:shapes?|shadows?|silhouettes?|outlines?|figures?)\\b[^.;:]{0,40}?\\bbehind\\s+(the\\s+(?:[a-z-]+\\s+){0,2}?" + COVER_SRC + ")\\b", "i");
+const HIDDEN_NEAR_SHAPE = new RegExp("\\bbehind\\s+(the\\s+(?:[a-z-]+\\s+){0,2}?" + COVER_SRC + ")\\b[^.;:]{0,40}?\\b(?:shapes?|shadows?|silhouettes?|outlines?|figures?)\\b", "i");
+const SHADOW_ON_COVER = new RegExp("\\b(?:shadows?|silhouettes?|outlines?)\\b[^.;:]{0,50}?\\b(?:on|onto|across|against|through|behind)\\s+(the\\s+(?:[a-z-]+\\s+){0,2}?" + COVER_SRC + ")\\b", "i");
+const COMES_OUT = /\bfrom\s+behind\b|\bout\s+(?:from|of)\b|\b(?:bursts?|rips?|tears?|lunges?|steps?|pushes?|crashes?|reaches?|slides?)\s+(?:out|through)\b|\bpulls?\s+(?:the\s+[a-z-]+\s+)?(?:[a-z-]+\s+)?(?:aside|back|open|away)\b/i;
+export function hiddenBehindCover(words: unknown): string {
+  for (const x of sentencesOf(oneLine(words).replace(/"[^"]*"/g, " "))) {
+    if (COMES_OUT.test(x)) continue;
+    const m = HIDDEN_SHAPE_NEAR.exec(x) || HIDDEN_NEAR_SHAPE.exec(x) || SHADOW_ON_COVER.exec(x);
+    if (m) return m[1].toLowerCase();
+  }
+  return "";
+}
 /** A shot's words, sentence by sentence (a full stop, "!" or "?" before a capital, a tag or a quote). */
 export const sentencesOf = (text: unknown): string[] => oneLine(text).split(/(?<=[.!?])\s+(?=[\p{Lu}@"'“])/u).map((x) => x.trim()).filter(Boolean);
 /** The sentences of a shot that name this person. */
