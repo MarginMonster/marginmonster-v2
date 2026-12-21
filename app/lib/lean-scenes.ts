@@ -1345,7 +1345,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
           // (…IN THE DARK WHEN THE WORDS SAY SO — 12-20, "Room Nine, Thin Walls": "MOURNING MARY alone, standing in the dark
           //  bathroom doorway" after the door swung open "into total darkness", and Kling 4 lit her in a warm, tiled bathroom —
           //  "in its light" was read as light. LEAN_THING_DARK=off: as before.)
-          ? (process.env.LEAN_THING_DARK !== "off" && darkPlaceSaid(written)
+          // (…and OUTSIDE WHEN IT IS SEEN THROUGH A WINDOW — 12-20, "Humming at the Door": "Through the side window: LULLABY
+          //  stands on the porch" was told "with this room behind" her — the room the story keeps her out of until the end. The
+          //  shot is read as outsideSightOf reads a take's first shot. LEAN_THING_OUTSIDE=off: as before.)
+          ? (process.env.LEAN_THING_OUTSIDE !== "off" && outsideSightOf({ elements: [shownThing], shots: [{ prompt: written, plain: written } as unknown as LeanShot], where: String(s.where || "") })
+            ? ` ${tag(shownThing.name)} is really there outside, on the other side of the glass — never in front of a plain studio wall like in its photos.`
+            : process.env.LEAN_THING_DARK !== "off" && darkPlaceSaid(written)
             ? ` ${tag(shownThing.name)} is really there in this place, in the dark: only a little light from the room reaches ${tag(shownThing.name)}, and behind ${tag(shownThing.name)} is black — never in front of a plain studio wall like in its photos.`
             // (…and IN THE ROOM WHEN IT IS LIT — 12-20, Room Nine: "MOURNING MARY, suddenly inches from the lens" came out as her
             //  portrait on a plain grey backdrop, nothing of the motel behind her; the room is named behind it — "this room", never
