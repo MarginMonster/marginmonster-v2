@@ -7698,7 +7698,9 @@ export default function FilmStudio() {
         {d.hasPlan && !affordable && <p className="fs-err">{t("Not enough tokens for this length — shorten it, or top up on the Plans page.")}</p>}
         {d.hasPlan && tmpl?.needsProduct && !productReady && <p className="fs-err">{t("Add your product above to generate a skit.")}</p>}
         {actionData?.error && <p className="fs-err">{actionData.error}</p>}
-        {actionData?.ok && (<>
+        {/* (the film rolling is the one that was SENT: once another story is on the page — a new script written while
+            it renders — the panel goes, rather than putting the new story's title and cast on the film still rolling) */}
+        {actionData?.ok && (storySent || alreadySent) && (<>
           <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
           <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} minutes={renderAbout} archiveHref="/web/archive" faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))} />
         </>)}
