@@ -207,13 +207,13 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                   <span className="fp-spine" />
                   {it.kind === "room" ? (
                     <span className="fp-cover" style={{ ["--glow" as string]: GLOW[it.room.key] || "rgba(231,200,121,.55)" } as CSSProperties}>
-                      <img src={poster(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
+                      <img className={it.room.key === "horror" ? "fp-crop" : undefined} src={poster(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
                           if (m && k === 0 && !/story$/.test(m)) im.src = `/landing/film-still-${m}story-tall.jpg`; else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
-                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className="fp-loop" src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-crop" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
                       <span className="fp-ttl">{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
-                      <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE PICTURES</span>
+                      <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE<span className="fp-pics"> PICTURES</span></span>
                       <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
                     </span>
                   ) : (
@@ -362,6 +362,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-cover{position:absolute;z-index:1;inset:0;left:6%;border-radius:4px 12px 12px 4px;overflow:hidden;box-shadow:-2px 0 0 rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.16)}
 .fp-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fp-fade .6s}
 @keyframes fp-fade{from{opacity:0}}
+.fp-cover .fp-crop{height:122%;object-position:50% 0}
 .fp-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fp-cover::before{content:"";position:absolute;inset:-40%;z-index:2;pointer-events:none;transition:transform .5s;
   background:linear-gradient(112deg,rgba(255,255,255,.42) 0,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 78%,rgba(255,255,255,.12))}
@@ -431,8 +432,9 @@ export const FILM_PREMIERE_CSS = `
   .fp-gt{font-size:46px}.fp-gl{font-size:14px}
   .fp-acts{width:100%}.fp-acts .fp-btn{flex:1}
   .fp-flow{height:330px}.fp-pc{width:156px;margin-left:-78px;top:22px}.fp-ttl{font-size:20px}.fp-tl{display:none}
-  .fp-arrow,.fp-hint{display:none}.fp-railw{padding:0 16px 20px;gap:10px}
-  .fp-trio{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px}
+  .fp-arrow,.fp-hint,.fp-pics{display:none}
+  .fp-trio::-webkit-scrollbar{display:none}.fp-railw{padding:0 16px 20px;gap:10px}
+  .fp-trio{scrollbar-width:none;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px}
   .fp-holo{min-height:380px;scroll-snap-align:start}.fp-in b{font-size:30px}
   .fp-sh{flex-direction:column;gap:4px;margin-top:36px}.fp-sh h2{font-size:24px}
   .fp-qc{grid-template-columns:1fr;padding:26px 18px;border-radius:24px;gap:22px}.fp-qh{font-size:40px}.fp-qbox textarea{font-size:16px}.fp-ph{width:170px}
