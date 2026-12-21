@@ -20,7 +20,7 @@ import { TRIAL_DIALOGUE_ENGINES } from "./fal-video-body.ts";
 import { LEAN_ENGINES } from "./lean-scenes.ts";
 import { FILM_ENGINE_COSTS } from "./film-engine-costs.ts";
 
-export type FilmEngineKey = "kling4" | "kling4flash" | "kling3" | "veo" | "pixverse6" | "wan26f";
+export type FilmEngineKey = "kling4" | "kling4720" | "seedance25" | "seedance25720" | "kling4flash" | "kling3" | "veo" | "pixverse6" | "wan26f";
 export type FilmEngineOption = {
   key: FilmEngineKey;
   name: string;
@@ -31,8 +31,18 @@ export type FilmEngineOption = {
   tag?: "recommended" | "premium" | "draft";
 };
 /** The engines, in the order the page shows them. */
+/* THE ONLY FOUR (the owner, 2026-12-20: "I thought we only had Kling 4 720/1080p and Seedance 720/1080p" — "Those should be the
+ * only options"): every one on the lean path (lean-scenes.ts → LEAN_ENGINES). Kling 4 Flash, Kling 3, Veo, PixVerse and Wan are
+ * no longer offered; their keys stay so a film already made or queued on one is still priced (film-engine-costs.ts), and
+ * today's Kling 3 engine stays the automatic fallback for a film the lean path cannot make. */
 export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
-  { key: "kling4", name: "Kling 4", blurb: "Each scene in one take — the best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond, tag: "recommended" },
+  { key: "kling4", name: "Kling 4 · 1080p", blurb: "The best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond, tag: "recommended" },
+  { key: "kling4720", name: "Kling 4 · 720p", blurb: "The same film, a smaller picture.", perSecond: LEAN_ENGINES.kling4720.perSecond },
+  { key: "seedance25", name: "Seedance 2.5 · 1080p", blurb: "Seedance's own look and sound. Voices may change between takes.", perSecond: LEAN_ENGINES.seedance25.perSecond, tag: "premium" },
+  { key: "seedance25720", name: "Seedance 2.5 · 720p", blurb: "Seedance's own look and sound, a smaller picture.", perSecond: LEAN_ENGINES.seedance25720.perSecond },
+];
+/** No longer offered (kept for the films already made on them). */
+export const RETIRED_FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
   { key: "kling4flash", name: "Kling 4 Flash", blurb: "Faster, cheaper drafts at 720p. Voices are not held from scene to scene.", perSecond: LEAN_ENGINES.kling4flash.perSecond, tag: "draft" },
   { key: "kling3", name: "Kling 3", blurb: "A take for every shot, with natural lip-sync.", perSecond: FILM_ENGINE_COSTS.kling3.list },
   // (Veo 3.1 with sound on fal: $0.40 a second is fal's list price as remembered, NOT read from its page — check it. Until it

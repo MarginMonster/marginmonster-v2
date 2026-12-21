@@ -17,19 +17,22 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (...p: string[]): string => fs.readFileSync(path.join(here, "..", ...p), "utf8");
 const count = (s: string, sub: string): number => s.split(sub).length - 1;
 
-test("the list: Kling 4 (recommended, the default), Kling 4 Flash, Kling 3, Veo 3, then the cheaper engines — each priced a second", () => {
-  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4flash", "kling3", "veo", "pixverse6", "wan26f"]);
+test("the list: ONLY Kling 4 1080p (recommended, the default) and 720p, Seedance 2.5 1080p and 720p — each priced a second", () => {
+  // (the owner, 2026-12-20: "I thought we only had Kling 4 720/1080p and Seedance 720/1080p" — "Those should be the only options")
+  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4720", "seedance25", "seedance25720"]);
   assert.equal(DEFAULT_FILM_ENGINE, "kling4");
   assert.deepEqual(FILM_ENGINE_OPTIONS.filter((o) => o.tag === "recommended").map((o) => o.key), ["kling4"]);
   const price = Object.fromEntries(FILM_ENGINE_OPTIONS.map((o) => [o.key, o.perSecond]));
-  assert.equal(price.kling4, 0.235);
-  assert.equal(price.kling4flash, 0.094);
-  assert.equal(price.kling4, LEAN_ENGINES.kling4.perSecond);
-  assert.equal(price.kling4flash, LEAN_ENGINES.kling4flash.perSecond);
-  assert.equal(price.kling3, 0.14, "fal's O3 pro with sound — today's take");
-  for (const k of ["pixverse6", "wan26f"] as const) assert.equal(price[k], TRIAL_DIALOGUE_ENGINES[k].perSecond, k);
+  assert.deepEqual(price, { kling4: 0.235, kling4720: 0.157, seedance25: 1.164, seedance25720: 0.473 });
+  // every one of the four is made on the lean path, at its own size
+  for (const o of FILM_ENGINE_OPTIONS) { const e = leanEngineOf(o.key); assert.ok(e, o.key); assert.equal(e!.perSecond, o.perSecond, o.key); }
+  assert.equal(leanEngineOf("kling4720")!.resolution, "720p");
+  assert.equal(leanEngineOf("seedance25")!.resolution, "1080p");
+  assert.equal(leanEngineOf("seedance25720")!.resolution, "720p");
   for (const o of FILM_ENGINE_OPTIONS) { assert.ok(o.perSecond > 0 && o.name && o.blurb, o.key); assert.ok(!/"/.test(o.blurb)); }
-  assert.match(filmEngineOption("kling4flash")!.blurb, /cheaper drafts/);
+  // the retired ones are no pick any more
+  for (const k of ["kling4flash", "kling3", "veo", "pixverse6", "wan26f"]) assert.equal(filmEngineOption(k), null, k);
+  void TRIAL_DIALOGUE_ENGINES;
   assert.equal(perSecondLabel(0.235), "$0.235/s");
   assert.equal(perSecondLabel(0.05), "$0.05/s");
   assert.equal(perSecondLabel(0.14), "$0.14/s");
@@ -56,12 +59,16 @@ test("a pick reaches the job: the lean engines as filmEngine; Veo as dialogueEng
     assert.deepEqual(f, { filmEngine: k, dialogueEngine: "kling3", filmTrialEngine: k });
     assert.equal(trialEngineOf(f.filmTrialEngine), k, "a key today's trial path takes");
   }
-  // the lean path takes exactly the two Kling 4 picks
-  assert.ok(leanEngineOf(engineJobFields("kling4").filmEngine) && leanEngineOf(engineJobFields("kling4flash").filmEngine));
+  // the lean path takes every one of the four picks (and a Flash job already queued)
+  for (const k of ["kling4", "kling4720", "seedance25", "seedance25720", "kling4flash"] as const) {
+    assert.deepEqual(engineJobFields(k), { filmEngine: k, dialogueEngine: "kling3" }, k);
+    assert.ok(leanEngineOf(engineJobFields(k).filmEngine), k);
+  }
   for (const k of ["kling3", "veo", "pixverse6"] as const) assert.equal(leanEngineOf(engineJobFields(k).filmEngine), null);
-  // nothing posted that is not ours is a pick
-  for (const bad of ["", "kling5", "KLING4", null, 4, "trial:wan26f", "seedance15"]) assert.equal(filmEngineOf(bad), "", String(bad));
-  assert.equal(filmEngineOf(" kling4flash "), "kling4flash");
+  // nothing posted that is not one of the four is a pick
+  for (const bad of ["", "kling5", "KLING4", null, 4, "trial:wan26f", "seedance15", "kling4flash", "kling3", "wan26f"]) assert.equal(filmEngineOf(bad), "", String(bad));
+  assert.equal(filmEngineOf(" kling4720 "), "kling4720");
+  assert.equal(filmEngineOf("seedance25720"), "seedance25720");
 });
 
 test("the page: the loader says whom it is offered to; the Engine step lists every engine with its price; the pick is posted and read only from them", () => {

@@ -73,13 +73,21 @@ export const LEAN_PER_SECOND = 0.235;
  *  call, 1080p, voices bound to elements. Kling 4 FLASH — the faster, cheaper draft: ONE `prompt` (no multi_prompt in its
  *  schema: the shots are written "Shot 1 (3s): …" in it, as Kling's own guide writes them), 3–20 s a call, 720p only, and
  *  "Flash does not accept voices" — each call voices its people anew. */
-export type LeanEngineKey = "kling4" | "kling4flash";
-export type LeanEngine = { key: LeanEngineKey; model: string; name: string; resolution: "1080p" | "720p"; maxSeconds: number; voices: boolean; multiPrompt: boolean; perSecond: number };
+export type LeanEngineKey = "kling4" | "kling4flash" | "kling4720" | "seedance25" | "seedance25720";
+export type LeanEngine = { key: LeanEngineKey; model: string; name: string; resolution: "1080p" | "720p"; maxSeconds: number; voices: boolean; multiPrompt: boolean; perSecond: number; /** "seedance": Seedance 2.5 reference-to-video (its own body: pictures only, @ImageN, no first-frame field) */ family?: "seedance"; /** the longest take of a chained film ("" — ACTED_CALL_MAX_SECONDS) */ chainMax?: number };
 export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
   kling4: { key: "kling4", model: LEAN_MODEL, name: "Kling 4", resolution: "1080p", maxSeconds: 30, voices: true, multiPrompt: true, perSecond: LEAN_PER_SECOND },
   kling4flash: { key: "kling4flash", model: "kling/v4/flash/reference-to-video", name: "Kling 4 Flash", resolution: "720p", maxSeconds: 20, voices: false, multiPrompt: false, perSecond: 0.094 },
+  // (THE FOUR ACTED ENGINES — the owner, 2026-12-20: "Those should be the only options" (Kling 4 720/1080p, Seedance 720/1080p)
+  //  "we need the acted to be setup similarly to our Kling. Run max allotted seconds per clip and join them for continuiety".
+  //  Kling 4 at 720p: the same path at fal's 720p rate. Seedance 2.5 (fal's schema, read 2026-12-20): pictures only (up to 30),
+  //  named @ImageN, a duration string "4"–"30", its own sound and voices (none bound: a voice may differ from take to take),
+  //  NO first-frame field — the take is told its first picture is where it opens. Each take as long as one call may run: 30 s.)
+  kling4720: { key: "kling4720", model: LEAN_MODEL, name: "Kling 4 · 720p", resolution: "720p", maxSeconds: 30, voices: true, multiPrompt: true, perSecond: 0.157 },
+  seedance25: { key: "seedance25", model: "bytedance/seedance-2.5/reference-to-video", name: "Seedance 2.5", resolution: "1080p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 1.164, family: "seedance", chainMax: 30 },
+  seedance25720: { key: "seedance25720", model: "bytedance/seedance-2.5/reference-to-video", name: "Seedance 2.5 · 720p", resolution: "720p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 0.473, family: "seedance", chainMax: 30 },
 };
-export const leanEngineOf = (key: unknown): LeanEngine | null => (key === "kling4" || key === "kling4flash" ? LEAN_ENGINES[key] : null);
+export const leanEngineOf = (key: unknown): LeanEngine | null => (typeof key === "string" && Object.prototype.hasOwnProperty.call(LEAN_ENGINES, key) ? LEAN_ENGINES[key as LeanEngineKey] : null);
 export const CALL_MAX_SECONDS = 30;
 export const CALL_MIN_SECONDS = 3;
 // (1 s, not 2: "some scenes will only be 1 second, some will be several" — the owner, 2026-12-06; Kling 4 takes shots of 1–30 s)
@@ -845,7 +853,7 @@ export function shapesAreTheThing<T extends { visual?: unknown }>(scenes: Readon
   });
 }
 
-export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
+export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number; /** the longest take of a chained film (the engine's; unset — ACTED_CALL_MAX_SECONDS) */ chainMax?: number }): LeanCall[] {
   // (each person by the one word the script calls them — "SIGNORA CONTI" is CONTI: the lines' labels and the actions say
   //  "CONTI"/"Conti", and matched by her first word, "signora", she was never found — Kling was told of a faceless "CONTI" who
   //  spoke and patted shoulders, and made one up: the "second Omar". personName)
@@ -1053,7 +1061,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     //  cut again, evenly by its words, into takes that each fit. Nothing is ever clipped to make it fit.)
     // (…a long place of a film of more than one take: takes of about 20 seconds, cut where the next starts cleanly — chainParts)
     const bySeconds = chained
-      ? chainParts(run.map((x) => shotSecs[x]), run.map((x, k) => (k > 0 ? seamCost(run[k - 1], x) : 0)), ACTED_CALL_MAX_SECONDS)
+      ? chainParts(run.map((x) => shotSecs[x]), run.map((x, k) => (k > 0 ? seamCost(run[k - 1], x) : 0)), o.chainMax && o.chainMax > 0 ? o.chainMax : ACTED_CALL_MAX_SECONDS, !!(o.chainMax && o.chainMax > 0))
       : evenParts(run.map((x) => shotSecs[x]), CALL_MAX);
     const parts = !wholeShots() ? bySeconds : bySeconds.flatMap((part) => {
       const chars = part.map((k) => guideShotChars(scenes[run[k]], darkSet.has(run[k])));
@@ -1445,6 +1453,7 @@ export function voicesLocked(call: Pick<LeanCall, "elements" | "voiced">, voiceF
  *  three — 1080p, the frame. */
 export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
+  if (engine.family === "seedance") return seedanceRequestBody(call, { ...o, engine });
   let voices = 0;
   const locked = voicesLocked(call, o.voiceFor);
   const elements = call.elements.map((p) => {
@@ -2198,7 +2207,7 @@ export const chainOn = (target: unknown, env: Env = process.env): boolean => one
 /** WHERE A LONG PLACE IS CUT INTO TAKES (chainOn): the fewest takes that each fit `cap`, cut where the next take can start on
  *  the last frame of the one before — `seam[j]` is what a cut just before shot j costs (0: a clean carry; see leanCalls) — and
  *  as even as the shots allow. Never a take under Kling's 3 seconds. */
-export function chainParts(secs: ReadonlyArray<number>, seam: ReadonlyArray<number>, cap: number): number[][] {
+export function chainParts(secs: ReadonlyArray<number>, seam: ReadonlyArray<number>, cap: number, /** the fewest takes only (Seedance: "max allotted seconds per clip") */ fewestOnly = false): number[][] {
   const n = secs.length;
   const total = secs.reduce((a, b) => a + b, 0);
   if (n <= 1 || total <= cap) return [secs.map((_, i) => i)];
@@ -2207,6 +2216,8 @@ export function chainParts(secs: ReadonlyArray<number>, seam: ReadonlyArray<numb
   // (…one take more than the fewest, when the fewest can only be cut where the next take cannot start on the frame before)
   const fewest = Math.max(2, Math.ceil(total / cap));
   let chosen: { cost: number; parts: number[][] } | null = null;
+  // (Seedance — the fewest takes that can be cut cleanly, each as long as one call may run)
+  if (fewestOnly) { for (let k = fewest; k <= n; k++) { const got = chainSplit(secs, seam, cap, k, pre, total); if (got) return got.parts; } return evenParts(secs, cap); }
   for (let k = fewest; k <= n && k <= fewest + 1; k++) {
     const got = chainSplit(secs, seam, cap, k, pre, total);
     if (got && (!chosen || got.cost + CHAIN_EXTRA_TAKE * (k - fewest) < chosen.cost)) chosen = { cost: got.cost + CHAIN_EXTRA_TAKE * (k - fewest), parts: got.parts };
@@ -2487,4 +2498,43 @@ export function applyFitChanges(text: string, changes: ReadonlyArray<{ from?: un
     applied.push({ from, to });
   }
   return { text: out, applied };
+}
+
+/* ---- SEEDANCE 2.5 ON THE LEAN PATH (2026-12-20) ---------------------------------------------------------------------------
+ * The owner: "we need the acted to be setup similarly to our Kling. Run max allotted seconds per clip and join them for
+ * continuiety". The same script, the same take text (guidePrompt), the same chain of takes, each as long as one Seedance call
+ * may run (30 s). What differs is only what fal's bytedance/seedance-2.5/reference-to-video takes (its schema, 2026-12-20):
+ *  · pictures only — image_urls, up to 30 — named in the words as @Image1, @Image2, …; no elements, no bound voices;
+ *  · no first-frame field: picture 1 is the take's opening picture (the board's, or the take before's last frame), and the
+ *    words say so — the take opens exactly on it and goes on from it;
+ *  · each person: their portrait and up to two more views, named once ("@Image2 is DANIEL; @Image3 and @Image4 are more
+ *    views of him"), then called by their first picture everywhere Kling's words say @ElementN;
+ *  · duration a string, its own sound (generate_audio), and its last frame handed back (return_last_frame). */
+export const SEEDANCE_PICTURES_MAX = 30;
+export function seedanceRequestBody(call: LeanCall, o: { placeImage: string; startImage?: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[] }; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
+  const pictures: string[] = [o.placeImage];
+  const roles: string[] = [];
+  const tagOf = new Map<number, string>();
+  call.elements.forEach((p, k) => {
+    const f = o.filesFor(p.id);
+    const views = [f.frontalImage, ...f.referenceImages.filter(Boolean).slice(0, 2)].filter(Boolean);
+    const room = SEEDANCE_PICTURES_MAX - pictures.length;
+    const mine = views.slice(0, Math.max(0, room));
+    if (!mine.length) return;
+    const first = pictures.length + 1;
+    pictures.push(...mine);
+    tagOf.set(k + 1, `@Image${first}`);
+    if (mine.length > 1) roles.push(`${mine.slice(1).map((_, j) => `@Image${first + 1 + j}`).join(" and ")} ${mine.length > 2 ? "are" : "is"} more views of the same person as @Image${first}.`);
+  });
+  const words = guidePrompt(call, o.genre).replace(/@Element(\d+)/g, (m, n) => tagOf.get(Number(n)) || m);
+  const opening = "@Image1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
+  return {
+    prompt: [opening, ...roles, words].join("\n"),
+    image_urls: pictures,
+    duration: String(Math.max(4, Math.min(30, Math.round(call.seconds)))),
+    resolution: o.engine.resolution,
+    aspect_ratio: o.aspect,
+    generate_audio: true,
+    return_last_frame: true,
+  };
 }
