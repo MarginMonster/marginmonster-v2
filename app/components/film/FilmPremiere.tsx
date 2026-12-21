@@ -177,6 +177,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               {room ? t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() }) : t("Pitch me three")}
             </a>
             {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">▶</span> {t("Watch an example")}</button> : null}
+            {/* HELPURR, the director: on the stage, saying what a tap does */}
+            <div className="fp-cat" aria-hidden="true">
+              <span className="fp-bub" key={cur}>{say}</span>
+              <span className="fp-catimg"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
+            </div>
           </div>
         </div>
 
@@ -221,11 +226,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
-        {/* HELPURR, the director: on the stage, saying what a tap does */}
-        <div className="fp-cat" aria-hidden="true">
-          <span className="fp-bub" key={cur}>{say}</span>
-          <span className="fp-catimg"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
-        </div>
         <div className="fp-railw">
           <span className="fp-cnt">{cur + 1} / {n}</span>
           <div ref={railRef} className="fp-rail">
@@ -501,16 +501,16 @@ export const FILM_PREMIERE_CSS = `
   background:url(/gstyle-rosette.svg) center/contain no-repeat;opacity:.5;filter:sepia(1) saturate(2.4) hue-rotate(-8deg) brightness(.95);animation:fp-spin 90s linear infinite}
 @keyframes fp-spin{to{transform:rotate(360deg)}}
 .fp-lamp{top:-10px;width:90px;background:radial-gradient(60% 120% at 50% 0%,#fff,#F3D98C 40%,transparent 75%)}
-.fp-cat{position:absolute;z-index:6;right:14px;bottom:62px;display:flex;align-items:flex-end;gap:6px;pointer-events:none}
-.fp-catimg{position:relative;width:74px;height:80px;flex:0 0 auto;animation:fp-bob 3.2s ease-in-out infinite}
+.fp-cat{flex-basis:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px;pointer-events:none;flex-direction:row-reverse}
+.fp-catimg{position:relative;width:52px;height:56px;flex:0 0 auto;animation:fp-bob 3.2s ease-in-out infinite}
 .fp-catimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 8px 10px rgba(60,40,10,.3))}
 .fp-catimg .fp-blink{opacity:0;animation:fp-blinkk 5s steps(1) infinite}
 @keyframes fp-blinkk{0%,94%{opacity:0}95%,98%{opacity:1}}
 @keyframes fp-bob{50%{transform:translateY(-4px)}}
-.fp-bub{max-width:190px;margin-bottom:46px;padding:9px 12px;border-radius:14px 14px 4px 14px;background:#fff;color:var(--ink);font:600 12px/1.35 Inter,sans-serif;
+.fp-bub{max-width:300px;margin:0;padding:8px 12px;border-radius:14px 4px 14px 14px;background:#fff;color:var(--ink);font:600 12px/1.35 Inter,sans-serif;
   box-shadow:0 10px 24px -12px rgba(60,40,10,.45),0 0 0 1px rgba(176,133,38,.25);animation:fp-pop .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes fp-pop{from{opacity:0;transform:translateY(6px) scale(.96)}}
-.fp-railw{padding-right:110px}
+.fp-acts{justify-content:flex-end;max-width:420px}
 .fp-arrow.is-r{right:16px}.fp-arrow.is-l{left:16px}
 /* QUICK CLIPS, the side panel */
 .fp-row .fp-qc{display:flex;flex-direction:column;gap:12px;padding:22px 20px;border-radius:30px;grid-template-columns:none;
@@ -535,8 +535,7 @@ export const FILM_PREMIERE_CSS = `
 @media (max-width:1100px){.fp-row.has-clips{grid-template-columns:1fr}}
 @media (max-width:760px){
   .fp-flow{height:270px}.fp-pc{width:128px;margin-left:-64px}
-  .fp-cat{right:8px;bottom:58px}.fp-catimg{width:54px;height:58px}.fp-bub{display:none}
-  .fp-railw{padding-right:70px}
+  .fp-acts{max-width:none}.fp-cat{justify-content:flex-start;flex-direction:row}.fp-catimg{width:44px;height:48px}.fp-bub{font-size:11.5px;border-radius:4px 14px 14px 14px}
   .fp-gt{font-size:36px}
 }
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
