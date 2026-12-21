@@ -759,7 +759,6 @@ export const FILM_PREMIERE_CSS = `
 .fp-tray::after{content:"";position:absolute;z-index:6;inset:0;pointer-events:none;border-radius:inherit;
   background:linear-gradient(118deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.07) 20%,transparent 38%,transparent 72%,rgba(255,255,255,.10) 88%,transparent);
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.12),inset 0 4px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.35)}
-.fp-pc.is-on .fp-tray{-webkit-box-reflect:below 4px linear-gradient(transparent 78%,rgba(255,255,255,.18))}
 .fp-spine{width:8%;background:linear-gradient(90deg,#060908,#1e2723 55%,#0b100d);box-shadow:inset -1px 0 0 rgba(255,255,255,.14),inset 2px 0 0 rgba(255,255,255,.06)}
 .fp-spine::after{content:"";position:absolute;inset:12% 30%;border-radius:2px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.10) 0 2px,transparent 2px 6px)}
 @media (max-width:1100px){
@@ -770,13 +769,13 @@ export const FILM_PREMIERE_CSS = `
   .fp-floor{height:64px}
   .fp-guide .hps-bub{max-width:none}
   .fp-acts .fp-btn{min-height:46px;font-size:14px}
-  .fp-pc.is-on .fp-tray{-webkit-box-reflect:none}
+
 }
 /* WIDE CARDS (no cases): a smooth flat slide, the picked one in front with a gold ring */
 .fp-flow{height:300px;perspective:none}
 .fp-stage{perspective:none}
 .fp-pc{top:22px;width:400px;aspect-ratio:16/9;margin-left:-200px;transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .4s,filter .4s;will-change:transform}
-.fp-pc .fp-tray,.fp-pc.is-on .fp-tray{inset:0;transform:none;border-radius:20px;background:#0E1511;-webkit-box-reflect:none;
+.fp-pc .fp-tray,.fp-pc.is-on .fp-tray{inset:0;transform:none;border-radius:20px;background:#0E1511;
   box-shadow:0 24px 40px -24px rgba(60,40,10,.55),0 0 0 1px rgba(176,133,38,.35)}
 .fp-pc.is-on .fp-tray{box-shadow:0 30px 50px -26px rgba(60,40,10,.6),0 0 0 2.5px #E7C879,0 0 40px -6px rgba(231,200,121,.65)}
 .fp-pc .fp-tray::after{display:none}
@@ -815,7 +814,6 @@ export const FILM_PREMIERE_CSS = `
   .fp-floor{height:20px}
   .fp-tipb{max-width:none;font-size:12px}
 }
-.fp-pc,.fp-pc *{-webkit-box-reflect:none!important}
 .fp-floor{display:none}
 .fp-guide{position:relative;left:auto;bottom:auto;margin:6px clamp(16px,2.4vw,30px) 18px;max-width:none}
 .fp-shape button{white-space:nowrap;padding:0 8px;font-size:9.5px}
