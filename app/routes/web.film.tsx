@@ -699,6 +699,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // A SHORT (film-shorts.ts — an operator's, FILM_SHORTS): ONE moment of a genre room, queued as ONE job — one picture
   // and one Kling roll with its sound (film-shorts.server.ts). The page's words are held to film-shorts.ts's rules.
+  // WHERE A QUICK CLIP STANDS (the phone on the Movie Maker home plays it once it lands)
+  if (intent === "shortStatus") {
+    const jobId = ((form.get("jobId") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    const job = jobId ? await db.job.findFirst({ where: { id: jobId, shopId: shop.id }, select: { status: true, lastError: true, createdAt: true } }) : null;
+    if (!job) return json({ gone: true });
+    if (job.status === "FAILED") return json({ failed: true, error: job.lastError || "It didn't finish — your tokens were refunded." });
+    const pick = { bodyJson: true } as const;
+    const asset = (await db.asset.findFirst({ where: { shopId: shop.id, type: "VIDEO_AD", metaJson: { contains: `"jobId":"${jobId}"` } }, orderBy: { createdAt: "desc" }, select: pick }))
+      ?? (job.status === "COMPLETED" ? await db.asset.findFirst({ where: { shopId: shop.id, type: "VIDEO_AD", createdAt: { gte: job.createdAt } }, orderBy: { createdAt: "asc" }, select: pick }) : null);
+    let url = "";
+    if (asset) { try { const b = JSON.parse(asset.bodyJson || "{}") as { videoUrl?: string; url?: string }; url = b.videoUrl || b.url || ""; } catch { /* no url */ } }
+    return json(url ? { done: true, url } : { done: false });
+  }
   if (intent === "short") {
     if (!shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });
     const job = shortJob({ idea: form.get("shortIdea"), room: form.get("shortRoom"), seconds: form.get("shortSeconds"), aspect: form.get("shortAspect") });
@@ -6265,7 +6278,7 @@ export default function FilmStudio() {
           <FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === "dark"} stillOf={stillOf} onOpen={openRoom}
             dontKnow={d.dontKnow ? { onOpen: () => navigate("/web/ideas") } : null}
             shorts={d.filmShorts ? {
-              busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null,
+              busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null, jobId: shortFetcher.data?.shortJob || null,
               costOf: (n) => t("Admin preview · one clip ≈ ${d}", { d: shortCost(n).pro.toFixed(2) }),
               submit: (a) => shortFetcher.submit({ intent: "short", shortIdea: a.idea, shortRoom: a.room, shortSeconds: String(a.seconds), shortAspect: a.aspect }, { method: "post" }),
             } : null}

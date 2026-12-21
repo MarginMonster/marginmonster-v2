@@ -27,6 +27,8 @@ export type PremiereShorts = {
   /** what one clip of `seconds` comes to, as the page says it */
   costOf: (seconds: number) => string;
   submit: (a: { idea: string; room: string; seconds: number; aspect: "9:16" | "16:9" }) => void;
+  /** the job the last tap started; the phone watches it and plays the clip when it lands */
+  jobId?: string | null;
 };
 
 const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
@@ -160,6 +162,31 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const [secs, setSecs] = useState<number>(SHORT_SECONDS.min);
   const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
   const clipRoom = room && SHORT_ROOMS.includes(room.key) ? room.key : SHORT_ROOMS[0];
+  // THE PHONE: idle → filming (watching the job) → playing; "send to Archive" frees it while the job carries on
+  const [shot, setShot] = useState<{ job: string; url?: string; err?: string; t0: number } | null>(null);
+  const [tick, setTick] = useState(0);
+  const sentRef = useRef<string | null>(null);
+  useEffect(() => { const j = shorts?.jobId; if (j && j !== sentRef.current) { sentRef.current = j; setShot({ job: j, t0: Date.now() }); } }, [shorts?.jobId]);
+  useEffect(() => {
+    if (!shot || shot.url || shot.err) return;
+    let alive = true;
+    const look = async () => {
+      try {
+        const fd = new FormData(); fd.append("intent", "shortStatus"); fd.append("jobId", shot.job);
+        const r = await fetch("/web/film?_data=routes%2Fweb.film", { method: "POST", body: fd, credentials: "include" });
+        const j = (await r.json()) as { done?: boolean; url?: string; failed?: boolean; error?: string; gone?: boolean };
+        if (!alive) return;
+        if (j.done && j.url) setShot((x) => (x && x.job === shot.job ? { ...x, url: j.url } : x));
+        else if (j.failed || j.gone) setShot((x) => (x && x.job === shot.job ? { ...x, err: j.error || t("It didn't finish — your tokens were refunded.") } : x));
+      } catch { /* try again next beat */ }
+    };
+    const id = window.setInterval(() => { setTick((x) => x + 1); void look(); }, 6000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, [shot?.job, shot?.url, shot?.err]);
+  const filming = !!shot && !shot.url && !shot.err;
+  const pct = shot ? Math.min(95, ((Date.now() - shot.t0) / 1000 / 240) * 100) : 0;
+  void tick;
+  const freePhone = () => { setShot(null); setIdea(""); };
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
   const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : t("Not sure? Tap it and I'll pitch you three ideas.");
@@ -252,33 +279,47 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
             </div>
             <div className="fp-phone">
               <span className="fp-notch" aria-hidden="true" />
-              <div className={`fp-screen${aspect === "16:9" ? " is-wide" : ""}`}>
-                <img className="fp-shot" src="/landing/film-still-scifi-tall.jpg" alt="" aria-hidden="true" />
-                <div className="fp-ptop">
-                  <span className="fp-rec" aria-hidden="true"><i /> REC</span>
+              <div className="fp-screen">
+                <div className="fp-pbar">
+                  <span className="fp-rec" aria-hidden="true"><i /> {filming ? t("FILMING") : shot?.url ? t("SAVED") : t("READY")}</span>
                   <span className="fp-seg" role="group" aria-label={t("Length")}>
-                    {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((x) => <button key={x} type="button" className={secs === x ? "is-on" : ""} onClick={() => setSecs(x)}>{x}s</button>)}
-                  </span>
-                  <span className="fp-seg" role="group" aria-label={t("Shape")}>
-                    <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>{t("Tall")}</button>
-                    <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>{t("Wide")}</button>
+                    {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((x) => <button key={x} type="button" disabled={!!shot} className={secs === x ? "is-on" : ""} onClick={() => setSecs(x)}>{x}s</button>)}
                   </span>
                 </div>
+                {/* the clip's own frame: full screen, or a band across it, the way it will play on a phone */}
+                <div className={`fp-frame${aspect === "16:9" ? " is-wide" : ""}`}>
+                  {shot?.url ? <video className="fp-clip" src={shot.url} autoPlay muted loop playsInline controls={false} />
+                    : filming ? <span className="fp-fmsg"><b>{t("Filming…")}</b>{t("About 4 minutes. It plays right here, and it's saved to your Archive.")}<span className="fp-pgb"><i style={{ width: `${pct}%` }} /></span></span>
+                    : shot?.err ? <span className="fp-fmsg"><b>{t("That one didn't work")}</b>{shot.err}</span>
+                    : <span className="fp-fmsg"><b>{t("Your clip plays here")}</b>{t("Type one sentence below, then tap the red button.")}</span>}
+                </div>
+                <div className="fp-shape" role="group" aria-label={t("Shape")}>
+                  <button type="button" disabled={!!shot} className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}><i className="is-tall" aria-hidden="true" />{t("Full screen")}</button>
+                  <button type="button" disabled={!!shot} className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}><i className="is-wide" aria-hidden="true" />{t("Widescreen")}</button>
+                </div>
                 <div className="fp-pbot">
-                  <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
-                  <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
-                    placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
-                  <button type="button" className="fp-shutter" disabled={shorts.busy || idea.trim().length < 8}
-                    aria-label={shorts.busy ? t("Starting…") : t("Make the clip")}
-                    onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}><i /></button>
-                  <span className="fp-shut-l">{shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Tap to shoot")}</span>
+                  {shot ? (
+                    <div className="fp-after">
+                      {filming ? <a className="fp-pbtn" href="/web/archive" onClick={(e) => { e.preventDefault(); freePhone(); }}>{t("Send to Archive · make another")}</a>
+                        : <button type="button" className="fp-pbtn" onClick={freePhone}>{t("Make another")}</button>}
+                      {shot.url ? <a className="fp-plink" href="/web/archive">{t("Open the Archive")}</a> : null}
+                    </div>
+                  ) : (
+                    <>
+                      <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
+                      <textarea id="fp-qin" rows={2} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
+                        placeholder={t("What happens? One sentence…")} />
+                      <div className="fp-tries">{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
+                      <button type="button" className="fp-shutter" disabled={shorts.busy || idea.trim().length < 8}
+                        aria-label={shorts.busy ? t("Starting…") : t("Make the clip")}
+                        onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}><i /></button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
             <span className="fp-price">{shorts.costOf(secs)}</span>
-            {shorts.ok ? <p className="fp-qmsg" role="status">{t("Rolling! Your clip lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
-              : shorts.error ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
-            <div className="fp-qtry"><span>{t("Try:")}</span>{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
+            {shorts.error && !shot ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
           </section>
   ) : null;
 
@@ -658,5 +699,56 @@ export const FILM_PREMIERE_CSS = `
 .fp-qc.fp-qc2{gap:12px;padding:22px 20px 20px}.fp-qc2 .fp-qtry{justify-content:center;gap:6px}.fp-qc2 .fp-qtry>span{display:none}.fp-qc2 .fp-qtry button{min-height:30px;font-size:11px;padding:0 10px}
 .fp-screen .fp-ptop{padding:38px 8px 0}.fp-screen .fp-rec{display:block;width:100%;text-align:center}
 .fp-pbot textarea{overflow:hidden;font-size:12px;scrollbar-width:none}.fp-pbot textarea::-webkit-scrollbar{display:none}
+/* THE PHONE, v2 */
+.fp-phone{width:min(100%,214px);aspect-ratio:9/19.5;padding:8px;border-radius:38px}
+.fp-screen{border-radius:31px;background:radial-gradient(120% 70% at 50% 30%,#1E3A2B,#0B140F 75%);display:flex;flex-direction:column;justify-content:flex-start;gap:8px}
+.fp-screen::after{display:none}
+.fp-notch{top:14px;width:64px;height:17px;margin-left:-32px}
+.fp-pbar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:38px 10px 0}
+.fp-screen .fp-rec{display:inline-flex;align-items:center;width:auto;font:800 9.5px Inter,sans-serif;letter-spacing:.12em;color:#fff}
+.fp-qc2 .fp-phone .fp-seg button{min-height:24px;padding:0 9px;font-size:10.5px}
+.fp-frame{position:relative;flex:1;margin:0 8px;border-radius:16px;display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(160deg,rgba(251,246,230,.10),rgba(231,200,121,.06));box-shadow:inset 0 0 0 1.5px rgba(231,200,121,.45);transition:all .35s}
+.fp-frame.is-wide{flex:0 0 auto;align-self:stretch;aspect-ratio:16/9;margin-top:auto;margin-bottom:auto}
+.fp-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fp-fmsg{display:grid;gap:5px;padding:12px;text-align:center;font:500 11px/1.4 Inter,sans-serif;color:rgba(251,246,230,.75)}
+.fp-fmsg b{font:800 14px Poppins,sans-serif;color:#FBF6E6}
+.fp-frame.is-wide .fp-fmsg{padding:6px 10px;font-size:10px}.fp-frame.is-wide .fp-fmsg b{font-size:12px}
+.fp-pgb{display:block;height:5px;margin-top:6px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
+.fp-pgb i{display:block;height:100%;background:linear-gradient(90deg,#15B165,#E7C879);transition:width 1s linear}
+.fp-shape{display:flex;justify-content:center;gap:6px;padding:0 8px}
+.fp-shape button{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 9px;border:0;border-radius:999px;background:rgba(255,255,255,.1);
+  color:rgba(255,255,255,.8);font:700 10px Inter,sans-serif;cursor:pointer}
+.fp-shape button.is-on{background:#FBF6E6;color:#0A5F38}
+.fp-shape button:disabled,.fp-phone .fp-seg button:disabled{cursor:default;opacity:.6}
+.fp-shape i{display:inline-block;border:1.5px solid currentColor;border-radius:2px}
+.fp-shape i.is-tall{width:7px;height:12px}.fp-shape i.is-wide{width:13px;height:8px}
+.fp-pbot{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0 10px 14px}
+.fp-pbot textarea{font-size:12px}
+.fp-tries{display:flex;gap:5px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.fp-tries::-webkit-scrollbar{display:none}
+.fp-tries button{flex:0 0 auto;min-height:24px;padding:0 9px;border:0;border-radius:999px;background:rgba(231,200,121,.18);color:#F3D98C;font:600 10px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.fp-shutter{padding:0;margin:0 auto;width:54px;height:54px;flex:0 0 auto}
+.fp-shutter i{display:block;width:40px;height:40px;margin:auto}
+.fp-after{display:grid;gap:8px;width:100%;justify-items:center}
+.fp-pbtn{display:block;width:100%;min-height:40px;border:0;border-radius:999px;background:#FBF6E6;color:#0A5F38;font:800 12px Inter,sans-serif;cursor:pointer;text-align:center;line-height:40px;text-decoration:none}
+.fp-plink{font:700 11px Inter,sans-serif;color:#F3D98C}
+/* REAL KEEP-CASES: clear plastic over the art, moulded lips, a shine that moves with the sway, a floor reflection */
+.fp-tray::after{content:"";position:absolute;z-index:6;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(118deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.07) 20%,transparent 38%,transparent 72%,rgba(255,255,255,.10) 88%,transparent);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.12),inset 0 4px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.35)}
+.fp-pc.is-on .fp-tray{-webkit-box-reflect:below 4px linear-gradient(transparent 78%,rgba(255,255,255,.18))}
+.fp-spine{width:8%;background:linear-gradient(90deg,#060908,#1e2723 55%,#0b100d);box-shadow:inset -1px 0 0 rgba(255,255,255,.14),inset 2px 0 0 rgba(255,255,255,.06)}
+.fp-spine::after{content:"";position:absolute;inset:12% 30%;border-radius:2px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.10) 0 2px,transparent 2px 6px)}
+@media (max-width:1100px){
+  .fp-row .fp-or{position:relative;left:auto;top:auto;margin:-12px auto;justify-self:center;z-index:9}
+}
+@media (max-width:760px){
+  .fp-guide{position:relative;left:auto;bottom:auto;margin:-6px 14px 16px;max-width:none}
+  .fp-floor{height:64px}
+  .fp-guide .hps-bub{max-width:none}
+  .fp-acts .fp-btn{min-height:46px;font-size:14px}
+  .fp-pc.is-on .fp-tray{-webkit-box-reflect:none}
+}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
