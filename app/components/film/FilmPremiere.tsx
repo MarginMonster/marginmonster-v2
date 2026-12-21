@@ -189,6 +189,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           </div>
         </div>
 
+        <div className="fp-stage">
         <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
           {items.map((it, i) => {
             let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
@@ -211,9 +212,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
                           if (m && k === 0 && !/story$/.test(m)) im.src = `/landing/film-still-${m}story-tall.jpg`; else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
                       {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-crop" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
-                      <span className="fp-ttl">{label}</span>
+                      <span className="fp-ttl"><small>{t(`Let's create ${an(label)}`)}</small>{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
-                      <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE<span className="fp-pics"> PICTURES</span></span>
+                      <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
                       <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
                     </span>
                   ) : (
@@ -225,9 +226,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
             );
           })}
         </div>
-        <div className="fp-floor" />
         <button type="button" className="fp-arrow is-l" aria-label={t("Previous genre")} onClick={() => go(cur - 1)}>‹</button>
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
+        </div>
+        <div className="fp-floor" />
         <div className="fp-railw">
           <span className="fp-cnt">{cur + 1} / {n}</span>
           <div ref={railRef} className="fp-rail">
@@ -369,15 +371,17 @@ export const FILM_PREMIERE_CSS = `
 .fp-cover::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 30%,transparent 55%,rgba(0,0,0,.8))}
 .fp-ttl{position:absolute;z-index:3;left:8%;right:8%;top:7%;text-align:center;font:700 clamp(22px,2vw,28px)/.9 Oswald,Poppins,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;
   text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px var(--glow,rgba(231,200,121,.55))}
+.fp-ttl small{display:block;margin-bottom:4px;font:800 9px Inter,sans-serif;letter-spacing:.16em;color:#E7C879;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .fp-ttl-low{top:auto;bottom:16%}
-.fp-tl{position:absolute;z-index:3;left:8%;right:8%;top:calc(7% + 34px);text-align:center;font:600 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.82)}
+.fp-tl{position:absolute;z-index:3;left:8%;right:8%;top:calc(7% + 48px);text-align:center;font:600 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.82)}
 .fp-brand{position:absolute;z-index:3;left:8%;right:26%;bottom:6%;overflow:hidden;white-space:nowrap;display:flex;align-items:center;gap:5px;font:800 8.5px Inter,sans-serif;letter-spacing:.16em;color:rgba(255,255,255,.85)}
 .fp-brand img{width:14px;height:14px;object-fit:contain}
 .fp-rate{position:absolute;z-index:3;right:8%;bottom:5.5%;font:800 9px Inter,sans-serif;padding:3px 5px;border:1.5px solid rgba(255,255,255,.75);border-radius:3px;color:#fff}
 .fp-pc.is-idea .fp-cover{background:linear-gradient(160deg,#12A85E,#0b5a36)}
 .fp-q{position:absolute;inset:0;z-index:3;display:grid;place-items:center;font:900 120px Poppins,sans-serif;color:rgba(255,255,255,.92)}
 .fp-floor{position:absolute;z-index:1;left:0;right:0;bottom:0;height:190px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.04) 30%,rgba(0,0,0,.35));pointer-events:none}
-.fp-arrow{position:absolute;z-index:4;top:320px;width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:#fff;font:800 22px Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
+.fp-stage{position:relative}
+.fp-arrow{position:absolute;z-index:120;top:calc(50% + 10px);transform:translateY(-50%);width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:#fff;font:800 22px Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
 .fp-arrow.is-l{left:22px}.fp-arrow.is-r{right:22px}
 .fp-railw{position:relative;z-index:3;display:flex;align-items:center;gap:14px;padding:4px clamp(20px,3vw,40px) 26px}
 .fp-cnt{flex:0 0 auto;font:800 13px Inter,sans-serif;color:var(--goldhi);letter-spacing:.06em;font-variant-numeric:tabular-nums}
@@ -432,7 +436,8 @@ export const FILM_PREMIERE_CSS = `
   .fp-gt{font-size:46px}.fp-gl{font-size:14px}
   .fp-acts{width:100%}.fp-acts .fp-btn{flex:1}
   .fp-flow{height:330px}.fp-pc{width:156px;margin-left:-78px;top:22px}.fp-ttl{font-size:20px}.fp-tl{display:none}
-  .fp-arrow,.fp-hint,.fp-pics{display:none}
+  .fp-hint{display:none}
+  .fp-arrow{width:42px;height:42px;font-size:20px}.fp-arrow.is-l{left:8px}.fp-arrow.is-r{right:8px}
   .fp-trio::-webkit-scrollbar{display:none}.fp-railw{padding:0 16px 20px;gap:10px}
   .fp-trio{scrollbar-width:none;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px}
   .fp-holo{min-height:380px;scroll-snap-align:start}.fp-in b{font-size:30px}
