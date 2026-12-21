@@ -183,6 +183,8 @@ export function refSceneTake(o: { engine: RefEngineKey; resolution?: unknown; st
 
 /** The longest an action line is kept. */
 export const SCENE_ACTION_LINE_MAX = 320;
+/** THINGS MOVE ONLY BY HANDS (2026-12-20, the hairenergy tester's narrated door story: the blanket lifted itself while both
+ *  kept their palms pressed together) — in both briefs below. */
 export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
 
 /** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
@@ -197,6 +199,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ /** others are in the
     "For each scene write ONE action line, present tense, at most 50 words: what happens, in order, and how it ENDS.",
     "Every line ENDS ON AN EVENT with a result — something physical that changes the situation: the creature lunges and drags someone out of the frame, a hand pulls someone into the dark, they turn and run, someone is lifted off their feet and thrown, a door slams and someone is gone. Never only a look, a stare or a reveal.",
     `People react like real people: fear, flight, freezing. EYELINES (the owner, 2026-12-17: \"making eye contact the entire time, and getting scared without looking at the creature\"): people look at what they are doing and where the sound comes from — never at each other for long — and whoever reacts first TURNS AND SEES the creature; the fear follows the look. They run, freeze, back away or shield each other — they fight the creature only if the words say so. WHERE THEY RUN (the owner 12-17: \"they ran right through him\"): they flee AWAY from the creature, by a way out it is not standing in — never toward it, past it or through it; if it blocks the only way out, they back into the room and the line says so. A creature behaves as its CREATURE line says until the event, and its eyes are ALWAYS on the people — it never looks into the camera (the owner 12-17: \"more concerned with the camera than with daniel and mei\"). Nobody speaks. ${o.gore ? "Blood and wounds may be shown plainly." : "No blood, wounds or gore are shown — the worst happens out of frame."}`,
+    "THINGS MOVE ONLY BY HANDS: a blanket, door, curtain or anything else moves only when a named person's hands move it, and the line says whose hands. Nothing lifts, opens, slides or falls by itself unless the NARRATION says it does.",
     `Use only the people, creatures and place of that scene; call people by name${cast.length ? ` (${cast.join(", ")})` : ""}.`,
     `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
     "",
@@ -209,6 +212,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ /** others are in the
     "- Begin from the pose and place the PICTURE shows; do not describe the picture again. Describe the movement that follows from it.",
     "- Use ONLY the people, things and place the PICTURE and NARRATION of that scene name. Add nobody and nothing: no new object, creature, light, weather or event.",
     "- The movement is what the NARRATION says happens in that scene — not what happens later in the story.",
+    "- THINGS MOVE ONLY BY HANDS: a blanket, door, curtain or anything else moves only when a named person's hands move it, and the line says whose hands. Nothing lifts, opens, slides or falls by itself unless the NARRATION says it does.",
     "- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene — the bed, the door, the floor, their own hands, the other person. Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture; a person facing us looks down, aside, or at the thing they handle.",
     "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
     "- A WIDE SHOT (marked SHOT: WIDE, or a PICTURE where the people are small and far off) needs a BIG movement, or nothing is seen to move: the person covers real ground — walks half the length of the corridor to a side door, crosses the whole room to the far wall, climbs most of the stairs. A step, a nudge or a turn of the head does not read from that far. Still ACROSS, AWAY or PAST — never toward the camera.",
