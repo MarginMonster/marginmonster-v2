@@ -357,7 +357,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-cover{position:absolute;z-index:1;inset:0;left:6%;border-radius:4px 12px 12px 4px;overflow:hidden;box-shadow:-2px 0 0 rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.16)}
 .fp-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fp-fade .6s}
 @keyframes fp-fade{from{opacity:0}}
-.fp-cover .fp-crop{height:122%;object-position:50% 0}
+.fp-cover .fp-crop{height:140%;object-position:50% 0}
 .fp-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fp-cover::before{content:"";position:absolute;inset:-40%;z-index:2;pointer-events:none;transition:transform .5s;
   background:linear-gradient(112deg,rgba(255,255,255,.42) 0,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 78%,rgba(255,255,255,.12))}
@@ -373,7 +373,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc.is-idea .fp-cover{background:linear-gradient(160deg,#12A85E,#0b5a36)}
 .fp-q{position:absolute;inset:0;z-index:3;display:grid;place-items:center;font:900 120px Poppins,sans-serif;color:rgba(255,255,255,.92)}
 .fp-floor{position:absolute;z-index:1;left:0;right:0;bottom:0;height:190px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.04) 30%,rgba(0,0,0,.35));pointer-events:none}
-.fp-stage{position:relative}
+.fp-stage{position:relative;perspective:1400px}
 .fp-arrow{position:absolute;z-index:120;top:calc(50% + 10px);transform:translateY(-50%);width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:#fff;font:800 22px Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
 .fp-arrow.is-l{left:22px}.fp-arrow.is-r{right:22px}
 .fp-railw{position:relative;z-index:3;display:flex;align-items:center;gap:14px;padding:4px clamp(20px,3vw,40px) 26px}
