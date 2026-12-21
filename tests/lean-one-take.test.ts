@@ -437,7 +437,7 @@ test("a creature alone in a lit shot has the room from @Image1 behind it; a scar
   const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
   const all = calls.map((c) => guidePrompt(c, "horror")).join("\n");
   assert.match(all, /suddenly inches from the lens[^\n]*is really there in this place, in its light, with this room behind @Element\d — never a plain studio wall like in its photos\./);
-  for (const c of calls) assert.match(guidePrompt(c, "horror"), /Nobody looks at the camera\. When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh\. Only the quoted lines are spoken\./);
+  for (const c of calls) assert.match(guidePrompt(c, "horror"), /Nobody looks at the camera\. When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh\.(?: Eyes never glow\.)? Only the quoted lines are spoken\./);
   for (const c of calls) assert.doesNotMatch(guidePrompt(c, "comedy"), /their face shows fear/, "horror only");
   withEnv({ LEAN_THING_ROOM_BEHIND: "off", LEAN_FEAR_FACE: "off" }, () => {
     const off = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never).map((c) => guidePrompt(c, "horror")).join("\n");

@@ -1811,7 +1811,11 @@ export const EMPTY_THE_BOARD = "Keep picture 1 exactly: the same room, the same 
  *  never a dark coat, dark hair or a black robe. */
 export const darkPlaceSaid = (words: unknown): boolean => {
   const w = oneLine(words);
-  return /\b(?:in|into|from|out of|through|toward|towards)\s+(?:the\s+)?(?:total\s+|pitch\s+|near\s+|complete\s+)?(?:dark(?:ness)?|black(?:ness)?|shadows?)\b/i.test(w)
+  return /\b(?:in|into|from|out of|through|toward|towards)\s+(?:the\s+)?(?:total\s+|pitch\s+|near\s+|complete\s+)?(?:dark(?:ness)?|black(?:ness)?|shadows?|gloom)\b/i.test(w)
+    // (…and A PLACE NAMED BY ITS DARKNESS — 12-20, "Humming at the Door": "Close on the hallway darkness. LULLABY stands just
+    //  inside it, head tilted" was told she stood in the room's light, with the room behind her.)
+    || /\b(?:room|doorway|hall(?:way)?|corridor|bathroom|basement|stair(?:s|well|way)?|garage|kitchen|bedroom|closet|attic|house|landing|cellar|alley|woods|yard|porch|ward|barn|shed|tunnel)(?:'s)?\s+(?:darkness|blackness|shadows|gloom)\b/i.test(w)
+    || /\bon\s+the\s+(?:[a-z-]+\s+)?(?:darkness|blackness)\b/i.test(w)
     || /\bdark\s+(?:room|doorway|door|hall(?:way)?|corridor|bathroom|basement|stairs?|stairwell|corner|end|window|garage|lot|car|kitchen|bedroom|closet|attic|space|interior|house|landing|cellar|street|alley|woods|yard)\b/i.test(w)
     || /\b(?:unlit|pitch[- ]black|(?:lights?|lamps?|bulbs?)\s+(?:are\s+|is\s+|go\s+|goes\s+)?(?:off|out|dead))\b/i.test(w);
 };
