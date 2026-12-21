@@ -254,7 +254,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <img src={wide(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
                           if (k === 0) im.src = poster(it.room); else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
-                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className="fp-loop" src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-cut" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
                       <span className="fp-ttl"><small>{t(`Let's create ${an(label)}`)}</small>{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
                       <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
@@ -824,5 +824,6 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc{width:470px;aspect-ratio:4/3;margin-left:-235px;top:14px}
 .fp-pc .fp-ttl{font-size:38px;bottom:52px}
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
+.fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
