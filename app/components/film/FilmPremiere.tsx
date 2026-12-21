@@ -819,5 +819,6 @@ export const FILM_PREMIERE_CSS = `
 .fp-floor{display:none}
 .fp-guide{position:relative;left:auto;bottom:auto;margin:6px clamp(16px,2.4vw,30px) 18px;max-width:none}
 .fp-shape button{white-space:nowrap;padding:0 8px;font-size:9.5px}
+@media (max-width:760px){.fp-arrow{display:none}}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
