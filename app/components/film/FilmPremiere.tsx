@@ -69,6 +69,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const [cur, setCur] = useState(start);
   const [narrow, setNarrow] = useState(false);
   const [watch, setWatch] = useState<string | null>(null);
+  // Helpurr's advice turns over every few seconds; a new genre brings him back to it
+  const [tip, setTip] = useState(0);
+  useEffect(() => { setTip(0); const id = window.setInterval(() => setTip((x) => x + 1), 6500); return () => window.clearInterval(id); }, [cur]);
   const premRef = useRef<HTMLElement>(null);
   const flowRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -158,7 +161,15 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const clipRoom = room && SHORT_ROOMS.includes(room.key) ? room.key : SHORT_ROOMS[0];
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
-  const say = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const tips = [
+    sayGenre,
+    shorts ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any case, to flip through the genres."),
+    t("Anime, Kids and Music Video are only made here. They're just below."),
+    episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
+    t("Not sure what to make? Pick the ? case and I'll pitch you three ideas."),
+  ];
+  const say = tips[tip % tips.length];
   const hub = (
       <section ref={premRef} className="fp-prem" aria-label={t("Movies")}>
         <div className="fp-amb" style={{ backgroundImage: room ? `url(${poster(room)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
@@ -177,11 +188,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               {room ? t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() }) : t("Pitch me three")}
             </a>
             {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">▶</span> {t("Watch an example")}</button> : null}
-            {/* HELPURR, the director: on the stage, saying what a tap does */}
-            <div className="fp-cat" aria-hidden="true">
-              <span className="fp-bub" key={cur}>{say}</span>
-              <span className="fp-catimg"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
-            </div>
           </div>
         </div>
 
@@ -228,20 +234,22 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
+        <div className="fp-guide" aria-live="polite">
+          <span className="fp-gcat" aria-hidden="true"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
+          <span className="fp-gbub" key={say}>{say}</span>
+        </div>
       </section>
   );
 
   const clips = shorts ? (
-          <section className="fp-qc" aria-labelledby="fp-qh">
+          <section className="fp-qc fp-qc2" aria-labelledby="fp-qh">
             <span className="fp-qrose" aria-hidden="true" />
             <div className="fp-qtop">
-              <span className="fp-qcat" aria-hidden="true"><img src="/familiar-px-pawup.png" alt="" /></span>
-              <div>
-                <span className="fp-k"><i /> {t("Quick clips")}</span>
-                <b className="fp-qh" id="fp-qh">{t("Make a quick clip")}</b>
-              </div>
+              <span className="fp-k"><i /> {t("One sentence")} · {t("5–10 seconds")}</span>
+              <span className="fp-lc">{t("Let's make a")}</span>
+              <b className="fp-qh" id="fp-qh">{t("Quick")} <em>{t("Clip")}</em></b>
+              <p className="fp-qp">{t("No story, no cast. Say what happens and I'll shoot it.")}</p>
             </div>
-            <p className="fp-qp">{t("One sentence is enough. I'll shoot you a 5–10 second clip, no story or cast needed.")}</p>
             <div className="fp-qbox">
               <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
               <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
@@ -567,5 +575,43 @@ export const FILM_PREMIERE_CSS = `
 .fp-eps{margin-top:34px}
 .fp-head{margin-bottom:2px}
 @media (max-width:760px){.fp-holo{min-height:320px}.fp-in b{font-size:30px}.fp-rule{max-width:40px}}
+/* HELPURR'S CORNER: bottom-left of the hub, advice for the whole page */
+.fp-floor{height:112px}
+.fp-guide{position:absolute;z-index:6;left:clamp(16px,2.4vw,30px);bottom:16px;display:flex;align-items:flex-end;gap:10px;max-width:min(340px,calc(100% - 32px));pointer-events:none}
+.fp-gcat{position:relative;flex:0 0 auto;width:62px;height:66px;filter:drop-shadow(0 8px 12px rgba(60,40,10,.25))}
+.fp-gcat img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.fp-gbub{margin-bottom:30px;padding:10px 14px;border-radius:16px 16px 16px 4px;background:#fff;color:var(--ink);font:600 12.5px/1.4 Inter,sans-serif;
+  box-shadow:0 12px 26px -14px rgba(60,40,10,.5),0 0 0 1px rgba(176,133,38,.25);animation:fp-say .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes fp-say{from{opacity:0;transform:translateY(6px) scale(.96)}}
+@media (max-width:760px){.fp-floor{height:104px}.fp-gcat{width:46px;height:50px}.fp-gbub{margin-bottom:20px;font-size:11.5px}}
+
+/* QUICK CLIP, cream like the hub */
+.fp-qc.fp-qc2{display:flex;flex-direction:column;gap:14px;padding:26px 24px 22px;color:var(--ink);
+  background:radial-gradient(120% 90% at 50% 0%,#FFFDF6 0%,#FBF6E6 55%,#F1E9D2 100%);
+  box-shadow:0 30px 70px -40px rgba(120,96,40,.45),inset 0 0 0 1px rgba(176,133,38,.22)}
+.fp-qc.fp-qc2::before{background:radial-gradient(60% 40% at 50% 0%,rgba(231,200,121,.28),transparent 70%)}
+.fp-qc2 .fp-qrose{right:-70px;top:-70px;opacity:.35}
+.fp-qc2 .fp-qtop{display:block}
+.fp-qc2 .fp-k{color:#9A7420}
+.fp-qc2 .fp-lc{display:block;margin-top:8px}
+.fp-qc2 .fp-qh{margin-top:0;font-size:clamp(34px,3.2vw,44px);color:var(--ink)}
+.fp-qc2 .fp-qh em{font-style:normal;color:#C99A2E}
+.fp-qc2 .fp-qp{margin:6px 0 0;color:rgba(20,32,26,.68);font-size:13.5px}
+.fp-qc2 .fp-qbox{background:#fff;border:0;backdrop-filter:none;box-shadow:0 10px 24px -16px rgba(60,40,10,.45),0 0 0 1.5px rgba(176,133,38,.3)}
+.fp-qc2 .fp-qbox:focus-within{box-shadow:0 10px 24px -16px rgba(60,40,10,.45),0 0 0 2px #0C7A46}
+.fp-qc2 .fp-qbox textarea{color:var(--ink);font-size:15px}
+.fp-qc2 .fp-qbox textarea::placeholder{color:rgba(20,32,26,.42)}
+.fp-qc2 .fp-qopts{margin:8px 0 0}
+.fp-qc2 .fp-seg{background:#F3ECD8}
+.fp-qc2 .fp-seg button{color:rgba(20,32,26,.7)}
+.fp-qc2 .fp-seg button.is-on{background:#0C7A46;color:#FBF6E6}
+.fp-qc2 .fp-qmake{min-height:50px;font-size:15px}
+.fp-qc2 .fp-qmake:disabled{opacity:.55}
+.fp-qc2 .fp-price{color:#9A7420}
+.fp-qc2 .fp-qmsg{color:var(--ink)}.fp-qc2 .fp-qmsg a{color:#0A5F38}.fp-qc2 .fp-qmsg.is-err{color:#B3261E}
+.fp-qc2 .fp-qtry{margin-top:2px;color:rgba(20,32,26,.55)}
+.fp-qc2 .fp-qtry button{border:0;background:#fff;color:var(--ink);box-shadow:0 0 0 1px rgba(176,133,38,.3);text-align:left}
+.fp-qc2 .fp-qtry button:hover{box-shadow:0 0 0 1.5px #0C7A46}
+.fp-or{background:radial-gradient(circle at 35% 30%,#FFFDF6,#F3D98C 75%,#D9AE4A);color:#7A5710}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
