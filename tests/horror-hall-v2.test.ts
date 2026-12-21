@@ -1009,7 +1009,7 @@ test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling thr
   const on = draw({ v2: v2Mod.HALL_V2 });
   for (const n of ["Narrated Pictures", "Narrated Video", "Acted"]) assert.ok(on.includes(`<span class="hv-chip-n" aria-hidden="true">${n}</span>`), n);
   // the heading (the Horror house's own: the room's own words stay for every other house)
-  assert.ok(view.includes('{v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}') && on.includes(">Type &amp; shape<"));
+  assert.ok(view.includes('{lockWay ? t("Shape") : v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}') && on.includes(">Type &amp; shape<"));
   // only the house's three ways are cards — never a blank fourth
   assert.ok(view.includes("const tellPicks = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : picks;"));
   // the chosen one, once: its name, what it is, its price a second
