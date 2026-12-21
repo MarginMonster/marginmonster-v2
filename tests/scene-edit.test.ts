@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { SCENE_EDIT_MAX_SHOTS, SCENE_EDIT_WHAT_MAX, applySceneEdit, debriefOf, editSceneBrief, keptShot, parseSceneEdit } from "../app/lib/scene-edit.ts";
 
@@ -42,6 +45,8 @@ test("a change at the end of a long scene (17 shots, ~2,500 characters) reaches 
   assert.ok(what.length > 1200 && what.length < SCENE_EDIT_WHAT_MAX);
   const b = editSceneBrief({ scenes, placeIndex: 1, edit: { people: ["Daniel"], where: "", what }, cast });
   assert.ok(b.includes("DANIEL grips the bed rail, staring across the room."), "the last shot's change is in the brief");
+  const box = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "components", "film", "SceneDebrief.tsx"), "utf8");
+  assert.ok(box.includes(`value={what} maxLength={${SCENE_EDIT_WHAT_MAX}}`), "the box takes as much as the writer reads");
 });
 
 test("what comes back is checked, and only the one scene is replaced", () => {
