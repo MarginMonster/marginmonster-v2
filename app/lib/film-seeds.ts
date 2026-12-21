@@ -178,8 +178,7 @@ export function seedHash(text: string): string {
 
 /** Who speaks a line, by the engine's own labels (film-dialogue.server.ts → splitExchange: the SAME expression — one
  *  capitalised word and a colon; a label with no words after it is nobody). tests/film-seeds.test.ts pins the two alike. */
-// (…or an ALL-CAPS name of two or three words, "SHAHRUKH KHAN:" — 2026-12-20)
-export const SPEAKER_LABEL = /((?:\p{Lu}[\p{Lu}'’-]{1,20} ){0,2}\p{Lu}[\p{L}'’-]{1,20}):/gu;
+export const SPEAKER_LABEL = /(\p{Lu}[\p{L}'’-]{1,20}):/gu;
 export function speakersIn(caption: string | null | undefined): string[] {
   const c = (caption || "").replace(/\s+/g, " ").trim();
   if (!c) return [];
