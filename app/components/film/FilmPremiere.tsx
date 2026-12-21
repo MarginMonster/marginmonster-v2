@@ -27,7 +27,7 @@ function HelpurrPet() {
 }
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
-import { SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
+import { QUICK_ROOM, SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -176,7 +176,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const [idea, setIdea] = useState("");
   const [secs, setSecs] = useState<number>(SHORT_SECONDS.min);
   const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
-  const clipRoom = room && SHORT_ROOMS.includes(room.key) ? room.key : SHORT_ROOMS[0];
+  const clipRoom = QUICK_ROOM; // neutral, never the picked genre
   // THE PHONE: idle → filming (watching the job) → playing; "send to Archive" frees it while the job carries on
   const [shot, setShot] = useState<{ job: string; url?: string; err?: string; t0: number } | null>(null);
   const [tick, setTick] = useState(0);
@@ -238,7 +238,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
           {items.map((it, i) => {
             let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
-            const a = Math.abs(o), W = narrow ? 200 : 300;
+            const a = Math.abs(o), W = narrow ? 210 : 340;
             const style: CSSProperties = {
               transform: `translateX(${o * W}px) scale(${o === 0 ? 1 : 0.78})`,
               zIndex: 100 - a, opacity: a > 2 ? 0 : a === 0 ? 1 : 0.75, pointerEvents: a > 2 ? "none" : "auto", filter: o === 0 ? "none" : "brightness(.9) saturate(.85)",
@@ -819,5 +819,10 @@ export const FILM_PREMIERE_CSS = `
 .fp-guide{position:relative;left:auto;bottom:auto;margin:6px clamp(16px,2.4vw,30px) 18px;max-width:none}
 .fp-shape button{white-space:nowrap;padding:0 8px;font-size:9.5px}
 @media (max-width:760px){.fp-arrow{display:none}}
+/* taller cards (the owner: "wide but not tall… sideways playing cards") — a big cinema frame */
+.fp-flow{height:380px}
+.fp-pc{width:470px;aspect-ratio:4/3;margin-left:-235px;top:14px}
+.fp-pc .fp-ttl{font-size:38px;bottom:52px}
+@media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;

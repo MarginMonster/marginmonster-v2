@@ -67,6 +67,10 @@ export const shortGrain = (room: string, idea = "", env: Record<string, string |
   if (FOOTAGE_PICTURE.test(idea)) return SHORT_GRAIN.horror;
   return SHORT_GRAIN[room] || "";
 };
+/** QUICK CLIPS (the Movie Maker home's phone) take NO genre's look — the owner 2026-12-21: "Quick clips need to go neutral look not tied to the hub". */
+export const QUICK_ROOM = "quick";
+const QUICK_LOOK = { look: "natural, true-to-life light the way a good phone camera sees it, bright, clear and real, no stylised grade", camera: "a steady, simple shot that keeps the whole action in view", sound: "the real sounds of the moment" };
+const lookOf = (room: string) => (room === QUICK_ROOM ? QUICK_LOOK : SHORT_LOOKS[room] || SHORT_LOOKS.drama);
 /** The rooms that have a Short — every genre room. */
 export const SHORT_ROOMS: readonly string[] = Object.keys(SHORT_LOOKS);
 
@@ -176,7 +180,7 @@ export const shortCreature = (idea: string): { look: string; moves: string } => 
   : { look: "", moves: "" };
 
 export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">): string {
-  const g = SHORT_LOOKS[a.room] || SHORT_LOOKS.drama;
+  const g = lookOf(a.room);
   const c = shortCreature(shortIdea(a.idea));
   return [
     `A single photographed frame — the very first frame of a ${a.aspect === "16:9" ? "widescreen" : "vertical"} social video: ${shortIdea(a.idea)}.`,
@@ -198,7 +202,7 @@ export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">):
  *  first second, the camera and the action said plainly, real sound, nobody speaking, no music unless the idea asks,
  *  no words on screen, an end that loops. */
 export function shortDirection(a: Pick<ShortAsk, "idea" | "room" | "seconds">, ref: string): string {
-  const g = SHORT_LOOKS[a.room] || SHORT_LOOKS.drama;
+  const g = lookOf(a.room);
   const idea = shortIdea(a.idea);
   return [
     `One continuous ${shortSeconds(a.seconds)}-second shot with no cuts, starting exactly on ${ref}.`,
@@ -215,7 +219,7 @@ export function shortDirection(a: Pick<ShortAsk, "idea" | "room" | "seconds">, r
 
 /** THE PREVIEW the page shows before anything is spent — the shot read back in plain words (each said through t()). */
 export function shortPreview(a: ShortAsk): { hook: string; camera: string; sound: string; seconds: number; shape: "Vertical" | "Wide" } {
-  const g = SHORT_LOOKS[a.room] || SHORT_LOOKS.drama;
+  const g = lookOf(a.room);
   return { hook: shortIdea(a.idea), camera: g.camera, sound: asksMusic(a.idea) ? `${g.sound}, and its music` : `${g.sound} — no music`, seconds: shortSeconds(a.seconds), shape: a.aspect === "16:9" ? "Wide" : "Vertical" };
 }
 
@@ -231,7 +235,7 @@ export function shortJob(f: { idea?: unknown; room?: unknown; seconds?: unknown;
   const idea = shortIdea(f.idea);
   const room = String(f.room ?? "").trim().toLowerCase();
   if (idea.length < 8) return { ok: false, error: SHORT_NEEDS_IDEA };
-  if (!SHORT_ROOMS.includes(room)) return { ok: false, error: "Pick a genre first." };
+  if (!SHORT_ROOMS.includes(room) && room !== QUICK_ROOM) return { ok: false, error: "Pick a genre first." };
   const ask: ShortAsk = { idea, room, seconds: shortSeconds(f.seconds), aspect: shortAspect(f.aspect) };
   return { ok: true, ask, payload: { section: "creator", contentType: "short", shortIdea: ask.idea, shortRoom: ask.room, shortSeconds: ask.seconds, shortAspect: ask.aspect } };
 }
