@@ -722,6 +722,17 @@ export function wordless(caption: unknown): boolean {
 }
 
 const nameKeyOf = (n: unknown): string => { const w = oneLine(n).toLowerCase().split(/[\s,]+/).filter(Boolean); return w.find((x) => x !== "the") || w[0] || ""; };
+/** ONE PERSON, ONE NAME (2026-12-20, the hairenergy tester's "SHAHRUKH KHAN"): a speaker label and a cast entry are the same
+ *  person when every word of the label is a word of the entry's name ("KHAN" or "SHAHRUKH KHAN" is "Shahrukh Khan"); words
+ *  like "the", "old", "man" say nothing. Before, names were compared by their FIRST word only, so a two-word avatar who spoke
+ *  was taken for someone newly seen and drawn again into the room (the man at the fridge-film window). */
+const NAME_FILLER = new Set(["the", "a", "an", "old", "young", "little", "mr", "mrs", "ms", "dr", "man", "woman", "boy", "girl"]);
+const nameWordsOf = (n: unknown): string[] => oneLine(n).toLowerCase().split(/[\s,.]+/).filter((w) => w && !NAME_FILLER.has(w));
+export function speaksAs(speakers: ReadonlyArray<string | null | undefined> | null | undefined, name: unknown): boolean {
+  const mine = new Set(nameWordsOf(name));
+  const key = nameKeyOf(name);
+  return (speakers || []).some((s) => { const w = nameWordsOf(s); return w.length ? w.every((x) => mine.has(x)) : !!key && nameKeyOf(s) === key; });
+}
 const entryNameOf = (e: unknown): string => (oneLine(e).split(/[,:—–(]/)[0] || "").trim();
 
 /** WHO THE FILM'S SPEAKERS ARE — the people its captions name, in the order they first speak (exactly two
@@ -744,7 +755,7 @@ export function twoOnScreen(leads: ReadonlyArray<string | null | undefined>, ...
     const keys = names.map(nameKeyOf);
     if (names.length !== 2 || !keys[0] || !keys[1] || keys[0] === keys[1]) continue;
     if (!spoken.length) return names;
-    const at = keys.indexOf(nameKeyOf(spoken[0]));
+    const at = names.findIndex((nm) => speaksAs([spoken[0]], nm));
     if (at >= 0) return [spoken[0], names[1 - at]];
   }
   return spoken;
@@ -1666,8 +1677,8 @@ function figuresIn(text: string, o: { speakers: ReadonlyArray<string | null | un
   if (!t) return [];
   const speakerKeys = o.speakers.map((s) => nameKeyOf(s)).filter(Boolean);
   const entries = (o.cast || []).map((e) => oneLine(e)).filter(Boolean);
-  const others = entries.filter((e) => !speakerKeys.includes(nameKeyOf(entryNameOf(e))));
-  const speakerNouns = new Set(entries.filter((e) => speakerKeys.includes(nameKeyOf(entryNameOf(e)))).flatMap((e) => (e.match(THING_WORDS) || []).map(nounOf)));
+  const others = entries.filter((e) => !speaksAs(o.speakers, entryNameOf(e)));
+  const speakerNouns = new Set(entries.filter((e) => speaksAs(o.speakers, entryNameOf(e))).flatMap((e) => (e.match(THING_WORDS) || []).map(nounOf)));
   const out: Figure[] = [];
   // (…never a role's word said as a thing's: "the guest ledger" is no GUEST — ROLE_AS_THING, round 5's repair)
   const asThing = roleAsThingOn() ? ROLE_AS_THING : "";
@@ -2578,7 +2589,7 @@ export function storyThreat(o: { cast?: ReadonlyArray<string | null | undefined>
   const keys = (o.speakers || []).map((s) => nameKeyOf(s)).filter(Boolean);
   const last = oneLine(o.last).toLowerCase();
   const found = (o.cast || []).map(oneLine).filter(Boolean)
-    .filter((e) => !keys.includes(nameKeyOf(entryNameOf(e))))
+    .filter((e) => !speaksAs(o.speakers, entryNameOf(e)))
     .map((e) => {
       const c = castEntry(e);
       const creature = characterKind(c.name, c.look || e) === "monster";
@@ -2621,7 +2632,7 @@ export function storyFigure(o: { cast?: ReadonlyArray<string | null | undefined>
   };
   const visuals = (o.visuals || []).map(oneLine).filter(Boolean);
   const found = (o.cast || []).map(oneLine).filter(Boolean)
-    .filter((e) => !keys.includes(nameKeyOf(entryNameOf(e))))
+    .filter((e) => !speaksAs(o.speakers, entryNameOf(e)))
     .map((e) => ({ entry: e, name: castEntry(e).name || entryNameOf(e) }))
     .filter((x) => !!x.name && visuals.some((v) => named(x.name, v)));
   const last = oneLine(o.last);

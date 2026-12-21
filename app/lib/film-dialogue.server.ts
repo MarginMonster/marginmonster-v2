@@ -348,7 +348,8 @@ export function splitExchange(caption: string): Array<{ speaker: string; line: s
   if (!c) return [{ speaker: "", line: "" }];
   // A speaker label = one capitalized word (any script) + colon. Single-word +
   // uppercase-start avoids matching dialogue clauses (which have spaces/no colon).
-  const re = /(\p{Lu}[\p{L}'’-]{1,20}):/gu;
+  // (…or an ALL-CAPS name of two or three words, "SHAHRUKH KHAN:" — 2026-12-20: it was read as "KHAN")
+  const re = /((?:\p{Lu}[\p{Lu}'’-]{1,20} ){0,2}\p{Lu}[\p{L}'’-]{1,20}):/gu;
   const marks: Array<{ name: string; idx: number; end: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(c)) !== null) marks.push({ name: m[1], idx: m.index, end: re.lastIndex });
