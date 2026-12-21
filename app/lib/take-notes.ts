@@ -71,7 +71,7 @@ export function glassNotes(texts: ReadonlyArray<string>, creatures: ReadonlyArra
     const hit = sentences(s).find((p) => AT_GLASS.test(p));
     if (!hit || /\binside\b|\btrapped\b|\bfrom within\b/i.test(hit)) return s;
     const who = hit.slice(0, (AT_GLASS.exec(hit) as RegExpExecArray).index).match(EL) || [];
-    if (who.length && !creatures.includes(who[0])) return s;
+    if (who.length && !creatures.includes(String(who[0]))) return s;
     const it = who.length ? who[0] : "It";
     return after(s, AT_GLASS, `${it} stays outside, on the other side of the glass.`);
   });
