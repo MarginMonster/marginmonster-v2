@@ -127,9 +127,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
     };
     // (the owner: "the tapes no longer need to track click, subtle shift naturally") — the picked case only sways, on its own
     void move; void last;
-    const sway = (tm: number) => { set(Math.sin(tm / 2600) * 14, Math.sin(tm / 3400) * 6); raf = requestAnimationFrame(sway); };
-    raf = requestAnimationFrame(sway);
-    return () => cancelAnimationFrame(raf);
+    // (2026-12-21) the wide cards do not sway: repainting the hub every frame froze the page
+    void set; void raf;
+    return undefined;
   }, []);
   // dust in the projector beam
   useEffect(() => {
@@ -142,9 +142,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
     const size = () => {
       const d = window.devicePixelRatio || 1;
       cv.width = prem.clientWidth * d; cv.height = prem.clientHeight * d;
-      P = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + 0.6, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
+      P = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + 0.6, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
     };
     const tick = () => {
+      if (document.hidden) { raf = requestAnimationFrame(tick); return; }
       const d = window.devicePixelRatio || 1;
       cx.clearRect(0, 0, cv.width, cv.height);
       for (const p of P) {
