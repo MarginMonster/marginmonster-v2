@@ -84,7 +84,9 @@ test("what is shut, what is opened, by whom, named as the words name it", () => 
   const c = (v: string, where = "a quiet house at night") => placeChangeIn(v, "", { where });
   assert.deepEqual(c("Dana slams the front door and turns to Ravi."), { what: "the front door", now: "shut", end: "The front door is shut — tight in its frame, no gap at its edge.", by: "Dana" });
   assert.equal(c("Ravi bolts the heavy wooden back door.")?.end, "The back door is shut and bolted — tight in its frame, no gap at its edge.");
-  assert.equal(c("Ravi draws the curtains shut.")?.end, "The curtains are drawn shut — closed edge to edge; nothing of the window shows between them.");
+  assert.equal(c("Ravi draws the curtains shut.")?.end, "The curtains are drawn shut — closed edge to edge; nothing behind them shows.");
+  // a curtain round a bed is not at a window: nothing about a window is said
+  assert.equal(c("Grey pulls the curtain aside and stands by his bed.")?.end, "The curtain is pulled aside, open.");
   assert.equal(c("Ravi draws the curtains as Dana watches the road.")?.now, "shut");
   assert.equal(c("Ravi pulls the curtain aside to look out.")?.now, "open");
   assert.equal(c("Ravi draws back the curtains.")?.now, "open");

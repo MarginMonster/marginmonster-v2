@@ -175,9 +175,11 @@ export function endOf(what: string, now: PlaceNow, verb = ""): string {
     case "tent": return now === "shut"
       ? `${W} is zipped completely shut — the two flaps joined edge to edge, the zipper closed to the floor; nothing of the outside shows through it.`
       : `${W} hangs open — its zipper undone, its flaps parted on the outside.`;
+    // (no window named: a curtain may hang round a hospital bed, a shower or a stage — "Curtain Pulled Shut", 2026-12-20,
+    //  had a bed curtain told it was "drawn back from the window")
     case "curtain": return now === "shut"
-      ? `${W} ${are} drawn shut — closed edge to edge; nothing of the window shows between them.`
-      : `${W} ${are} drawn back from the window.`;
+      ? `${W} ${are} drawn shut — closed edge to edge; nothing behind ${plural(what) ? "them" : "it"} shows.`
+      : `${W} ${are} pulled aside, open.`;
     case "blinds": return now === "shut" ? `${W} are pulled down and closed; nothing of the window shows through them.` : `${W} are pulled up off the window.`;
     case "shutters": return now === "shut" ? `${W} are closed tight over the window.` : `${W} stand open from the window.`;
     case "window": return now === "shut"
