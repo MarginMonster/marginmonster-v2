@@ -6206,7 +6206,7 @@ export default function FilmStudio() {
       )}
       {/* NEXT EPISODE (film-series.ts): the member's latest story films — one per series — each one tap from
           its next episode: the same format, cast, look and voices, and the writer knows what happened. */}
-      {!entered && !room && (() => {
+      {!entered && !room && !hubs && (() => {
         const eps =(d.nextEpisodes || []).filter((c) => heroes.some((h) => h.id === c.heroId));
         return eps.length ? (
           <section className={`fs-eps${anim === "in" ? " throw" : ""}`} aria-labelledby="fs-eps-h">
@@ -6268,7 +6268,28 @@ export default function FilmStudio() {
               busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null,
               costOf: (n) => t("Admin preview · one clip ≈ ${d}", { d: shortCost(n).pro.toFixed(2) }),
               submit: (a) => shortFetcher.submit({ intent: "short", shortIdea: a.idea, shortRoom: a.room, shortSeconds: String(a.seconds), shortAspect: a.aspect }, { method: "post" }),
-            } : null} t={t} />
+            } : null}
+            episodes={(() => {
+        const eps =(d.nextEpisodes || []).filter((c) => heroes.some((h) => h.id === c.heroId));
+        return eps.length ? (
+          <section className={`fs-eps${anim === "in" ? " throw" : ""}`} aria-labelledby="fs-eps-h">
+            <h2 id="fs-eps-h" className="fs-eps-h">{t("Create the next episode")}</h2>
+            <div className="fs-eps-row">
+              {eps.map((c) => (
+                <button type="button" key={c.from} className="fs-ep-card" onClick={() => startEpisode(c)} aria-label={t("Make episode {n} of “{title}”", { n: c.episode, title: c.title })}>
+                  {/* the film's own POSTER when it made one (story-poster.ts) — else its first frame, in the same shape */}
+                  <img className="fs-ep-pic" src={c.poster || `/vthumb/${c.video.split("?")[0].split("/").pop()}`} alt="" loading="lazy" decoding="async"
+                    onError={(e) => { const el = e.currentTarget; if (c.poster && el.dataset.fell !== "1") { el.dataset.fell = "1"; el.src = `/vthumb/${c.video.split("?")[0].split("/").pop()}`; } else el.style.visibility = "hidden"; }} />
+                  <span className="fs-ep-txt">
+                    <b>{c.title}</b>
+                    <span><Ico n="film" size={12} /> {t("Episode {n}", { n: c.episode })}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      })()} t={t} />
         ))}
         {/* A SHORT'S PREVIEW (film-shorts.ts — an operator's): the shot read back, free; "Make it" queues the one job */}
         {!entered && hubs && room && shortPicked && shortOpen ? (() => {

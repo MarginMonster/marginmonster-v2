@@ -12,7 +12,7 @@
  * (onOpen: a room's key). Class prefix fp-. */
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent, PointerEvent } from "react";
+import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 import { SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
 
@@ -32,9 +32,9 @@ const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 /** example loops that exist under /landing (film-loop-<media>.mp4) */
 const LOOPS = ["horror", "horrorstory", "testmovie", "moral", "moralstory", "kidstv", "kidsmusicvideo", "musicvideo", "lyricvideo", "shortstory",
-  "thriller", "comedy", "romance", "mystery", "scifi", "action", "fantasy"];
+  "horror2", "thriller", "comedy", "romance", "mystery", "scifi", "action", "fantasy"];
 /** the moving loop a case plays when it is the one picked: its media's own, else its genre's */
-const loopOf = (r: Room): string | null => { const m = r.key === "horror" ? "horrorstory" : r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
+const loopOf = (r: Room): string | null => { const m = r.key === "horror" ? "horror2" : r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
 const GLOW: Readonly<Record<string, string>> = {
   horror: "rgba(120,255,190,.55)", thriller: "rgba(120,180,255,.6)", drama: "rgba(255,190,120,.6)", comedy: "rgba(255,230,120,.7)",
   romance: "rgba(255,140,170,.65)", mystery: "rgba(170,255,140,.55)", scifi: "rgba(120,230,255,.7)", action: "rgba(255,150,80,.7)",
@@ -49,7 +49,7 @@ const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
 
-export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, t }: {
+export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, t }: {
   rooms: ReadonlyArray<Room>;
   /** the app runs dark: the lobby stands on a cream panel of its own */
   framed?: boolean;
@@ -58,6 +58,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   onOpen: (key: string) => void;
   dontKnow?: { onOpen: () => void } | null;
   shorts?: PremiereShorts | null;
+  /** the member's "Create the next episode" cards (the page's own), shown under the hub */
+  episodes?: ReactNode;
   t: T;
 }) {
   const genres = rooms.filter((r) => r.kind === "genre");
@@ -85,8 +87,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   }, []);
   // the picked genre's name stays in view in the bar
   useEffect(() => {
-    const b = railRef.current?.children[cur] as HTMLElement | undefined;
-    b?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    const rail = railRef.current, b = rail?.children[cur] as HTMLElement | undefined;
+    if (rail && b) rail.scrollTo({ left: b.offsetLeft - rail.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" });
   }, [cur]);
   // the cases follow the mouse anywhere on the page; with none (a phone) they sway on their own
   useEffect(() => {
@@ -103,9 +105,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
       set(x * 64, -y * 34);
       flow.style.setProperty("--sx", `${(-x * 30).toFixed(1)}%`); flow.style.setProperty("--sy", `${(-y * 20).toFixed(1)}%`);
     };
-    const sway = (tm: number) => { if (performance.now() - last > 2500) set(Math.sin(tm / 1700) * 18, Math.sin(tm / 2300) * 8); raf = requestAnimationFrame(sway); };
-    window.addEventListener("pointermove", move); raf = requestAnimationFrame(sway);
-    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(raf); };
+    // (the owner: "the tapes no longer need to track click, subtle shift naturally") — the picked case only sways, on its own
+    void move; void last;
+    const sway = (tm: number) => { set(Math.sin(tm / 2600) * 14, Math.sin(tm / 3400) * 6); raf = requestAnimationFrame(sway); };
+    raf = requestAnimationFrame(sway);
+    return () => cancelAnimationFrame(raf);
   }, []);
   // dust in the projector beam
   useEffect(() => {
@@ -118,14 +122,14 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
     const size = () => {
       const d = window.devicePixelRatio || 1;
       cv.width = prem.clientWidth * d; cv.height = prem.clientHeight * d;
-      P = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + 0.6, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
+      P = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 2.2 + 0.6, v: Math.random() * 0.00025 + 0.00008, o: Math.random() * 0.6 + 0.2 }));
     };
     const tick = () => {
       const d = window.devicePixelRatio || 1;
       cx.clearRect(0, 0, cv.width, cv.height);
       for (const p of P) {
         p.y -= p.v; p.x += Math.sin((p.y + p.r) * 20) * 0.0003; if (p.y < 0) p.y = 1;
-        const bx = 0.5 + (p.x - 0.5) * (0.2 + p.y * 0.8);
+        const bx = 0.5 + (p.x - 0.5) * (0.12 + p.y * 0.88);
         const inBeam = Math.abs(p.x - 0.5) < 0.12 + p.y * 0.25;
         cx.globalAlpha = p.o * (inBeam ? 0.9 : 0.5); cx.fillStyle = p.r > 1.9 ? "#0C7A46" : "#C99A2E";
         cx.beginPath(); cx.arc(bx * cv.width, p.y * cv.height, p.r * d, 0, 7); cx.fill();
@@ -154,17 +158,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const clipRoom = room && SHORT_ROOMS.includes(room.key) ? room.key : SHORT_ROOMS[0];
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
-  return (
-    <div className={`fp${framed ? " is-framed" : ""}`}>
-      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS }} />
-      <header className="fp-head">
-        <h1>{t("What are we making?")}</h1>
-        <p>{t("Pick a room. Everything for it is inside.")}</p>
-      </header>
-
+  const say = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const hub = (
       <section ref={premRef} className="fp-prem" aria-label={t("Movies")}>
-        <div className="fp-amb" style={{ backgroundImage: room ? `url(${room.media ? stillOf(room.media) : hall(room.key)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
-        <div className="fp-amb2" /><div className="fp-beam" /><div className="fp-lamp" />
+        <div className="fp-amb" style={{ backgroundImage: room ? `url(${poster(room)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
+        <div className="fp-amb2" /><div className="fp-beam" /><span className="fp-rose" aria-hidden="true" /><div className="fp-lamp" />
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
@@ -186,10 +184,10 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <div ref={flowRef} className="fp-flow" onPointerDown={down} onPointerUp={up}>
           {items.map((it, i) => {
             let o = ((i - cur) % n + n) % n; if (o > n / 2) o -= n;
-            const a = Math.abs(o), W = narrow ? 108 : 150;
+            const a = Math.abs(o), W = narrow ? 104 : 124;
             const style: CSSProperties = {
-              transform: `translateX(${o * W}px) translateZ(${-a * 140}px) rotateY(${o === 0 ? 0 : o > 0 ? -38 : 38}deg) scale(${o === 0 ? 1.12 : 1})`,
-              zIndex: 100 - a, opacity: a > 3 ? 0 : 1, pointerEvents: a > 3 ? "none" : "auto", filter: o === 0 ? "none" : `brightness(${1 - a * 0.13})`,
+              transform: `translateX(${o * W}px) translateZ(${-a * 130}px) rotateY(${o === 0 ? 0 : o > 0 ? -40 : 40}deg) scale(${o === 0 ? 1.12 : 1})`,
+              zIndex: 100 - a, opacity: a > 3 ? 0 : 1, pointerEvents: a > 3 ? "none" : "auto", filter: o === 0 ? "none" : `brightness(${1 - a * 0.1})`,
             };
             const label = it.kind === "room" ? t(it.room.name) : t("Don't know?");
             return (
@@ -212,7 +210,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                     </span>
                   ) : (
                     <span className="fp-cover"><b className="fp-q">?</b><span className="fp-ttl fp-ttl-low">{label}</span>
-                      <span className="fp-brand"><img src="/familiar-px.png" alt="" />HELPURR PITCHES</span></span>
+                      <span className="fp-brand"><img src="/familiar-px.png" alt="" />HELPURR</span></span>
                   )}
                 </span>
               </button>
@@ -223,6 +221,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
+        {/* HELPURR, the director: on the stage, saying what a tap does */}
+        <div className="fp-cat" aria-hidden="true">
+          <span className="fp-bub" key={cur}>{say}</span>
+          <span className="fp-catimg"><img src="/helpurr-film.png" alt="" /><img className="fp-blink" src="/helpurr-film-blink.png" alt="" /></span>
+        </div>
         <div className="fp-railw">
           <span className="fp-cnt">{cur + 1} / {n}</span>
           <div ref={railRef} className="fp-rail">
@@ -232,68 +235,76 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               </button>
             ))}
           </div>
-          <span className="fp-hint">{t("Swipe or tap a genre")}</span>
         </div>
       </section>
+  );
+
+  const clips = shorts ? (
+          <section className="fp-qc" aria-labelledby="fp-qh">
+            <span className="fp-qrose" aria-hidden="true" />
+            <div className="fp-qtop">
+              <span className="fp-qcat" aria-hidden="true"><img src="/familiar-px-pawup.png" alt="" /></span>
+              <div>
+                <span className="fp-k"><i /> {t("Quick clips")}</span>
+                <b className="fp-qh" id="fp-qh">{t("Say it. See it.")}</b>
+              </div>
+            </div>
+            <p className="fp-qp">{t("One line is enough. I'll shoot you a 5–10 second clip, no story or cast needed.")}</p>
+            <div className="fp-qbox">
+              <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
+              <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
+                placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
+              <div className="fp-qopts">
+                <span className="fp-seg" role="group" aria-label={t("Length")}>
+                  {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((x) => <button key={x} type="button" className={secs === x ? "is-on" : ""} onClick={() => setSecs(x)}>{x} s</button>)}
+                </span>
+                <span className="fp-seg" role="group" aria-label={t("Shape")}>
+                  <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>▯ {t("Tall")}</button>
+                  <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>▭ {t("Wide")}</button>
+                </span>
+              </div>
+            </div>
+            <button type="button" className="fp-btn is-main fp-qmake" disabled={shorts.busy || idea.trim().length < 8}
+              onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}>
+              {shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Make the clip")} <span aria-hidden="true">⚡</span>
+            </button>
+            <span className="fp-price">{shorts.costOf(secs)}</span>
+            {shorts.ok ? <p className="fp-qmsg" role="status">{t("Rolling! Your clip lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
+              : shorts.error ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
+            <div className="fp-qtry"><span>{t("Try:")}</span>{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
+          </section>
+  ) : null;
+
+  return (
+    <div className={`fp${framed ? " is-framed" : ""}`}>
+      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS }} />
+      <header className="fp-head">
+        <h1>{t("What are we making?")}</h1>
+        <p>{t("Pick a room. Everything for it is inside.")}</p>
+      </header>
+
+      <div className={`fp-row${clips ? " has-clips" : ""}`}>
+        {hub}
+        {clips}
+      </div>
+
+      {episodes ? <div className="fp-eps">{episodes}</div> : null}
 
       {trio.length ? (
         <>
           <div className="fp-sh"><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</h2><p>{t("Things no other movie app makes.")}</p></div>
-          <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : trio.length === 3 ? "1.25fr 1fr 1fr" : `repeat(${trio.length},1fr)` }}>
-            {trio.map((r) => {
-              const still = poster(r);
-              return (
-                <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key}
-                  onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
-                  <img src={still} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />
-                  <span className="fp-in">
-                    <span className="fp-k2">{t(r.line)}</span>
-                    <b>{t(r.name)}</b>
-                    <span className="fp-btn is-main">{t("Open")} {t(r.name)} <span aria-hidden="true">›</span></span>
-                  </span>
-                </a>
-              );
-            })}
-          </section>
-        </>
-      ) : null}
-
-      {shorts ? (
-        <>
-          <div className="fp-sh"><h2><em aria-hidden="true">⚡</em> {t("Quick clips")}</h2><p>{t("Describe it. Get a short AI video in about a minute.")}</p></div>
-          <section className="fp-qc">
-            <div>
-              <span className="fp-k"><i /> {t("Short clip maker")}</span>
-              <b className="fp-qh">{t("Say it. See it.")}</b>
-              <p className="fp-qp">{t("One line is enough. A 5–10 second clip, no story, no cast needed.")}</p>
-              <div className="fp-qbox">
-                <label className="fp-sr" htmlFor="fp-qin">{t("What happens in your clip")}</label>
-                <textarea id="fp-qin" rows={3} maxLength={300} value={idea} onChange={(e) => setIdea(e.target.value)}
-                  placeholder={t("A golden retriever in sunglasses surfing a wave at sunset, slow motion")} />
-                <div className="fp-qopts">
-                  <span className="fp-seg" role="group" aria-label={t("Length")}>
-                    {[SHORT_SECONDS.min, SHORT_SECONDS.max].map((s) => <button key={s} type="button" className={secs === s ? "is-on" : ""} onClick={() => setSecs(s)}>{s} s</button>)}
-                  </span>
-                  <span className="fp-seg" role="group" aria-label={t("Shape")}>
-                    <button type="button" className={aspect === "9:16" ? "is-on" : ""} onClick={() => setAspect("9:16")}>▯ 9:16</button>
-                    <button type="button" className={aspect === "16:9" ? "is-on" : ""} onClick={() => setAspect("16:9")}>▭ 16:9</button>
-                  </span>
-                </div>
-                <div className="fp-qgo">
-                  <span className="fp-price">{shorts.costOf(secs)}</span>
-                  <button type="button" className="fp-btn is-main" disabled={shorts.busy || idea.trim().length < 8}
-                    onClick={() => shorts.submit({ idea: idea.trim(), room: clipRoom, seconds: secs, aspect })}>
-                    {shorts.busy ? t("Starting…") : shorts.ok ? t("Make another") : t("Make the clip")} <span aria-hidden="true">⚡</span>
-                  </button>
-                </div>
-                {shorts.ok ? <p className="fp-qmsg" role="status">{t("Rolling! Your clip lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
-                  : shorts.error ? <p className="fp-qmsg is-err" role="alert">{shorts.error}</p> : null}
-              </div>
-              <div className="fp-qtry"><span>{t("Try:")}</span>{tries.map((x) => <button key={x} type="button" onClick={() => setIdea(x)}>{x}</button>)}</div>
-            </div>
-            <div className="fp-qr" aria-hidden="true">
-              <div className="fp-ph"><img src="/landing/film-still-shortstory-tall.jpg" alt="" loading="lazy" /><span className="fp-rec">● 0:0{secs === 10 ? "" : "5"}</span></div>
-            </div>
+          <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : `repeat(${trio.length},1fr)` }}>
+            {trio.map((r) => (
+              <a key={r.key} className="fp-holo" href={`/web/film?room=${r.key}`} data-room={r.key}
+                onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
+                <img src={poster(r)} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />
+                <span className="fp-in">
+                  <span className="fp-k2">{t(r.line)}</span>
+                  <b>{t(r.name)}</b>
+                  <span className="fp-btn is-main">{t("Open")} {t(r.name)} <span aria-hidden="true">›</span></span>
+                </span>
+              </a>
+            ))}
           </section>
         </>
       ) : null}
@@ -472,6 +483,61 @@ export const FILM_PREMIERE_CSS = `
   .fp-top{padding:22px 18px 0}.fp-gt{font-size:40px}
   .fp-flow{height:280px}.fp-pc{width:132px;margin-left:-66px;top:16px}.fp-ttl{font-size:16px}
   .fp-holo{min-height:320px}
+}
+/* SIDE BY SIDE (2026-12-21): the hub left, Quick clips right; Helpurr in both; the rosette the motes rise into */
+.fp-row{display:grid;gap:16px;margin-top:18px;align-items:stretch}
+.fp-row.has-clips{grid-template-columns:minmax(0,1fr) 320px}
+.fp-row .fp-prem{margin-top:0}
+.fp-head{margin-top:6px}
+.fp-head h1{font-size:clamp(28px,3.4vw,42px)}
+.fp-head p{font-size:15px}
+.fp-top{padding:22px clamp(20px,2.6vw,34px) 0}
+.fp-gt{font-size:clamp(34px,3.8vw,54px)}
+.fp-lc{font-size:clamp(16px,1.5vw,20px)}
+.fp-gl{font-size:14px}
+.fp-flow{height:300px}
+.fp-pc{width:160px;margin-left:-80px;top:18px}
+.fp-rose{position:absolute;z-index:0;left:50%;top:-150px;width:300px;height:300px;margin-left:-150px;pointer-events:none;
+  background:url(/gstyle-rosette.svg) center/contain no-repeat;opacity:.5;filter:sepia(1) saturate(2.4) hue-rotate(-8deg) brightness(.95);animation:fp-spin 90s linear infinite}
+@keyframes fp-spin{to{transform:rotate(360deg)}}
+.fp-lamp{top:-10px;width:90px;background:radial-gradient(60% 120% at 50% 0%,#fff,#F3D98C 40%,transparent 75%)}
+.fp-cat{position:absolute;z-index:6;right:14px;bottom:62px;display:flex;align-items:flex-end;gap:6px;pointer-events:none}
+.fp-catimg{position:relative;width:74px;height:80px;flex:0 0 auto;animation:fp-bob 3.2s ease-in-out infinite}
+.fp-catimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 8px 10px rgba(60,40,10,.3))}
+.fp-catimg .fp-blink{opacity:0;animation:fp-blinkk 5s steps(1) infinite}
+@keyframes fp-blinkk{0%,94%{opacity:0}95%,98%{opacity:1}}
+@keyframes fp-bob{50%{transform:translateY(-4px)}}
+.fp-bub{max-width:190px;margin-bottom:46px;padding:9px 12px;border-radius:14px 14px 4px 14px;background:#fff;color:var(--ink);font:600 12px/1.35 Inter,sans-serif;
+  box-shadow:0 10px 24px -12px rgba(60,40,10,.45),0 0 0 1px rgba(176,133,38,.25);animation:fp-pop .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes fp-pop{from{opacity:0;transform:translateY(6px) scale(.96)}}
+.fp-railw{padding-right:110px}
+.fp-arrow.is-r{right:16px}.fp-arrow.is-l{left:16px}
+/* QUICK CLIPS, the side panel */
+.fp-row .fp-qc{display:flex;flex-direction:column;gap:12px;padding:22px 20px;border-radius:30px;grid-template-columns:none;
+  background:radial-gradient(120% 90% at 100% 0%,#3A8660 0%,#1F5A3E 46%,#0f3222 100%)}
+.fp-qrose{position:absolute;z-index:-1;right:-90px;top:-90px;width:240px;height:240px;background:url(/gstyle-rosette.svg) center/contain no-repeat;opacity:.28;mix-blend-mode:screen;animation:fp-spin 120s linear infinite}
+.fp-qtop{display:flex;align-items:center;gap:12px}
+.fp-qcat{flex:0 0 auto;width:60px;height:60px;border-radius:18px;background:rgba(251,246,230,.12);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.fp-qcat img{width:52px;height:52px;image-rendering:pixelated}
+.fp-row .fp-qh{margin-top:2px;font-size:30px;line-height:1}
+.fp-row .fp-qp{margin:0;font-size:13.5px}
+.fp-row .fp-qbox{padding:12px}
+.fp-row .fp-qbox textarea{font-size:15px}
+.fp-row .fp-qopts{margin:8px 0 0}
+.fp-qmake{width:100%}
+.fp-row .fp-price{text-align:center;font-size:12px}
+.fp-row .fp-qtry{margin-top:auto}
+.fp-row .fp-qtry button{min-height:30px}
+.fp-row .fp-k{color:var(--goldhi)}
+.fp-eps{margin-top:20px}
+.fp-eps .fs-eps{margin:0}
+.fp-holo{min-height:300px}
+@media (max-width:1100px){.fp-row.has-clips{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .fp-flow{height:270px}.fp-pc{width:128px;margin-left:-64px}
+  .fp-cat{right:8px;bottom:58px}.fp-catimg{width:54px;height:58px}.fp-bub{display:none}
+  .fp-railw{padding-right:70px}
+  .fp-gt{font-size:36px}
 }
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;
