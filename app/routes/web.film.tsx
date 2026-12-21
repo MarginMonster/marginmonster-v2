@@ -2708,17 +2708,20 @@ export default function FilmStudio() {
   withShorts(rooms, !!d.filmShorts);
   const [searchParams] = useSearchParams();
   const urlRoom = searchParams.get("room");
+  // the way the lobby already chose (?way=acted|told|still): the house then shows no "Type of video" cards
+  const urlWay = searchParams.get("way");
+  const wayOf = (r: Room | null): string | null => (r && urlWay && r.options.some((op) => op.key === urlWay) ? urlWay : null);
   // (a link's way — ?way=still|told|acted — is the telling a room opens with; ?way=anime|kids|sung|cam rings its door)
   const firstPick = (r: Room | null): string | null => (!r ? null : r.kind === "cam" ? r.cameras[0]?.key ?? null : defaultOption(r, d.openWay)?.key ?? null);
   const [roomKey, setRoomKey] = useState<string | null>(() => roomOf(rooms, urlRoom)?.key ?? null);
   const room = roomOf(rooms, roomKey);
-  const [roomPick, setRoomPick] = useState<string | null>(() => firstPick(roomOf(rooms, urlRoom)));
+  const [roomPick, setRoomPick] = useState<string | null>(() => wayOf(roomOf(rooms, urlRoom)) ?? firstPick(roomOf(rooms, urlRoom)));
   const [ringDoor, setRingDoor] = useState<string | null>(() => roomOfWay(rooms, d.openWay)?.key ?? null);
   useEffect(() => {
     const r = roomOf(rooms, urlRoom);
     if ((r?.key ?? null) === roomKey) return;
     setRoomKey(r?.key ?? null);
-    setRoomPick(firstPick(r));
+    setRoomPick(wayOf(r) ?? firstPick(r));
   }, [urlRoom]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the room rises from its top; back in the lobby, the door that was left is where the eye is)
   const lastRoom = useRef<string | null>(roomKey);
@@ -3787,12 +3790,13 @@ export default function FilmStudio() {
    * for (roomStart) — with the idea already in the builder's box, because the room's box IS `topic`; a camera's is Found
    * Footage's link, the idea riding this tab's sessionStorage as the guide box's does. Nothing is made or spent here. */
   const handOffIdea = () => { if (idea) { try { window.sessionStorage.setItem(IDEA_HANDOFF_KEY, packHandoff(idea, Date.now())); } catch { /* the camera is still the one asked for */ } } };
-  const openRoom = (key: string) => {
+  const openRoom = (key: string, way?: string) => {
     const r = roomOf(rooms, key);
     if (!r) return;
-    setRingDoor(null); setRoomKey(r.key); setRoomPick(firstPick(r));
-    syncRoom(r, firstPick(r));
-    navigate({ search: `?room=${r.key}` }, { preventScrollReset: true });
+    const p = way && r.options.some((op) => op.key === way) ? way : firstPick(r);
+    setRingDoor(null); setRoomKey(r.key); setRoomPick(p);
+    syncRoom(r, p);
+    navigate({ search: way && p === way ? `?room=${r.key}&way=${way}` : `?room=${r.key}` }, { preventScrollReset: true });
   };
   /* PHASE ONE (film-rooms.ts → PHASE1_ROOMS — Horror, the pilot; 2026-11-29, the owner on his phone: "if we make the
    * initial lander phase 1 (preselects some shit) before entering the next phase it handles half the work through one
@@ -6251,7 +6255,7 @@ export default function FilmStudio() {
         {!entered && hubs && (room ? (house ? (
           /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
              every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
-          <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+          <FilmHouse key={room.key} room={room} lockWay={!!wayOf(room)} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}

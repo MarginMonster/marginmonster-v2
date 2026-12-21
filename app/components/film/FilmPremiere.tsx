@@ -71,7 +71,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   framed?: boolean;
   ring?: string | null;
   stillOf: (media: string) => string;
-  onOpen: (key: string) => void;
+  onOpen: (key: string, way?: string) => void;
   dontKnow?: { onOpen: () => void } | null;
   shorts?: PremiereShorts | null;
   /** the member's "Create the next episode" cards (the page's own), shown under the hub */
@@ -170,7 +170,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const room = at?.kind === "room" ? at.room : null;
   const name = room ? t(room.name) : "";
   const loop = room ? loopOf(room) : null;
-  const open = () => { if (room) onOpen(room.key); else dontKnow?.onOpen(); };
+  const open = () => { if (room) onOpen(room.key, "acted"); else dontKnow?.onOpen(); };
+  // NARRATED STORIES: their own section (the big hub is acted films)
+  const [tellWay, setTellWay] = useState<"still" | "told">("still");
 
   // QUICK CLIPS
   const [idea, setIdea] = useState("");
@@ -220,7 +222,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
-            <span className="fp-k"><i /> {t("Start a series")} · {cur + 1} / {n}</span>
+            <span className="fp-k"><i /> {t("Acted by our cast")} · {cur + 1} / {n}</span>
             <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : t("Not sure yet?")}</span>
             <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : t("Don't know?")}</b>
             <p className="fp-gl">{room ? t(room.line) : t("We'll pitch you something")}</p>
@@ -379,6 +381,28 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           </section>
         </>
       ) : null}
+
+      <section className="fp-told" aria-labelledby="fp-told-h">
+        <div className="fp-told-top">
+          <div>
+            <span className="fp-k"><i /> {t("Narrated stories")}</span>
+            <b className="fp-told-h" id="fp-told-h">{t("Let a narrator")} <em>{t("tell it")}</em></b>
+            <p className="fp-told-p">{tellWay === "still" ? t("A narrator tells your story over drawn scenes, picture by picture.") : t("The same narrated story, and every picture moves.")}</p>
+          </div>
+          <div className="fp-told-ways" role="group" aria-label={t("How it's told")}>
+            <button type="button" className={tellWay === "still" ? "is-on" : ""} onClick={() => setTellWay("still")}>
+              <img src="/landing/film-still-shortstory.jpg" alt="" onError={hide} /><span>{t("Story in pictures")}</span></button>
+            <button type="button" className={tellWay === "told" ? "is-on" : ""} onClick={() => setTellWay("told")}>
+              <img src="/landing/film-still-horrorstory.jpg" alt="" onError={hide} /><span>{t("Moving pictures")}</span></button>
+          </div>
+        </div>
+        <div className="fp-told-g">
+          <span>{t("Pick a genre to start")}</span>
+          {genres.filter((r) => r.options.some((op) => op.key === tellWay)).map((r) => (
+            <button key={r.key} type="button" onClick={() => onOpen(r.key, tellWay)}>{t(r.name)}</button>
+          ))}
+        </div>
+      </section>
 
       {episodes ? <div className="fp-eps">{episodes}</div> : null}
 
@@ -825,5 +849,24 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc .fp-ttl{font-size:38px;bottom:52px}
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
 .fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
+/* NARRATED STORIES — their own section, cream like the hub */
+.fp-told{margin-top:26px;padding:24px clamp(18px,3vw,34px);border-radius:28px;color:var(--ink);
+  background:radial-gradient(120% 110% at 0% 0%,#FFFDF6,#FBF6E6 55%,#F1E9D2);box-shadow:0 26px 60px -40px rgba(120,96,40,.45),inset 0 0 0 1px rgba(176,133,38,.22)}
+.fp-told-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
+.fp-told .fp-k{color:#9A7420}
+.fp-told-h{display:block;margin-top:6px;font:900 clamp(28px,3vw,40px)/1 Poppins,sans-serif;letter-spacing:-.03em}
+.fp-told-h em{font-style:normal;color:#C99A2E}
+.fp-told-p{margin:8px 0 0;max-width:420px;color:rgba(20,32,26,.7);font-size:14px}
+.fp-told-ways{display:flex;gap:12px}
+.fp-told-ways button{position:relative;width:200px;aspect-ratio:16/10;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:pointer;
+  box-shadow:0 14px 26px -18px rgba(60,40,10,.6),0 0 0 1px rgba(176,133,38,.3);transition:transform .25s,box-shadow .25s}
+.fp-told-ways img{width:100%;height:100%;object-fit:cover;display:block}
+.fp-told-ways span{position:absolute;inset:auto 0 0 0;padding:22px 12px 10px;text-align:left;font:800 14px Poppins,sans-serif;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent)}
+.fp-told-ways button.is-on{transform:translateY(-3px);box-shadow:0 18px 30px -18px rgba(60,40,10,.6),0 0 0 3px #0C7A46}
+.fp-told-g{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
+.fp-told-g>span{font:800 11px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9A7420;margin-right:4px}
+.fp-told-g button{min-height:38px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(176,133,38,.3)}
+.fp-told-g button:hover{background:#0C7A46;color:#FBF6E6;box-shadow:none}
+@media (max-width:760px){.fp-told-ways{width:100%}.fp-told-ways button{flex:1;width:auto}}
 @media (prefers-reduced-motion:reduce){.fp *{animation:none!important;transition:none!important}}
 `;

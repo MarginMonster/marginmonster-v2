@@ -429,7 +429,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   assert.ok(sync.includes("if (!id || id === heroId || pageHasWork || !heroes.some((h) => h.id === id)) return;"));
   assert.ok(sync.includes("switchHero(id);"));
   assert.ok(ui.includes("const pageHasWork = !!treatment || !!seeds;"));
-  assert.ok(ui.includes("setRingDoor(null); setRoomKey(r.key); setRoomPick(firstPick(r));") && ui.includes("syncRoom(r, firstPick(r));"));
+  // (12-21: the lobby may hand in the way — acted, or a narrated one — and the room opens on it)
+  assert.ok(ui.includes("const p = way && r.options.some((op) => op.key === way) ? way : firstPick(r);") && ui.includes("setRingDoor(null); setRoomKey(r.key); setRoomPick(p);") && ui.includes("syncRoom(r, p);"));
   assert.ok(ui.includes("const pickRoom = (key: string) => { setRoomPick(key); syncRoom(room, key); };") && ui.includes("pick={roomPick} onPick={pickRoom}"));
   assert.ok(ui.includes("if (entered || anim === \"in\" || d.openEpisode || d.openStory) return;"), "an episode or a story opened by the address is not switched under");
   // the room's cast is offered only while the builder IS that hero

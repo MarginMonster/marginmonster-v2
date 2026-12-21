@@ -375,8 +375,10 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
+  /** the lobby already chose the way (acted, or a narrated one): no "Type of video" cards here */
+  lockWay?: boolean;
   /** a builder is opening: the house steps back */
   away?: boolean;
   /** walked in from the lobby (or by a link): the entrance plays. False when the room is come back to from its builder. */
@@ -1122,12 +1124,12 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
             </div>
 
             <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}</span>
+              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
               </div>
-              <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, tellPicks.length) } as CSSProperties}>
+              {lockWay ? null : <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, tellPicks.length) } as CSSProperties}>
                 {tellPicks.map((p) => {
                   const clip = samples?.[p.key];
                   const on = pick === p.key;
@@ -1149,10 +1151,10 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
                     </button>
                   );
                 })}
-              </div>
+              </div>}
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
-              {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
-              {v2 ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
+              {v2 && !lockWay ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
+              {v2 && !lockWay ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
               {/* SHAPE, in the same step as the type (the owner 12-17: "Video shape and type need combined into same step") */}
               {v2 && shape ? (
                 <div className="hv-sec-shape hv-shape-in">
