@@ -13,6 +13,9 @@
  *    (or long) captions sent back ONCE (toldFitAsk), and a rewrite is taken only when it is nearer 26 and still a
  *    caption (takeToldFit). Any trouble and the captions stay as written.
  * A language written without spaces cannot be counted this way and is left alone (dialogue-fit.ts does the same).
+ * Every other script is counted and cut as English is (2026-12-20, a tester writing in Urdu: his captions counted long,
+ * were cut at a word, and his twist lost its "never"): a word keeps its vowel marks (toldWords), a sentence ends at its
+ * own script's full stop (sentenceEnds), and a caption is never cut inside a sentence (cutToWords, trimToldLong).
  * Pure: shared by film-engine.server.ts and tests/told-length.test.ts. */
 
 /** The words one told scene's caption has when the film runs what its Length said: 9.5 s a scene at 2.74 words a second. */
@@ -45,8 +48,9 @@ export const toldCaptionWords = (scenes: number, secs?: number): string => Numbe
 export const TOLD_CAPTION_WORDS = `2-3 sentences of ${TOLD_WORDS_LOW} to ${TOLD_WORDS_HIGH} words — COUNT them: the film's length is these words read aloud, a caption under ${TOLD_WORDS_LOW} words leaves the film shorter than it was promised, and one over ${TOLD_WORDS_HIGH} makes it run over`;
 
 const NO_SPACES = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/;
-/** The words of a caption as a voice says them. */
-export const toldWords = (caption: string | null | undefined): number => (String(caption || "").match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+/** The words of a caption as a voice says them. A word keeps its marks and joiners: Urdu's "اُس" (a letter, a vowel mark,
+ *  a letter) is one word, not two, and so is Hindi's "खिड़की", whose vowel signs are marks too. */
+export const toldWords = (caption: string | null | undefined): number => (String(caption || "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}\p{Join_Control}'’-]*/gu) || []).length;
 
 /** WHICH CAPTIONS GO BACK — none when the story's words are within a tenth of its scenes × 26, or cannot be counted.
  *  A story that runs SHORT sends back its captions under 24 words; one that runs LONG, those over 29. */
@@ -85,7 +89,8 @@ export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, a
  *  a story still more than a tenth LONG is cut here, in code, before a voice reads it: from each caption over
  *  ${TOLD_WORDS_HIGH} words — the longest first — its last sentence is dropped (the LAST caption's sentence before its last,
  *  so a story's ending and a show's sign-off stay), only while what is left is still ${TOLD_WORDS_LOW - 3} words or more
- *  and the story is still long. A caption of one sentence is left as it is. A short story is never padded here. */
+ *  and the story is still long. A caption of one sentence is left as it is. A short story is never padded here.
+ *  (A sentence ends at . ! ? … or its own script's: Urdu's ۔ ؟, Hindi's । ॥, Chinese 。！？ — see sentenceEnds.) */
 export function trimToldLong(captions: ReadonlyArray<string | null | undefined>, secs?: number): string[] {
   const out = captions.map((c) => String(c || "").replace(/\s+/g, " ").trim());
   const off = toldOff(out, secs);
@@ -97,7 +102,7 @@ export function trimToldLong(captions: ReadonlyArray<string | null | undefined>,
   for (let pass = 0; pass < 3 && total() > most; pass++)
     for (const i of order) {
       if (total() <= most || toldWords(out[i]) <= TOLD_WORDS_HIGH) continue;
-      const parts = out[i].split(/(?<=[.!?…]["'”’)]?)\s+(?=\S)/u);
+      const parts = out[i].split(/(?<=[.!?…۔؟।॥。！？]["'”’)]?)\s+(?=\S)/u);
       if (parts.length < 2) continue;
       const cut = i === out.length - 1 ? [...parts.slice(0, -2), parts[parts.length - 1]] : parts.slice(0, -1);
       const next = cut.join(" ");
@@ -127,25 +132,59 @@ export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, 
  *  ONE picture and ONE caption: who and where is plain at once, something turns, and the last words land it. */
 export const ONE_SCENE_STORY = "ONE SCENE — this whole story is ONE moment, in ONE picture, about eight seconds long: no build-up and no second beat. Its VISUAL is the single picture that holds the whole of it — who, where, and the thing that happens. Its CAPTION sets the moment up in its first words and lands the turn (the punch line, the scare, the surprise) in its last; it is a complete story on its own, never the opening of a longer one.";
 
+/** WHERE A CAPTION'S SENTENCES END, in any script: the index just after each one (the last is the caption's end). A sentence
+ *  ends at . ! ? — or Urdu's ۔ ؟, Hindi's । ॥, Chinese 。！？ — and any closing quote or bracket after it. A . ! ? ends one
+ *  only where a space or the caption's end follows ("3.5" is one number); the others end one where they stand, as their
+ *  scripts put no space after them. Marks with no word before them ("... and then") end no sentence, and nor do dots
+ *  standing alone after a space ("and then . . . nothing"). An ellipsis "…" ends one as "." does (as trimToldLong). Pure. */
+export function sentenceEnds(text: string): number[] {
+  const ends: number[] = [];
+  const from = () => (ends.length ? ends[ends.length - 1] : 0);
+  for (const m of text.matchAll(/[.!?…۔؟।॥。！？]+["'\p{Pe}\p{Pf}\p{Pi}]*(?=\s|$)|[۔؟।॥。！？]+["'\p{Pe}\p{Pf}\p{Pi}]*/gu)) {
+    if (/^[.…]/u.test(m[0]) && /\s/u.test(text[m.index - 1] || "")) continue;
+    const end = m.index + m[0].length;
+    if (toldWords(text.slice(from(), end))) ends.push(end);
+  }
+  if (toldWords(text.slice(from()))) ends.push(text.length);
+  return ends;
+}
+
 /** A CAPTION HELD TO ITS LENGTH (2026-12-16, live: 10 seconds picked, a 62-word caption written, its rewrite refused — the
- *  film ran 22.4 s). When asking once has not brought a caption near its length, it is CUT: whole sentences while they fit;
- *  a first sentence that is itself too long is cut at the last comma, semicolon or dash that fits, else at the word, and
- *  ended with a full stop. Pure. */
+ *  film ran 22.4 s). When asking once has not brought a caption near its length, it is CUT — and never inside a sentence
+ *  (2026-12-20, a tester writing in Urdu: cut at a word, a line said "Mother just." and his twist lost its "never").
+ *  Whole sentences while they fit. A first sentence that is itself too long loses whole clauses from its end — at a comma,
+ *  semicolon or dash, in its own script too (، ؛ 、 ，), never the comma inside "2,500" — when what is left keeps 60% of
+ *  the length, and is ended with the caption's own full stop; else it stays whole while it is a little long (at most
+ *  half again its length). A run-on first sentence longer than that (an English "and … and …", an Urdu اور chain — no
+ *  commas) would run the film two or three times what was paid for (the 12-16 bug again): it ends at its longest clause
+ *  that fits if that keeps a third of the length, else at the last whole word that fits, with the full stop. Pure. */
 export function cutToWords(caption: string, max: number): string {
   const text = String(caption || "").replace(/\s+/g, " ").trim();
   if (!text || max <= 0 || toldWords(text) <= max) return text;
-  const sentences = text.match(/[^.!?]+[.!?]+["'’”)]*|[^.!?]+$/g) || [text];
+  const ends = sentenceEnds(text);
   let out = "";
-  for (const s of sentences) {
-    const next = (out ? out + " " : "") + s.trim();
-    if (toldWords(next) > max) break;
-    out = next;
-  }
+  for (const end of ends) { const next = text.slice(0, end).trim(); if (toldWords(next) > max) break; out = next; }
   if (out) return out;
-  const words = text.split(" ");
-  let head = "";
-  for (const w of words) { const next = head ? head + " " + w : w; if (toldWords(next) > max) break; head = next; }
-  const at = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"), head.lastIndexOf(" —"), head.lastIndexOf(" –"));
-  const clause = at > 0 && toldWords(head.slice(0, at)) >= Math.round(max * 0.6) ? head.slice(0, at) : head;
-  return clause.replace(/[\s,;:—–-]+$/, "") + ".";
+  const first = text.slice(0, ends[0]).trim();
+  let clause = "";
+  for (const m of first.matchAll(/[,;،؛](?=["'\p{Pe}\p{Pf}]*\s)|[、，；]| [—–]/gu)) { const next = first.slice(0, m.index); if (toldWords(next) > max) break; clause = next; }
+  const close = (s: string) => s.replace(/[\s,;:،؛、，；—–-]+$/u, "") + fullStop(first);
+  if (toldWords(clause) >= Math.round(max * 0.6)) return close(clause);
+  if (toldWords(first) <= Math.ceil(max * 1.5)) return first;
+  if (toldWords(clause) >= Math.ceil(max / 3)) return close(clause);
+  const words = [...first.matchAll(WORD)];
+  const last = words[Math.min(max, words.length) - 1];
+  return close(first.slice(0, last.index + last[0].length));
+}
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}\p{Join_Control}'’-]*/gu;
+/** The full stop a cut caption ends with: its first sentence's MAIN script's — the script with the most letters in it —
+ *  never the first ۔ । 。 found anywhere (an English line quoting "नमस्ते।" keeps its "."; an Urdu line whose only stop is
+ *  ؟ gets ۔, not "."). The Arabic script takes Urdu's ۔ only when the sentence is Urdu (a ۔ or ؟, or Urdu's own letters
+ *  ے ٹ ڈ ڑ ں ہ); Arabic and Persian end with ".". */
+function fullStop(sentence: string): string {
+  const n = (re: RegExp) => (sentence.match(re) || []).length;
+  const urdu = /[۔؟ےٹڈڑںہ]/u.test(sentence) ? "۔" : ".";
+  const by: Array<[number, string]> = [[n(/\p{Script=Latin}|\p{Script=Cyrillic}|\p{Script=Greek}/gu), "."], [n(/\p{Script=Arabic}/gu), urdu], [n(/\p{Script=Devanagari}/gu), "।"], [n(/\p{Script=Han}/gu), "。"]];
+  by.sort((a, b) => b[0] - a[0]);
+  return by[0][0] ? by[0][1] : ".";
 }
