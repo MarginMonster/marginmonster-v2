@@ -11,12 +11,13 @@
  * come FIRST as a picture grid with a plain label on each (what it is, when), filterable by kind; any
  * piece opens big; the Helpurr chats fold away underneath. Loader unchanged. */
 
-import type { LoaderFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { Link, useLoaderData, useLocation, useParams } from "@remix-run/react";
+import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, useParams } from "@remix-run/react";
 import { useEffect, useState } from "react";
 import { db } from "../db.server";
 import { isOwner } from "../lib/admin.server";
+import { planTrialing, tokensRemainingLive } from "../lib/tokens.server";
 import { ADMIN_CSS, AdminBar, WhoTag, hostOf, type Who } from "../components/admin/admin-kit";
 
 export const meta = () => [{ title: "Member generations · EasyMode" }];
@@ -136,7 +137,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     .sort((a, b) => b.lastAt - a.lastAt)
     .map(({ lastAt: _lastAt, ...g }) => g);
 
+  const plan = await db.plan.findUnique({ where: { shopId } });
   return json({
+    tokens: plan ? { left: tokensRemainingLive(plan), plan: String(plan.type || ""), active: !!plan.active } : null,
     member: { email: conn?.account.email || "(unknown)", name: conn?.account.name || "—", store: shop.storeUrl || null, domain: shop.domain || null, level: shop.level },
     tiles,
     total: tiles.length,
@@ -144,6 +147,22 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     chats,
     generatedAt: fmtWhen(new Date()),
   });
+};
+
+/** GIVE TOKENS (owner only, 2026-12-21: a beta tester ran out): adds to the member's extra tokens, ends a trial cap like
+ *  /web/dev does, and logs it. 1 to 100,000 at a time. */
+export const action = async ({ request, params }: ActionFunctionArgs) => {
+  if (!(await isOwner(request))) throw new Response("Not Found", { status: 404 });
+  const shopId = params.shopId || "";
+  const form = await request.formData();
+  const amount = Math.floor(Math.max(0, Math.min(100_000, Number(form.get("amount") || 0))));
+  if (!amount) return json({ error: "Pick an amount." });
+  const plan = await db.plan.findUnique({ where: { shopId } });
+  if (!plan) return json({ error: "They have no plan yet, so there is no wallet to add to." });
+  await db.plan.update({ where: { id: plan.id }, data: { tokensExtra: { increment: amount }, ...(planTrialing(plan) ? { trialEndsAt: null } : {}), active: true } });
+  console.log(`[admin-grant] +${amount} tokens to shop ${shopId}`);
+  const after = await db.plan.findUnique({ where: { shopId } });
+  return json({ ok: `Gave ${amount.toLocaleString("en-US")} tokens. They now have ${tokensRemainingLive(after).toLocaleString("en-US")}.` });
 };
 
 /** Plural of a kind label, for the filter chips: "Images", "Ad copy". */
@@ -180,7 +199,9 @@ function posterSrc(url: string): string {
 }
 
 export default function AdminMemberGenerations() {
-  const { member, tiles, total, chats } = useLoaderData<typeof loader>();
+  const { member, tiles, total, chats, tokens } = useLoaderData<typeof loader>();
+  const given = useActionData<typeof action>() as { ok?: string; error?: string } | undefined;
+  const giving = useNavigation().state === "submitting";
   const location = useLocation();
   const { shopId } = useParams();
   // Lightbox — the clicked creation, shown full-size in an overlay.
@@ -225,6 +246,15 @@ export default function AdminMemberGenerations() {
           </div>
           {who && <WhoTag who={who} />}
         </header>
+
+        <Form method="post" className="mg-give">
+          <span className="mg-give-left">{tokens ? <><b>{tokens.left.toLocaleString("en-US")}</b> tokens left{tokens.plan ? ` · ${tokens.plan}` : ""}</> : "No plan yet"}</span>
+          <label htmlFor="mg-give-amount" className="mg-give-label">Give tokens</label>
+          <input id="mg-give-amount" name="amount" type="number" min={1} max={100000} step={1} defaultValue={500} className="mg-give-input" />
+          <button type="submit" className="mg-give-btn" disabled={giving || !tokens}>{giving ? "Giving…" : "Give"}</button>
+          {given?.ok && <span className="mg-give-ok" role="status">{given.ok}</span>}
+          {given?.error && <span className="mg-give-err" role="alert">{given.error}</span>}
+        </Form>
 
         <section aria-labelledby="mg-made">
           <h2 className="adm-h2" id="mg-made">What they made <span className="mg-count">{total}</span></h2>
@@ -341,6 +371,7 @@ export default function AdminMemberGenerations() {
 const CSS = `
 .mg-back{display:inline-flex;align-items:center;min-height:40px;margin-top:6px;color:var(--mint);text-decoration:none;font:600 13.5px Poppins,system-ui,sans-serif}
 .mg-back:hover{text-decoration:underline}
+.mg-give{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 18px;padding:12px 14px;border:1px solid rgba(12,122,70,.25);border-radius:12px;background:rgba(12,122,70,.06)}.mg-give-left{font-size:14px}.mg-give-label{font-weight:600;font-size:14px;margin-left:auto}.mg-give-input{width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid rgba(20,32,26,.25);font:inherit}.mg-give-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#0C7A46;color:#fff;font-weight:700;cursor:pointer}.mg-give-btn:disabled{opacity:.5;cursor:default}.mg-give-ok{flex-basis:100%;color:#0C7A46;font-weight:600}.mg-give-err{flex-basis:100%;color:#b3261e;font-weight:600}
 .mg-head{display:flex;align-items:center;gap:14px;margin:6px 0 24px;min-width:0}
 .mg-ava{width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 23px Poppins,system-ui,sans-serif;background:var(--green);color:#fff;box-shadow:0 0 0 3px rgba(255,253,247,.08)}
 .mg-ava-tester{background:var(--gold);color:var(--ink)}

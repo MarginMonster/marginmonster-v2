@@ -556,6 +556,14 @@ export async function narratedSceneSeeds(o: {
         return [
           `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}`,
           ...who, ...(withPlace ? leanAngles : []), ...extra, ...plc, ...stand,
+          // (TWO RULES THE SHORT PROMPT LOST — 2026-12-20, the hairenergy tester's door story: the narration put the ghost
+          //  outside in the moonlight; the picture put her in the room, right behind the sister. Our Nov 24 rule (INSIDE_STAYS)
+          //  and the hidden-creature note were dropped with the long prompt on 12-16, and the hidden note was only ever given
+          //  to an invented creature, never a cast one. One short sentence each. LEAN_HIDE=off: as before.)
+          ...(process.env.LEAN_HIDE === "off" ? [] : [
+            /\b(?:window|door|doorway|glass|porch|outside|peers?|peeks?|through the)\b/i.test(visual) ? "Whoever is inside, or looks out of a window or a door, stays inside; whoever is outside is seen through the glass or the gap, never in the room." : "",
+            ...(tmpl.childSafe ? [] : here.filter((c) => c.kind === "monster").map((c) => `${c.name} is mostly hidden — in darkness, far off, or behind something — never lit by anyone's light, never within arm's reach of anyone.`)),
+          ]),
           (withPlace ? refs : people).length ? "Draw each one exactly as in their pictures — the same face, hair, body and clothes." : "",
           night ? NIGHT_LINE : "",
           LEAN_FILM,

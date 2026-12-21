@@ -63,10 +63,11 @@ export const filmEngineOption = (key: unknown): FilmEngineOption | null => FILM_
 
 type Env = Record<string, string | undefined>;
 export type EngineChoiceMode = "admin" | "on" | "off";
-/** FILM_ENGINE_CHOICE: "off" — offered to nobody; "on" — to every customer; anything else (unset included) — "admin". */
+/** FILM_ENGINE_CHOICE: "off" — offered to nobody; "admin" — admins only; anything else (unset included) — "on", every customer
+ *  (2026-12-21, the owner: "the engine is a selection inside the prompt for either seedance or kling… should be for everyone"). */
 export function filmEngineChoiceMode(env: Env = process.env): EngineChoiceMode {
   const v = String(env.FILM_ENGINE_CHOICE ?? "").trim().toLowerCase();
-  return v === "off" ? "off" : v === "on" ? "on" : "admin";
+  return v === "off" ? "off" : v === "admin" ? "admin" : "on";
 }
 /** Is the choice offered to this account? */
 export const engineChoiceOffered = (mode: EngineChoiceMode, admin: boolean): boolean => mode === "on" || (mode === "admin" && admin);

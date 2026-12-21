@@ -267,14 +267,16 @@ test("THE SWITCH: every told story moves on Kling 4; the pick is an operator's u
   assert.equal(storyEngineOf("story:seedance25@1080p")?.id, "story:seedance25@1080p");
   // not a story engine: a size it is not sold at, an engine that is recorded only, anything else
   for (const no of ["seedance25@480p", "seedance25@4k", "seedance25@nope", "kling4@4k", "veo31ref", "wan30", "seedance25flash", "seedance20mini", "kling4flash", "storymotion", "", "today", null, 7]) assert.equal(storyEnginePick(no), null, String(no));
-  const env = { STORY_MOTION_ENGINE: "seedance25@720p" };
+  const env = { STORY_MOTION_ENGINE: "seedance25@720p", STORY_ENGINE_TOGGLE: "admin" };
+  // (the toggle is every member's by default since 2026-12-21; this block holds it to operators)
   // a member: Kling 4 — whatever the page sent and whatever the operators' own switch says (the toggle is not theirs yet)
   const K4 = "story:kling4@1080p";
   assert.equal(storyEngineDefault({})?.id, K4);
   assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env })?.id, K4);
   assert.equal(storyEngineFor({ admin: false, env })?.id, K4);
-  assert.equal(storyEngineFor({ admin: false })?.id, K4);
-  assert.equal(storyEngineFor({ picked: "today", admin: false, env: {} })?.id, K4, "a member cannot ask for the engine that is going");
+  assert.equal(storyEngineFor({ admin: false, env: { STORY_ENGINE_TOGGLE: "admin" } })?.id, K4);
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false })?.id, "story:seedance25@720p", "unset: a member's pick stands");
+  assert.equal(storyEngineFor({ picked: "today", admin: false, env: { STORY_ENGINE_TOGGLE: "admin" } })?.id, K4, "a member cannot ask for the engine that is going");
   // an operator: the film's own pick, else the operators' switch, else Kling 4 — and "today" for one film still stands
   assert.equal(storyEngineFor({ picked: "story:seedance25@1080p", admin: true, env })?.id, "story:seedance25@1080p");
   assert.equal(storyEngineFor({ admin: true, env })?.id, "story:seedance25@720p");
@@ -282,13 +284,13 @@ test("THE SWITCH: every told story moves on Kling 4; the pick is an operator's u
   assert.equal(storyEngineFor({ admin: true, env: {} })?.id, K4);
   assert.equal(storyEngineFor({ picked: "wan30", admin: true, env: {} })?.id, K4, "not a pick: the default");
   // THE TOGGLE (STORY_ENGINE_TOGGLE): operators only until it is on; off — nobody picks, an operator included
-  assert.deepEqual([{}, { STORY_ENGINE_TOGGLE: "On" }, { STORY_ENGINE_TOGGLE: "off" }, { STORY_ENGINE_TOGGLE: "maybe" }].map((e) => storyEngineToggleMode(e)), ["admin", "on", "off", "admin"]);
-  assert.deepEqual([[{}, true], [{}, false], [{ STORY_ENGINE_TOGGLE: "on" }, false], [{ STORY_ENGINE_TOGGLE: "off" }, true]].map(([e, a]) => storyEngineToggleOffered(e as Record<string, string>, a as boolean)), [true, false, true, false]);
+  assert.deepEqual([{}, { STORY_ENGINE_TOGGLE: "On" }, { STORY_ENGINE_TOGGLE: "off" }, { STORY_ENGINE_TOGGLE: "maybe" }].map((e) => storyEngineToggleMode(e)), ["on", "on", "off", "on"]);
+  assert.deepEqual([[{}, true], [{}, false], [{ STORY_ENGINE_TOGGLE: "on" }, false], [{ STORY_ENGINE_TOGGLE: "off" }, true]].map(([e, a]) => storyEngineToggleOffered(e as Record<string, string>, a as boolean)), [true, true, true, false]);
   assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env: { STORY_ENGINE_TOGGLE: "on" } })?.id, "story:seedance25@720p");
   assert.equal(storyEngineFor({ picked: "today", admin: false, env: { STORY_ENGINE_TOGGLE: "on" } })?.id, K4);
   assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: true, env: { STORY_ENGINE_TOGGLE: "off" } })?.id, K4);
   // THE WAY BACK (STORY_ENGINE=today): every member's story moves as it did, with no deploy; an operator may still pick
-  const back = { STORY_ENGINE: "Today" };
+  const back = { STORY_ENGINE: "Today", STORY_ENGINE_TOGGLE: "admin" };
   assert.equal(storyEngineDefault(back), null);
   assert.equal(storyEngineFor({ admin: false, env: back }), null);
   assert.equal(storyEngineFor({ picked: K4, admin: false, env: back }), null);

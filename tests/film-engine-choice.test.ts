@@ -38,11 +38,12 @@ test("the list: ONLY Kling 4 1080p (recommended, the default) and 720p, Seedance
   assert.equal(perSecondLabel(0.14), "$0.14/s");
 });
 
-test("the switch: FILM_ENGINE_CHOICE — an operator's by default, 'on' every customer, 'off' nobody", () => {
-  assert.equal(filmEngineChoiceMode({}), "admin");
+test("the switch: FILM_ENGINE_CHOICE — every customer by default (2026-12-21), 'admin' operators only, 'off' nobody", () => {
+  assert.equal(filmEngineChoiceMode({}), "on");
+  assert.equal(filmEngineChoiceMode({ FILM_ENGINE_CHOICE: "admin" }), "admin");
   assert.equal(filmEngineChoiceMode({ FILM_ENGINE_CHOICE: "On" }), "on");
   assert.equal(filmEngineChoiceMode({ FILM_ENGINE_CHOICE: "off" }), "off");
-  assert.equal(filmEngineChoiceMode({ FILM_ENGINE_CHOICE: "maybe" }), "admin");
+  assert.equal(filmEngineChoiceMode({ FILM_ENGINE_CHOICE: "maybe" }), "on");
   assert.equal(engineChoiceOffered("admin", true), true);
   assert.equal(engineChoiceOffered("admin", false), false);
   assert.equal(engineChoiceOffered("on", false), true);

@@ -532,7 +532,8 @@ export const storyEngineDefault = (env: Record<string, string | undefined> = {})
 export type StoryToggleMode = "admin" | "on" | "off";
 export function storyEngineToggleMode(env: Record<string, string | undefined> = {}): StoryToggleMode {
   const v = String(env.STORY_ENGINE_TOGGLE ?? "").trim().toLowerCase();
-  return v === "on" ? "on" : v === "off" ? "off" : "admin";
+  // (2026-12-21: unset = every member — the owner: "should be for everyone"; "admin" keeps it to operators)
+  return v === "admin" ? "admin" : v === "off" ? "off" : "on";
 }
 export const storyEngineToggleOffered = (env: Record<string, string | undefined> = {}, admin = false): boolean => { const m = storyEngineToggleMode(env); return m === "on" || (m === "admin" && !!admin); };
 /** THE SWITCH: the engine THIS story is moved on, or null — as today (Seedance 1 Pro Fast, from the still alone).
