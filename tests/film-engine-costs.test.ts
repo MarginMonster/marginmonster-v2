@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  RETIRED_ENGINES, DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, PRICE_ENGINE_KEYS, VEO_LIST_HIGHER, VEO_LIST_REMEMBERED, engineOfferedTo, engineRate, engineRefundOwed,
+  RETIRED_ENGINES, TRIAL_ENGINES, DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, PRICE_ENGINE_KEYS, VEO_LIST_HIGHER, VEO_LIST_REMEMBERED, engineOfferedTo, engineRate, engineRefundOwed,
   priceEngineOf, priceEngineOfJob, ranEngineOf, tokensPerSecondFor, STORY_FIXED, toldFloor, type PriceEngineKey,
 } from "../app/lib/film-engine-costs.ts";
 import { FILM_TOKENS_PER_SECOND, filmQuote, rateFor, secondsFor, tokensAt, tokensFor } from "../app/lib/film-length.ts";
@@ -30,7 +30,7 @@ test("ONE TABLE: every engine a film can be made on is in it, with the list pric
   for (const o of FILM_ENGINE_OPTIONS) assert.ok(priceEngineOf(o.key), o.key);
   for (const k of Object.keys(LEAN_ENGINES)) assert.ok(priceEngineOf(k), k);
   for (const k of Object.keys(TRIAL_DIALOGUE_ENGINES)) assert.ok(priceEngineOf(k), k);
-  assert.deepEqual([...PRICE_ENGINE_KEYS].sort(), ["kling3", "kling4", "kling4720", "kling4flash", "pixverse6", "seedance15", "seedance25", "seedance25720", "stills", "storymotion", "veo", "wan26f"]);
+  assert.deepEqual([...PRICE_ENGINE_KEYS].sort(), ["kling3", "kling4", "kling4720", "kling4flash", "pixverse6", "seedance15", "seedance25", "seedance25720", "stills", "storymotion", "veo", "wan26f", "wan30", "wan30720"]);
   assert.deepEqual(DEFAULT_PRICE_ENGINE, { acted: "kling4", narrated: "storymotion", still: "stills" });
   // the list prices are the engines' own (the table is a leaf, so it writes them again — held equal here)
   assert.equal(FILM_ENGINE_COSTS.kling4.list, LEAN_ENGINES.kling4.perSecond);
@@ -69,7 +69,7 @@ test("THE PRICE IS DERIVED: cost ÷ 0.70 ÷ the annual token, UP to the next hal
   }
   // what that comes to today
   assert.deepEqual(Object.fromEntries(PRICE_ENGINE_KEYS.map((k) => [k, engineRate(k)])), {
-    kling4: 10, kling4flash: 4.5, kling4720: 7, seedance25: 47, seedance25720: 19.5, kling3: 13.5, veo: 44.5, seedance15: 9, pixverse6: 9.5, wan26f: 9, storymotion: 3.5, stills: 1.5,
+    kling4: 10, kling4flash: 4.5, kling4720: 7, seedance25: 47, seedance25720: 19.5, wan30: 8.5, wan30720: 4.5, kling3: 13.5, veo: 44.5, seedance15: 9, pixverse6: 9.5, wan26f: 9, storymotion: 3.5, stills: 1.5,
   });
   assert.equal(tokensPerSecondFor(0), 0);
   assert.equal(tokensPerSecondFor(0.0252), 1, "exactly a token is a token");
@@ -103,7 +103,7 @@ test("EVERY ENGINE × EVERY TELLING: what is charged × $0.036 × 0.70 is never 
   assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30, engine: "veo" }).rate, engineRate("kling4"));
   // the same four shots, engine by engine: the price moves with the engine
   const four = Object.fromEntries(ACTED.map((k) => [k, filmQuote({ way: "acted", scenes: 4, engine: k }).tokens]));
-  assert.deepEqual(four, { kling4: 230, kling4flash: 105, kling4720: 165, seedance25: 1085, seedance25720: 450, kling3: 315, veo: 1025, seedance15: 210, pixverse6: 220, wan26f: 210 });
+  assert.deepEqual(four, { kling4: 230, kling4flash: 105, kling4720: 165, seedance25: 1085, seedance25720: 450, wan30: 200, wan30720: 105, kling3: 315, veo: 1025, seedance15: 210, pixverse6: 220, wan26f: 210 });
   assert.equal(rateFor("acted", "nonsense").engine, "kling4");
   assert.equal(tokensFor("acted", 23), 230);
 });
@@ -173,7 +173,7 @@ test("AN ENGINE WHOSE COST IS NOT VERIFIED: priced from the higher figure, and a
   for (const k of PRICE_ENGINE_KEYS) {
     // (…and one TAKEN OFF — the owner, 2026-12-14: "remove veo." — is offered to nobody, an operator included)
     assert.equal(engineOfferedTo(k, true), !RETIRED_ENGINES.includes(k), k);
-    assert.equal(engineOfferedTo(k, false), FILM_ENGINE_COSTS[k].verified && !RETIRED_ENGINES.includes(k), k);
+    assert.equal(engineOfferedTo(k, false), FILM_ENGINE_COSTS[k].verified && !RETIRED_ENGINES.includes(k) && !TRIAL_ENGINES.includes(k), k);
   }
   assert.equal(engineOfferedTo("kling5", true), false);
   const ui = read("app", "routes", "web.film.tsx");

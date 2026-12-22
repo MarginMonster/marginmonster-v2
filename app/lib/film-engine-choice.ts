@@ -20,7 +20,7 @@ import { TRIAL_DIALOGUE_ENGINES } from "./fal-video-body.ts";
 import { LEAN_ENGINES } from "./lean-scenes.ts";
 import { FILM_ENGINE_COSTS } from "./film-engine-costs.ts";
 
-export type FilmEngineKey = "kling4" | "kling4720" | "seedance25" | "seedance25720" | "kling4flash" | "kling3" | "veo" | "pixverse6" | "wan26f";
+export type FilmEngineKey = "kling4" | "kling4720" | "seedance25" | "seedance25720" | "wan30" | "wan30720" | "kling4flash" | "kling3" | "veo" | "pixverse6" | "wan26f";
 export type FilmEngineOption = {
   key: FilmEngineKey;
   name: string;
@@ -40,6 +40,9 @@ export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
   { key: "kling4720", name: "Kling 4 · 720p", blurb: "The same film, a smaller picture.", perSecond: LEAN_ENGINES.kling4720.perSecond },
   { key: "seedance25", name: "Seedance 2.5 · 1080p", blurb: "Seedance's own look and sound. Voices may change between takes.", perSecond: LEAN_ENGINES.seedance25.perSecond, tag: "premium" },
   { key: "seedance25720", name: "Seedance 2.5 · 720p", blurb: "Seedance's own look and sound, a smaller picture.", perSecond: LEAN_ENGINES.seedance25720.perSecond },
+  // (2026-12-22 — the owner: "Add wan as an option"; operators only until a whole film on it is watched: film-engine-costs.ts → TRIAL_ENGINES)
+  { key: "wan30", name: "Wan 3.0 · 1080p", blurb: "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.", perSecond: LEAN_ENGINES.wan30.perSecond },
+  { key: "wan30720", name: "Wan 3.0 · 720p", blurb: "The best value. Voices you recorded yourself need Kling 4.", perSecond: LEAN_ENGINES.wan30720.perSecond, tag: "draft" },
 ];
 /** No longer offered (kept for the films already made on them). */
 export const RETIRED_FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [

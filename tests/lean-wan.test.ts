@@ -1,0 +1,47 @@
+// WAN 3.0 ON THE LEAN PATH (2026-12-22 — the owner: "Add wan as an option … but first, are you sure that wan doesn't take voices?" It does:
+// Alibaba's prompt guide, "Voice timbre references Audio 1"; fal's reference_audio_urls, five at most and fifteen seconds in all).
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { LEAN_ENGINES, WAN_PICTURES_MAX, WAN_VOICES_MAX, leanCalls, leanRequestBody } from "../app/lib/lean-scenes.ts";
+import { ELEMENT_CAST_IDS } from "../app/lib/take-elements.ts";
+import { engineOfferedTo } from "../app/lib/film-engine-costs.ts";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const script = JSON.parse(fs.readFileSync(path.join(root, "tests", "fixtures", "room-nine-script.json"), "utf8"));
+const filesFor = (id: string) => ({ frontalImage: `https://x/${id}/front.jpg`, referenceImages: ["q-left", "q-right", "profile"].map((v) => `https://x/${id}/${v}.jpg`) });
+const sampleFor = (id: string) => `https://x/${id}/voice-short.mp3`;
+
+test("every take is a body Wan's schema takes: its own names for pictures and voices, a whole number of seconds", () => {
+  for (const key of ["wan30", "wan30720"] as const) {
+    const engine = LEAN_ENGINES[key];
+    const calls = leanCalls({ scenes: script.scenes, people: script.people, genre: "horror", targetSeconds: 60, maxSeconds: engine.maxSeconds, chainMax: engine.chainMax });
+    let voiced = 0;
+    for (const c of calls) {
+      const b = leanRequestBody(c, { placeImage: "https://x/board.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine, guide: true, genre: "horror" }) as Record<string, any>;
+      assert.equal(b.reference_image_urls[0], "https://x/board.jpg");
+      assert.ok(b.reference_image_urls.length <= WAN_PICTURES_MAX);
+      for (const p of c.elements) assert.ok(b.reference_image_urls.includes(`https://x/${p.id}/front.jpg`), p.name);
+      assert.ok(Number.isInteger(b.duration) && b.duration >= 2 && b.duration <= 30);
+      assert.equal(b.resolution, engine.resolution);
+      assert.ok(!/@(?:Element|Image)\d/.test(b.prompt), "none of Kling's tags");
+      if (b.reference_audio_urls) {
+        voiced++;
+        assert.ok(b.reference_audio_urls.length <= WAN_VOICES_MAX);
+        b.reference_audio_urls.forEach((_: string, i: number) => assert.match(b.prompt, new RegExp(`speaks every line in the voice timbre of Audio ${i + 1}\\.`)));
+      }
+    }
+    assert.ok(voiced > 0, "the cast's own voices are sent");
+    // one speaker without a sample: nobody's is sent
+    const talk = calls.find((c) => c.voiced.length > 1);
+    if (talk) assert.ok(!("reference_audio_urls" in leanRequestBody(talk, { placeImage: "https://x/b.jpg", filesFor, voiceFor: () => "", sampleFor: (id) => (id === talk.elements[0].id ? sampleFor(id) : ""), aspect: "16:9", engine, guide: true, genre: "horror" })));
+  }
+});
+test("every cast member with a voice has the short sample Wan takes", () => {
+  for (const id of ELEMENT_CAST_IDS) assert.ok(fs.statSync(path.join(root, "public", "cast-elements", id, "voice-short.mp3")).size > 5000, id);
+});
+test("operators only, until a whole film on it has been watched", () => {
+  for (const k of ["wan30", "wan30720"]) { assert.equal(engineOfferedTo(k, false), false); assert.equal(engineOfferedTo(k, true), true); }
+});

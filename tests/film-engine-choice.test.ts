@@ -19,11 +19,11 @@ const count = (s: string, sub: string): number => s.split(sub).length - 1;
 
 test("the list: ONLY Kling 4 1080p (recommended, the default) and 720p, Seedance 2.5 1080p and 720p — each priced a second", () => {
   // (the owner, 2026-12-20: "I thought we only had Kling 4 720/1080p and Seedance 720/1080p" — "Those should be the only options")
-  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4720", "seedance25", "seedance25720"]);
+  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4720", "seedance25", "seedance25720", "wan30", "wan30720"]);
   assert.equal(DEFAULT_FILM_ENGINE, "kling4");
   assert.deepEqual(FILM_ENGINE_OPTIONS.filter((o) => o.tag === "recommended").map((o) => o.key), ["kling4"]);
   const price = Object.fromEntries(FILM_ENGINE_OPTIONS.map((o) => [o.key, o.perSecond]));
-  assert.deepEqual(price, { kling4: 0.235, kling4720: 0.157, seedance25: 1.164, seedance25720: 0.473 });
+  assert.deepEqual(price, { kling4: 0.235, kling4720: 0.157, seedance25: 1.164, seedance25720: 0.473, wan30: 0.2, wan30720: 0.1 });
   // every one of the four is made on the lean path, at its own size
   for (const o of FILM_ENGINE_OPTIONS) { const e = leanEngineOf(o.key); assert.ok(e, o.key); assert.equal(e!.perSecond, o.perSecond, o.key); }
   assert.equal(leanEngineOf("kling4720")!.resolution, "720p");

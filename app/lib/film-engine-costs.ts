@@ -37,7 +37,7 @@
  *  A TOLD STORY OVER ITS STILL PICTURES: the same with nothing spent on motion (the cut that moves the stills is our own). */
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
 
-export type PriceEngineKey = "kling4" | "kling4flash" | "kling4720" | "seedance25" | "seedance25720" | "kling3" | "veo" | "seedance15" | "pixverse6" | "wan26f" | "storymotion" | "stills";
+export type PriceEngineKey = "kling4" | "kling4flash" | "kling4720" | "seedance25" | "seedance25720" | "wan30" | "wan30720" | "kling3" | "veo" | "seedance15" | "pixverse6" | "wan26f" | "storymotion" | "stills";
 /** The three ways a film is priced (film-length.ts → PriceWay). */
 export type EngineTelling = "acted" | "narrated" | "still";
 export type EngineCost = {
@@ -89,6 +89,8 @@ export const FILM_ENGINE_COSTS: Readonly<Record<PriceEngineKey, EngineCost>> = {
   kling4720: { key: "kling4720", name: "Kling 4 · 720p", telling: "acted", list: 0.157, film: lean(0.157), source: "fal's Kling 4 reference-to-video, 720p (REF_ENGINES.kling4, read 2026-12-14); + a cent", verified: true },
   seedance25: { key: "seedance25", name: "Seedance 2.5", telling: "acted", list: 1.164, film: lean(1.164), source: "fal's Seedance 2.5 reference-to-video, 1080p, read 2026-12-20 (no video references); + a cent", verified: true },
   seedance25720: { key: "seedance25720", name: "Seedance 2.5 · 720p", telling: "acted", list: 0.473, film: lean(0.473), source: "fal's Seedance 2.5 reference-to-video, 720p, read 2026-12-20 (no video references); + a cent", verified: true },
+  wan30: { key: "wan30", name: "Wan 3.0", telling: "acted", list: 0.2, film: lean(0.2), source: "fal's Wan 3.0 reference-to-video, 1080p, read 2026-12-22; + a cent", verified: true },
+  wan30720: { key: "wan30720", name: "Wan 3.0 · 720p", telling: "acted", list: 0.1, film: lean(0.1), source: "fal's Wan 3.0 reference-to-video, 720p, read 2026-12-22 and billed that day ($1.00 for ten seconds); + a cent", verified: true },
   kling3: { key: "kling3", name: "Kling 3", telling: "acted", list: KLING3_LIST, film: today(KLING3_LIST), source: "fal's Kling 3 Omni pro page, read 2026-11-18 (film-dialogue.server.ts); a film second from HANDOFF/LAUNCH-PLAN.md's $17–20 a finished minute — the higher of two records", verified: true },
   veo: { key: "veo", name: "Veo 3", telling: "acted", list: VEO_LIST_HIGHER, film: today(VEO_LIST_HIGHER), source: "NOT read off any page: fal's $0.40 as remembered, Replicate's google/veo-3 $0.75 — the higher is used", verified: false },
   seedance15: { key: "seedance15", name: "Seedance 1.5 Pro", telling: "acted", list: 0.052, film: today(0.052), source: "fal's page, 720p, read 2026-11-30 (fal-video-body.ts → TRIAL_DIALOGUE_ENGINES); the rest of today's path as on Kling 3", verified: true },
@@ -124,10 +126,12 @@ export const RETIRED_ENGINES: readonly PriceEngineKey[] = ["veo", "seedance15"];
  *  that is no trial engine is today's Kling 3), so that is the engine it is priced on. Its own line of the table stays for
  *  the films already made on it. */
 export const REMOVED_ENGINE_RUNS_ON: Readonly<Partial<Record<PriceEngineKey, PriceEngineKey>>> = { seedance15: "kling3" };
+/** Its cost is known, but no whole film on it has been watched yet: operators only until one has (WAN: 2026-12-22). */
+export const TRIAL_ENGINES: readonly PriceEngineKey[] = ["wan30", "wan30720"];
 /** Is this engine offered to this account? One whose cost is not verified: operators only. One taken off: nobody. */
 export const engineOfferedTo = (key: unknown, admin: boolean): boolean => {
   const k = priceEngineOf(key);
-  return !!k && !RETIRED_ENGINES.includes(k) && (FILM_ENGINE_COSTS[k].verified || admin);
+  return !!k && !RETIRED_ENGINES.includes(k) && ((FILM_ENGINE_COSTS[k].verified && !TRIAL_ENGINES.includes(k)) || admin);
 };
 
 /** THE ENGINE A FILM'S JOB IS PRICED ON — from the fields the job carries (web.film.tsx's action builds them from picks it

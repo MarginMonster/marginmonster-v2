@@ -74,8 +74,8 @@ export const LEAN_PER_SECOND = 0.235;
  *  call, 1080p, voices bound to elements. Kling 4 FLASH — the faster, cheaper draft: ONE `prompt` (no multi_prompt in its
  *  schema: the shots are written "Shot 1 (3s): …" in it, as Kling's own guide writes them), 3–20 s a call, 720p only, and
  *  "Flash does not accept voices" — each call voices its people anew. */
-export type LeanEngineKey = "kling4" | "kling4flash" | "kling4720" | "seedance25" | "seedance25720";
-export type LeanEngine = { key: LeanEngineKey; model: string; name: string; resolution: "1080p" | "720p"; maxSeconds: number; voices: boolean; multiPrompt: boolean; perSecond: number; /** "seedance": Seedance 2.5 reference-to-video (its own body: pictures only, @ImageN, no first-frame field) */ family?: "seedance"; /** the longest take of a chained film ("" — ACTED_CALL_MAX_SECONDS) */ chainMax?: number };
+export type LeanEngineKey = "kling4" | "kling4flash" | "kling4720" | "seedance25" | "seedance25720" | "wan30" | "wan30720";
+export type LeanEngine = { key: LeanEngineKey; model: string; name: string; resolution: "1080p" | "720p"; maxSeconds: number; voices: boolean; multiPrompt: boolean; perSecond: number; /** "seedance": Seedance 2.5 reference-to-video (its own body: pictures only, @ImageN, no first-frame field) */ family?: "seedance" | "wan"; /** the longest take of a chained film ("" — ACTED_CALL_MAX_SECONDS) */ chainMax?: number };
 export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
   kling4: { key: "kling4", model: LEAN_MODEL, name: "Kling 4", resolution: "1080p", maxSeconds: 30, voices: true, multiPrompt: true, perSecond: LEAN_PER_SECOND },
   kling4flash: { key: "kling4flash", model: "kling/v4/flash/reference-to-video", name: "Kling 4 Flash", resolution: "720p", maxSeconds: 20, voices: false, multiPrompt: false, perSecond: 0.094 },
@@ -87,6 +87,11 @@ export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
   kling4720: { key: "kling4720", model: LEAN_MODEL, name: "Kling 4 · 720p", resolution: "720p", maxSeconds: 30, voices: true, multiPrompt: true, perSecond: 0.157 },
   seedance25: { key: "seedance25", model: "bytedance/seedance-2.5/reference-to-video", name: "Seedance 2.5", resolution: "1080p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 1.164, family: "seedance", chainMax: 30 },
   seedance25720: { key: "seedance25720", model: "bytedance/seedance-2.5/reference-to-video", name: "Seedance 2.5 · 720p", resolution: "720p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 0.473, family: "seedance", chainMax: 30 },
+  // (WAN 3.0 — the owner, 2026-12-22: "Add wan as an option", after two scenes made on both: as good as Kling 4, a third cheaper.
+  //  fal's schema and Alibaba's prompt guide, read that day: pictures (10 at most) called "Image N", VOICE SAMPLES called "Audio N"
+  //  — wav or mp3, five at most, 15 s in all — no first-frame field: its first picture is where the take opens, as Seedance's is.)
+  wan30: { key: "wan30", model: "alibaba/wan-3.0/reference-to-video", name: "Wan 3.0", resolution: "1080p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 0.2, family: "wan", chainMax: 30 },
+  wan30720: { key: "wan30720", model: "alibaba/wan-3.0/reference-to-video", name: "Wan 3.0 · 720p", resolution: "720p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 0.1, family: "wan", chainMax: 30 },
 };
 export const leanEngineOf = (key: unknown): LeanEngine | null => (typeof key === "string" && Object.prototype.hasOwnProperty.call(LEAN_ENGINES, key) ? LEAN_ENGINES[key as LeanEngineKey] : null);
 export const CALL_MAX_SECONDS = 30;
@@ -1460,9 +1465,10 @@ export function voicesLocked(call: Pick<LeanCall, "elements" | "voiced">, voiceF
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
  *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
  *  three — 1080p, the frame. */
-export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
+export function leanRequestBody(call: LeanCall, o: { /** (Wan) a stock actor's own short voice sample, a link */ sampleFor?: (id: string) => string; /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
   if (engine.family === "seedance") return seedanceRequestBody(call, { ...o, engine });
+  if (engine.family === "wan") return wanRequestBody(call, { ...o, engine });
   let voices = 0;
   const locked = voicesLocked(call, o.voiceFor);
   const elements = call.elements.map((p) => {
@@ -2545,5 +2551,41 @@ export function seedanceRequestBody(call: LeanCall, o: { placeImage: string; sta
     aspect_ratio: o.aspect,
     generate_audio: true,
     return_last_frame: true,
+  };
+}
+
+/* ---- WAN 3.0 ON THE LEAN PATH (2026-12-22) — Seedance's shape in Wan's own words: "Image 1", never "@Image1"; and the cast's own
+ * voices, a short sample each (public/cast-elements/<id>/voice-short.mp3, under five seconds: three fit Wan's fifteen). All of a
+ * take's speakers have a sample or none does — one with and one without, and Wan lends the sample to both. */
+export const WAN_PICTURES_MAX = 10;
+export const WAN_VOICES_MAX = 3;
+export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[] }; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
+  const pictures: string[] = [o.placeImage];
+  const roles: string[] = [], tagOf = new Map<number, string>();
+  const each = Math.max(1, Math.min(3, Math.floor((WAN_PICTURES_MAX - 1) / Math.max(1, call.elements.length))));
+  const speakers = call.elements.filter((p) => call.voiced.includes(p.name));
+  const samples = speakers.map((p) => String(o.sampleFor?.(p.id) || ""));
+  const heard = speakers.length > 0 && speakers.length <= WAN_VOICES_MAX && samples.every(Boolean);
+  call.elements.forEach((p, k) => {
+    const f = o.filesFor(p.id);
+    const mine = [f.frontalImage, ...f.referenceImages].filter(Boolean).slice(0, each).slice(0, Math.max(0, WAN_PICTURES_MAX - pictures.length));
+    if (!mine.length) return;
+    const first = pictures.length + 1;
+    pictures.push(...mine);
+    tagOf.set(k + 1, `Image ${first}`);
+    const more = mine.slice(1).map((_, m) => `Image ${first + 1 + m}`);
+    const v = heard ? speakers.indexOf(p) : -1;
+    roles.push(`Image ${first} is ${p.name}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
+  });
+  const words = guidePrompt(call, o.genre).replace(/@Element(\d+)/g, (m, n) => tagOf.get(Number(n)) || m).replace(/@Image1\b/g, "Image 1");
+  const opening = "Image 1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
+  return {
+    prompt: [opening, ...roles, words].join("\n"),
+    reference_image_urls: pictures,
+    ...(heard ? { reference_audio_urls: samples } : {}),
+    duration: Math.max(2, Math.min(30, Math.round(call.seconds))),
+    resolution: o.engine.resolution,
+    aspect_ratio: o.aspect,
+    audio: true,
   };
 }
