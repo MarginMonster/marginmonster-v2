@@ -52,3 +52,10 @@ test("an idea that opens at night is filmed at night, though it speaks of the mo
   const calls = leanCalls({ scenes: [{ where: "Diner: long counter, red stools", visual: "Medium: OMAR stands behind the counter.", caption: "OMAR: Where's it go?", seconds: 4 }] as never, people, topic: "Late at night in their closed diner, OMAR finds a ticket. MEI is leaving in the morning." });
   assert.equal(calls[0].light, "night");
 });
+test("an actor already drawn in the film's clothes is given as they are, and that is the only picture of them", () => {
+  const e = LEAN_ENGINES.wan30720, c = leanCalls({ scenes: script.scenes, people: script.people, genre: "horror", targetSeconds: 60, maxSeconds: 30, chainMax: 30 }).find((x) => x.elements.some((p) => !p.creature))!;
+  const b = leanRequestBody(c, { placeImage: "https://x/b.jpg", filesFor: (id: string) => ({ frontalImage: `https://x/${id}/dressed.jpg`, referenceImages: [], dressed: true }), voiceFor: () => "", sampleFor, aspect: "16:9", engine: e, guide: true, genre: "horror" } as never) as Record<string, any>;
+  assert.equal(b.reference_image_urls.length, 1 + c.elements.length);
+  assert.match(b.prompt, /in the clothes they wear all through/);
+  assert.ok(!/never the clothes in it/.test(b.prompt));
+});

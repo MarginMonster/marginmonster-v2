@@ -35,8 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
-} from "./lean-scenes.ts";
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
@@ -432,6 +431,25 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     : faces[id]
     ? { frontalImage: absOf(base, faces[id]), referenceImages: [absOf(base, faces[id])] }
     : { frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: elementRefsFor(id).map((f) => elementFileUrl(base, id, f)) });
+  // (WAN: EACH ACTOR ALREADY IN THE FILM'S CLOTHES — 2026-12-22, the second film on it: told the clothes in words, one take wore the
+  //  script's and the other the T-shirts of their portraits. So their portrait is redrawn once a film in what the script says they
+  //  wear, and that picture is the only one of them Wan is given: every take copies the same sweater. Not drawn: the portrait and
+  //  the words, as before. WAN_DRESS=off: never.)
+  const dressed: Record<string, string> = {};
+  if (engine.family === "wan" && deps.drawInto && process.env.WAN_DRESS !== "off") {
+    const wearing = new Map(calls.flatMap((c) => c.elements).filter((p) => !p.creature && p.look).map((p) => [p.id, String(p.look)] as const));
+    await Promise.all([...wearing].map(async ([id, look]) => {
+      const key = `dress:${id}:${look}`.slice(0, 200);
+      if (!state.places[key]) {
+        const drawn = await deps.drawInto!({ room: filesFor(id).frontalImage, figure: "", ask: wanDressAsk(look), aspect: "1:1" }).catch(() => null);
+        if (!drawn) { deps.log(`[lean] ${id} could not be drawn in the film's clothes — their portrait and the words`); return; }
+        state.places[key] = drawn;
+      }
+      dressed[id] = state.places[key];
+    }));
+    if (Object.keys(dressed).length) { deps.log(`[lean] in the film's clothes for Wan: ${Object.keys(dressed).join(", ")}`); await save(); }
+  }
+  const takeFilesFor = (id: string) => (dressed[id] ? { frontalImage: absOf(base, dressed[id]), referenceImages: [], dressed: true } : filesFor(id));
 
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
   const clips: string[] = new Array(calls.length).fill("");
@@ -667,7 +685,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (fit.applied.length) { c.shots[0].plain = fit.text; deps.log(`[lean] scene ${c.scene + 1} — its first shot fitted to the frame it starts on: ${fit.applied.map((x) => `"${x.from}" → "${x.to}"`).join("; ").slice(0, 400)}`); }
         else deps.log(`[lean] scene ${c.scene + 1} — its first shot ${changes === null ? "could not be checked against" : "already fits"} the frame it starts on`);
       }
-      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", sampleFor: (id) => (ELEMENT_CAST_IDS.includes(id) && process.env.WAN_VOICES !== "off" ? `${base}/cast-elements/${id}/voice-short.mp3` : ""), aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
+      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor: takeFilesFor, voiceFor: (id) => voices[id] || "", sampleFor: (id) => (ELEMENT_CAST_IDS.includes(id) && process.env.WAN_VOICES !== "off" ? `${base}/cast-elements/${id}/voice-short.mp3` : ""), aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
       for (const sh of c.shots) if (sh.cut?.length) deps.log(`[lean] scene ${c.scene + 1} shot ${sh.index + 1} — the creature's first sight is filmed alone; written for this shot and NOT in this take: "${sh.cut.join(" ").slice(0, 300)}"`);

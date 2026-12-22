@@ -2562,7 +2562,9 @@ export function seedanceRequestBody(call: LeanCall, o: { placeImage: string; sta
  * take's speakers have a sample or none does — one with and one without, and Wan lends the sample to both. */
 export const WAN_PICTURES_MAX = 10;
 export const WAN_VOICES_MAX = 3;
-export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[] }; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
+/** The ask that puts an actor's portrait in the film's clothes. */
+export const wanDressAsk = (look: string): string => `Keep this photograph exactly: the same person, the same face, hair, skin, pose and framing, the same light and plain background. Change ONLY the clothes: they are now ${oneLine(look).replace(/[()]/g, "")}. Anything worn below the waist is out of the picture. A real photograph, no text.`;
+export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
   const pictures: string[] = [o.placeImage];
   const roles: string[] = [], tagOf = new Map<number, string>();
   const each = Math.max(1, Math.min(3, Math.floor((WAN_PICTURES_MAX - 1) / Math.max(1, call.elements.length))));
@@ -2582,7 +2584,7 @@ export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor
     //  T-shirts of their portraits, in every wide the script's clothes. So the picture is said to be the face alone, the clothes are
     //  said outright, and the shots call people by NAME, which points at no picture.)
     const wear = p.creature ? "" : p.look ? ` In every shot, close or wide, ${p.name} is ${oneLine(p.look).replace(/[()]/g, "")}: the same clothes from the first second to the last.` : ` In every shot, close or wide, ${p.name} wears the same clothes as in Image 1.`;
-    roles.push(`${p.creature ? `Image ${first} is ${p.name}` : `Image ${first} shows ${p.name}'s face and hair only: never the clothes in it`}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${wear}${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
+    roles.push(`${p.creature ? `Image ${first} is ${p.name}` : f.dressed ? `Image ${first} is ${p.name}, in the clothes they wear all through` : `Image ${first} shows ${p.name}'s face and hair only: never the clothes in it`}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${wear}${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
   });
   const words = guidePrompt(call, o.genre).replace(/^WHO: .*? (Nobody else is seen\.)/, "$1").replace(/@Element(\d+)/g, (m, n) => (tagOf.has(Number(n)) ? call.elements[Number(n) - 1].name : m)).replace(/@Image1\b/g, "Image 1");
   const opening = "Image 1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
