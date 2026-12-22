@@ -1738,10 +1738,8 @@ ${FORGE_CSS}
 .wa-vnav.next{right:10px}
 .wa-vcount{position:absolute;top:12px;left:12px;z-index:5;background:rgba(20,32,26,.72);color:#fff;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;}
 .wa-vfull{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:74vh;object-fit:contain;background:#0b0f0d;}
-/* One-tap "sound on" nudge — only shows if a strict browser refused to open the
-   clip unmuted (iOS mostly). Sits above the native controls bar, centered. */
-.wa-vsound{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border:0;border-radius:999px;background:var(--green,#0C7A46);color:#fff;font:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45);}
-.wa-vsound:hover{filter:brightness(1.07)}
+.wa-vwait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;padding:9px 16px;border-radius:999px;background:rgba(7,26,17,.78);color:#FBF6E6;font:600 13px Inter,sans-serif;white-space:nowrap;}
+.wa-vwait.is-btn{min-height:44px;border:0;cursor:pointer;background:#FBF6E6;color:#0A5F38;font-weight:800;}
 .wa-read{padding:24px 28px;overflow:auto;max-height:52vh;font-size:14.5px;line-height:1.65;color:var(--ink,#14201A);}
 .wa-read h1,.wa-read h2,.wa-read h3{font-family:Poppins,sans-serif;line-height:1.25;margin:1em 0 .4em;}
 .wa-read h1:first-child,.wa-read h2:first-child{margin-top:0}
@@ -2096,6 +2094,8 @@ button.wa-vstar:focus-visible img{outline:3px solid var(--green,#0C7A46);outline
 .ar-cinehead .wb-sub{color:rgba(255,255,255,.74);text-align:left;margin:7px 0 0;max-width:360px;}
 .ar-cinehead .wb-sub b{color:#fff;}
 .ar-cinehead .wb-sub a{color:#E7C879;text-decoration:underline;}
+/* (an iPhone does not round a masked, moving picture by its parent: it rounds itself — square corners in the owner's photos, 12-21) */
+.ar-cinehead-media{clip-path:inset(0 round 0 18px 18px 0);}
 @media(max-width:640px){.ar-cinehead{padding:18px;min-height:118px;}.ar-cinehead .wb-h1{font-size:21px;}.ar-cinehead-copy{max-width:60%;}.ar-cinehead-media{width:52%;}}
 @media(prefers-reduced-motion:reduce){.ar-cinehead-rose{animation:none;}}
 /* COLLECTIONS + QUEUE (2026-11-22). A native <select> laid invisibly over a chip or a bar button, so a tap
@@ -2527,7 +2527,11 @@ export default function WebArchive() {
   // the Share link panel, the same way
   const [shareFor, setShareFor] = useState<string | null>(null);
   const vfullRef = useRef<HTMLVideoElement | null>(null);
-  const [needsUnmute, setNeedsUnmute] = useState(false);
+  // a video that will not load is asked for again, quietly (vidWait), and only then says so (vidFailed)
+  const [vidWait, setVidWait] = useState(false);
+  const [vidFailed, setVidFailed] = useState(false);
+  const vidTries = useRef(0);
+  const vidTimer = useRef<number | null>(null);
   // Landscape (16:9) / square videos need a WIDE viewer, not the portrait stage. Seed from the stored
   // aspect (no flash) then confirm from the real video dimensions on load.
   const [vidWide, setVidWide] = useState(false);
@@ -2771,22 +2775,34 @@ export default function WebArchive() {
   // attribute for *unmuted* media (anti-annoyance policy), so the viewer would
   // otherwise sit paused + silent on the first frame. We call play() imperatively
   // on open — still inside the tile-tap's activation window, where sound IS
-  // allowed. If a strict browser (e.g. iOS) still refuses, fall back to muted
-  // playback + a one-tap "Tap for sound" nudge instead of a dead, silent frame.
+  // allowed. A browser that still refuses leaves it on its picture with its own
+  // play button. (2026-12-21, the owner: the green "Tap for sound" button is gone.
+  // It came up on every step to the next piece, because the browser calls off the
+  // play() of the piece being left, and that was read as "no sound allowed".)
   useEffect(() => {
-    setNeedsUnmute(false);
+    if (vidTimer.current) window.clearTimeout(vidTimer.current);
+    vidTimer.current = null; vidTries.current = 0; setVidWait(false); setVidFailed(false);
     setVidWide(viewer?.aspect === "16:9" || viewer?.aspect === "1:1"); // seed from stored shape; refined on load
     if (!viewer?.isVideo || !viewer.media) return;
     const v = vfullRef.current;
     if (!v) return;
-    try { v.muted = false; } catch { /* */ }
-    const p = v.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(() => {
-        try { v.muted = true; v.play().catch(() => { /* controls remain */ }); setNeedsUnmute(true); } catch { /* */ }
-      });
-    }
+    v.muted = false;
+    v.play()?.catch(() => { /* its own play button */ });
+    return () => { if (vidTimer.current) window.clearTimeout(vidTimer.current); };
   }, [viewer?.id, viewer?.isVideo, viewer?.media]);
+  // IT WOULD NOT LOAD: a moment without signal, or the server starting again after an update (about a minute). Asked for again
+  // for that long before anybody is told.
+  const reloadVideo = () => {
+    const v = vfullRef.current;
+    if (!v) return;
+    v.load(); v.play()?.catch(() => { /* its own play button */ });
+  };
+  const videoFailed = () => {
+    if (vidTimer.current) return;
+    if (vidTries.current >= 10) { setVidWait(false); setVidFailed(true); return; }
+    setVidWait(true);
+    vidTimer.current = window.setTimeout(() => { vidTimer.current = null; vidTries.current++; reloadVideo(); }, Math.min(8000, 1500 + vidTries.current * 1500));
+  };
   useEffect(() => { if (posted) setCapOpen(false); }, [posted]);
   // Close the viewer once a piece is deleted, or when a remix starts (so the
   // fresh "cooking…" tile is visible under the auto-revalidator). KEEP does NOT
@@ -3768,13 +3784,11 @@ export default function WebArchive() {
                   : <div className="wa-read"><h2>{viewer.title}</h2><p>{viewer.snippet || t("Still being written…")}</p></div>
               ) : viewer.isVideo && viewer.media ? (
                 <>
-                  <video ref={vfullRef} className="wa-vfull" src={viewer.media} controls autoPlay playsInline onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth > 0) setVidWide(v.videoWidth >= v.videoHeight); }} />
-                  {needsUnmute && (
-                    <button type="button" className="wa-vsound"
-                      onClick={() => { const v = vfullRef.current; if (v) { v.muted = false; v.play().catch(() => { /* */ }); } setNeedsUnmute(false); }}>
-                      🔊 {t("Tap for sound")}
-                    </button>
-                  )}
+                  <video ref={vfullRef} className="wa-vfull" src={viewer.media} poster={`/vthumb/${viewer.media.split("?")[0].split("/").pop()}`} controls={!vidWait && !vidFailed} playsInline preload="auto" onError={videoFailed} onLoadedMetadata={(e) => { vidTries.current = 0; setVidWait(false); setVidFailed(false); const v = e.currentTarget; if (v.videoWidth > 0) setVidWide(v.videoWidth >= v.videoHeight); }} />
+                  {vidWait ? <span className="wa-vwait" role="status">{t("Loading…")}</span> : null}
+                  {vidFailed ? (
+                    <button type="button" className="wa-vwait is-btn" onClick={() => { vidTries.current = 0; setVidFailed(false); setVidWait(true); reloadVideo(); }}>{t("Couldn't load it. Try again")}</button>
+                  ) : null}
                 </>
               ) : viewer.isAudio && viewer.media ? (
                 <div className="wa-audiofull">

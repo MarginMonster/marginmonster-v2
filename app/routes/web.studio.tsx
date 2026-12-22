@@ -7313,6 +7313,8 @@ ${FORGE_CSS}
 .ws-cinehead .wb-h1{color:#fff;text-align:left;margin:7px 0 0;font-size:26px}
 .ws-cinehead .wb-sub{color:rgba(255,255,255,.74);text-align:left;margin:7px 0 0;max-width:320px}
 .ws-cinehead .wb-sub a{color:#E7C879;text-decoration:underline}
+/* (an iPhone does not round a masked, moving picture by its parent: it rounds itself — square corners in the owner's photos, 12-21) */
+.ws-cinehead-media{clip-path:inset(0 round 0 18px 18px 0)}
 @media(max-width:640px){.ws-cinehead{padding:18px;min-height:114px}.ws-cinehead .wb-h1{font-size:21px}.ws-cinehead-copy{max-width:60%}.ws-cinehead-media{width:52%}}
 @media(prefers-reduced-motion:reduce){.ws-cinehead-img,.ws-cinehead-rose{animation:none}}
 `;

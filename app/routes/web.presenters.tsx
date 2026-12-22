@@ -1189,7 +1189,7 @@ ${CAST_ID_CSS}
   .ph-hero-h{font-size:27px;}
   .ph-hero-cta{margin-top:14px;gap:8px;}
   .ph-hero-btn{flex:1 1 auto;padding:10px 14px;font-size:13px;}
-  .ph-hero-stage{top:auto;left:0;width:auto;height:222px;-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 36%);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 36%);}
+  .ph-hero-stage{top:auto;left:0;width:auto;height:222px;clip-path:inset(0 round 0 0 18px 18px);-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 36%);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.5) 16%,#000 36%);}
   .ph-hero.photo .ph-hero-stage{position:relative;height:150px;margin-top:14px;}
   .ph-lineup{position:relative;width:auto;height:200px;margin-top:10px;padding:0 10px;--fit:72cqw;}
   .ph-lu.r2{display:block;}
