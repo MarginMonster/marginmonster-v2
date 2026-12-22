@@ -238,7 +238,7 @@ test("the view: films play only while looked at, the entrance is one class, and 
   //  so under "reduce motion" the film is never fetched — and stopped while the hall is scrolled off the screen)
   assert.ok(plate.includes("{loop && ready && !calm ? (") && plate.includes("if (!v || calm) return;") && plate.includes("if (document.hidden || asleep) { v.pause(); return; }"));
   assert.ok(plate.includes("const [ready, setReady] = useState(false);") && plate.includes("useEffect(() => { if (!prefersLess()) setReady(true); }, []);"));
-  assert.ok(code.includes("const io = new IntersectionObserver((seen) => setHallSeen(!!seen[seen.length - 1]?.isIntersecting));") && view.includes("if (calm || asleep || typeof window === \"undefined\") return;"), "off the screen: the loop stops and the cast stand still");
+  assert.ok(code.includes("const io = new IntersectionObserver((seen) => setHallSeen(!!seen[seen.length - 1]?.isIntersecting));") && read("app", "components", "film", "figure-life.ts").includes("if (calm || asleep || front || !onScreen || lessMotion()) return;"), "off the screen: the loop stops and the cast stand still");
   assert.ok(plate.includes('document.addEventListener("visibilitychange", go);') && plate.includes('onError={(e) => { e.currentTarget.style.display = "none"; }}'));
   assert.ok(!/autoPlay|controls/.test(plate));
   // RAISED ON PURPOSE (owner 2026-12-06: "We need interactive hubs similar to horror for all of the themes and unique to the themes with a 'special' similar to caught on film section in horror"); old value: const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;
