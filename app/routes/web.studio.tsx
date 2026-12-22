@@ -7317,4 +7317,7 @@ ${FORGE_CSS}
 .ws-cinehead-media{clip-path:inset(0 round 0 18px 18px 0)}
 @media(max-width:640px){.ws-cinehead{padding:18px;min-height:114px}.ws-cinehead .wb-h1{font-size:21px}.ws-cinehead-copy{max-width:60%}.ws-cinehead-media{width:52%}}
 @media(prefers-reduced-motion:reduce){.ws-cinehead-img,.ws-cinehead-rose{animation:none}}
+/* (the cosmetic pass, 2026-12-21: a tile's line is readable; the Ad Maker's three tabs are one row on a phone) */
+.ws-tile-sub{font-size:12px;line-height:1.4}
+@media(max-width:560px){.ws-mkt .ws-tabs{flex-wrap:nowrap;gap:6px}.ws-mkt .ws-tab{white-space:nowrap;padding-inline:11px;font-size:12.5px}}
 `;

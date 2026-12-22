@@ -1339,4 +1339,7 @@ const DASH_CSS = `
   .wdl-x{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
   .wd-toggle button{min-height:44px}
 }
+.wd-plan-line{max-width:none;margin-inline:auto}
+
+@media(max-width:680px){.wd-hero-sub{margin-top:14px;font-size:15.5px}}
 `;

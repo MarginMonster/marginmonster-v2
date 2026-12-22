@@ -2418,6 +2418,19 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-mk-flame b{position:absolute;left:50%;top:calc(100% + 3px);width:12px;height:24px;translate:-50% 0;border-radius:2px;background:linear-gradient(90deg,#d8cbb0,#f2e8d2 50%,#cdbfa3);}
 .fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b,.fh.is-v2 [data-more=exorcism]>b{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.01em;}
 .fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b::before,.fh.is-v2 [data-more=exorcism]>b::before{content:"";display:block;width:24px;height:1px;margin-bottom:5px;background:#d9b46a;}
+/* ── THE COSMETIC PASS (the owner, 2026-12-21: "Cosmetic pass everything … with improvements in mind") ── */
+/* what is still to fill in is a nudge, not an alarm: nobody has done anything wrong yet */
+.fh.is-v2 .hv-picked.is-missing{border-color:#D9B45A !important;box-shadow:0 0 0 3px rgba(231,200,121,.22) !important;background:#FFFBEF;}
+.fh.is-v2 .hv-picked .hv-picked-miss{color:#7D5C12;}
+.fh.is-v2 .hv-cap-where{font-size:11px;}
+/* the hall and the templates under it stand together: the row was stretched to share the taller column beside it */
+@media screen and (min-width:1024px){.fh.is-v2{grid-template-rows:auto 1fr;}}
+@media(max-width:600px){
+  /* "Suggest a plot" stands beside the line that says what to type, not alone on a row of its own */
+  .fh.is-v2 .fh-lab:has(.fh-surprise){row-gap:6px;}
+  .fh.is-v2 .fh-lab:has(.fh-surprise) .hv-how{flex:1 1 0;min-width:120px;align-self:center;margin-top:0;}
+  .fh.is-v2 .fh-lab .fh-surprise{order:3;}
+}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:

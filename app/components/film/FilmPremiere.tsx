@@ -966,4 +966,20 @@ export const FILM_PREMIERE_CSS = `
 @keyframes fp-huh{0%,100%{transform:translateY(5px) rotate(-8deg);opacity:.45}50%{transform:translateY(-6px) rotate(8deg);opacity:1}}
 @media (max-width:760px){.fp-kinds{max-width:none}.fp-kinds button{min-height:44px}.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
 @media (prefers-reduced-motion:reduce){.fp-pc .fp-wonder img+img{opacity:0}.fp *{animation:none!important;transition:none!important}}
+/* the quick clip's controls are for thumbs, and readable */
+.fp-phone{width:min(100%,236px)}
+.fp-qc2 .fp-phone .fp-seg button{min-height:30px;padding:0 12px;font-size:12px}
+.fp-shape button{min-height:30px;font-size:11px;padding:0 9px}
+.fp-tries button{min-height:30px;padding:0 11px;font-size:11.5px}
+.fp-pc .fp-ttl small{font-size:11.5px}
+.fp-rate{font-size:10.5px}
+.fp-tipn button{min-width:30px;min-height:30px}
+.fp-ribbon{font-size:11px}
+@media (max-width:760px){
+  .fp-phone{width:min(100%,268px)}
+  .fp-qc2 .fp-phone .fp-seg button,.fp-shape button,.fp-tries button{min-height:36px}
+  .fp-shape button{font-size:12px;padding:0 11px}
+  /* the three specials: their gold edge and shadow are whole, not cut by the row */
+  .fp-trio{padding:6px 16px 46px;margin:-6px -16px -30px;scroll-padding-inline:16px}
+}
 `;

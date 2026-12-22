@@ -2449,4 +2449,15 @@ video.mm-media-item{width:176px;height:234px;object-fit:cover;}
   .mm-input input{min-height:44px}
   .mm-input button{min-width:44px;min-height:44px}
 }
+/* THE COSMETIC PASS (the owner, 2026-12-21: "Cosmetic pass everything … with improvements in mind") */
+/* a button's words are in the app's own type: several cards fell back to the browser's Arial */
+button,input,select,textarea{font-family:inherit}
+@media(max-width:560px){
+  /* the phone's header is ONE row: the logo, the language, the account */
+  .wb-nav{padding:10px 14px;gap:6px}
+  .wb-me{flex-wrap:nowrap;gap:4px}
+  .wb-me .lt-btn{min-height:40px;padding:0 10px}
+  .wb-me .lt-caret{display:none}
+  .wb-me .wb-admin{min-width:34px;width:34px}
+}
 `;

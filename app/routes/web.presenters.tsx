@@ -1419,4 +1419,11 @@ ${CAST_ID_CSS}
   .pc-view button{padding:6px 13px;font-size:12px;}
 }
 @media(prefers-reduced-motion:reduce){.pc-scrim,.pc,.pc-eq i{animation:none;}.ph-face-img img,.pc-look{transition:none;}.pc-look:hover{transform:none;}}
+/* (the cosmetic pass, 2026-12-21: a voice's name is not cut by the play button beside it; a name is not broken mid-word) */
+@media(max-width:760px){
+  .ph-bfbadge,.ph-yoursbadge,.ph-3d,.ph-kind{font-size:10px}
+  .ph-face-voice svg{display:none}
+  .ph-face-voice{font-size:11px}
+  .ph-face-nm{font-size:11.5px;overflow-wrap:normal}
+}
 `;
