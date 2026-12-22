@@ -253,9 +253,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <div className="fp-top">
           <div>
             <span className="fp-k"><i /> {room ? t("Acted by our cast") : tell ? t("Told by a narrator") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
-            <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : tell ? t(TELLS[tell].a) : t("Not sure yet?")}</span>
-            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : tell ? <>{t(TELLS[tell].b)} <em>{t(TELLS[tell].c)}</em></> : <>{t("Pitch")} <em>{t("me one")}</em></>}</b>
-            <p className="fp-gl">{room ? t(room.line) : tell ? t(TELLS[tell].line) : t("Three ideas, picked for you")}</p>
+            <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : tell ? t(TELLS[tell].a) : t("Let me pitch you")}</span>
+            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : tell ? <>{t(TELLS[tell].b)} <em>{t(TELLS[tell].c)}</em></> : <>{t("Three")} <em>{t("Ideas")}</em></>}</b>
+            <p className="fp-gl">{room ? t(room.line) : tell ? t(TELLS[tell].line) : t("Pick one, and we make it")}</p>
           </div>
           <div className="fp-acts">
             {tell ? (
@@ -882,9 +882,8 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc .fp-ttl{font-size:38px;bottom:52px}
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
 .fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
-  box-shadow:0 14px 26px -18px rgba(60,40,10,.6),0 0 0 1px rgba(176,133,38,.3);transition:transform .25s,box-shadow .25s}
 /* THE CAST STANDS IN THE HUB — the Presenters line-up, behind the cards */
-.fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:236px;box-sizing:border-box}
+.fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:252px;box-sizing:border-box}
 .fp-acts{justify-content:flex-start;max-width:none}
 .fp-cast{position:absolute;z-index:2;top:20px;right:clamp(10px,2vw,28px);height:330px;display:flex;align-items:flex-end;pointer-events:none}
 .fp-act-p{position:relative;flex:0 0 auto;height:calc(var(--h) * 300px);margin:0 -13px;animation:fp-enter .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
@@ -906,14 +905,14 @@ export const FILM_PREMIERE_CSS = `
 /* NARRATED: its kinds, where a genre's Start is */
 .fp-kinds{display:flex;flex-wrap:wrap;gap:7px;max-width:440px}
 .fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
-.fp-kinds button{min-height:40px;padding:0 15px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+.fp-kinds button{min-height:36px;padding:0 13px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
 .fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}
 .fp-kinds button:focus-visible{outline:3px solid #E7C879;outline-offset:2px}
 /* DON'T KNOW: Helpurr, wondering */
 .fp-pc.is-idea .fp-tray{background:#0E3B26}
 .fp-pc .fp-cover.fp-idea{background:radial-gradient(80% 90% at 74% 45%,#2C9A62 0,#12673F 45%,#0A3A25 100%)}
 .fp-pc .fp-cover.fp-idea::after{background:linear-gradient(0deg,rgba(5,24,15,.6),transparent 45%)}
-.fp-wonder{position:absolute;z-index:2;right:5%;bottom:9%;height:74%;aspect-ratio:1}
+.fp-wonder{position:absolute;z-index:2;right:2%;bottom:12%;height:66%;aspect-ratio:1}
 .fp-pc .fp-wonder img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 12px 12px rgba(0,0,0,.3));animation:fp-pose-a 5s steps(1) infinite}
 .fp-pc .fp-wonder img+img{animation-name:fp-pose-b}
 @keyframes fp-pose-a{0%{opacity:1}52%,100%{opacity:0}}
@@ -923,6 +922,6 @@ export const FILM_PREMIERE_CSS = `
 .fp-wonder i:nth-child(2){left:44%;top:-17%;font-size:46px;animation-delay:-1.1s}
 .fp-wonder i:nth-child(3){right:-5%;top:6%;font-size:26px;animation-delay:-2.2s}
 @keyframes fp-huh{0%,100%{transform:translateY(5px) rotate(-8deg);opacity:.45}50%{transform:translateY(-6px) rotate(8deg);opacity:1}}
-@media (max-width:760px){.fp-kinds{max-width:none}.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
+@media (max-width:760px){.fp-kinds{max-width:none}.fp-kinds button{min-height:44px}.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
 @media (prefers-reduced-motion:reduce){.fp-pc .fp-wonder img+img{opacity:0}.fp *{animation:none!important;transition:none!important}}
 `;
