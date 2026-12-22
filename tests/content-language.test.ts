@@ -92,7 +92,7 @@ test("every voice call names the language it reads — the backup calls too", ()
   const dir = path.join(root, "app", "lib");
   let calls = 0;
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
-    if (f === "voice-clone.server.ts") continue; // its one call reads a fixed English sample line
+    if (f === "voice-clone.server.ts" || f === "maker-voice.server.ts") continue; // their one call reads a fixed English sample line
     const src = fs.readFileSync(path.join(dir, f), "utf8").replace(/\r\n/g, "\n");
     let at = src.indexOf("repCreate(\"minimax/speech-02-");
     while (at >= 0) {

@@ -43,6 +43,9 @@ import { CJK_FONT_FILE, CJK_FONT_MIN_BYTES, CJK_FONT_SOURCES, fontMagic, looksLi
 /** Merge stage checkpoints into the job payload (kept local to avoid a
  *  circular import with job-queue.server). Never fatal. Shared by the cartoon
  *  and jingle pipelines too. */
+/** A film its maker STOPPED (job-queue.server.ts → stopJob): the run learns of it the next time it saves where it is. */
+export const STOPPED_BY_MAKER = "You stopped this one.";
+class StoppedByMaker extends Error {}
 export async function checkpointJob(jobId: string, patch: Record<string, unknown>): Promise<void> {
   try {
     // MERGE ONTO WHAT IS THERE AT WRITE TIME, NOT WHAT WAS THERE AT READ TIME.
@@ -59,8 +62,9 @@ export async function checkpointJob(jobId: string, patch: Record<string, unknown
     // Re-reading inside the loop is what fixes it: after the reaper commits,
     // the retry merges onto the CLEARED flag and the refund stays spent.
     for (let attempt = 0; attempt < 4; attempt++) {
-      const job = await db.job.findUnique({ where: { id: jobId }, select: { payload: true } });
+      const job = await db.job.findUnique({ where: { id: jobId }, select: { payload: true, status: true, lastError: true } });
       if (!job) return;
+      if (job.status === "FAILED" && job.lastError === STOPPED_BY_MAKER) throw new StoppedByMaker(`[NO-RETRY] ${STOPPED_BY_MAKER}`);
       const merged = { ...JSON.parse(job.payload || "{}"), ...patch };
       const done = await db.job.updateMany({
         where: { id: jobId, payload: job.payload },
@@ -72,6 +76,7 @@ export async function checkpointJob(jobId: string, patch: Record<string, unknown
     // costs a re-render; writing through a stale payload costs a double refund.
     console.warn(`[ugc] checkpoint for ${jobId} could not commit — the stage will re-run on resume`);
   } catch (e) {
+    if (e instanceof StoppedByMaker) throw e;
     console.error("[ugc] checkpoint failed (non-fatal):", e);
   }
 }

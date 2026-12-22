@@ -25,8 +25,9 @@ test("a film the lean path will make is quoted on Kling 4; one it will not is qu
   kling3({ cast: [OMAR, { name: "THE THING", faceUrl: "/renders/thing.jpg", voiceId: null, role: "threat" }] }, /film's thing/);
   kling3({ cast: [{ name: "DANIEL", faceUrl: "/renders/cav-x_0.jpg", voiceId: null }] }, /not one of our stock actors/);
   kling3({ cast: [{ ...OMAR, voiceId: "char:pip" }] }, /voice the maker chose/);
-  kling3({ cast: [{ ...OMAR, voiceId: "shopclone123" }] }, /voice the maker chose/);
-  kling3({ cast: [{ ...OMAR, voiceId: catalog }], lockVoices: true }, /voice the maker chose/);
+  // (12-21: their own clone, or a catalog voice they locked, is bound to them on Kling 4 — maker-voice.server.ts)
+  assert.equal(priceEngineOfFilm({ ...base, cast: [{ ...OMAR, voiceId: "shopclone123" }] }), "kling4");
+  assert.equal(priceEngineOfFilm({ ...base, cast: [{ ...OMAR, voiceId: catalog }], lockVoices: true }), "kling4");
   kling3({ leanMode: "admin" }, /not open/);
   kling3({ leanMode: "off" }, /not open/);
   // …a catalog voice not locked is not the maker's; a designed ttv- voice never is

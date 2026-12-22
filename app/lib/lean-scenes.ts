@@ -25,6 +25,7 @@ import { feelingOf, lightDies, lightsOutShots, readsOf } from "./acted-grammar.t
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters.ts";
 import { ACTED_CALL_MAX_SECONDS, lightIn } from "./film-length.ts";
+import { AVATAR_VOICE_IDS, isPersonalVoice } from "./avatar-voice-catalog.ts";
 import { namedAgain, placeChangeIn, placeStateAt, sameOpening } from "./place-state.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
@@ -157,11 +158,13 @@ export const SILENT_SECONDS = 3;
 
 /* ---- who can be made this way -------------------------------------------------------------------------------------- */
 
-export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null; /** its voice is a CHARACTER voice (a creature's own) — a silent threat goes lean without it */ charVoice?: boolean | null; /** a maker's own avatar whose turnaround is ready (take-elements.ts → ownFigureReady): its element set is built from it */ figure?: boolean | null } | null | undefined;
+export type LeanCastIn = { /** the voice they were cast with */ voiceId?: string | null; name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null; /** its voice is a CHARACTER voice (a creature's own) — a silent threat goes lean without it */ charVoice?: boolean | null; /** a maker's own avatar whose turnaround is ready (take-elements.ts → ownFigureReady): its element set is built from it */ figure?: boolean | null } | null | undefined;
 /** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
  *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
 export type LeanPerson = {
   /** the cast member's whole name, when it has more than one word of its own ("The Bent Woman") — said once, in WHO */
+  /** a voice the maker chose, bound to them (maker-voice.server.ts) */
+  voice?: string;
   full?: string; name: string; id: string; /** a maker's own avatar (LEAN_CUSTOM): its portrait's address — its element set is built from its turnaround at first use (lean-scenes.server.ts) */ own?: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string; /** the film's CREATURE, not a person: guidePrompt names it and has it act (the owner 12-17) */ creature?: boolean; /** how the stock creature MOVES — its behaviour, said to Kling (the owner 12-17: "The keeper… walked") */ moves?: string };
 
 /** THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "after writing if there are characters assigned like 'boss or
@@ -359,9 +362,15 @@ export function leanCustomMode(env: Env = process.env): LeanCustom {
 }
 export const leanCustomAllowed = (mode: LeanCustom, admin: boolean): boolean => mode === "on" || (mode === "admin" && !!admin);
 
+/** A VOICE THE MAKER CHOSE that the fast engine can be given (2026-12-21 — maker-voice.server.ts): their own clone, or one of
+ *  the catalog's. A designed voice or a character's is not one. LEAN_OWN_VOICES=off: none, as it was. */
+export function leanMakerVoice(voiceId: string | null | undefined, env: Env = typeof process === "undefined" ? {} : process.env): boolean {
+  return String(env.LEAN_OWN_VOICES ?? "").trim().toLowerCase() !== "off" && !!voiceId && (isPersonalVoice(voiceId) || AVATAR_VOICE_IDS.has(voiceId));
+}
+
 /** EVERY cast member a stock actor with element pictures, or a person the story invented — else why not. A stock actor whose
  *  voice the maker chose (ownVoice: their clone, a voice they locked) is not: the lean film has no re-voice step. */
-export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o: { custom?: boolean; /** who speaks in the written script (turnsOf) — a thing given LINES keeps its character voice: today's engine */ speakers?: ReadonlyArray<string> | null } = {}): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
+export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o: { custom?: boolean; /** this engine can be given a voice the maker chose (Kling 4: yes; its Flash, Seedance: no) */ makerVoices?: boolean; /** who speaks in the written script (turnsOf) — a thing given LINES keeps its character voice: today's engine */ speakers?: ReadonlyArray<string> | null } = {}): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
   const people: LeanPerson[] = [];
   for (const c of cast || []) {
     const name = String(c?.name || "").replace(/\s+/g, " ").trim();
@@ -385,9 +394,9 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o
       id = stock;
       if (!id && o.custom && c?.figure) { id = `own-${nameToken(name) || "x"}`; own = face; }
       else if (!id || !ELEMENT_CAST_IDS.includes(id)) return { ok: false, why: `${name}'s picture is not one of our stock actors with element pictures` };
-      if (c?.ownVoice) return { ok: false, why: `${name} speaks in a voice the maker chose` };
+      if (c?.ownVoice && !(o.makerVoices && leanMakerVoice(c.voiceId))) return { ok: false, why: `${name} speaks in a voice the maker chose` };
     }
-    if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id, ...(own ? { own } : {}) });
+    if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id, ...(own ? { own } : {}), ...(face && c?.ownVoice && c.voiceId ? { voice: c.voiceId } : {}) });
   }
   return { ok: true, people };
 }

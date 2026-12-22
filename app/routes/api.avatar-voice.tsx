@@ -49,6 +49,9 @@ export async function action({ request }: ActionFunctionArgs) {
   if (String(form.get("consent") || "") !== "1") {
     return json({ error: "Confirm it's your voice — or that you have permission to use it — first." }, { status: 400 });
   }
+  // (the owner, 12-21: "make the created voices require name before finalization" — three voices all called "My voice")
+  const label = String(form.get("label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!label) return json({ error: "Give this voice a name first." }, { status: 400 });
   const audio = form.get("audio");
   if (!audio || typeof audio === "string" || audio.size === 0) return json({ error: "No recording in the upload." }, { status: 400 });
   if (audio.size > 20 * 1024 * 1024) return json({ error: "That recording is too big — keep it under 20 MB (about a minute is plenty)." }, { status: 400 });
@@ -57,7 +60,7 @@ export async function action({ request }: ActionFunctionArgs) {
     const started = await startVoiceClone({
       shopId: id.shop.id,
       audio: Buffer.from(await audio.arrayBuffer()),
-      label: String(form.get("label") || ""),
+      label,
       gender: String(form.get("gender") || ""),
       consent: true,
       base: externalOrigin(request),

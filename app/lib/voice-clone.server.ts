@@ -200,6 +200,7 @@ export async function deleteVoiceClone(shopId: string, id: string): Promise<bool
     for (const u of users) {
       await db.customAvatar.update({ where: { id: u.id }, data: { voiceId: DEFAULT_AVATAR_VOICE[u.gender === "f" ? "f" : "m"] } });
     }
+    await (await import("./maker-voice.server")).forgetMakerVoice(row.voiceId).catch(() => undefined);
     // a STOCK presenter this shop had re-voiced with it goes back to their signature voice
     await db.presenterVoice.deleteMany({ where: { shopId, voiceId: row.voiceId } });
     // a channel narrated by this voice goes back to the stock narrator of the same gender

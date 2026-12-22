@@ -189,6 +189,7 @@ export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; on
   const [secs, setSecs] = useState(0);
   const [clip, setClip] = useState<{ blob: Blob; url: string; name: string; recorded: boolean } | null>(null);
   const [consent, setConsent] = useState(false);
+  const [label, setLabel] = useState("");
   const [err, setErr] = useState("");
   const recRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -238,12 +239,12 @@ export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; on
   const redo = () => { setClip(null); setSecs(0); setErr(""); setPhase("idle"); };
 
   const make = async () => {
-    if (!clip || !consent) return;
+    if (!clip || !consent || !label.trim()) return;
     setErr(""); setPhase("making");
     const fail = (m?: string) => { if (aliveRef.current) { setErr(m || t("That didn't work — mind trying again?")); setPhase("have"); } };
     try {
       const fd = new FormData();
-      fd.set("intent", "clone"); fd.set("gender", gender); fd.set("consent", "1");
+      fd.set("intent", "clone"); fd.set("label", label.trim()); fd.set("gender", gender); fd.set("consent", "1");
       fd.set("audio", clip.blob, clip.name);
       const res = await fetch("/api/avatar-voice", { method: "POST", body: fd });
       const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -297,12 +298,16 @@ export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; on
             <>
               <audio className="ws-vm-audio" controls src={clip.url} />
               {tooShort && <p className="ws-vm-warn">{t("That's a little short — record at least {n} seconds so it really sounds like you.", { n: VOICE_MIN_SECS })}</p>}
+              <label className="ws-vm-name">
+                <span>{t("Name this voice")}</span>
+                <input type="text" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder={t("Whose voice is it?")} />
+              </label>
               <label className="ws-vm-consent">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                <span>{t("This is my own voice, or I have this person's permission to use it.")}</span>
+                <span>{t("This is my own voice, or I have this person's permission to use it. A spoken sample made from it is shared with the video makers we use, so films can be acted in it.")}</span>
               </label>
               <div className="ws-vm-row">
-                <button type="button" className="wb-btn ws-vm-go" disabled={!consent || tooShort} onClick={make}><Ico n="wand" size={14} /> {t("Create my voice")}</button>
+                <button type="button" className="wb-btn ws-vm-go" disabled={!consent || tooShort || !label.trim()} onClick={make}><Ico n="wand" size={14} /> {t("Create my voice")}</button>
                 <button type="button" className="ws-vm-redo" onClick={redo}>{t("Redo")}</button>
               </div>
             </>
@@ -363,6 +368,8 @@ export const VOICE_UI_CSS = `
 @keyframes wsvmpulse{50%{opacity:.25}}
 .ws-vm-up{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--green,#0C7A46);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .ws-vm-audio{display:block;width:100%;height:38px;margin:0 0 8px}
+.ws-vm-name{display:grid;gap:5px;margin:0 0 10px;font-size:12.5px;font-weight:700;color:var(--ink,#14201A)}
+.ws-vm-name input{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid var(--line,#D7DCCB);border-radius:10px;background:#fff;color:var(--ink,#14201A);font:600 16px Inter,sans-serif}
 .ws-vm-consent{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.4;color:var(--ink,#14201A);margin:0 0 10px;cursor:pointer}
 .ws-vm-consent input{flex:0 0 auto;width:17px;height:17px;margin-top:1px;accent-color:var(--green,#0C7A46);cursor:pointer}
 .ws-vm-go{display:inline-flex;align-items:center;gap:6px}

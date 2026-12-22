@@ -1019,6 +1019,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     return json({ ok: tr(lang, "Retrying — back in the oven.") });
   }
+  if (intent === "stopJob") {
+    const ok = await (await import("../lib/stop-job.server")).stopJob(shop.id, String(form.get("jobId") || ""));
+    return json(ok ? { ok: tr(lang, "Stopped.") } : { error: tr(lang, "It had already finished.") });
+  }
   if (intent === "dismissJob") {
     const jobId = (form.get("jobId") as string) || "";
     await db.job.deleteMany({ where: { id: jobId, shopId: shop.id, status: "FAILED", type: { in: ["GENERATE_VIDEO_AD", "GENERATE_IMAGE_AD", "GENERATE_SONG", "GENERATE_BLOG_POST"] } } });
@@ -1618,6 +1622,8 @@ function clickDownload(href: string, name: string) {
 const WA_CSS = `
 ${VOICE_UI_CSS}
 ${FORGE_CSS}
+.wa-stop{margin-top:8px;min-height:36px;padding:0 14px;border:1px solid #D7DCCB;border-radius:999px;background:#fff;color:#8A2B1E;font:700 12.5px Inter,sans-serif;cursor:pointer}
+.wa-stop.is-arm{background:#8A2B1E;border-color:#8A2B1E;color:#fff;border-radius:12px;padding:8px 12px;text-align:left}
 .wa-wallet{font-size:13px;font-weight:800;color:var(--green,#0C7A46);margin:0 0 12px;}
 .wa-shelfnote{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.45;color:var(--ink2,#5b6b61);margin:0 0 14px;}
 .wa-shelfnote svg{flex:0 0 auto;margin-top:2px;}
@@ -2564,6 +2570,10 @@ export default function WebArchive() {
   const [actedId, setActedId] = useState<string | null>(null);
 
   const retryJob = (jobId: string) => submit({ intent: "retryJob", jobId }, { method: "post" });
+  // (two taps: what is filmed so far is lost)
+  const [stopArm, setStopArm] = useState<string | null>(null);
+  useEffect(() => { if (!stopArm) return; const id = window.setTimeout(() => setStopArm(null), 5000); return () => window.clearTimeout(id); }, [stopArm]);
+  const stopJob = (jobId: string) => { if (stopArm !== jobId) { setStopArm(jobId); return; } setStopArm(null); submit({ intent: "stopJob", jobId }, { method: "post" }); };
   const dismissJob = (jobId: string) => submit({ intent: "dismissJob", jobId }, { method: "post" });
   const keepAsset = (assetId: string) => { setActedId(assetId); submit({ intent: "keep", assetId }, { method: "post" }); };
   const unkeepAsset = (assetId: string) => { setActedId(assetId); submit({ intent: "unkeep", assetId }, { method: "post" }); };
@@ -3484,6 +3494,7 @@ export default function WebArchive() {
                   ? (j.productTitle ? t("Writing about {title}…", { title: j.productTitle }) : t("Writing your article…"))
                   : (j.productTitle ? t("Creating your {kind} — {title}…", { kind: j.kind, title: j.productTitle }) : t("Creating your {kind}…", { kind: j.kind }))}
                 <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.stage ? t(j.stage) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
+                {j.kind === "video" && !j.waiting ? <button type="button" className={`wa-stop${stopArm === j.jobId ? " is-arm" : ""}`} disabled={busy} onClick={() => stopJob(j.jobId)}>{stopArm === j.jobId ? t("Tap again to stop. What's filmed is lost, tokens too.") : t("Stop")}</button> : null}
               </div>
             </div>
           ))}
