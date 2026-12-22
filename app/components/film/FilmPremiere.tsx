@@ -930,6 +930,8 @@ export const FILM_PREMIERE_CSS = `
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* NARRATED: its kinds, where a genre's Start is */
+/* (beside a taller hub the Quick clip box ends where its phone ends) */
+@media (min-width:1101px){.fp-row.has-clips .fp-qc2{align-self:start;padding-bottom:26px}}
 .fp-narr{position:relative;z-index:4;margin:18px clamp(14px,2.4vw,30px) 14px}
 .fp-nh{margin:0 0 11px;font:800 clamp(19px,2vw,25px)/1.2 Poppins,sans-serif;color:#14201A}
 .fp-nh em{font-style:normal;color:#9A741B}
