@@ -18,6 +18,8 @@ export type WritersRoomIn = {
   error?: string | null;
   /** a TRUE format's script (narrated-formats.ts): its own steps */
   facts?: boolean;
+  /** a horror: its fifth step is the scares — a drama was told "Building the scares" too (2026-12-22) */
+  scary?: boolean;
 };
 
 const STEPS = ["Reading your idea", "Casting the parts", "Blocking every scene", "Writing the lines", "Building the scares", "Checking it plays"];
@@ -27,8 +29,8 @@ const FACT_STEPS = ["Reading every fact", "Finding the opening line", "Writing f
 const FACT_SAYS = ["I read every source, twice…", "Which one stops you scrolling…", "Reading it out loud as I write…", "One picture for every thought…", "If a source doesn't say it, it goes…"];
 const WRITE_SECONDS = 50, FACT_SECONDS = 30;
 
-export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts }: WritersRoomIn) {
-  const steps = facts ? FACT_STEPS : STEPS, says = facts ? FACT_SAYS : SAYS, usual = facts ? FACT_SECONDS : WRITE_SECONDS;
+export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts, scary = false }: WritersRoomIn) {
+  const steps = facts ? FACT_STEPS : scary ? STEPS : STEPS.map((x, i) => (i === 4 ? "Building the big moment" : x)), says = facts ? FACT_SAYS : scary ? SAYS : SAYS.map((x, i) => (i === 4 ? "Now the part you'll remember…" : x)), usual = facts ? FACT_SECONDS : WRITE_SECONDS;
   const [sec, setSec] = useState(0);
   useEffect(() => {
     if (!writing) { setSec(0); return; }

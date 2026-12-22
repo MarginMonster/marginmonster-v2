@@ -9,6 +9,12 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Building the big moment": "Construyendo el gran momento",
+  "Now the part you'll remember…": "Ahora la parte que recordarás…",
+  "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
+  "Wan 3.0 · 720p": "Wan 3.0 · 720p",
+  "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.": "Casi como Kling 4, por menos. Las voces que grabaste necesitan Kling 4.",
+  "The best value. Voices you recorded yourself need Kling 4.": "El mejor precio. Las voces que grabaste necesitan Kling 4.",
   "Music Videos": "Videos musicales",
   "Kids Cartoons": "Dibujos para niños",
   "Acted Films": "Películas actuadas",
@@ -4562,6 +4568,12 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Building the big moment": "On construit le grand moment",
+  "Now the part you'll remember…": "Et maintenant, le moment inoubliable…",
+  "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
+  "Wan 3.0 · 720p": "Wan 3.0 · 720p",
+  "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.": "Proche de Kling 4, moins cher. Les voix que vous avez enregistrées exigent Kling 4.",
+  "The best value. Voices you recorded yourself need Kling 4.": "Le meilleur prix. Les voix que vous avez enregistrées exigent Kling 4.",
   "Music Videos": "Clips musicaux",
   "Kids Cartoons": "Dessins animés",
   "Acted Films": "Films joués",
@@ -9097,6 +9109,12 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Building the big moment": "Der große Moment entsteht",
+  "Now the part you'll remember…": "Jetzt der Teil, der hängen bleibt…",
+  "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
+  "Wan 3.0 · 720p": "Wan 3.0 · 720p",
+  "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.": "Nah an Kling 4, günstiger. Selbst aufgenommene Stimmen brauchen Kling 4.",
+  "The best value. Voices you recorded yourself need Kling 4.": "Das beste Preis-Leistungs-Verhältnis. Selbst aufgenommene Stimmen brauchen Kling 4.",
   "Music Videos": "Musikvideos",
   "Kids Cartoons": "Kinder-Cartoons",
   "Acted Films": "Gespielte Filme",
@@ -13641,6 +13659,12 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Building the big moment": "正在打造高潮",
+  "Now the part you'll remember…": "现在是让人难忘的部分……",
+  "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
+  "Wan 3.0 · 720p": "Wan 3.0 · 720p",
+  "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.": "接近 Kling 4，更便宜。你自己录制的声音需用 Kling 4。",
+  "The best value. Voices you recorded yourself need Kling 4.": "最划算。你自己录制的声音需用 Kling 4。",
   "Music Videos": "音乐视频",
   "Kids Cartoons": "儿童动画",
   "Acted Films": "真人演绎影片",
@@ -18237,6 +18261,12 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Building the big moment": "بڑا لمحہ بن رہا ہے",
+  "Now the part you'll remember…": "اب وہ حصہ جو یاد رہے گا…",
+  "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
+  "Wan 3.0 · 720p": "Wan 3.0 · 720p",
+  "Close to Kling 4 for less. Voices you recorded yourself need Kling 4.": "Kling 4 کے قریب، کم قیمت میں۔ آپ کی ریکارڈ کی ہوئی آوازوں کے لیے Kling 4 چاہیے۔",
+  "The best value. Voices you recorded yourself need Kling 4.": "سب سے بہتر قیمت۔ آپ کی ریکارڈ کی ہوئی آوازوں کے لیے Kling 4 چاہیے۔",
   "Music Videos": "میوزک ویڈیوز",
   "Kids Cartoons": "بچوں کے کارٹون",
   "Acted Films": "اداکاری والی فلمیں",

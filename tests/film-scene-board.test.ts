@@ -56,7 +56,7 @@ test("the board IS the script editor: mounted where the old one was, for the sam
   // before a script: the card that writes one stays — "Write the dialogue — free", the empty box asks first
   const card = between(ui, "      ) : isStoryboard ? (\n        <div className=\"fs-card fs-scenecard\">", "      ) : (\n        <div className=\"fs-card\">");
   // (UPDATED 2026-12-17 — the owner: the wait "is incredibly boring and feels broken": the writers' room, WritersRoom.tsx)
-  assert.ok(card.includes("<WritersRoom t={t} writing={writing} onWrite={writeTreatment}"));
+  assert.ok(card.includes("<WritersRoom t={t} scary={tmpl?.key === \"horror\"} writing={writing} onWrite={writeTreatment}"));
   assert.ok(!card.includes("treatment ?") && !card.includes("flow.map"), "the card no longer holds a script");
   // the old editor is gone, markup and rules (its pins moved: tests/film-story-fixes.test.ts)
   for (const gone of ["fs-flow", "fs-loc", "fs-msg", "fs-chat", "fs-meter", "fs-bchip", "fs-backdrops", "fs-scenetop", "fs-rewrite", "fs-anglecut", "fs-beat-add", "fs-addscene", "fs-scenecut", "fs-filmlen", "fs-who"]) {

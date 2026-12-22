@@ -183,7 +183,7 @@ test("AN ENGINE WHOSE COST IS NOT VERIFIED: priced from the higher figure, and a
   // the page: the loader says so, the Veo button and the Engine step's list follow it, and a kept draft cannot bring Veo back
   assert.ok(ui.includes("    unverifiedEngines: engineOfferedTo(\"veo\", isAdminEmail(account.email)),"));
   assert.ok(ui.includes('{d.unverifiedEngines && <button type="button" className={`mm-told${dialogueEngine === "veo" ? " on" : ""}`}'));
-  assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.unverifiedEngines)).map((o) => ("));
+  assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.leanAdmin)).map((o) => ("));
   assert.ok(ui.includes('if (!isNarr && s.engine && (s.engine !== "veo" || d.unverifiedEngines)) { setDialogueEngine(s.engine); done.voice = true; }'));
   assert.ok(ui.includes('if ((pk.engine === "veo" && d.unverifiedEngines) || pk.engine === "kling3") setDialogueEngine(pk.engine);'));
   assert.equal(ui.split('setDialogueEngine("veo")').length - 1, 1, "one way to pick Veo, and it is gated");

@@ -5098,7 +5098,7 @@ export default function FilmStudio() {
     const hasStills = !!seeds;
     const busy = writing || seedBusy || chainToScenes;
     // (the owner 12-17, a told film: "The writing your story still looks pretty not good" — the same writers' room as Acted)
-    if (writing && !tmpl?.lipSyncSinger) return <WritersRoom t={t} writing onWrite={makeStoryboard} error={null} />;
+    if (writing && !tmpl?.lipSyncSinger) return <WritersRoom t={t} scary={tmpl?.key === "horror"} writing onWrite={makeStoryboard} error={null} />;
     return (<>
       <button type="button" className="mm-preview-btn" onClick={makeStoryboard} disabled={busy || !d.hasPlan}>
         {busy ? (writing ? <>… {tmpl?.lipSyncSinger ? t("Writing your song") : t("Writing your story")}</> : <>… {tmpl?.lipSyncSinger ? t("Building the scenes") : t("Drawing the scenes")}</>)
@@ -6522,7 +6522,7 @@ export default function FilmStudio() {
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
             <div className={`fs-stepsin${tellName ? " is-tell" : ""}${tellWaits ? " is-tell-waits" : ""}`} key={lyricOn ? LYRIC_HERO.id : genreWay || template}>
-            {tellWaits ? <div className="mm-tellroom"><WritersRoom t={t} writing onWrite={makeStoryboard} error={null} facts={tellTrue} /></div> : null}
+            {tellWaits ? <div className="mm-tellroom"><WritersRoom t={t} scary={tmpl?.key === "horror"} writing onWrite={makeStoryboard} error={null} facts={tellTrue} /></div> : null}
             {/* THE LYRIC VIDEO has its own builder (LyricVideoBuilder, below); every other format, the builders here */}
             {lyricOn ? <LyricVideoBuilder t={t} /> : (<>
 
@@ -7169,7 +7169,7 @@ export default function FilmStudio() {
                     <span className="mm-val">{narratorName ? t(narratorName) : t("Our pick")}{!narrPick ? <> · {t("our pick for this format")}</> : null}</span></>
                 : <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="sliders" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The lens")}</span><b>{t("Engine")}</b></span></span>
                     {d.engineChoice
-                      ? <span className="mm-val">{t(filmEngineOption(filmEngine)?.name || "Kling 4")} · {perSecondLabel(filmEngineOption(filmEngine)?.perSecond ?? 0)}</span>
+                      ? <span className="mm-val">{t(filmEngineOption(filmEngine)?.name || "Kling 4")} · {t("≈ {n} tokens / second", { n: String(engineRate(filmEngine)) })}{d.leanAdmin ? <> · {perSecondLabel(filmEngineOption(filmEngine)?.perSecond ?? 0)}</> : null}</span>
                       : <span className="mm-val">{dialogueEngine === "veo" ? t("Veo 3 · premium") : t("Recommended · Kling 3")}</span>}</>}
             </button>
             {/* (The pictures — still or moving — were a sixth card here, "The pictures · Motion", until 2026-11-25: the
@@ -7508,9 +7508,9 @@ export default function FilmStudio() {
                 <div className="mm-opts-h">{t("Which engine?")}</div>
                 <div className="mm-opts-sub">{t("Same film, a different AI behind the lens — each priced by the second of film. Each one is tagged in your Archive, so you can run two and compare.")}</div>
                 <div className="mm-toldpick" role="group" aria-label={t("Render engine")}>
-                  {FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.unverifiedEngines)).map((o) => (
+                  {FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.leanAdmin)).map((o) => (
                     <button key={o.key} type="button" className={`mm-told${filmEngine === o.key ? " on" : ""}`} aria-pressed={filmEngine === o.key} onClick={() => pickEngine(o.key)}>
-                      <b>{t(o.name)} · {perSecondLabel(o.perSecond)} · {t("≈ {n} tokens / second", { n: String(engineRate(o.key)) })}</b><small>{t(o.blurb)}</small>{o.tag ? <em>{t(o.tag === "recommended" ? "best · recommended" : o.tag === "draft" ? "drafts" : "premium")}</em> : null}
+                      <b>{t(o.name)} · {t("≈ {n} tokens / second", { n: String(engineRate(o.key)) })}{/* (what it costs US: an operator's to see, never a member's — 2026-12-22) */}{d.leanAdmin ? <> · {perSecondLabel(o.perSecond)}</> : null}</b><small>{t(o.blurb)}</small>{o.tag ? <em>{t(o.tag === "recommended" ? "best · recommended" : o.tag === "draft" ? "drafts" : "premium")}</em> : null}
                     </button>
                   ))}
                 </div>
@@ -7615,7 +7615,7 @@ export default function FilmStudio() {
       ) : isStoryboard ? (
         <div className="fs-card fs-scenecard">
           {/* THE WRITERS' ROOM (WritersRoom.tsx — the owner 12-17): the film as set up, and the script being written, alive */}
-          <WritersRoom t={t} writing={writing} onWrite={writeTreatment} error={treatmentFetcher.data?.error || null}
+          <WritersRoom t={t} scary={tmpl?.key === "horror"} writing={writing} onWrite={writeTreatment} error={treatmentFetcher.data?.error || null}
             faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))}
             plot={topic.trim()}
             chips={[
