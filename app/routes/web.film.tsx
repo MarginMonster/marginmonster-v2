@@ -1952,8 +1952,8 @@ function thingSaid(thing: { name: string; picked: boolean }, start = false): str
  * v5, same day: the WIDE posters of those three are made from the stories' clean stills instead — on a
  * desktop card the poster's name sits over the lower half, and burned-in captions under it were clutter.
  * The phone (4:5) posters keep the film frame with its caption, which sits above the name there. */
-const LOOP_V = 5;
-const STILL_V = 8;
+const LOOP_V = 6;
+const STILL_V = 9;
 const LOOP_KEYS = ["musicvideo", "testmovie", "shortstory", "kidstv", "moralstory", "moral", "horrorstory", "horror", "kidsmusicvideo"];
 /** Formats whose cover has its own 4:5 picture for phones (the rest are one picture cropped both ways).
  *  (2026-11-25: the genres added that day each have one — a told Story's poster is a strip of three upright

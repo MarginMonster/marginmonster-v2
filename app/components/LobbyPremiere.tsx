@@ -9,10 +9,10 @@ type Reel = { key: string; name: string; still: string; clip: string; at?: strin
 const L = "/landing/";
 /** tonight's films, one after another — an ad among them: the app is not films alone */
 export const LOBBY_REEL: readonly Reel[] = [
-  { key: "comedy", name: "Comedy", still: `${L}lobby-comedy.jpg`, clip: `${L}film-loop-comedy-tall.mp4`, at: "50% 34%" },
+  { key: "comedy", name: "Comedy", still: `${L}lobby-comedy.jpg?v=2`, clip: `${L}film-loop-comedy-tall.mp4?v=6`, at: "50% 34%" },
   { key: "music", name: "Music Video", still: `${L}lobby-music.jpg`, clip: `${L}lobby-music.mp4` },
   { key: "ad", name: "Ad Maker", still: `${L}lobby-ad.jpg?v=1`, clip: `${L}lobby-ad.mp4?v=1`, at: "50% 30%" },
-  { key: "horror", name: "Horror", still: `${L}film-loop-horrorstory.jpg?v=5`, clip: `${L}film-loop-horrorstory.mp4?v=5` },
+  { key: "horror", name: "Horror", still: `${L}lobby-horror.jpg`, clip: `${L}film-loop-horror2-tall.mp4?v=6`, at: "50% 42%" },
   { key: "kids", name: "Kids Cartoon", still: `${L}film-loop-kidstv.jpg?v=5`, clip: `${L}film-loop-kidstv.mp4?v=5` },
 ];
 /** who stands behind it — stock cast only: [id, height as a share of the row] */

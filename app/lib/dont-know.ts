@@ -129,8 +129,8 @@ export const FACELESS_CHIPS: readonly string[] = ["5 mind-blowing facts about th
 /* ---- THE PICTURES: the app's own, at the Movie Maker's own cache versions ---- */
 
 /** (web.film.tsx's STILL_V and LOOP_V — the same files, so a picture seen there is never fetched twice) */
-const STILL_Q = "?v=8";
-const LOOP_Q = "?v=5";
+const STILL_Q = "?v=9";
+const LOOP_Q = "?v=6";
 /** COPIED from web.film.tsx (TALL_STILLS): the stills that have a tall cut — the test holds the two equal. */
 export const TALL_STILLS: ReadonlySet<string> = new Set(["kidstv", "kidsmusicvideo", "testmovie", "moral", "horrorstory", "shortstory", "moralstory", "comedy", "comedystory", "thriller", "thrillerstory", "action", "romance", "romancestory", "scifi", "scifistory", "fantasy", "fantasystory", "mystery", "mysterystory", "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"]);
 /** The films whose loop is on disk (public/landing/film-loop-<media>-tall.mp4 — the test checks each). */

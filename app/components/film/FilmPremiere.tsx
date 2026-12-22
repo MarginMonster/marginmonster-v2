@@ -58,7 +58,7 @@ const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style
 const LOOPS = ["horror", "horrorstory", "testmovie", "moral", "moralstory", "kidstv", "kidsmusicvideo", "musicvideo", "lyricvideo", "shortstory",
   "horror2", "thriller", "comedy", "romance", "mystery", "scifi", "action", "fantasy"];
 /** the moving loop a case plays when it is the one picked: its media's own, else its genre's */
-const loopOf = (r: Room): string | null => { const m = r.key === "horror" ? "horror2" : r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4` : null; };
+const loopOf = (r: Room): string | null => { const m = r.key === "horror" ? "horror2" : r.media || ""; const k = LOOPS.includes(m) ? m : LOOPS.includes(m.replace(/story$/, "")) ? m.replace(/story$/, "") : LOOPS.includes(r.key) ? r.key : null; return k ? `/landing/film-loop-${k}-tall.mp4?v=6` : null; };
 const GLOW: Readonly<Record<string, string>> = {
   horror: "rgba(120,255,190,.55)", thriller: "rgba(120,180,255,.6)", drama: "rgba(255,190,120,.6)", comedy: "rgba(255,230,120,.7)",
   romance: "rgba(255,140,170,.65)", mystery: "rgba(170,255,140,.55)", scifi: "rgba(120,230,255,.7)", action: "rgba(255,150,80,.7)",
@@ -67,9 +67,9 @@ const GLOW: Readonly<Record<string, string>> = {
 const RATE: Readonly<Record<string, string>> = { horror: "R", thriller: "PG-13", action: "PG-13" };
 const hall = (key: string) => `/film-rooms/${key}-hall.jpg`;
 /** a case cover: the genre poster still with its people in it (the owner, of the hall pictures: "im not a fan of the cases cover art") */
-const COVER: Readonly<Record<string, string>> = { horror: "horrorstory", drama: "testmovie", anime: "animedream", kids: "kidstv", music: "lyricvideo" };
-const poster = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}-tall.jpg` : r.img || hall(r.key); };
-const wide = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}.jpg` : r.img || hall(r.key); };
+const COVER: Readonly<Record<string, string>> = { horror: "horror2", drama: "testmovie", anime: "animedream", kids: "kidstv", music: "lyricvideo" };
+const poster = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}-tall.jpg?v=9` : r.img || hall(r.key); };
+const wide = (r: Room) => { const m = COVER[r.key] || r.media; return m ? `/landing/film-still-${m}.jpg?v=9` : r.img || hall(r.key); };
 /** who stands in the hub, per genre — stock cast only, the Presenters line-up's own cutouts (public/kits/<id>/s00.webp),
  *  back to front as [id, height as a share of the tallest]; the second is the one in front */
 type Star = readonly [id: string, h: number];
