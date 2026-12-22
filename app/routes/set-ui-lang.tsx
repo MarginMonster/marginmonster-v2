@@ -30,6 +30,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // Return to wherever the toggle was used, so the choice applies in place.
   // Same-origin only — an off-site Referer is ignored (open-redirect guard).
   let back = "/web";
+  // (the page says where it is: behind the host's proxy this request reads http:// and the Referer https://, so the check
+  //  below never matched on the live site, and every change of language landed on the dashboard — a tester, 2026-12-21)
+  const to = String(form.get("to") || "");
+  if (/^\/web(?:[/?]|$)/.test(to)) return redirect(to, { headers: { "Set-Cookie": uiLangCookie(lang) } });
   try {
     const ref = request.headers.get("Referer");
     if (ref) {

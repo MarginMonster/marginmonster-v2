@@ -282,7 +282,7 @@ export default function WebLayout() {
               labels={UI_LANG_NATIVE}
               align="right"
               title={t("Display language — translates the app")}
-              onPick={(c) => submitLang({ lang: c }, { method: "post", action: "/set-ui-lang" })}
+              onPick={(c) => submitLang({ lang: c, to: loc.pathname + loc.search }, { method: "post", action: "/set-ui-lang" })}
             />
             {/* Creator/Social mode toggle removed — EasyMode is one unified home.
                 Helpurr and the dashboard route creative vs. marketing by what you

@@ -1306,6 +1306,11 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-lab{align-items:baseline;gap:8px;font:800 14px/1.3 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14201A;}
 .fh.is-v2 .fh-lab>i{display:inline;flex:none;width:auto;height:auto;border-radius:0;background:none !important;box-shadow:none;color:#1E9E58 !important;font:800 13px/1 Poppins,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;}
 .fh.is-v2 .fh-lab>i::before{content:"Step ";}
+.fh.is-v2:lang(es) .fh-lab>i::before{content:"Paso ";}
+.fh.is-v2:lang(fr) .fh-lab>i::before{content:"Étape ";}
+.fh.is-v2:lang(de) .fh-lab>i::before{content:"Schritt ";}
+.fh.is-v2:lang(zh) .fh-lab>i::before{content:"步骤 ";}
+.fh.is-v2:lang(ur) .fh-lab>i::before{content:"مرحلہ ";}
 .fh.is-v2 .fh-lab>i::after{content:" ·";color:#14201A;}
 .fh.is-v2 .fh-lab .hv-how{flex-basis:100%;margin-top:4px;font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:#4A554E;}
 .fh.is-v2 .fh-rule{color:var(--hv-ink2);}

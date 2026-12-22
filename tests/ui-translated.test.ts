@@ -36,3 +36,9 @@ test("the rooms say what a film is SPOKEN in, and let it be changed", () => {
   const film = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
   assert.ok(film.includes("spoken={langOn ? (") && film.includes("onPick={pickStoryLang} title={t(\"The language your film is spoken and captioned in\")}"));
 });
+
+test("changing the page's language stays on the page", () => {
+  const act = fs.readFileSync(path.join(root, "app/routes/set-ui-lang.tsx"), "utf8"), shell = fs.readFileSync(path.join(root, "app/routes/web.tsx"), "utf8");
+  assert.ok(shell.includes("submitLang({ lang: c, to: loc.pathname + loc.search }"));
+  assert.ok(act.includes('if (/^\\/web(?:[/?]|$)/.test(to)) return redirect(to,'), "only our own pages, never another site");
+});
