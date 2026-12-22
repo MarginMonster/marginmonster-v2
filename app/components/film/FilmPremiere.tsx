@@ -873,7 +873,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-pc{width:470px;aspect-ratio:4/3;margin-left:-235px;top:14px}
 .fp-pc .fp-ttl{font-size:38px;bottom:52px}
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
-.fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
+.fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 88%}
 /* THE CAST STANDS IN THE HUB — the Presenters line-up, behind the cards */
 .fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:252px;justify-content:flex-start;box-sizing:border-box}
 .fp-acts{justify-content:flex-start;max-width:none}
