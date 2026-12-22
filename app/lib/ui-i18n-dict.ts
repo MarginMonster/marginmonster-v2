@@ -9,6 +9,16 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Reading every fact": "Leyendo cada dato",
+  "Finding the opening line": "Buscando la primera frase",
+  "Writing for the ear": "Escribiendo para el oído",
+  "Choosing every picture": "Eligiendo cada imagen",
+  "Checking each line against its source": "Comprobando cada frase con su fuente",
+  "I read every source, twice…": "Leí cada fuente dos veces…",
+  "Which one stops you scrolling…": "¿Cuál te haría parar?",
+  "Reading it out loud as I write…": "La leo en voz alta mientras escribo…",
+  "One picture for every thought…": "Una imagen para cada idea…",
+  "If a source doesn't say it, it goes…": "Si la fuente no lo dice, se va…",
   "History": "Historia",
   "True Crime": "Crímenes reales",
   "Top 5 Countdown": "Top 5",
@@ -4526,6 +4536,16 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Reading every fact": "Lecture de chaque fait",
+  "Finding the opening line": "Recherche de la première phrase",
+  "Writing for the ear": "Écriture pour l'oreille",
+  "Choosing every picture": "Choix de chaque image",
+  "Checking each line against its source": "Vérification de chaque phrase avec sa source",
+  "I read every source, twice…": "J'ai lu chaque source deux fois…",
+  "Which one stops you scrolling…": "Lequel vous fera arrêter…",
+  "Reading it out loud as I write…": "Je lis à voix haute en écrivant…",
+  "One picture for every thought…": "Une image pour chaque idée…",
+  "If a source doesn't say it, it goes…": "Si la source ne le dit pas, on enlève…",
   "History": "Histoire",
   "True Crime": "Affaires criminelles",
   "Top 5 Countdown": "Top 5",
@@ -9025,6 +9045,16 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Reading every fact": "Jeden Fakt lesen",
+  "Finding the opening line": "Den ersten Satz finden",
+  "Writing for the ear": "Fürs Ohr schreiben",
+  "Choosing every picture": "Jedes Bild auswählen",
+  "Checking each line against its source": "Jeden Satz mit der Quelle prüfen",
+  "I read every source, twice…": "Ich habe jede Quelle zweimal gelesen…",
+  "Which one stops you scrolling…": "Was lässt dich beim Scrollen anhalten…",
+  "Reading it out loud as I write…": "Ich lese beim Schreiben laut mit…",
+  "One picture for every thought…": "Ein Bild für jeden Gedanken…",
+  "If a source doesn't say it, it goes…": "Sagt es keine Quelle, fliegt es raus…",
   "History": "Geschichte",
   "True Crime": "Wahre Verbrechen",
   "Top 5 Countdown": "Top-5-Countdown",
@@ -13533,6 +13563,16 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Reading every fact": "阅读每条事实",
+  "Finding the opening line": "寻找开场白",
+  "Writing for the ear": "为聆听而写",
+  "Choosing every picture": "挑选每幅画面",
+  "Checking each line against its source": "逐句核对来源",
+  "I read every source, twice…": "每个来源我都读了两遍…",
+  "Which one stops you scrolling…": "哪一条会让你停下来…",
+  "Reading it out loud as I write…": "我边写边读出声…",
+  "One picture for every thought…": "每个想法配一幅画面…",
+  "If a source doesn't say it, it goes…": "来源没说的就删掉…",
   "History": "历史",
   "True Crime": "真实罪案",
   "Top 5 Countdown": "五大排行",
@@ -18093,6 +18133,16 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Reading every fact": "ہر حقیقت پڑھی جا رہی ہے",
+  "Finding the opening line": "پہلا جملہ تلاش کیا جا رہا ہے",
+  "Writing for the ear": "کانوں کے لیے لکھا جا رہا ہے",
+  "Choosing every picture": "ہر تصویر چنی جا رہی ہے",
+  "Checking each line against its source": "ہر جملہ حوالے سے ملایا جا رہا ہے",
+  "I read every source, twice…": "میں نے ہر حوالہ دو بار پڑھا…",
+  "Which one stops you scrolling…": "کون سی بات آپ کو روک لے گی…",
+  "Reading it out loud as I write…": "لکھتے ہوئے اونچی آواز میں پڑھ رہا ہوں…",
+  "One picture for every thought…": "ہر خیال کے لیے ایک تصویر…",
+  "If a source doesn't say it, it goes…": "اگر حوالے میں نہیں تو نکال دیں گے…",
   "History": "تاریخ",
   "True Crime": "سچے جرائم",
   "Top 5 Countdown": "ٹاپ 5",

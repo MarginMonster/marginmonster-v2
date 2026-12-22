@@ -3899,7 +3899,7 @@ export default function FilmStudio() {
     setTopic(o.idea); setPictures(still ? "still" : "moving");
     setScenes(toldScenesFor(o.secs, still)); setToldPick(o.secs);
     setFilmAspect(o.aspect); setCapPick(o.captions);
-    if (CHARACTER_VOICES.some((v) => v.id === o!.narrator) || d.voices.some((v) => v.id === o!.narrator) || d.myVoices.some((v) => v.voiceId === o!.narrator)) setNarrPick(o.narrator);
+    if (characterVoice(o.narrator) || d.voices.some((v) => v.id === o!.narrator) || d.myVoices.some((v) => v.voiceId === o!.narrator)) setNarrPick(o.narrator);
     if (d.storyEngineChips.some((e) => e.id === o!.engine)) setStoryEngine(o.engine);
     setStoryDone({ genre: true, cast: true, length: true, shape: true, captions: true, voice: true });
     setFromRoom(null); setRingRow(null);
@@ -3910,6 +3910,20 @@ export default function FilmStudio() {
   // (a script kept in this browser, or opened again, knows its format)
   useEffect(() => { const x = treatment ? tellIn((treatment as { tell?: unknown }).tell) : null; if (x && !tell) setTell(x); }, [treatment]); // eslint-disable-line react-hooks/exhaustive-deps
   const tellName = narrated && tell ? tellFormat(tell.format)?.name || "" : "";
+  const tellTrue = narrated && !!tellFormat(tell?.format)?.truth;
+  // (…from Narrated the script writes itself: until it is here — or could not be written — the page is the writers' room and nothing else;
+  //  then it goes to the script)
+  const tellWaits = !!tellName && !treatment && !seeds && !treatmentFetcher.data?.error && (writing || treatmentFetcher.state !== "idle" || !treatmentFetcher.data);
+  // (its format was chosen there: no Genre step here — and a true one is about real things, so no Cast step either)
+  useEffect(() => { if (genreCardRef.current) genreCardRef.current.hidden = !!tellName; if (castCardRef.current) castCardRef.current.hidden = tellTrue; });
+  const tellShown = useRef(false);
+  useEffect(() => {
+    if (!tellName) { tellShown.current = false; return; }
+    if (tellWaits) { if (!tellShown.current) window.scrollTo(0, 0); tellShown.current = true; return; }
+    if (!treatment || !tellShown.current) return;
+    tellShown.current = false;
+    window.requestAnimationFrame(() => document.querySelector(".mm-sb-head")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  }, [tellName, tellWaits, !treatment]); // eslint-disable-line react-hooks/exhaustive-deps
   const roomHero = phaseHero(room, roomPick);
   const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;
   const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null });
@@ -6490,7 +6504,8 @@ export default function FilmStudio() {
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
-            <div className="fs-stepsin" key={lyricOn ? LYRIC_HERO.id : genreWay || template}>
+            <div className={`fs-stepsin${tellName ? " is-tell" : ""}${tellWaits ? " is-tell-waits" : ""}`} key={lyricOn ? LYRIC_HERO.id : genreWay || template}>
+            {tellWaits ? <div className="mm-tellroom"><WritersRoom t={t} writing onWrite={makeStoryboard} error={null} facts={tellTrue} /></div> : null}
             {/* THE LYRIC VIDEO has its own builder (LyricVideoBuilder, below); every other format, the builders here */}
             {lyricOn ? <LyricVideoBuilder t={t} /> : (<>
 
@@ -9045,6 +9060,8 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-storyboard{margin:16px 0 0;}
 .mm-sb-wait{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:700;color:var(--green-d,#0A5E37);background:rgba(12,122,70,.06);border:1px solid #CDE8D9;border-radius:12px;padding:12px 14px;margin:11px 0 0;line-height:1.35;}
 .mm-sb-wait::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid #BFE0CD;border-top-color:var(--green,#0C7A46);animation:mmspin .7s linear infinite;flex:none;}
+.is-tell .mm-card[hidden],.is-tell .mm-card .mm-step{display:none}
+.is-tell-waits>:not(.mm-tellroom){display:none!important}
 .mm-src{margin:0 2px 12px;border-radius:13px;background:#FFF8E3;color:#5E450D;font:600 13px/1.45 Inter,system-ui,sans-serif}.mm-src summary{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;cursor:pointer;font-weight:700}.mm-src ol{margin:0;padding:2px 16px 14px 34px;display:grid;gap:8px;color:#3B3322}.mm-src a{color:#0A5F38;font-weight:700}
 .mm-sb-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:var(--green,#0C7A46);margin:14px 2px 10px;line-height:1.3;}
 .mm-sb-head svg{stroke:currentColor;stroke-width:2.4;fill:none;flex:none;}

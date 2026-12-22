@@ -16,30 +16,35 @@ export type WritersRoomIn = {
   writing: boolean;
   onWrite: () => void;
   error?: string | null;
+  /** a TRUE format's script (narrated-formats.ts): its own steps */
+  facts?: boolean;
 };
 
 const STEPS = ["Reading your idea", "Casting the parts", "Blocking every scene", "Writing the lines", "Building the scares", "Checking it plays"];
 /** what Helpurr says at each step */
 const SAYS = ["Ooh, I like this idea. Reading it twice…", "Finding the right part for everyone…", "Where everyone stands, shot by shot…", "Writing lines that sound like real people…", "Now the part that makes you jump…", "Reading it back like a viewer would…"];
-const WRITE_SECONDS = 50;
+const FACT_STEPS = ["Reading every fact", "Finding the opening line", "Writing for the ear", "Choosing every picture", "Checking each line against its source"];
+const FACT_SAYS = ["I read every source, twice…", "Which one stops you scrolling…", "Reading it out loud as I write…", "One picture for every thought…", "If a source doesn't say it, it goes…"];
+const WRITE_SECONDS = 50, FACT_SECONDS = 30;
 
-export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error }: WritersRoomIn) {
+export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts }: WritersRoomIn) {
+  const steps = facts ? FACT_STEPS : STEPS, says = facts ? FACT_SAYS : SAYS, usual = facts ? FACT_SECONDS : WRITE_SECONDS;
   const [sec, setSec] = useState(0);
   useEffect(() => {
     if (!writing) { setSec(0); return; }
     const id = setInterval(() => setSec((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, [writing]);
-  const at = Math.min(STEPS.length - 1, Math.floor(sec / (WRITE_SECONDS / STEPS.length)));
-  const pct = Math.min(95, Math.round((sec / WRITE_SECONDS) * 100));
+  const at = Math.min(steps.length - 1, Math.floor(sec / (usual / steps.length)));
+  const pct = Math.min(95, Math.round((sec / usual) * 100));
   return (
     <div className={`wr${writing ? " is-writing" : ""}`}>
       {writing ? (
         <div className="wr-room" role="status" aria-live="polite">
           <div className="wr-left">
-            <HelpurrSays text={t(SAYS[at])} />
+            <HelpurrSays text={t(says[at])} />
             <ol className="wr-steps">
-              {STEPS.map((s, i) => (
+              {steps.map((s, i) => (
                 <li key={s} className={i < at ? "done" : i === at ? "now" : ""}>
                   <span aria-hidden="true">{i < at ? "✓" : i === at ? "" : ""}</span>{t(s)}
                 </li>
@@ -47,12 +52,12 @@ export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onW
             </ol>
           </div>
           <div className="wr-page" aria-hidden="true">
-            <b>FADE IN:</b>
+            <b>{facts ? "NARRATOR:" : "FADE IN:"}</b>
             {[92, 70, 84, 58, 76, 66, 88].map((w, i) => <span key={i} className="wr-line" style={{ width: `${w}%`, animationDelay: `${i * 0.45}s` }} />)}
           </div>
           <div className="wr-foot">
             <HelpurrBar pct={pct} />
-            <small className="wr-time">{sec < WRITE_SECONDS ? t("Usually about {n} s · {s} s in", { n: WRITE_SECONDS, s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
+            <small className="wr-time">{sec < usual ? t("Usually about {n} s · {s} s in", { n: usual, s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
           </div>
         </div>
       ) : (
