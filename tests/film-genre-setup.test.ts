@@ -271,7 +271,7 @@ test("RUN: with a script or a storyboard on the page, another genre ASKS FIRST �
 test("ANOTHER GENRE IS THE SAME BUILDER: nothing rises in again; the banner, the starters and the Archive's name follow the hero", () => {
   assert.ok(/<div className=\{`fs-stepsin[^`]*(?:\$\{[^}]*\}[^`]*)*`\} key=\{lyricOn \? LYRIC_HERO\.id : genreWay \|\| template\}>/.test(ui));
   // (the banner and the Generate button speak of the hero — "Comedy Story" — and the starters are the template's)
-  assert.ok(ui.includes("<div className=\"fs-hero-ttl\">{t(heroTitle)}</div>") && ui.includes("const heroTitle = hero?.name || tmpl?.name || \"Film\";"));
+  assert.ok(ui.includes("<div className=\"fs-hero-ttl\">{t(heroTitle)}</div>") && ui.includes("const heroTitle = tellName || hero?.name || tmpl?.name || \"Film\";"));
   assert.ok(ui.includes("<StarterNudges starters={dealStarters(template, nudgeSeed, 3, { acted: !narrated })}"));
   // a picked genre gives the focus back to the card it was picked from (its tile goes with the panel)
   assert.ok(between(ui, "  const switchGenre = (id: string) => {", "\n  };").includes("window.requestAnimationFrame(() => genreCardRef.current?.focus({ preventScroll: true }));"));

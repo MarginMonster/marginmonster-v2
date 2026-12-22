@@ -7,7 +7,7 @@ import { toldBand, toldCaptionWords, toldWords } from "./told-length.ts";
 import { factsIn, tellFormat, type Fact, type Tell } from "./narrated-formats.ts";
 import type { FilmTreatment } from "./film-engine.server";
 
-const SCHEMA = { type: "object", properties: { title: { type: "string" }, musicMood: { type: "string" }, scenes: { type: "array", items: { type: "object", properties: { visual: { type: "string" }, caption: { type: "string" } }, required: ["visual", "caption"] } } }, required: ["title", "musicMood", "scenes"] } as const;
+const SCHEMA = { type: "object", properties: { title: { type: "string" }, musicMood: { type: "string" }, era: { type: "string" }, scenes: { type: "array", items: { type: "object", properties: { visual: { type: "string" }, caption: { type: "string" } }, required: ["visual", "caption"] } } }, required: ["title", "musicMood", "era", "scenes"] } as const;
 const FIX = { type: "object", properties: { fixes: { type: "array", items: { type: "object", properties: { scene: { type: "number" }, problem: { type: "string" }, caption: { type: "string" } }, required: ["scene", "problem", "caption"] } } }, required: ["fixes"] } as const;
 const numbered = (facts: ReadonlyArray<Fact>): string => facts.map((f, i) => `${i + 1}. ${f.fact}`).join("\n");
 
@@ -19,8 +19,12 @@ export function trueAsk(o: { tell: Tell; topic: string; scenes: number; secs?: n
     `Return EXACTLY ${o.scenes} scene${o.scenes === 1 ? "" : "s"}, read by ONE narrator over ${o.still ? "still pictures" : "moving pictures"}. Nobody on screen speaks. Each scene has:\n` +
     `• caption — the narrator's words, to be READ ALOUD: ${toldCaptionWords(o.scenes, o.secs)}. Write for the ear: short, plain, concrete sentences the way a good narrator talks. Numbers a listener can hold. No headings, no lists, no "in this video", no "did you know", no "but here's the thing", no question asked and answered in the same breath, no source named unless it matters.\n` +
     `• visual — the ONE picture seen while that is said, in at most 45 words, in English: a real-looking photograph of exactly what the words are about, one clear subject, the place, the light. Say who or what it is plainly every time (each picture is drawn on its own). Vary the view from scene to scene: wide, close on one thing, from above, from low down. No words, numbers, maps, charts, screens or logos in the picture. A real, named person is never shown with a face: show their hands, their back, their place or the thing itself.${o.still ? "" : " Something in it can move gently: water, dust, an animal, a crowd, the light."}\n` +
+    `ONE VOICE, ONE FLOW: read straight through, the captions are one piece of talk by somebody who loves this subject, not a list of facts. Each sentence leads to the next with a real link (so, but, because, by then, and yet).${o.scenes > 3 ? " Mix long and short sentences." : ""}${o.still && o.scenes > 2 ? " The pictures change quickly, so a sentence may run on over two of them: end a caption at a comma when the thought goes on, never on half a phrase." : ""} Prefer the thing a listener can see, smell or feel over the general statement; use fewer facts and tell them well.\n` +
     `The FIRST scene opens on the most gripping true thing, in its first five words. Each scene follows from the last. The LAST scene lands: a true line worth remembering, not a summary and not a request to follow or like.\n` +
     `Nothing gory, cruel or sexual; no brands; no advice about health, money or law.\n` +
+    // (THE FIRST ROME, 2026-12-22: glass windows on its street, a glass oil lamp, the Colosseum a ruin beside street lights — each picture
+    //  is drawn on its own, and only the caption knew the year)
+    `• era — when the film is about another time: the place, the year or period, and, in at most 35 words, what that means for a picture: what people wear, what gives light, what buildings are made of and how NEW and whole they still are, and what did not exist yet. ("Rome, about AD 80: wool tunics and sandals; small open clay oil lamps; brick, plaster and new white marble, the Colosseum just finished; no window glass, no trousers, no street lamps".) A film about today, nature, space or the body: an empty string. In a film of several periods, say each scene's own in its visual and leave this empty.\n` +
     `Also give musicMood (a short phrase for the backing track) and title: 2 to 6 words, specific, no colon.\n` +
     (o.langName === "English" ? "" : `LANGUAGE: every caption and the title are in ${o.langName}, the way a native narrator says it. The visual stays in English.\n`);
 }
@@ -41,13 +45,17 @@ export function mended<S extends { caption?: string }>(scenes: S[], raw: unknown
   return { scenes: out, changed };
 }
 
+/** a picture's words with the film's time said in them (PURE) — each picture is drawn on its own, so each is told */
+export const inItsTime = (visual: string, era: string): string => (visual && era ? `${visual.replace(/[.\s]+$/, "")}. The time and place, exactly: ${era}. Everything in the picture belongs to that time.` : visual);
+
 export async function writeTrueStory(o: { tell: Tell; topic: string; scenes: number; secs?: number; still: boolean; langName: string }): Promise<FilmTreatment> {
   const facts = factsIn(o.tell.facts);
   const model = o.scenes <= 14 ? process.env.STORY_WRITER_MODEL || "claude-opus-5" : "claude-sonnet-5";
   const ask = trueAsk(o);
   const write = async (extra: string) => {
-    const t = JSON.parse(await anthropicText(ask + extra, { model, maxTokens: 900 + o.scenes * 230, jsonSchema: { name: "true_story", schema: SCHEMA as unknown as Record<string, unknown> } })) as { title?: string; musicMood?: string; scenes?: Array<{ visual?: string; caption?: string }> };
-    const scenes = (Array.isArray(t.scenes) ? t.scenes : []).map((s) => ({ visual: String(s?.visual || "").trim(), caption: String(s?.caption || "").replace(/\s+/g, " ").trim() })).filter((s) => s.visual && s.caption).slice(0, o.scenes);
+    const t = JSON.parse(await anthropicText(ask + extra, { model, maxTokens: 900 + o.scenes * 230, jsonSchema: { name: "true_story", schema: SCHEMA as unknown as Record<string, unknown> } })) as { title?: string; musicMood?: string; era?: string; scenes?: Array<{ visual?: string; caption?: string }> };
+    const era = String(t.era || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "").slice(0, 320);
+    const scenes = (Array.isArray(t.scenes) ? t.scenes : []).map((s) => ({ visual: inItsTime(String(s?.visual || "").trim(), era), caption: String(s?.caption || "").replace(/\s+/g, " ").trim() })).filter((s) => s.visual && s.caption).slice(0, o.scenes);
     return { title: String(t.title || "").trim(), musicMood: String(t.musicMood || "").trim(), scenes };
   };
   let t = await write("");

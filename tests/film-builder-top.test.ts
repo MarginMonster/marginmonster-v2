@@ -71,7 +71,7 @@ test("a genre's tile says its movie category; the tile that opened the builder s
     assert.equal(count(dict, `\n  ${JSON.stringify(h.card)}:`), 5, h.card);
   }
   // the builder's banner and the Generate button still say the whole name ("Drama Film", "Drama Story")
-  assert.ok(ui.includes("const heroTitle = hero?.name || tmpl?.name || \"Film\";"));
+  assert.ok(ui.includes("const heroTitle = tellName || hero?.name || tmpl?.name || \"Film\";"));
 });
 
 test("every phone cover there is, a phone is shown — the page's list and the sign-in lobby's are one list", () => {

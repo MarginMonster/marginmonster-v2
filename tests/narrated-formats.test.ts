@@ -69,3 +69,10 @@ test("a true script is written from its facts and read against them; one that ca
   assert.ok(film.includes("if (tell && tf?.truth) {") && film.includes("if (e instanceof NoFacts) return json({ error"));
   assert.ok(film.includes('searchParams.get("tell") !== "1"') && film.includes("roomDraws.current = true;"));
 });
+
+test("a film of another time says its time in EVERY picture, and the button names the format", () => {
+  const w = fs.readFileSync("app/lib/story-true.server.ts", "utf8"), film = fs.readFileSync("app/routes/web.film.tsx", "utf8");
+  assert.ok(w.includes('visual: inItsTime(String(s?.visual || "").trim(), era)'));
+  assert.ok(w.includes("Everything in the picture belongs to that time."));
+  assert.ok(film.includes('const heroTitle = tellName || hero?.name'));
+});

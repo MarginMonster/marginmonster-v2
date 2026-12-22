@@ -131,7 +131,7 @@ test("there is no Acted / Narrated switch in the builder", () => {
 });
 
 test("the builder's banner, the Generate button and a kept music video all speak of the hero", () => {
-  assert.ok(ui.includes("const heroTitle = hero?.name || tmpl?.name || \"Film\";"));
+  assert.ok(ui.includes("const heroTitle = tellName || hero?.name || tmpl?.name || \"Film\";"));
   assert.ok(ui.includes("<div className=\"fs-hero-ttl\">{t(heroTitle)}</div>"));
   assert.ok(ui.includes("`/narrated/${tell!.format}.jpg` : stillOf(hero?.media || template)}"));
   assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Generate {name} · {cost} Tokens\", { name: t(heroTitle), cost })"));

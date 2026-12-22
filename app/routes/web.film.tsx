@@ -6075,7 +6075,7 @@ export default function FilmStudio() {
   //  What a poster says is in our own words: never another company's show, artist or rating system by
   //  name — two of them once said "Peppa / Bluey" and "CoComelon"; the owner, 2026-11-17: "they can't
   //  say those things".)
-  const heroTitle = hero?.name || tmpl?.name || "Film";
+  const heroTitle = tellName || hero?.name || tmpl?.name || "Film";
   /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
    * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
   const roomVoiceDef = "char:nar-documentary";
