@@ -356,8 +356,9 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || outOfLooks} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
-                  {drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing them — about a minute…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
+                  {drawing ? <>{t("Drawing them…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
                 </button>
+                {drawing ? <HelpurrRun secs={30} /> : null}
                 <p className="cf-note">
                   {t("A preview costs nothing. If you like what you see, you register them — that's when tokens are used")}{cost != null ? ` (${cost} ${t("tokens")})` : ""}.
                   {leftNote ? <> <b>{leftNote}</b></> : null}
@@ -424,7 +425,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                     <Ico n="wand" size={16} /> {name.trim() ? t("Register {name}", { name: name.trim() }) : t("Register this character")}{cost != null ? ` · ${cost} ${t("tokens")}` : ""}
                   </button>
                   <p className="cf-note">{kind === "person"
-                    ? t("They're made from this picture into four outfits, each with a 3D figure you can turn around.")
+                    ? t("They're made from this picture into four outfits, with a 3D figure you can turn around.")
                     : t("This is the look they keep. Their 3D figure — the one you can turn around — follows a few minutes later.")}</p>
                 </div>
               </div>

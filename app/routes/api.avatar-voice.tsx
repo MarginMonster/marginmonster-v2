@@ -17,7 +17,7 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
 import { getWebIdentity } from "../lib/web-auth.server";
 import { externalOrigin } from "../lib/origin.server";
-import { startVoiceClone, voiceCloneState, deleteVoiceClone, canCloneVoice } from "../lib/voice-clone.server";
+import { startVoiceClone, voiceCloneState, deleteVoiceClone, renameVoiceClone, canCloneVoice } from "../lib/voice-clone.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const id = await getWebIdentity(request);
@@ -40,6 +40,14 @@ export async function action({ request }: ActionFunctionArgs) {
   if (intent === "delete") {
     const ok = await deleteVoiceClone(id.shop.id, String(form.get("id") || ""));
     return json(ok ? { ok: true } : { error: "That voice is already gone." }, { status: ok ? 200 : 404 });
+  }
+
+  // (a voice made before names were asked for is called "My voice", like every other one of theirs)
+  if (intent === "rename") {
+    const to = String(form.get("label") || "").replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!to) return json({ error: "Give this voice a name first." }, { status: 400 });
+    const ok = await renameVoiceClone(id.shop.id, String(form.get("id") || ""), to);
+    return json(ok ? { ok: true, label: to } : { error: "That voice is already gone." }, { status: ok ? 200 : 404 });
   }
 
   if (intent !== "clone") return json({ error: "Unknown request." }, { status: 400 });

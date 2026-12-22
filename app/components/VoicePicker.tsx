@@ -46,6 +46,14 @@ export function VoicePicker({ gender, value, onChange, myVoices, canMake, signat
   useEffect(() => { setMine(myVoices || []); }, [mineKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [makerOpen, setMakerOpen] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
+  const [naming, setNaming] = useState<{ id: string; to: string } | null>(null);
+  const rename = async () => {
+    if (!naming || !naming.to.trim()) return;
+    const fd = new FormData(); fd.set("intent", "rename"); fd.set("id", naming.id); fd.set("label", naming.to.trim());
+    const r = await fetch("/api/avatar-voice", { method: "POST", body: fd }).then((x) => x.json()).catch(() => null) as { label?: string } | null;
+    if (r?.label) { const l = r.label; setMine((m) => m.map((v) => (v.id === naming.id ? { ...v, label: l } : v))); }
+    setNaming(null);
+  };
   const voices = AVATAR_VOICES.filter((v) => v.gender === gender);
   const charVoices = characterKind
     ? [...CHARACTER_VOICES.filter((v) => v.kind === characterKind), ...CHARACTER_VOICES.filter((v) => v.kind !== characterKind)]
@@ -118,12 +126,18 @@ export function VoicePicker({ gender, value, onChange, myVoices, canMake, signat
           const sel = value === v.voiceId;
           const on = playing === v.voiceId;
           return (
-            <div key={v.id} className={`ws-vp-chip mine${sel ? " sel" : ""}`}>
+            naming?.id === v.id ? (
+            <form key={v.id} className="ws-vp-chip mine ws-vp-namebox" onSubmit={(e) => { e.preventDefault(); void rename(); }}>
+              <input autoFocus value={naming.to} maxLength={30} aria-label={t("Name this voice")} placeholder={t("Whose voice is it?")} onChange={(e) => setNaming({ id: v.id, to: e.target.value })} />
+              <button type="submit" disabled={!naming.to.trim()}>{t("Save")}</button>
+            </form>
+            ) : <div key={v.id} className={`ws-vp-chip mine${sel ? " sel" : ""}`}>
               <button type="button" className="ws-vp-pick" onClick={() => onChange(v.voiceId)} aria-pressed={sel}>
                 <b><Ico n="mic" size={12} /> {v.label}</b>
                 <em className="ws-vp-blurb">{t("Your own voice")}</em>
                 {sel ? <i className="ws-vp-tick" aria-hidden="true">✓</i> : null}
               </button>
+              <button type="button" className="ws-vp-rm" onClick={() => setNaming({ id: v.id, to: v.label === "My voice" ? "" : v.label })} aria-label={t("Rename the {label} voice", { label: v.label })}><Ico n="pencil" size={12} /></button>
               {armed === v.id ? (
                 <button type="button" className="ws-vp-rm armed" onClick={() => removeMine(v)}>{t("Remove")}</button>
               ) : (
@@ -368,6 +382,10 @@ export const VOICE_UI_CSS = `
 @keyframes wsvmpulse{50%{opacity:.25}}
 .ws-vm-up{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--green,#0C7A46);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .ws-vm-audio{display:block;width:100%;height:38px;margin:0 0 8px}
+.ws-vp-namebox{display:flex;gap:8px;padding:5px;align-items:center}
+.ws-vp-namebox input{flex:1;min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--line,#D7DCCB);border-radius:9px;background:#fff;color:var(--ink,#14201A);font:600 16px Inter,sans-serif}
+.ws-vp-namebox button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:var(--green,#0C7A46);color:#fff;font:700 13px Inter,sans-serif;cursor:pointer}
+.ws-vp-namebox button:disabled{opacity:.5}
 .ws-vm-name{display:grid;gap:5px;margin:0 0 10px;font-size:12.5px;font-weight:700;color:var(--ink,#14201A)}
 .ws-vm-name input{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid var(--line,#D7DCCB);border-radius:10px;background:#fff;color:var(--ink,#14201A);font:600 16px Inter,sans-serif}
 .ws-vm-consent{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.4;color:var(--ink,#14201A);margin:0 0 10px;cursor:pointer}

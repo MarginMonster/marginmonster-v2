@@ -228,7 +228,7 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
     // (a person's portrait was where "a mouth too large to be human" was most at risk of being tidied away)
     said ? `Every detail in those words is shown exactly as written — who they are, their face, eyes, hair, skin, build and clothes, and anything unusual or unsettling about them, which is never smoothed over, beautified or made normal — and nothing is added that changes who they are. ${ordinaryParts(said)}`.trim() : "",
     moodLine(said),
-    `Standing, the whole figure from head to shoes, facing the camera, arms relaxed and visible, ${said ? "in the clothes those words give them — or, if they name none, a relaxed everyday outfit" : "a relaxed everyday outfit"}, shoes on.`,
+    `Standing, the whole figure from head to shoes, facing the camera, arms relaxed and visible, ${said ? "in the clothes those words give them — or, if they name none, a relaxed everyday outfit" : "a relaxed everyday outfit"}, shoes on. FULLY DRESSED: where the words name only part of an outfit (a shirt, a jacket, a hat), plain full-length trousers and ordinary shoes that suit it are worn with it — never bare legs, never bare feet, never underwear.`,
     "Soft even studio light on a plain warm neutral backdrop, sharp focus.",
     CLEAN,
   ].filter(Boolean).join(" ");

@@ -192,6 +192,9 @@ export async function startVoiceClone(opts: {
 /** Remove one of the shop's voices: the row, its files, and any presenter or channel still using it
  *  goes back to the stock default for its gender (so nothing is left pointing at a voice that no
  *  longer exists). */
+export async function renameVoiceClone(shopId: string, id: string, label: string): Promise<boolean> {
+  return (await db.voiceClone.updateMany({ where: { id, shopId }, data: { label } })).count === 1;
+}
 export async function deleteVoiceClone(shopId: string, id: string): Promise<boolean> {
   const row = await db.voiceClone.findFirst({ where: { id, shopId } });
   if (!row) return false;

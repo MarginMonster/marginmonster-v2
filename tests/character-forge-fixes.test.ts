@@ -59,7 +59,7 @@ test("the small things: the frame fits the picture, the cat steps aside, a creat
   assert.ok(!/\.cf-prev img\{[^}]*object-fit:contain/.test(cf));
   assert.ok(cf.includes("document.body.classList.add(\"cf-on\");") && cf.includes("body.cf-on .mm-fab{display:none;}"));
   assert.ok(cf.includes("kind === \"monster\" ? t(\"e.g. The Pale Lady, Old Crawley\")"));
-  assert.ok(cf.includes("t(\"Drawing them — about a minute…\")") && !cf.includes("half a minute"));
+  assert.ok(cf.includes("t(\"Drawing them…\")") && !cf.includes("half a minute"));
 });
 
 test("THE OWNER HAS NO DAILY CAP on looks; members keep it exactly as it is (2026-12-12)", async () => {
