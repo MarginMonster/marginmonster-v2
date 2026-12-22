@@ -158,3 +158,14 @@ test("grain and distortion: a horror Short is finished like phone night footage;
   assert.equal(shortGrain("horror", "a cinematic tripod shot of a figure in the hallway", {}), "", "a clean picture asked: no grain");
   assert.ok(shortGrain("comedy", "caught on a security cam: the dog steals the cake", {}).includes("noise="), "footage asked in any room: grain");
 });
+
+test("QUICK CLIPS: the neutral look is taken by the page AND by the worker, and never borrows a genre", async () => {
+  const m = await import("../app/lib/film-shorts.ts");
+  const job = m.shortJob({ idea: "A cat knocks a cup off a kitchen table", room: m.QUICK_ROOM, seconds: 5, aspect: "9:16" });
+  assert.ok(job.ok);
+  assert.ok(m.isShortRoom(m.QUICK_ROOM) && m.isShortRoom("horror") && !m.isShortRoom("nowhere"));
+  assert.ok(m.shortStillPrompt({ idea: "A cat", room: m.QUICK_ROOM, aspect: "9:16" }).includes("natural, true-to-life light"));
+  const { readFileSync } = await import("node:fs");
+  const worker = readFileSync(new URL("../app/lib/film-shorts.server.ts", import.meta.url), "utf8");
+  assert.ok(worker.includes("if (!isShortRoom(o.room)) throw") && !worker.includes("SHORT_LOOKS["));
+});

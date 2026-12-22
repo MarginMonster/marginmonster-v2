@@ -73,6 +73,9 @@ const QUICK_LOOK = { look: "natural, true-to-life light the way a good phone cam
 const lookOf = (room: string) => (room === QUICK_ROOM ? QUICK_LOOK : SHORT_LOOKS[room] || SHORT_LOOKS.drama);
 /** The rooms that have a Short — every genre room. */
 export const SHORT_ROOMS: readonly string[] = Object.keys(SHORT_LOOKS);
+/** a look the maker can film: a genre room's, or the neutral one — the page and the worker both ask THIS (12-21: the worker kept its own
+ *  check, and refused every quick clip the page had taken) */
+export const isShortRoom = (room: string): boolean => room === QUICK_ROOM || SHORT_ROOMS.includes(room);
 
 /** THREE STARTERS A GENRE ("Surprise me" deals from them) — each ONE moment, the hook on the first frame, nobody
  *  speaking, no words on screen. Said through t(), as every starter is. */
@@ -235,7 +238,7 @@ export function shortJob(f: { idea?: unknown; room?: unknown; seconds?: unknown;
   const idea = shortIdea(f.idea);
   const room = String(f.room ?? "").trim().toLowerCase();
   if (idea.length < 8) return { ok: false, error: SHORT_NEEDS_IDEA };
-  if (!SHORT_ROOMS.includes(room) && room !== QUICK_ROOM) return { ok: false, error: "Pick a genre first." };
+  if (!isShortRoom(room)) return { ok: false, error: "Pick a genre first." };
   const ask: ShortAsk = { idea, room, seconds: shortSeconds(f.seconds), aspect: shortAspect(f.aspect) };
   return { ok: true, ask, payload: { section: "creator", contentType: "short", shortIdea: ask.idea, shortRoom: ask.room, shortSeconds: ask.seconds, shortAspect: ask.aspect } };
 }

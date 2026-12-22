@@ -17,7 +17,7 @@ import path from "node:path";
 import { db } from "../db.server";
 import { levelFilm } from "./film-loudness.server";
 import { mirrorRender } from "./object-storage.server";
-import { SHORT_LOOKS, shortDirection, shortGrain, shortStillPrompt, type ShortAsk } from "./film-shorts";
+import { isShortRoom, shortDirection, shortGrain, shortStillPrompt, type ShortAsk } from "./film-shorts";
 import { runFfmpeg } from "./ugc-ad-pipeline.server";
 import { betterRoll, rollFaulty, TAKE_REF } from "./take";
 import { cutsIn, drawClothed, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, stamp, wordsIn } from "./take.server";
@@ -31,7 +31,7 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   const resume = o.resume || {};
   const dir = renders();
   fs.mkdirSync(dir, { recursive: true });
-  if (!SHORT_LOOKS[o.room]) throw new Error(`[short] no Short for "${o.room}"`);
+  if (!isShortRoom(o.room)) throw new Error(`[short] no Short for "${o.room}"`);
 
   // 1) the first frame
   let still = resume.ckShortStill || "";
