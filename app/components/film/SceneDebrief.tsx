@@ -12,7 +12,7 @@ const CSS = `
 .sd{border-top:1px solid var(--fk-line,#E6DCC4);background:linear-gradient(180deg,#FBF6EA,#fff);font-family:Poppins,system-ui,sans-serif;color:#14201A}
 .sd-bar{display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:44px;width:100%;border:0;background:none;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .sd-faces{display:flex;flex:0 0 auto}
-.sd-face{width:26px;height:26px;border-radius:50%;background:#dfe9e2 center/cover;border:2px solid #fff;margin-left:-7px;box-shadow:0 1px 2px rgba(20,32,26,.18);display:grid;place-items:center;font-size:11px;font-weight:700;color:#0C7A46}
+.sd-face{width:26px;height:26px;border-radius:50%;background:#dfe9e2 50% 6%/135% auto no-repeat;border:2px solid #fff;margin-left:-7px;box-shadow:0 1px 2px rgba(20,32,26,.18);display:grid;place-items:center;font-size:11px;font-weight:700;color:#0C7A46}
 .sd-face:first-child{margin-left:0}
 .sd-face.heard{opacity:.55;filter:grayscale(.6)}
 .sd-sum{flex:1;min-width:0;font-size:12.5px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

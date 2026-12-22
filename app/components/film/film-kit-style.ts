@@ -197,7 +197,7 @@ export const FILM_KIT_CSS = `
 .fk-angle{display:flex;flex-direction:column;gap:12px;}
 .fk-line{position:relative;display:flex;align-items:flex-end;gap:8px;}
 .fk-line.right{flex-direction:row-reverse;}
-.fk-face{flex:none;position:relative;width:38px;height:38px;border:0;border-radius:50%;padding:0;background:#E3F3EA center/cover no-repeat;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #9CCBB1;display:grid;place-items:center;color:#0F6E56;font:800 14px/1 Poppins,sans-serif;transition:transform .14s;}
+.fk-face{flex:none;position:relative;width:38px;height:38px;border:0;border-radius:50%;padding:0;background:#E3F3EA 50% 6%/135% auto no-repeat;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #9CCBB1;display:grid;place-items:center;color:#0F6E56;font:800 14px/1 Poppins,sans-serif;transition:transform .14s;}
 .fk-line.right .fk-face{background-color:#F6EBD0;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #E0C58A;color:#7A5A12;}
 .fk-face::after{content:"";position:absolute;inset:-3px;}
 .fk-face:disabled{opacity:1;}
