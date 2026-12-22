@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const ts = rq("typescript");
 const mod = { exports: {} as { UI_DICT: Record<string, Record<string, string>> } };
 new Function("module", "exports", "require", ts.transpileModule(fs.readFileSync(path.join(root, "app/lib/ui-i18n-dict.ts"), "utf8"), { compilerOptions: { module: 1, target: 9 } }).outputText)(mod, mod.exports, rq);
-const FILES = ["app/components/film/FilmPremiere.tsx", "app/components/film/TellCovers.tsx", "app/routes/web.narrated.tsx", "app/components/film/HorrorHouse.tsx", "app/components/CharacterForge.tsx", "app/components/OutfitMaker.tsx", "app/components/CastMaking.tsx", "app/components/VoicePicker.tsx", "app/routes/web.presenters.tsx", "app/routes/web.archive.tsx"];
+const FILES = ["app/components/film/GenreHall.tsx", "app/components/film/FilmPremiere.tsx", "app/components/film/TellCovers.tsx", "app/routes/web.narrated.tsx", "app/components/film/HorrorHouse.tsx", "app/components/CharacterForge.tsx", "app/components/OutfitMaker.tsx", "app/components/CastMaking.tsx", "app/components/VoicePicker.tsx", "app/routes/web.presenters.tsx", "app/routes/web.archive.tsx"];
 // (a word that is the same in Spanish, French or German is left out of those on purpose; Chinese and Urdu have every one)
 const NOT_WORDS = new Set([" — ", ", "]);
 

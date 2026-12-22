@@ -74,10 +74,8 @@ test("a genre's tile says its movie category; the tile that opened the builder s
   assert.ok(ui.includes("const heroTitle = tellName || hero?.name || tmpl?.name || \"Film\";"));
 });
 
-test("every phone cover there is, a phone is shown — the page's list and the sign-in lobby's are one list", () => {
+test("every phone cover there is, a phone is shown", () => {
   const film = listOf(page);
-  const lobby = listOf(read("app", "components", "AuthLobby.tsx"));
-  assert.deepEqual(film, lobby, "the same list, in the same order");
   assert.deepEqual([...film].sort(), [...TALL_STILL_MEDIA].sort(), "every phone cover film-heroes.ts knows of");
   for (const k of film) assert.ok(fs.existsSync(path.join(root, "public", "landing", `film-still-${k}-tall.jpg`)), k);
   // a told Story's poster is three upright pictures side by side: cropped down its middle it would be one

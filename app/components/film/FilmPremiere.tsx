@@ -319,9 +319,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         {/* (where you are among them, right under the cards — his "minimalistically") */}
         <p className="fp-at" role="status"><span aria-hidden="true">{cur + 1} / {n}</span><span className="fp-sr">{t("{n} of {total}", { n: cur + 1, total: n })}</span></p>
         <div className="fp-floor" />
-        {/* OR GET IT NARRATED: its own path (web.narrated.tsx), a row of its covers here — in the place of two cards and nine genre
-            pills (the owner, 2026-12-22: "this looks like shit also … narrated can get its own dedicated neutral flow") */}
-        {tell ? <TellRail rate={tell.rate} onPick={tell.onPick} onAll={tell.onAll} t={t} /> : null}
         <div className="fp-guide" aria-live="polite">
           <div className="fp-tip">
             <HelpurrPet />
@@ -406,6 +403,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         {clips}
       </div>
 
+      {/* NARRATED: its own path (web.narrated.tsx), a section of its own the whole page wide — inside the hub's card it was cut off beside the
+          Quick clip (the owner, 2026-12-22: "Narrated cuts off on desktop, needs to flow under the quick clips also") */}
+      {tell ? <TellRail rate={tell.rate} onPick={tell.onPick} onAll={tell.onAll} t={t} /> : null}
 
       {trio.length ? (
         <>

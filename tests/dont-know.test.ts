@@ -448,7 +448,7 @@ const roomsMod = loadTsx(["app", "components", "film", "FilmRooms.tsx"], { "./Le
 const houseMod = loadTsx(["app", "components", "film", "HorrorHouse.tsx"], {
   "./LengthSlider": sliderMod, "./FilmRooms": roomsMod, "../../lib/spin-frames": spinLib, "../../lib/presenter-kits": kitsStub, "../../lib/length-energy": energyLib, "../../lib/film-rooms": roomsLib,
 }) as { FilmHouse: unknown };
-const partsMod = loadTsx(["app", "components", "film", "GenreHouseParts.tsx"], { "./HorrorHouse": houseMod }) as { GENRE_PARTS: Record<string, unknown>; IdeasWing: unknown };
+const partsMod = loadTsx(["app", "components", "film", "GenreHouseParts.tsx"], { "./HorrorHouse": houseMod, "./GenreHall": {} }) as { GENRE_PARTS: Record<string, unknown>; IdeasWing: unknown };
 
 test("the page, DRAWN: the name, the eight moods, a hand of five with one gold button each — and the person's own draft first", () => {
   const cards = deckFor(OPERATOR);

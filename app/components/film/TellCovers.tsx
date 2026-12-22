@@ -53,7 +53,7 @@ export const TELL_COVER_CSS = `
 .mm-way>b{padding:7px 13px;border-radius:99px;background:#0C7A46;color:#FBF6E6;font:800 12.5px/1 Inter,sans-serif;letter-spacing:.02em}
 .mm-way>span{font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
 .tr .mm-way{margin:0 clamp(14px,2.4vw,30px) 14px}.tr .mm-way>b{background:#C99A2E;color:#1E1604}
-.tr{position:relative;z-index:4;margin:26px 0 6px;padding-top:24px;border-top:1px solid #DCD9C6}
+.tr{position:relative;z-index:4;margin:20px 0 8px;padding:24px 0 4px;border-radius:26px;background:linear-gradient(180deg,#FEFDF9,#F1EEE3);box-shadow:0 0 0 1px #D7DCCB,0 20px 30px -26px rgba(60,40,10,.5)}
 .tr-h{display:flex;align-items:end;justify-content:space-between;gap:10px;padding:0 clamp(14px,2.4vw,30px)}
 .tr-h h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;letter-spacing:-.02em;color:#14201A}.tr-h em{font-style:normal;color:#9A741B}
 .tr-h a{flex:none;display:inline-flex;align-items:center;min-height:44px;margin:-10px 0;font:700 13.5px Inter,sans-serif;color:#0C7A46;text-decoration:none}
@@ -61,6 +61,7 @@ export const TELL_COVER_CSS = `
 .tr-row{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:12px clamp(14px,2.4vw,30px) 26px;scroll-snap-type:x proximity;scroll-padding-inline:16px}
 .tr-row::-webkit-scrollbar{display:none}
 .tr-row .tc{flex:none;width:170px;scroll-snap-align:start}
-@media(min-width:900px){.tr-row{scrollbar-width:thin;scrollbar-color:#C9D3CC transparent}.tr-row .tc{width:188px}}
+/* (a wide screen shows all ten at once: nothing to swipe, nothing cut off) */
+@media(min-width:900px){.tr{padding:28px 0 10px}.tr-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;overflow:visible}.tr-row .tc{width:auto;aspect-ratio:1/.86}.tr-row .tc>img{object-position:50% 38%}}
 @media(prefers-reduced-motion:reduce){.tc,.tc>img{transition:none!important}}
 `;

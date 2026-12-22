@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "All of this,|from one sentence": "Todo esto,|con una sola frase",
+  "{name} templates": "Plantillas de {name}",
+  "One or two actors is plenty. Every one of them needs something to do.": "Con uno o dos actores basta. Cada uno necesita algo que hacer.",
   "Acted films": "Películas actuadas",
   "Our cast plays your story. They talk, move and react.": "Nuestro elenco actúa tu historia. Hablan, se mueven y reaccionan.",
   "{n} of {total}": "{n} de {total}",
@@ -4543,6 +4546,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "All of this,|from one sentence": "Tout cela,|en une seule phrase",
+  "{name} templates": "Modèles {name}",
+  "One or two actors is plenty. Every one of them needs something to do.": "Un ou deux acteurs suffisent. Chacun doit avoir quelque chose à faire.",
   "Acted films": "Films joués",
   "Our cast plays your story. They talk, move and react.": "Nos acteurs jouent votre histoire. Ils parlent, bougent et réagissent.",
   "{n} of {total}": "{n} sur {total}",
@@ -9059,6 +9065,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "All of this,|from one sentence": "All das,|aus einem einzigen Satz",
+  "{name} templates": "{name}-Vorlagen",
+  "One or two actors is plenty. Every one of them needs something to do.": "Ein oder zwei Darsteller reichen. Jeder braucht etwas zu tun.",
   "Acted films": "Gespielte Filme",
   "Our cast plays your story. They talk, move and react.": "Unsere Darsteller spielen deine Geschichte. Sie reden, handeln und reagieren.",
   "{n} of {total}": "{n} von {total}",
@@ -13584,6 +13593,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "All of this,|from one sentence": "这一切，|只需一句话",
+  "{name} templates": "{name}模板",
+  "One or two actors is plenty. Every one of them needs something to do.": "一两个演员就够了，每个人都要有事可做。",
   "Acted films": "真人演绎影片",
   "Our cast plays your story. They talk, move and react.": "由我们的演员演绎你的故事，会说话、会动、会反应。",
   "{n} of {total}": "第 {n} 个，共 {total} 个",
@@ -18161,6 +18173,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "All of this,|from one sentence": "یہ سب کچھ،|صرف ایک جملے سے",
+  "{name} templates": "{name} ٹیمپلیٹس",
+  "One or two actors is plenty. Every one of them needs something to do.": "ایک یا دو اداکار کافی ہیں۔ ہر ایک کے پاس کرنے کو کچھ ہونا چاہیے۔",
   "Acted films": "اداکاری والی فلمیں",
   "Our cast plays your story. They talk, move and react.": "ہمارے اداکار آپ کی کہانی نبھاتے ہیں۔ وہ بولتے، چلتے اور ردِعمل دیتے ہیں۔",
   "{n} of {total}": "{total} میں سے {n}",

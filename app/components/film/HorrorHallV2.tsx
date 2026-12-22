@@ -408,7 +408,7 @@ function inkFade(rp: HTMLElement, tall: boolean, to: 0 | 1): Animation[] {
   return [...rp.querySelectorAll<HTMLElement>(".hv-rb-ink")].flatMap((el) =>
     typeof el.animate === "function" ? [el.animate([{ opacity: 1 - to }, { opacity: to }], { duration: inkMs(tall), easing: "linear", fill: "forwards" })] : []);
 }
-export function HallCast({ items, monster = null, calm, onOpen, t }: { items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
+export function HallCast({ items, monster = null, calm, onOpen, xs, t }: { /** where the 1, 2 or 3 of them stand across the picture (a genre's hall — GenreHall.tsx); none: Horror's own places */ xs?: Readonly<Record<number, ReadonlyArray<number>>>; items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
   // (UNDER THE POINTER — the owner, 2026-12-12: "on hover they spin fast and center to face camera": the one pointed at
   //  goes quickly round to its front and holds there; it turns on again when the pointer leaves)
   const [hot, setHot] = useState<string | null>(null);
@@ -431,8 +431,8 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
     return () => ro?.disconnect();
   }, [who]);
   if (!n && !monster) return null;
-  const wide = HALL_SPOTS.wide[n] || [];
-  const tall = HALL_SPOTS.tall[n] || [];
+  const wide = xs ? (xs[n] || []).map((x) => ({ x, ...HALL_LINE.wide })) : HALL_SPOTS.wide[n] || [];
+  const tall = xs ? (xs[n] || []).map((x) => ({ x, ...HALL_LINE.tall })) : HALL_SPOTS.tall[n] || [];
   const spot = (w: { x: number; b: number; h: number }, tl: { x: number; b: number; h: number }) => ({ ["--x" as string]: `${w.x}%`, ["--b" as string]: `${w.b}%`, ["--h" as string]: `${w.h}%`, ["--tx" as string]: `${tl.x}%`, ["--tb" as string]: `${tl.b}%`, ["--th" as string]: `${tl.h}%` });
   const at = (i: number) => spot(wide[i], tall[i]);
   const monAt = spot(MONSTER_SPOT.wide, MONSTER_SPOT.tall);

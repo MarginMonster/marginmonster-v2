@@ -87,6 +87,9 @@ export type HouseLit = { onPointerEnter: (e: { pointerType: string }) => void; o
 export type HouseTeller = { id: string | null; faces: ReadonlyArray<RoomPickFace>; onPick: (id: string | null) => void };
 export type HouseParts = {
   SpecialDoor: ComponentType<{ scene: GenreScene; on: boolean; hot: boolean; calm: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
+  /** (v2) Horror's hall over the genre's own photograph, and its templates under it — GenreHall.tsx */
+  GenreHall?: ComponentType<{ scene: GenreScene; title: string; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
+  GenreComb?: ComponentType<{ scene: GenreScene; title: string; onTake: (item: SpecialItem) => void; onWing: () => void; t: T }>;
   SpecialWing: ComponentType<{ scene: GenreScene; topic: string; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; teller?: HouseTeller | null; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
   SceneLights: ComponentType<{ scene: GenreScene; plane: "set" | "cast"; calm: boolean; seen: boolean; flick: { current: (seq: ReadonlyArray<readonly [number, number]>) => void } }>;
   /** ("DON'T KNOW", lib/dont-know.ts — an operator's) the far door, "Stuck for an idea?", and the wing it opens */
@@ -285,7 +288,9 @@ const STUDIO_TIPS = [
   "Start with 8 seconds. Check the look, then make it longer.",
   "Tap ▶ on a narrator to hear them before you pick.",
 ];
-function StudioTip({ calm, t }: { calm: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
+/** (…and in every room but Horror, its second tip says what is true of any film — Romance said "the scariest film", 2026-12-22) */
+const TIP_ANY_ROOM = "One or two actors is plenty. Every one of them needs something to do.";
+function StudioTip({ calm, scary = true, t }: { calm: boolean; scary?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
   const n = STUDIO_TIPS.length;
@@ -306,7 +311,7 @@ function StudioTip({ calm, t }: { calm: boolean; t: (s: string, p?: Record<strin
     <div className="fh-tip" role="note">
       <span className="fh-tip-pet" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>
       <span className="fh-tip-bub">
-        <span className="fh-tip-tx" key={page}>{t(STUDIO_TIPS[page])}</span>
+        <span className="fh-tip-tx" key={page}>{t(!scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
         <span className="fh-tip-nav">
           <button type="button" className="fh-tip-arw" onClick={() => go(-1)} aria-label={t("Previous tip")}>‹</button>
           <span className="fh-tip-pg">{page + 1}/{n}</span>
@@ -889,9 +894,14 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
   //  film's — 2026-12-12)
   // (hv: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
-  const slideRoom = hv ? (
+  const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
+  const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
+  // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
+  const slideRoom = v2 && G?.GenreHall ? (
+    <G.GenreHall scene={scene!} title={name} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+  ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
-      items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : []}
+      items={hallItems}
       monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
       monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Add anomaly")) : t("The anomaly")}
       monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
@@ -1060,7 +1070,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} t={t} /> : null}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} t={t} /> : null}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? "03" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
@@ -1291,7 +1301,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
       {/* (…and on a phone the open cast file, a sheet over the page — in the same one place, so nothing before it moves) */}
       {/* (…and the trip down the slide: the ride, then the full-page menu — over the whole page; a card taken is the
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
-      {v2 ? <>{hv ? <hv.TemplateComb shelf={hv.shelf} cams={cams} calm={calm} room={hv.roomStill} t={t} onPrompt={(x) => takeMore(x)} /> : null}<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
+      {v2 ? <>{hv ? <hv.TemplateComb shelf={hv.shelf} cams={cams} calm={calm} room={hv.roomStill} t={t} onPrompt={(x) => takeMore(x)} /> : null}{!hv && G?.GenreComb ? <G.GenreComb scene={scene!} title={name} onTake={takeSpecial} onWing={() => openWing("ff")} t={t} /> : null}<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
         onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>

@@ -395,7 +395,7 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
   // (the hall's people stand in the slide room — v2's own SlideHall draws them, in the picture's own measure)
   assert.ok(v2src.includes("<HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />"));
-  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("items={stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
+  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
 });
 
 test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and the helper cat step away — nothing floats over a control", () => {

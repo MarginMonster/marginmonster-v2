@@ -10,6 +10,7 @@
  *                living MOMENT — `data-moment` on the house for the moment's length, every so many seconds
  * Like the house, these draw and report taps — nothing here is made, priced, spent, stored or sent. No moment runs
  * while the tab is hidden, the hall is scrolled away, the way in is playing, or under less motion. */
+import { GenreComb, GenreHall } from "./GenreHall";
 import { useEffect, useRef } from "react";
 import type { GenreScene, SpecialItem } from "../../lib/film-houses";
 import { HouseClip, type HouseLit, type HouseTeller } from "./HorrorHouse";
@@ -220,4 +221,4 @@ export function IdeasWing({ scene, ideas, hot, hovers, calm, lit, onTake, onBack
 }
 
 /** The pieces, as the page hands them to the house (HorrorHouse.tsx → HouseParts). */
-export const GENRE_PARTS = { SpecialDoor, SpecialWing, SceneLights, IdeasDoor, IdeasWing };
+export const GENRE_PARTS = { GenreHall, GenreComb, SpecialDoor, SpecialWing, SceneLights, IdeasDoor, IdeasWing };

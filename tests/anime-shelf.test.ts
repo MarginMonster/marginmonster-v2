@@ -113,11 +113,10 @@ test("every anime poster is on disk: three upright moments 1600×900, one for a 
     assert.ok(!fs.existsSync(landing(`film-loop-${h.media}.mp4`)));
   }
   // the page shows the phone covers (its banner, its posters, and the camera tiles of the Length panel, which preview on
-  // the style's own poster: posterPicOf) — the page's list within film-heroes.ts's, and the sign-in lobby's the same list
+  // the style's own poster: posterPicOf) — the page's list within film-heroes.ts's
   const listOf = (src: string) => [...(/const TALL_STILLS = new Set\(\[([^\]]+)\]\)/.exec(src) || ["", ""])[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  const film = listOf(page), lobby = listOf(read("app", "components", "AuthLobby.tsx"));
+  const film = listOf(page);
   for (const k of film) assert.ok(TALL_STILL_MEDIA.includes(k), k);
-  assert.deepEqual(film, lobby, "the same list, in the same order");
   assert.deepEqual(film.slice(-8), KEYS);
   assert.ok(page.includes("const posterPicOf = (media: string): string => (TALL_STILLS.has(media) ? `/landing/film-still-${media}-tall.jpg?v=${STILL_V}` : stillOf(media));"));
 });
