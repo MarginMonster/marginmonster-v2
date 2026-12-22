@@ -22,6 +22,7 @@ import { useT } from "../lib/ui-lang";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { db } from "../db.server";
+import { MOVIE_MARKS } from "../lib/job-lanes";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { collectingJobs, enqueueJob } from "../lib/job-queue.server";
 import { queuedJob, stageFailureFits, stagePieceFits } from "../lib/stage-kind";
@@ -355,7 +356,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // newest row, that picture failing was reported as "your video failed, tokens refunded" while the
   // video was still rendering, and a video that failed after it was never reported at all.
   const genRows = await db.job.findMany({
-    where: { shopId: shop.id, type: { in: ["GENERATE_IMAGE_AD", "GENERATE_VIDEO_AD", "GENERATE_SONG", "EDIT_VIDEO"] }, payload: { contains: '"section":"creator"' } },
+    where: { shopId: shop.id, type: { in: ["GENERATE_IMAGE_AD", "GENERATE_VIDEO_AD", "GENERATE_SONG", "EDIT_VIDEO"] }, payload: { contains: '"section":"creator"' },
+      // (never the Movie Maker's films: they are kept under this section, and the Stage took one for its own — job-lanes.ts)
+      NOT: MOVIE_MARKS.map((m) => ({ payload: { contains: m } })) },
     orderBy: { createdAt: "desc" },
     take: 5,
     select: { id: true, type: true, status: true, createdAt: true, lastError: true, payload: true },

@@ -157,9 +157,9 @@ test("films side by side (2026-12-07): the render lane has RENDER_SLOTS slots, e
   const { door } = memoryQueue([film("a1", "A", 0), film("a2", "A", 1), film("a3", "A", 2), film("b1", "B", 3)]);
   const served = new Map<string, number>();
   assert.equal((await claimNext("render", door, served, 1000, new Set()))?.id, "a1");
-  assert.equal((await claimNext("render", door, served, 1001, new Set(["A"])))?.id, "b1");
-  assert.equal(await claimNext("render", door, served, 1002, new Set(["A", "B"])), null, "A's second waits for A's first");
-  assert.equal((await claimNext("render", door, served, 1003, new Set(["B"])))?.id, "a2");
+  assert.equal((await claimNext("render", door, served, 1001, new Set(["A|movie"])))?.id, "b1");
+  assert.equal(await claimNext("render", door, served, 1002, new Set(["A|movie", "B|movie"])), null, "A's second waits for A's first");
+  assert.equal((await claimNext("render", door, served, 1003, new Set(["B|movie"])))?.id, "a2");
   // the queue and the worker are wired to it
   const queue = read("app", "lib", "job-queue.server.ts");
   assert.ok(queue.includes("new Set(runningFor[lane].keys())"));
@@ -746,7 +746,18 @@ test("an OPERATOR's film may render beside their others (accuracy testing, 2026-
   const { door } = memoryQueue([film("c2", "C", 0), film("o2", "O", 1, true)]);
   const served = new Map<string, number>();
   // both members already have a film running: the customer's second waits, the operator's second starts
-  assert.equal((await claimNext("render", door, served, 1000, new Set(["C", "O"])))?.id, "o2");
-  assert.equal(await claimNext("render", door, served, 1001, new Set(["C", "O"])), null);
+  assert.equal((await claimNext("render", door, served, 1000, new Set(["C|movie", "O|movie"])))?.id, "o2");
+  assert.equal(await claimNext("render", door, served, 1001, new Set(["C|movie", "O|movie"])), null);
   assert.ok(read("app", "routes", "web.film.tsx").includes("const operatorMark = isAdminEmail(account.email) ? { __operator: true } : {};"));
+});
+
+test("A FILM AND A CREATOR VIDEO RUN SIDE BY SIDE (the owner, 2026-12-21), and the Creator never takes a film for its own", async () => {
+  const { seatOf, movieJob, MOVIE_MARKS } = await import("../app/lib/job-lanes.ts");
+  const film = { shopId: "s", payload: JSON.stringify({ section: "creator", contentType: "film" }) };
+  const clip = { shopId: "s", payload: JSON.stringify({ section: "creator", contentType: "highlight" }) };
+  assert.ok(movieJob(film.payload) && !movieJob(clip.payload) && !movieJob(null));
+  assert.notEqual(seatOf(film), seatOf(clip));
+  assert.equal(seatOf(film), seatOf({ shopId: "s", payload: JSON.stringify({ contentType: "short" }) }), "two films still take turns");
+  assert.equal(MOVIE_MARKS.length, 4);
+  assert.ok(read("app", "routes", "web.studio.tsx").includes("NOT: MOVIE_MARKS.map((m) => ({ payload: { contains: m } }))"));
 });

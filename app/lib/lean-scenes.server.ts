@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
   PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked,
 } from "./lean-scenes.ts";
@@ -417,7 +417,11 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       const theirs = cast.people.find((p) => p.id === e.id)?.voice;
       if (voices[e.id] !== undefined && voices[e.id] !== "") continue;
       voices[e.id] = theirs ? (deps.makerVoice ? await deps.makerVoice(theirs).catch(() => "") : "") : c.elements.some((x) => cast.people.find((p) => p.id === x.id)?.voice) ? await deps.voiceFor(e.id).catch(() => "") : "";
-      if (theirs && !voices[e.id]) { deps.log(`[lean] ${e.name}'s own voice could not be made for ${engine.name} — today's engine`); return null; }
+      // (…nor when somebody who speaks BESIDE them has none: Kling would then make up a voice for both — voicesLocked)
+      // (somebody with no voice chosen and no stock one speaks in the voice the film gave them, when Kling can have it)
+      const given = !theirs && !voices[e.id] ? o.cast.find((x) => nameToken(String(x.name || "")) === nameToken(e.name))?.voiceId : null;
+      if (given && leanMakerVoice(given) && deps.makerVoice) voices[e.id] = await deps.makerVoice(given).catch(() => "");
+      if (!voices[e.id] && c.elements.some((x) => cast.people.find((p) => p.id === x.id)?.voice)) { deps.log(`[lean] ${e.name}'s voice could not be made for ${engine.name} — today's engine`); return null; }
     }
   }
   const aspects: Record<string, LeanAspect> = {};
@@ -768,6 +772,10 @@ export const noClock = (s: string): string => {
 };
 /** What all our element actors wear in their reference photos (public/cast-elements/<id>/front.jpg — looked at 2026-12-07). */
 export const PHOTO_WEAR = "wearing a plain dark crew-neck t-shirt";
+/** Everybody whose own Kling voice went with the takes: an element that carried a voice_id. */
+export function boundVoices(calls: ReadonlyArray<Pick<LeanCall, "elements">>, bodies: ReadonlyArray<unknown>): string[] {
+  return [...new Set(calls.flatMap((c, i) => ((bodies[i] as { elements?: Array<{ voice_id?: string }> } | undefined)?.elements || []).flatMap((e, k) => (e?.voice_id && c.elements[k] ? [c.elements[k].name] : []))))];
+}
 export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each take that goes on from the one before it (chainOn): a dissolve, its room sound running on */ continues?: boolean[]; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const localOf = (u: string): string => path.join(RENDERS(), path.basename(String(u).split(/[?#]/)[0]));
@@ -902,6 +910,8 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
         ...(o.series ? { series: seriesMeta(o.series) } : {}),
         ...(poster ? { poster } : {}),
         lean: {
+          // (WHOSE VOICE WAS REALLY SENT — read off the requests themselves, 12-21: "is it her voice?" could not be answered)
+          bound: boundVoices(calls, f.bodies), own: o.cast.filter((c) => c.ownVoice && boundVoices(calls, f.bodies).some((n) => nameToken(n) === nameToken(String(c.name || "")))).map((c) => String(c.name)),
           engine: engine.key, model: engine.model, resolution: engine.resolution, seconds: leanSeconds(calls), cost: leanCost(calls, engine.perSecond),
           calls: calls.map((c, i) => ({ scene: c.scene, part: c.part, place: c.placeKey, where: c.where, shots: c.shots.map((s) => s.index), seconds: c.seconds, requestId: f.rids[i] || "", elements: c.elements.map((e) => e.name), voiced: engine.voices ? c.voiced : [], people: c.elements.map((e) => ({ name: e.name, id: e.id })), script: c.shots.map((s) => { const sc = (o.treatment.scenes || [])[s.index] || ({} as Record<string, unknown>); return { secs: s.seconds, caption: String((sc as { caption?: unknown }).caption || ""), visual: String((sc as { visual?: unknown }).visual || ""), staging: String((sc as { staging?: unknown }).staging || "") }; }), body: f.bodies?.[i] || null })),
         },

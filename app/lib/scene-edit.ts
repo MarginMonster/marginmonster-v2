@@ -36,7 +36,11 @@ export type SceneDebrief = {
   lines: { who: string; line: string }[];
 };
 
-export function debriefOf(scenes: ReadonlyArray<FlowScene>, placeIndex: number, cast: ReadonlyArray<string>): SceneDebrief | null {
+/** "Joan T" as she was cast and "JOAN" as the script says her are one person (2026-12-21: she was listed twice) — the cast's own spelling, first come. */
+const onePerPerson = (names: ReadonlyArray<string>): string[] => names.filter((n, i) => !names.slice(0, i).some((m) => { const [a, b] = [m, n].map((x) => x.trim().toLowerCase().split(/\s+/)); return a.join(" ") === b.join(" ") || ((a.length === 1 || b.length === 1) && a[0] === b[0]); }));
+
+export function debriefOf(scenes: ReadonlyArray<FlowScene>, placeIndex: number, castAll: ReadonlyArray<string>): SceneDebrief | null {
+  const cast = onePerPerson(castAll);
   const loc = flowOf(scenes)[placeIndex];
   if (!loc) return null;
   const own = scenes.slice(loc.firstIdx, loc.lastIdx + 1);

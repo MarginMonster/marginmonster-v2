@@ -173,7 +173,7 @@ function recipeLabel(metaJson: string | null, bodyJson: string | null): string |
     const ar = typeof meta.aspect === "string" && meta.aspect !== "9:16" && meta.aspect !== "vertical" ? ` · ${meta.aspect}` : "";
     // (an ACTED film is called what its poster is called — "Horror Film", "Moral Film" — not its template:
     //  the badge under "Moral Film — The Wallet at the Market" read "Moral Story · Kling", 2026-11-23)
-    return `${heroName(tk, false, names[tk] || "Short Film")} · ${eng === "kling3" ? "Kling" : "Veo"}${ar}`;
+    return `${heroName(tk, false, names[tk] || "Short Film")} · ${eng === "kling3" ? "Kling" : "Veo"}${ar}${((meta.lean as { own?: string[] } | undefined)?.own || []).length ? " · own voices" : ""}`;
   }
   const method = typeof body.method === "string" ? body.method : "";
   const m = method.match(/^(format|template|template-staged|template-fallback):(.+)$/);

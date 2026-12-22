@@ -106,6 +106,15 @@ export function laneWhere(lane: Lane): LaneWhere {
 
 export type Waiting = { id: string; shopId: string; createdAt: Date | number | string; attempts?: number; updatedAt?: Date | number | string; payload?: string | null };
 
+/** THE MOVIE MAKER'S OWN KINDS OF VIDEO — films, takes, lyric videos and quick clips. They are kept under the Creator's section
+ *  ("section":"creator"), so the Creator took a film for its own piece still cooking (the owner, 2026-12-21: "it's acting like
+ *  it's already loading a generation … Should be able to run both simultaneously"). */
+export const MOVIE_MARKS: readonly string[] = ["film", "take", "lyricvideo", "short"].map((k) => `"contentType":"${k}"`);
+export const movieJob = (payload: string | null | undefined): boolean => typeof payload === "string" && MOVIE_MARKS.some((m) => payload.includes(m));
+/** The seat a job takes among a member's own: one for the Movie Maker and one for everything else they make, so a film never
+ *  holds up a Creator video. */
+export const seatOf = (j: { shopId: string; payload?: string | null }): string => `${j.shopId}|${movieJob(j.payload) ? "movie" : "studio"}`;
+
 /** AN OPERATOR'S JOB (2026-12-09 — accuracy testing): queued by an admin account (web.film.tsx), it may take a slot beside that
  *  account's other running jobs — the one-slot-a-member rule is for customers sharing the lanes, and it made a four-film test
  *  batch run one after another. Written as JSON.stringify writes it; no member's words can spell it. */
@@ -209,9 +218,10 @@ export type QueueDoor<T extends Waiting> = {
  *  that is won. Null when nothing is waiting or every claim was lost to somebody else. Only a won claim
  *  counts as that member having been served. */
 export async function claimNext<T extends Waiting>(lane: Lane, door: QueueDoor<T>, lastServed: Map<string, number>, now: number = Date.now(), busy: ReadonlySet<string> = new Set()): Promise<T | null> {
-  // (ONE RUNNING JOB PER MEMBER IN A LANE OF SEVERAL SLOTS: a member who queues five films gets them one after another,
+  // (`busy`: the seats already taken — seatOf)
+  // (ONE RUNNING JOB PER MEMBER, PER SEAT, IN A LANE OF SEVERAL SLOTS: a member who queues five films gets them one after another,
   //  and the other slots go to other members — never one member holding every slot)
-  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now) && (!busy.has(j.shopId) || operatorJob(j)));
+  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now) && (!busy.has(seatOf(j)) || operatorJob(j)));
   for (const candidate of takeTurns(waiting, lastServed)) {
     if (await door.claim(candidate.id)) {
       lastServed.set(candidate.shopId, now);

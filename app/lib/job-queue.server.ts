@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db.server";
-import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, laneOf, laneSlots, laneWhere, storyKindOf, type Lane } from "./job-lanes";
+import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, seatOf, laneOf, laneSlots, laneWhere, storyKindOf, type Lane } from "./job-lanes";
 // THE BOARD'S SEEDS (film-seeds.ts): its job, its hand-over to the film, what the board is told
 import { OWN_RENDER, SEED_JOB, SEED_JOBS_A_DAY, SEED_REDRAWS_A_PLACE, filmBoardSeedsOn, placeKeys, placeOrder, redrawsUsed, seedBuild, seedPlacesLeft, seedRootOf, seedsAllowedFor, seedsStateOf, seedsToTake, type FilmSeedsState, type SeedScene } from "./film-seeds";
 import { SEED_NO_LIMIT, carriedAlong, hasPicture, seedsSkipOf, withoutPlaces } from "./film-seeds";
@@ -73,7 +73,8 @@ const RENDER_SLOT_MS = 70 * 60_000;
 type Slot = { until: number; token: number };
 const slotsOf = (lane: Lane): Slot[] => Array.from({ length: laneSlots(lane) }, () => ({ until: 0, token: 0 }));
 const slots: Record<Lane, Slot[]> = { render: slotsOf("render"), story: slotsOf("story"), picture: slotsOf("picture"), desk: slotsOf("desk"), seeds: slotsOf("seeds") };
-// Whose job each lane is running right now (shop → how many): a member never holds two slots of one lane.
+// Whose job each lane is running right now (seat → how many — job-lanes.ts → seatOf): a member never holds two slots of one
+// lane for the same kind of work; a film and a Creator video run side by side.
 const runningFor: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
 /** A SECOND (third…) FILM STARTS ONLY WITH ROOM FOR IT: under this much memory in use (MB; RENDER_SLOT_MEM_MB). One
  *  film measured ~600 MB of 2,048 — a film beside it adds its waiting, not its encode (encodes take turns). */
@@ -644,7 +645,7 @@ async function claimAndRunOneJob(lane: Lane, hold: (ms: number) => void = () => 
     new Set(runningFor[lane].keys()),
   );
   if (!job) return false; // nothing waiting, or everything visible was taken by someone else
-  const shop = job.shopId;
+  const shop = seatOf(job);
   runningFor[lane].set(shop, (runningFor[lane].get(shop) ?? 0) + 1);
   try {
     return await claimedRun(lane, job, hold, held);

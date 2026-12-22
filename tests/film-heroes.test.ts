@@ -185,7 +185,7 @@ test("an acted film's badge in the Archive is its poster's name too", () => {
   // Under "Moral Film — The Wallet at the Market" the badge read "Moral Story · Kling · 16:9" (2026-11-23):
   // the badge named the engine's template, the title named the hero.
   const arch = read("app", "routes", "web.archive.tsx");
-  assert.ok(arch.includes('return `${heroName(tk, false, names[tk] || "Short Film")} · ${eng === "kling3" ? "Kling" : "Veo"}${ar}`;'));
+  assert.ok(arch.includes('return `${heroName(tk, false, names[tk] || "Short Film")} · ${eng === "kling3" ? "Kling" : "Veo"}${ar}${'));
   assert.equal(heroName("moral", false, "Moral Story"), "Moral Film");
   assert.equal(heroName("horror", false, "Horror Story"), "Horror Film");
   assert.equal(heroName("testmovie", false, "Short Film"), "Drama Film", "the Short Film is Drama since 2026-11-25");

@@ -130,7 +130,7 @@ test("2 — a Trim with no End is refused before a token moves, and a failed vid
 
   // AND THE STAGE HEARS ABOUT IT. The loader's "newest Creator job" probe is what stops "Making your
   // video…" when a job fails; EDIT_VIDEO was not on its list, so that line had nothing to stop it.
-  assert.ok(ui.includes("type: { in: [\"GENERATE_IMAGE_AD\", \"GENERATE_VIDEO_AD\", \"GENERATE_SONG\", \"EDIT_VIDEO\"] }, payload: { contains: '\"section\":\"creator\"' } },"));
+  assert.ok(ui.includes("type: { in: [\"GENERATE_IMAGE_AD\", \"GENERATE_VIDEO_AD\", \"GENERATE_SONG\", \"EDIT_VIDEO\"] }, payload: { contains: '\"section\":\"creator\"' },"));
   assert.ok(branch.includes("section: \"creator\", sourceVideoUrl, editOp, startSec, endSec, captionText, speed, title: editTitle,"), "a video edit is tagged the way the probe looks for");
   // a video edit carries an editOp too — without its own line it would have been read as a PHOTO edit
   // (the kind is worked out for each of the newest few jobs now — tests/job-lanes.test.ts says why)

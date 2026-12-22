@@ -96,3 +96,11 @@ test("A VOICE THE MAKER CHOSE GOES FAST (12-21: \"just have the polished version
   assert.equal(leanFallbackWhy(job), "", "priced and timed as the fast film it is");
   assert.match(leanFallbackWhy({ ...job, filmEngine: "kling4flash" }), /voice the maker chose/);
 });
+
+test("whose voice was sent is read off the request itself, and a voice missing beside the maker's own is never made up", async () => {
+  const m = await import("../app/lib/lean-scenes.server.ts");
+  const calls = [{ elements: [{ name: "Joan", id: "own-joan" }, { name: "OMAR", id: "omar" }] }] as never;
+  assert.deepEqual(m.boundVoices(calls, [{ elements: [{ voice_id: "123456" }, {}] }]), ["Joan"]);
+  assert.deepEqual(m.boundVoices(calls, []), []);
+  assert.ok(src("../app/lib/lean-scenes.server.ts").includes("if (!voices[e.id] && c.elements.some((x) => cast.people.find((p) => p.id === x.id)?.voice)) {"));
+});
