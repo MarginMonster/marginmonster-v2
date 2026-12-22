@@ -6269,6 +6269,14 @@ export default function FilmStudio() {
             engine={!studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
             extrasTop={roomExtrasTop} topSteps={roomTop}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
+            spoken={langOn ? (
+            // (THE ROOMS HAD NO WAY TO CHANGE IT — a tester, 12-21: "video urdu select i try to change English but not worked": the menu at
+            //  the top is the page's own language; what the films are SPOKEN in is this)
+            <div className="fh-spoken"><span>{t("Spoken in")}</span>
+              <LangToggle value={storyLang} labels={CONTENT_LANG_NATIVE} align="left" onPick={pickStoryLang} title={t("The language your film is spoken and captioned in")} />
+              {wipeNote("lang:")}
+            </div>
+          ) : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         ) : (
           <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}

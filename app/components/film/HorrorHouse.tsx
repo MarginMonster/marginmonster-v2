@@ -326,7 +326,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** the lobby already chose the way (acted, or a narrated one): no "Type of video" cards here */
   lockWay?: boolean;
@@ -385,6 +385,8 @@ export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, rec
   parts?: HouseParts | null;
   onSpecial?: (item: SpecialItem) => void;
   teller?: HouseTeller | null;
+  /** "Spoken in" — the language the film is told in (web.film.tsx → pickStoryLang) */
+  spoken?: ReactNode;
   /** ("DON'T KNOW" — an operator's) a genre house's ideas, behind its far door: given, the door is there */
   ideas?: ReadonlyArray<HouseIdea> | null;
   /** the cast, picked here — the page's own cast state and taps */
@@ -1068,6 +1070,7 @@ export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, rec
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
+              {spoken || null}
               {known || null}
               {gore ? <div className={`fh-gore${gore.on ? " is-on" : ""}`}><button type="button" role="switch" aria-checked={gore.on} onClick={() => gore.set(!gore.on)}>{t("Blood & gore")}<span className="fh-gore-sw" aria-hidden="true"><i /></span></button><small>{gore.on ? `⚠ ${t("May be age-restricted or removed on TikTok, Instagram and YouTube; the video engine may refuse some scenes.")}` : t("Classic horror — the dread comes from what you don’t see.")}</small></div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
@@ -1888,6 +1891,8 @@ export const FILM_HOUSE_CSS = `
 @media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}
 .fh .fh-sec>.fh-tray{margin-top:8px;}
 
+.fh .fh-spoken{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font:700 12.5px Inter,sans-serif;color:var(--ink2,#4A554E)}
+.fh .fh-spoken .mm-note{flex-basis:100%;margin:0}
 .fh .hv-shape-in{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(20,32,26,.14)}.fh .hv-shape-lab{margin:0}.fh .hv-shape-lab>span{font:700 12px Poppins,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(20,32,26,.62)}
 .fh .fh-shapes{margin-inline-start:auto;display:flex;gap:6px;border-radius:12px;}
 .fh .fh-shape{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border-radius:10px;font-size:12px;letter-spacing:0;text-transform:none;box-shadow:inset 0 0 0 1px var(--fh-line);background:rgba(244,241,230,.04);position:relative;}

@@ -1407,6 +1407,11 @@ function inLineText(ahead: number | null, t: (s: string, p?: Record<string, stri
   return ahead === 1 ? t("In line — 1 ahead of you") : t("In line — {n} ahead of you", { n: ahead });
 }
 
+/** A film's stage, said in the page's language ("Filming part 1 of 2" carries its numbers). */
+function stageSaid(stage: string, t: (s: string, p?: Record<string, string | number>) => string): string {
+  const m = /^Filming part (\d+) of (\d+)$/.exec(stage);
+  return m ? t("Filming part {a} of {b}", { a: m[1], b: m[2] }) : t(stage);
+}
 function fmtEta(etaSec: number, elapsedSec: number | undefined, t: (s: string, p?: Record<string, string | number>) => string): string {
   if (etaSec > 60) return t("{n} min left", { n: Math.ceil(etaSec / 60) });
   if (etaSec > 10) return t("{n}s left", { n: etaSec });
@@ -3509,7 +3514,7 @@ export default function WebArchive() {
                 {j.kind === "blog"
                   ? (j.productTitle ? t("Writing about {title}…", { title: j.productTitle }) : t("Writing your article…"))
                   : (j.productTitle ? t("Creating your {kind} — {title}…", { kind: j.kind, title: j.productTitle }) : t("Creating your {kind}…", { kind: j.kind }))}
-                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.stage ? t(j.stage) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
+                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.stage ? stageSaid(j.stage, t) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
                 {j.kind === "video" && !j.waiting ? <button type="button" className={`wa-stop${stopArm === j.jobId ? " is-arm" : ""}`} disabled={busy} onClick={() => stopJob(j.jobId)}>{stopArm === j.jobId ? t("Tap again to stop. What's filmed is lost, tokens too.") : t("Stop")}</button> : null}
               </div>
             </div>

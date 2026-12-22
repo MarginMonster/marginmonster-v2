@@ -406,7 +406,7 @@ test("the engine keeps how many parts the film is; the Archive card says the sta
   const page = fs.readFileSync(new URL("../app/routes/web.archive.tsx", import.meta.url), "utf8");
   assert.ok(page.includes('const lean = j.type === "GENERATE_VIDEO_AD" ? leanStage((p as { ckLean?: unknown }).ckLean) : null;'));
   assert.ok(page.includes("const etaSec = generating ? Math.round((lean ? lean.typicalSec : typical) - elapsedSec) : 0;"));
-  assert.ok(page.includes('j.stage ? t(j.stage) : t("Rendering")'));
+  assert.ok(page.includes('j.stage ? stageSaid(j.stage, t) : t("Rendering")'));
 });
 
 test("a writer-cast person a stock actor fits is PLAYED by them: their four element pictures, nothing drawn, their look in the words", async () => {

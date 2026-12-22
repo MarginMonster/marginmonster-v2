@@ -911,7 +911,7 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
         ...(poster ? { poster } : {}),
         lean: {
           // (WHOSE VOICE WAS REALLY SENT — read off the requests themselves, 12-21: "is it her voice?" could not be answered)
-          bound: boundVoices(calls, f.bodies), own: o.cast.filter((c) => c.ownVoice && boundVoices(calls, f.bodies).some((n) => nameToken(n) === nameToken(String(c.name || "")))).map((c) => String(c.name)),
+          bound: boundVoices(calls, f.bodies || []), own: o.cast.filter((c) => c.ownVoice && boundVoices(calls, f.bodies || []).some((n) => nameToken(n) === nameToken(String(c.name || "")))).map((c) => String(c.name)),
           engine: engine.key, model: engine.model, resolution: engine.resolution, seconds: leanSeconds(calls), cost: leanCost(calls, engine.perSecond),
           calls: calls.map((c, i) => ({ scene: c.scene, part: c.part, place: c.placeKey, where: c.where, shots: c.shots.map((s) => s.index), seconds: c.seconds, requestId: f.rids[i] || "", elements: c.elements.map((e) => e.name), voiced: engine.voices ? c.voiced : [], people: c.elements.map((e) => ({ name: e.name, id: e.id })), script: c.shots.map((s) => { const sc = (o.treatment.scenes || [])[s.index] || ({} as Record<string, unknown>); return { secs: s.seconds, caption: String((sc as { caption?: unknown }).caption || ""), visual: String((sc as { visual?: unknown }).visual || ""), staging: String((sc as { staging?: unknown }).staging || "") }; }), body: f.bodies?.[i] || null })),
         },

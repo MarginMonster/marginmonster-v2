@@ -28,8 +28,10 @@ import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from ".
 import { CHAR_DESC_MAX, genderFromWords, type CharKind } from "../lib/character-prompts";
 import { MOTION_MAX } from "../lib/character-motion";
 import { KnownForBox } from "./film/KnownForBox";
-import { HelpurrRun } from "./CastMaking";
-import { HELPURR_CSS } from "./film/HelpurrBar";
+import { CAST_MAKING_CSS, CastReveal, HelpurrRun } from "./CastMaking";
+
+/** who stands for each kind, on the maker's own tiles and its empty stage — our stock cast's cut-outs */
+const KIND_PIC: Record<CharKind, string> = { person: "/kits/mei/s00.webp?v=2", cartoon: "/kits/pip/s00.webp?v=2", monster: "/kits/monster/s00.webp?v=5" };
 import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
 /** One look drawn today — this sitting's, or (from the server) earlier today's: tap it to bring it back. */
@@ -264,23 +266,20 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
 
         {registering ? (
           registrar.state !== "idle" ? (
-            <div className="cf-done">
-              <HelpurrRun />
-              <b>{t("Registering {name}…", { name: name.trim() || t("your character") })}</b>
-              <p>{t("Hang tight — setting them up.")}</p>
+            <div className="cf-stage" role="status">
+              <CastReveal img={preview ? `/uploads/${preview.file}` : seed ? seed.img : KIND_PIC[kind]} cut={!preview && !seed} pct={6} />
+              <span className="cf-stage-txt"><b>{t("Registering {name}…", { name: name.trim() || t("your character") })}</b><HelpurrRun /></span>
             </div>
           ) : registered ? (
             <div className="cf-done">
-              <span className="cf-check"><Ico n="check" size={30} /></span>
+              <div className="cf-stage is-done"><CastReveal img={preview ? `/uploads/${preview.file}` : seed ? seed.img : KIND_PIC[kind]} cut={!preview && !seed} pct={100} /><span className="cf-stage-txt"><small>{t("In your cast")}</small><b>{registered.name}</b></span></div>
               {registered.kind === "person" ? (
                 <>
-                  <b>{t("{name} is on the way!", { name: registered.name })}</b>
-                  <p>{t("We're making their four outfits now — usually a minute or two, a little longer when a film is rendering. They appear in your cast when they're ready, and their 3D figure follows.")}</p>
+                                    <p>{t("Making their four outfits and their 3D figure now. About three minutes, longer when a film is rendering. You can leave this page.")}</p>
                 </>
               ) : (
                 <>
-                  <b>{t("{name} has joined your cast!", { name: registered.name })}</b>
-                  <p>{t("They're in your cast now. Their 3D figure — the one you can turn around — is being built and appears in a few minutes.")}</p>
+                                    <p>{t("Ready to cast now. Their 3D figure follows in a few minutes.")}</p>
                 </>
               )}
               {seed ? (
@@ -307,27 +306,36 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
         ) : (
           <>
             <div className="cf-h">
-              <span className="cf-crest"><Ico n="wand" size={20} /></span>
+              <img className="cf-cat" src="/helpurr-film.png?v=1" alt="" />
               <div>
-                <b>{seed ? t("Keep {name} in your cast", { name: seed.name }) : t("Create your character")}</b>
+                <small>{t("Casting studio")}</small>
+                <b>{seed ? t("Keep {name} in your cast", { name: seed.name }) : preview ? t("Here they are") : t("Who are we casting?")}</b>
                 <span>{seed
                   ? t("Straight from your story — the same face. Name them, pick a voice and register; then cast them in any film.")
                   : preview
-                  ? t("Here they are. Like the look? Name them and register — or try another, free.")
-                  : t("A person, a mascot, a cartoon, a creature — describe them or add a picture. You see them first; nothing is charged until you say yes.")}</span>
+                  ? t("Like the look? Name them and register. Or try another, free.")
+                  : t("Describe them and see them first, free. Nothing is charged until you say yes.")}</span>
               </div>
             </div>
 
-            {!preview && !seed ? (
+            {!preview && !seed && drawing ? (
+              <div className="cf-stage" role="status">
+                <CastReveal img={editing ? `/uploads/${editing.file}` : thumb || KIND_PIC[kind]} cut={!editing && !thumb} pct={0} />
+                <span className="cf-stage-txt"><b>{t("Drawing them…")}</b><span>{desc.trim() ? `“${desc.trim().slice(0, 110)}${desc.trim().length > 110 ? "…" : ""}”` : t("From your picture")}</span><HelpurrRun secs={30} /></span>
+              </div>
+            ) : !preview && !seed ? (
               <>
                 {looksRow}
                 <div className="cf-kinds" role="group" aria-label={t("What are they?")}>
                   {KINDS.map((x) => (
                     <button type="button" key={x.k} className={kind === x.k ? "sel" : ""} aria-pressed={kind === x.k} disabled={drawing} onClick={() => pickKind(x.k)}>
-                      <Ico n={x.icon} size={17} /> {t(x.label)}
+                      <img src={KIND_PIC[x.k]} alt="" draggable={false} /><span>{t(x.label)}</span>
                     </button>
                   ))}
                 </div>
+                <label className="cf-lbl" htmlFor="cf-desc">{t("Describe them")}<span>{t("the more you say, the more it's them")}</span></label>
+                <textarea id="cf-desc" className="wb-in cf-desc" rows={3} maxLength={CHAR_DESC_MAX} placeholder={t(spec.eg)} value={desc} onChange={(e) => setDesc(e.target.value)} />
+                <span className={`cf-count${desc.length >= CHAR_DESC_MAX * 0.9 ? " near" : ""}`} aria-live="polite">{desc.length}/{CHAR_DESC_MAX}</span>
                 {editing ? (
                   // (the look they saw stays on screen while they change the words — it is what gets changed)
                   <div className="cf-up has cf-editing">
@@ -340,12 +348,9 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                     <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} hidden />
                     {thumb
                       ? <><span className="cf-thumb" style={{ backgroundImage: `url(${thumb})` }} aria-hidden="true" /><span className="cf-up-t">{t("Picture added — tap to change")}</span></>
-                      : <><Ico n="camera" size={26} /><span className="cf-up-t">{t("Add a picture")}<em> · {t("optional")}</em></span><span className="cf-up-s">{t(spec.hint)}</span></>}
+                      : <><Ico n="camera" size={20} /><span className="cf-up-c"><span className="cf-up-t">{t("Add a picture")}<em> · {t("optional")}</em></span><span className="cf-up-s">{t(spec.hint)}</span></span></>}
                   </label>
                 )}
-                <label className="cf-lbl" htmlFor="cf-desc">{t("Describe them")}<span>{t("the more you say, the more it's them")}</span></label>
-                <textarea id="cf-desc" className="wb-in cf-desc" rows={3} maxLength={CHAR_DESC_MAX} placeholder={t(spec.eg)} value={desc} onChange={(e) => setDesc(e.target.value)} />
-                <span className={`cf-count${desc.length >= CHAR_DESC_MAX * 0.9 ? " near" : ""}`} aria-live="polite">{desc.length}/{CHAR_DESC_MAX}</span>
                 <label className="cf-lbl cf-lbl-mv" htmlFor="cf-move"><Ico n="sparkle" size={13} /> {t("How they move")}<span>{t("optional")}</span></label>
                 <input id="cf-move" className="wb-in cf-move" maxLength={MOTION_MAX} placeholder={t(spec.mv)} value={motion} onChange={(e) => setMotion(e.target.value)} autoComplete="off" />
                 {kind === "monster" ? (
@@ -356,11 +361,10 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || outOfLooks} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
-                  {drawing ? <>{t("Drawing them…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
+                  <Ico n="eye" size={16} /> {t("Show me first — free")}
                 </button>
-                {drawing ? <HelpurrRun secs={30} /> : null}
                 <p className="cf-note">
-                  {t("A preview costs nothing. If you like what you see, you register them — that's when tokens are used")}{cost != null ? ` (${cost} ${t("tokens")})` : ""}.
+                  {cost != null ? t("Seeing them is free. Keeping them is {n} tokens.", { n: cost }) : t("Seeing them is free.")}
                   {leftNote ? <> <b>{leftNote}</b></> : null}
                 </p>
               </>
@@ -368,15 +372,16 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
               <div className="cf-two">
                 <div className="cf-col">
                   {/* (a story's character: the portrait the story drew — shown at once, while it is brought over) */}
-                  <div className="cf-prev"><img src={preview ? `/uploads/${preview.file}` : seed ? seed.img : ""} alt={t("Your character")} /></div>
+                  <div className={`cf-prev${drawing ? " is-drawing" : ""}`}><img src={preview ? `/uploads/${preview.file}` : seed ? seed.img : ""} alt={t("Your character")} /></div>
+                  {drawing ? <HelpurrRun secs={30} /> : null}
                   {seed ? (
                     <>
                       <div className="cf-lbl">{t("What are they?")}<span>{t("a person gets outfits; a cartoon or a creature keeps this look")}</span></div>
                       <div className="cf-kinds" role="group" aria-label={t("What are they?")}>
                         {KINDS.map((x) => (
                           <button type="button" key={x.k} className={kind === x.k ? "sel" : ""} aria-pressed={kind === x.k} disabled={drawing} onClick={() => reKind(x.k)}>
-                            <Ico n={x.icon} size={17} /> {t(x.label)}
-                          </button>
+                      <img src={KIND_PIC[x.k]} alt="" draggable={false} /><span>{t(x.label)}</span>
+                    </button>
                         ))}
                       </div>
                     </>
@@ -385,9 +390,9 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                       {looksRow}
                       <div className="cf-prevacts">
                         {/* (a look that was itself an edit is tried again AS that edit — the same face, another take) */}
-                        <button type="button" disabled={drawing || outOfLooks} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing another…")}</> : <><Ico n="refresh" size={13} /> {t("Try another")}</>}</button>
-                        <button type="button" disabled={drawing} onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n="pencil" size={13} /> {t("Change this one")}</button>
-                        <button type="button" disabled={drawing} onClick={startNew}><Ico n="sparkle" size={13} /> {t("Start a new one")}</button>
+                        <button type="button" disabled={drawing || outOfLooks} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <>{t("Drawing…")}</> : <><Ico n="refresh" size={13} /> {t("Another")}</>}</button>
+                        <button type="button" disabled={drawing} onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n="pencil" size={13} /> {t("Edit")}</button>
+                        <button type="button" disabled={drawing} onClick={startNew}><Ico n="sparkle" size={13} /> {t("Start over")}</button>
                       </div>
                       {leftNote ? <p className="cf-left">{leftNote}</p> : null}
                     </>
@@ -421,8 +426,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                       </div>
                     </div>
                   ) : null}
-                  <button type="button" className="wb-btn cf-go" disabled={drawing || registrar.state !== "idle" || !name.trim() || !canCreate || !preview} onClick={register}>
-                    <Ico n="wand" size={16} /> {name.trim() ? t("Register {name}", { name: name.trim() }) : t("Register this character")}{cost != null ? ` · ${cost} ${t("tokens")}` : ""}
+                  <button type="button" className="wb-btn cf-go cf-reg" disabled={drawing || registrar.state !== "idle" || !name.trim() || !canCreate || !preview} onClick={register}>
+                    <span>{name.trim() ? t("Add {name} to my cast", { name: name.trim() }) : t("Name them to add them")}</span>{cost != null ? <small>{cost} {t("tokens")}</small> : null}
                   </button>
                   <p className="cf-note">{kind === "person"
                     ? t("They're made from this picture into four outfits, with a 3D figure you can turn around.")
@@ -438,8 +443,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   );
 }
 
-export const FORGE_CSS = `${HELPURR_CSS}
-.cm-run{display:block;width:min(100%,300px);margin:6px auto 0}
+export const FORGE_CSS = `${CAST_MAKING_CSS}
 body.cf-on .mm-fab{display:none;}
 /* Drawn on <body>, outside the app shell that sets the type: it must bring its own font and ink (the first deploy showed the whole dialog in the browser's serif). */
 .cf-scrim{display:grid;place-items:center;padding:14px;font-family:Inter,-apple-system,sans-serif;color:var(--ink,#14201A);}
@@ -546,5 +550,44 @@ body.cf-on .mm-fab{display:none;}
   .cf{padding:20px 16px 18px;border-radius:18px;}
   .cf-kinds button{font-size:12.5px;gap:5px;}
 }
+/* THE CASTING STUDIO (2026-12-21 — the owner: "did you check the avatar creator for cosmetic improvements?"): the same dark
+   green stage the Presenters page shows somebody on while they are made (CastMaking.tsx) */
+.cf{padding-top:0;}
+.cf .cf-h{position:relative;align-items:center;gap:14px;margin:0 -22px 16px;padding:18px 58px 16px 22px;color:#FBF6E6;background:radial-gradient(70% 140% at 12% 0,#1F6B45,transparent 70%),linear-gradient(100deg,#071A11,#0F3B27 60%,#14533A);box-shadow:inset 0 -1px 0 rgba(231,200,121,.4);}
+.cf-cat{flex:0 0 auto;width:58px;height:64px;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
+.cf .cf-h small{display:block;font:800 10px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#F3D98C;}
+.cf .cf-h b{color:#FBF6E6;font-size:21px;line-height:1.15;letter-spacing:-.02em;margin-top:2px;}
+.cf .cf-h>div>span{color:rgba(251,246,230,.82);}
+.cf-x{z-index:5;background:rgba(251,246,230,.94);width:36px;height:36px;}
+.cf .cf-kinds button{position:relative;flex-direction:column;justify-content:flex-end;gap:0;height:112px;padding:0;overflow:hidden;border:0;border-radius:16px;background:radial-gradient(80% 70% at 50% 40%,#FEFDF9,#DDE9E0);box-shadow:inset 0 0 0 1px #D7DCCB;}
+.cf .cf-kinds img{position:absolute;left:50%;top:10px;height:190%;width:auto;max-width:none;transform:translateX(-50%);transition:transform .25s;}
+.cf .cf-kinds button:nth-child(2) img{height:96px;top:6px;}
+.cf .cf-kinds button:hover:not(:disabled) img{transform:translateX(-50%) scale(1.05);}
+.cf .cf-kinds span{position:relative;width:100%;padding:16px 4px 8px;font:800 13px Inter,sans-serif;color:#14201A;background:linear-gradient(0deg,#FDFCF7 42%,rgba(253,252,247,0));}
+.cf .cf-kinds button.sel{box-shadow:inset 0 0 0 2.5px #0C7A46,0 10px 18px -10px rgba(12,122,70,.6);background:radial-gradient(80% 70% at 50% 40%,#E9FFF2,#9FD6B5);}
+.cf .cf-kinds button.sel span{color:#0A5F38;}
+.cf .cf-up:not(.has){flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;text-align:start;border-width:1px;margin-top:0;}
+.cf-up-c{display:grid;gap:1px;}
+.cf .cf-prev{position:relative;border:0;padding:0;border-radius:18px;box-shadow:0 0 0 1px rgba(231,200,121,.55),0 22px 34px -20px rgba(7,26,17,.65);}
+.cf .cf-prev.is-drawing img{filter:brightness(.45) saturate(.6);transition:filter .5s;}
+.cf .cf-prevacts button{font-size:13px;}
+.cf .cf-reg{flex-direction:column;gap:1px;min-height:56px;line-height:1.2;}
+.cf .cf-reg span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cf .cf-reg small{font:600 12px Inter,sans-serif;opacity:.85;}
+.cf-stage{position:relative;height:min(460px,64vh);margin:0 -22px -22px;overflow:hidden;background:#071A11;}
+.cf .cf-h + .cf-stage{margin-top:-16px;border-radius:0 0 20px 20px;}
+.cf>.cf-stage{border-radius:20px;}
+.cf-stage .cm-rev img{object-fit:contain;object-position:50% 100%;top:7%;height:88%;}
+.cf-stage .cm-rev.raw img{top:0;height:100%;object-fit:cover;object-position:50% 12%;}
+.cf-stage-txt{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:70px 26px 20px;text-align:center;color:#FBF6E6;background:linear-gradient(0deg,rgba(7,26,17,.95) 45%,transparent);}
+.cf-stage-txt small{font:800 10.5px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#F3D98C;}
+.cf .cf-stage-txt b{display:block;font:800 23px/1.15 Poppins,sans-serif;letter-spacing:-.02em;color:#FBF6E6;}
+.cf-stage-txt>span:not(.cm-run){display:block;margin-top:4px;font:500 13px/1.45 Inter,sans-serif;color:rgba(251,246,230,.82);}
+.cf-stage .hpb-track{background:rgba(255,255,255,.16);}
+.cf .cf-done{padding:0 0 4px;}
+.cf-done .cf-stage.is-done{width:calc(100% + 44px);height:min(400px,52vh);margin:0 -22px 4px;border-radius:20px 20px 0 0;}
+.cf-stage.is-done .cm-edge{display:none;}
+@media(min-width:780px){.cf.wide{padding-top:0;}.cf.wide .cf-h{margin:0 -28px 22px;padding-left:28px;}}
+@media(max-width:520px){.cf{padding-top:0;}.cf .cf-h{margin:0 -16px 14px;padding:16px 56px 14px 16px;}.cf-stage{margin:0 -16px -18px;}.cf-done .cf-stage.is-done{width:calc(100% + 32px);margin:0 -16px 4px;}.cf .cf-kinds button{height:104px;}}
 @media(prefers-reduced-motion:reduce){.cf{animation:none;}.cf-spin{animation:none;}}
 `;

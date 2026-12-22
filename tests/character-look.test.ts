@@ -134,13 +134,13 @@ test("AN EDIT is looked at beside the look it came from: the same individual, th
 
 test("the dialog: 'Change this one' edits the look on screen, keeps it in view, and 'Start a new one' is a real button", () => {
   const cf = fs.readFileSync(path.join(root, "app", "components", "CharacterForge.tsx"), "utf8").replace(/\r\n/g, "\n");
-  assert.ok(cf.includes("onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n=\"pencil\" size={13} /> {t(\"Change this one\")}"), "the look being edited is kept");
+  assert.ok(cf.includes("onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n=\"pencil\" size={13} /> {t(\"Edit\")}"), "the look being edited is kept");
   assert.ok(cf.includes("if (base) fd.set(\"editOf\", base);"), "…and sent as the one to edit");
   assert.ok(cf.includes("editing ? askPreview(editing.refFile, editing.file) : askPreview()"));
   assert.ok(cf.includes("setKind(k); setPreview(null); setEditing(null);"), "another kind is another drawing, not an edit");
   assert.ok(cf.includes("{t(\"Changing this one — only what you change in the words will change\")}"));
   // (2026-12-12: "Start fresh" was a small underlined link inside the banner — now a real button, under the picture too)
-  assert.equal(cf.split("onClick={startNew}><Ico n=\"sparkle\" size={13} /> {t(\"Start a new one\")}").length - 1, 2, "beside 'Change this one', and in the edit banner");
+  assert.equal(cf.split("onClick={startNew}><Ico n=\"sparkle\" size={13} /> {t(\"Start a new one\")}").length - 1, 1, "in the edit banner ('Start over' beside 'Edit')");
   assert.ok(!cf.includes("text-decoration:underline;text-underline-offset:3px"), "no longer a link");
   // the new lines are translated for every language the dialog speaks
   const dict = fs.readFileSync(path.join(root, "app", "lib", "ui-i18n-dict.ts"), "utf8");

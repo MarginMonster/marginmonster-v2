@@ -85,6 +85,7 @@ const STARS: Readonly<Record<string, readonly Star[]>> = {
   moral: [["esther", 0.91], ["raj", 0.96], ["rosa", 0.9], ["omar", 1]],
 };
 const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key || ""] || [["omar", 1], ["mei", 0.92], ["pip", 0.6], ["keeper", 1.04]];
+// (the English word's own article: a translated name picks none — "a" and "an" have the same translation)
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "tell"; way: "still" | "told" } | { kind: "idea" };
@@ -194,7 +195,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   // a swipe on the wall turns it
   const sx = useRef<number | null>(null);
   const down = (e: PointerEvent) => { sx.current = e.clientX; };
-  const up = (e: PointerEvent) => { if (sx.current === null) return; const d = e.clientX - sx.current; sx.current = null; if (Math.abs(d) > 40) go(cur + (d < 0 ? 1 : -1)); };
+  const up = (e: PointerEvent) => { if (sx.current === null) return; const d = e.clientX - sx.current; sx.current = null; swiped.current = Math.abs(d) > 40; if (swiped.current) go(cur + (d < 0 ? 1 : -1)); };
+  // (a swipe that ends on a card is not also a tap on it)
+  const swiped = useRef(false);
   // the room tilts a little toward the mouse
 
   const room = at?.kind === "room" ? at.room : null;
@@ -202,7 +205,16 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const loop = room ? loopOf(room) : at?.kind === "tell" ? TELLS[at.way].clip : null;
   const tell = at?.kind === "tell" ? at.way : null;
   // (a genre opens acted; a narrated card asks for its genre on the page — the chips — so tapping it only picks it)
-  const open = () => { if (room) onOpen(room.key, "acted"); else if (!tell) dontKnow?.onOpen(); };
+  const open = () => { if (room) onOpen(room.key, "acted"); else if (!tell) dontKnow?.onOpen(); else askKind(); };
+  // (a narrated card in front: its question is brought into view and lights up — a tap is never a dead one)
+  const kindsRef = useRef<HTMLSpanElement | null>(null);
+  const askKind = () => {
+    const el = kindsRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.remove("is-ask"); void el.offsetWidth; el.classList.add("is-ask");
+    el.querySelector("button")?.focus({ preventScroll: true });
+  };
 
   // QUICK CLIPS
   const [idea, setIdea] = useState("");
@@ -236,7 +248,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const freePhone = () => { setShot(null); setIdea(""); };
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
-  const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : tell ? t("Pick what kind of story it is, tell me the idea, and a narrator reads it.") : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const sayGenre = room ? t("Pick a genre, tap Start, and I'll help you write your {g} series.", { g: name.toLowerCase() }) : tell ? t("Pick what kind of story it is, tell me the idea, and a narrator reads it.") : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
     shorts ? (narrow ? t("In a hurry? Type one sentence in the phone below and I'll shoot you a quick clip.") : t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.")) : t("Use the arrows, or tap any card, to flip through them."),
@@ -248,30 +260,31 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const hub = (
       <section ref={premRef} className="fp-prem" aria-label={t("Movies")}>
         <div className="fp-amb" style={{ backgroundImage: room ? `url(${poster(room)})` : "linear-gradient(#12A85E,#0b5a36)" }} />
-        <div className="fp-amb2" /><div className="fp-beam" /><span className="fp-rose" aria-hidden="true" /><div className="fp-lamp" />
+        <div className="fp-amb2" /><div className="fp-beam" /><div className="fp-lamp" />
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
             <span className="fp-k"><i /> {room ? t("Acted by our cast") : tell ? t("Told by a narrator") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
-            <span className="fp-lc">{room ? t(`Let's make ${an(name)}`) : tell ? t(TELLS[tell].a) : t("Let me pitch you")}</span>
+            <span className="fp-lc">{room ? (an(name) === "an" ? t("Let's make an") : t("Let's make a")) : tell ? t(TELLS[tell].a) : t("Let me pitch you")}</span>
             <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : tell ? <>{t(TELLS[tell].b)} <em>{t(TELLS[tell].c)}</em></> : <>{t("Three")} <em>{t("Ideas")}</em></>}</b>
             <p className="fp-gl">{room ? t(room.line) : tell ? t(TELLS[tell].line) : t("Pick one, and we make it")}</p>
           </div>
           <div className="fp-acts">
             {tell ? (
-              <span className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
+              <span ref={kindsRef} className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
                 <small>{t("What kind of story?")}</small>
                 {genres.filter((r) => r.options.some((op) => op.key === tell)).map((r) => <button key={r.key} type="button" onClick={() => onOpen(r.key, tell)}>{t(r.name)}</button>)}
               </span>
             ) : <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
               onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); open(); }}>
-              {room ? t(`Start ${an(name)} {g} series`, { g: name.toLowerCase() }) : t("Pitch me three")}
+              {room ? t(an(name) === "an" ? "Start an {g} series" : "Start a {g} series", { g: name.toLowerCase() }) : t("Pitch me three")}
             </a>}
             {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">{"\u25B6\uFE0E"}</span> {t("Watch an example")}</button> : null}
           </div>
         </div>
 
         <div className="fp-cast" key={room?.key || tell || "idea"} aria-hidden="true">
+          <span className="fp-rose" />
           {starsOf(room?.key).map(([id, h], k) => (
             <span key={id} className={`fp-act-p${k === 1 ? " is-lead" : ""}`} style={{ ["--h" as string]: h, ["--i" as string]: k } as CSSProperties}>
               <HubFigure id={id} wait={k * 1100} calm={narrowMotion} />
@@ -292,7 +305,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
             return (
               <button key={it.kind === "room" ? it.room.key : it.kind === "tell" ? it.way : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
                 style={style} aria-label={label} aria-pressed={o === 0}
-                onClick={() => (o === 0 ? open() : go(i))}>
+                onClick={() => { if (swiped.current) { swiped.current = false; return; } if (o === 0) open(); else go(i); }}>
                 <span className="fp-tray">
                   {it.kind === "room" ? (
                     <span className="fp-cover" style={{ ["--glow" as string]: GLOW[it.room.key] || "rgba(231,200,121,.55)" } as CSSProperties}>
@@ -300,7 +313,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
                           if (k === 0) im.src = poster(it.room); else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
                       {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-cut" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
-                      <span className="fp-ttl"><small>{t(`Let's create ${an(label)}`)}</small>{label}</span>
+                      <span className="fp-ttl"><small>{an(it.room.name) === "an" ? t("Let's create an") : t("Let's create a")}</small>{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
                       <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
                       <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
@@ -900,10 +913,16 @@ export const FILM_PREMIERE_CSS = `
 /* THE DASHBOARD'S OWN CARD (web.tsx .wd-hero) — the owner, 12-21: "the background color of the card to match the actual dashboard" */
 .fp-prem,.fp-qc.fp-qc2{background:radial-gradient(130% 90% at 50% 0,#FEFDF9,#F1EEE3 80%);border-radius:24px;box-shadow:0 6px 22px rgba(12,122,70,.08),inset 0 0 0 1px #D7DCCB}
 .fp-prem .fp-amb,.fp-prem .fp-amb2,.fp-prem .fp-beam,.fp-prem .fp-lamp,.fp-qc.fp-qc2::before{display:none}
-.fp-rose{opacity:.45}
+/* THE ROSETTE RISES FROM BEHIND THE CARD, behind the cast (the owner, 12-21: "make it partial coming from behind the card
+   behind the actors") */
+.fp-cast{isolation:isolate}
+.fp-cast .fp-rose{z-index:-1;top:auto;left:50%;bottom:-280px;width:560px;height:560px;margin:0 0 0 -280px;opacity:.8}
+@media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* NARRATED: its kinds, where a genre's Start is */
 .fp-kinds{display:flex;flex-wrap:wrap;gap:6px;max-width:440px}
+.fp-kinds.is-ask button{animation:fp-ask .5s ease 2}
+@keyframes fp-ask{50%{transform:scale(1.07);box-shadow:0 0 0 4px rgba(231,200,121,.6)}}
 .fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
 .fp-kinds button{min-height:36px;padding:0 11px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
 .fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}
