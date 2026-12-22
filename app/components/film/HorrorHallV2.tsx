@@ -2429,7 +2429,7 @@ export const HALL_V2_CSS = `
   /* "Suggest a plot" stands beside the line that says what to type, not alone on a row of its own */
   .fh.is-v2 .fh-lab:has(.fh-surprise){row-gap:6px;}
   .fh.is-v2 .fh-lab:has(.fh-surprise) .hv-how{flex:1 1 0;min-width:120px;align-self:center;margin-top:0;}
-  .fh.is-v2 .fh-lab .fh-surprise{order:3;}
+  .fh.is-v2 .fh-lab .fh-surprise{order:10;}
 }
 `;
 

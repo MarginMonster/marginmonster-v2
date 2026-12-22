@@ -1424,6 +1424,6 @@ ${CAST_ID_CSS}
   .ph-bfbadge,.ph-yoursbadge,.ph-3d,.ph-kind{font-size:10px}
   .ph-face-voice svg{display:none}
   .ph-face-voice{font-size:11px}
-  .ph-face-nm{font-size:11.5px;overflow-wrap:normal}
+  .ph-face-nm{font-size:11px;letter-spacing:-.02em;overflow-wrap:normal}
 }
 `;

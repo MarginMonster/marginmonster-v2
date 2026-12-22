@@ -6096,7 +6096,7 @@ export default function FilmStudio() {
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
       // (the owner, 2026-12-15: "better with a red outline and description for things that are missing preventing video from being generated")
-      const missing = [!topic.trim() ? t("Type what happens (step 02)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
+      const missing = [!topic.trim() ? t("Type what happens (step 03)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
       return (
       <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
