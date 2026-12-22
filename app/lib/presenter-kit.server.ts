@@ -119,7 +119,9 @@ export async function ensureKits(shopId: string): Promise<Set<string>> {
     // the 3D views
     for (let look = 0; look < files.length; look++) {
       const have = row.spins.find((s) => s.look === look);
-      if (!have && row.spinPaid > 0) {
+      // (ONLY THE FIRST, EVERYDAY OUTFIT by itself — the owner, 2026-12-21: "it should only be on the initial casual generation";
+      //  the others when asked for: buySpin)
+      if (!have && look === 0 && row.spinPaid > 0) {
         await startSpin(row, look, { paid: row.spinPaid, paidExtra: row.spinPaidExtra });
       } else if (have && spinIsStale(have)) {
         // it was paid for (or free) when it started; the restart that killed it is not the merchant's bill

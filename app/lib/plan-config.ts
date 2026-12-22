@@ -349,7 +349,9 @@ export const TOKEN_COST = {
   //   can forge). 60 it is. (It was 20 before the 3D views existed — and nothing at all before that,
   //   while the UI said "the forge runs on tokens".) On an ANNUAL plan a token is worth ~$0.036, so 60
   //   there is about 40¢ under cost; 72 would cover it — the owner's call if annual becomes the norm.
-  avatarForge: 60,
+  // (2026-12-21 — the owner: a 3D view only for the first, everyday outfit. Three of the four 3D views above are no longer in
+  //  the price: 60 − 3 × avatarSpin = 30; each of the others is avatarSpin when it is asked for. Still break-even.)
+  avatarForge: 30,
   // A CHARACTER that is not a person (a cartoon, a creature) keeps the one look its maker approved — no
   // outfits — so it costs us far less, and by the same break-even rule it is charged far less. Prices
   // read off the providers' own pages, 2026-11-17 (owner: "20 tokens sounds okay as long as we aren't

@@ -21,6 +21,7 @@ import { favouritesFirst, passes, NO_FILTER, type CastFilter } from "../lib/favo
 import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
+import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 
@@ -475,7 +476,7 @@ export default function PresenterHub() {
 
   return (
     <div className="ph-wrap">
-      <style dangerouslySetInnerHTML={{ __html: PH_STYLE + CAST_MAKING_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: PH_STYLE + CAST_MAKING_CSS + OUTFIT_MAKER_CSS }} />
       {/* The hero: what this section is, the two things to do with a cast (make one of your own, put
           them in a film — they used to be two full-width bars stacked under a banner), and the cast
           itself standing on the right. With fewer than three figures to stand there it falls back to
@@ -516,7 +517,7 @@ export default function PresenterHub() {
             return (
               <Link key={c.id} to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset>
                 <NowMaking name={c.name} img={c.cut || c.img} cut={!!c.cut} since={c.since} secs={FIGURES_SECS} done={done} total={total} top={t("In the studio now")}
-                  line={t("Building their 3D figure · {n} of {m} outfits ready", { n: done, m: total })} />
+                  line={total > 1 ? t("Building their 3D figure · {n} of {m} outfits ready", { n: done, m: total }) : t("Building the 3D figure you can turn around. A few minutes.")} />
               </Link>
             );
           })}
@@ -669,14 +670,14 @@ function CardMaking({ c, t }: { c: Member; t: T }) {
   const { done, total } = builtOf(c);
   const pct = useCastPct(c.since, FIGURES_SECS, done, total);
   return (<><CastReveal img={c.cut || c.img} cut={!!c.cut} pct={pct} alt={c.name} />
-    <span className="cm-pill" style={{ ["--p" as string]: `${pct}%` }}>{t("In the studio · {n} of {m}", { n: done, m: total })}<i aria-hidden="true" /></span></>);
+    <span className="cm-pill" style={{ ["--p" as string]: `${pct}%` }}>{total > 1 ? t("In the studio · {n} of {m}", { n: done, m: total }) : t("In the studio")}<i aria-hidden="true" /></span></>);
 }
 /** Their own page, on an outfit that is not turned into a figure yet. */
 function StageMaking({ c, img, cut, t }: { c: Member; img: string; cut: boolean; t: T }) {
   const { done, total } = builtOf(c);
   const pct = useCastPct(c.since, FIGURES_SECS, done, total);
   return (<><CastReveal img={img} cut={cut} pct={pct} alt={c.name} />
-    <span className="cm-panel" role="status"><b>{t("Building their 3D figure")}</b><span>{t("{n} of {m} outfits ready. You can keep browsing; it carries on without you.", { n: done, m: total })}</span><HelpurrBar pct={pct} small /></span></>);
+    <span className="cm-panel" role="status"><b>{t("Building their 3D figure")}</b><span>{total > 1 ? t("{n} of {m} outfits ready. You can keep browsing; it carries on without you.", { n: done, m: total }) : t("A few minutes. You can keep browsing; it carries on without you.")}</span><HelpurrBar pct={pct} small /></span></>);
 }
 /** The name of the voice a member speaks with, as their cast card and their ID card give it. */
 const voiceWord = (c: Member, t: T): string => castVoiceWord(c, t);
@@ -710,6 +711,8 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
   // choosing a voice takes over the column beside the stage (its own screen, not a drawer in a drawer)
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [pendingVoice, setPendingVoice] = useState(c.voiceId);
+  const [dressing, setDressing] = useState(false);
+  const reload = useRevalidator();
   const voicePanelRef = useRef<HTMLDivElement | null>(null);
   // Opening the voice screen unmounts the "Change" button that opened it, so keyboard and screen-reader
   // focus fell back to the page; closing it never came back either. Focus follows the screen both ways.
@@ -806,7 +809,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
     : !c.signature ? ""
     : t("The voice {name} speaks with in your video ads.", { name: c.name });
   const gender = c.gender === "f" ? "f" : "m";
-  const showLooks = c.looks.length > 1;
+  const showLooks = c.looks.length > 1 || c.kind === "person";
   // a cartoon or a creature — one of the stock ones, or one you made: it is cast in films, not in ads
   const isCharacter = c.kind !== "person" || c.legend;
   const characterKind = c.kind === "person" ? undefined : c.kind;
@@ -936,7 +939,13 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
                     <span className="pc-look-nm">{l.extra ? l.label : t(l.label)}</span>
                   </button>
                 ))}
+                {c.kind === "person" ? (
+                  <button type="button" className="pc-look pc-look-add" onClick={() => setDressing((x) => !x)} aria-expanded={dressing}>
+                    <span className="pc-look-img" aria-hidden="true">+</span><span className="pc-look-nm">{t("Add outfit")}</span>
+                  </button>
+                ) : null}
               </div>
+              {dressing ? <OutfitMaker avatarId={c.id} img={c.img} name={c.name} t={t} onClose={() => setDressing(false)} onMade={() => { setDressing(false); setLook(c.looks.length); setFlat(false); reload.revalidate(); }} /> : null}
             </section>
           )}
 

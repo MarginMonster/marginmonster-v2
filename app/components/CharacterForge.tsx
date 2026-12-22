@@ -275,7 +275,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
               {registered.kind === "person" ? (
                 <>
                   <b>{t("{name} is on the way!", { name: registered.name })}</b>
-                  <p>{t("We're making their four outfits now — usually a minute or two, a little longer when a film is rendering. They appear in your cast when they're ready, and a 3D figure of each outfit follows.")}</p>
+                  <p>{t("We're making their four outfits now — usually a minute or two, a little longer when a film is rendering. They appear in your cast when they're ready, and their 3D figure follows.")}</p>
                 </>
               ) : (
                 <>

@@ -1158,6 +1158,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // WHO it is for (their id in the roster): the look is kept on that presenter
     const outfitAvatarId = ((form.get("outfitAvatarId") as string) || "").trim();
     if (!src || !desc) return json({ error: tr(lang, "Pick an avatar and an outfit first.") });
+    // (what is asked for is read first, as every picture made from a member's words is)
+    { const v = await (await import("../lib/prompt-safety.server")).screenCreatePrompt(`A real person dressed in ${desc}`); if (!v.ok) return json({ error: v.message }); }
     try {
       const { editSubjectIntoScene } = await import("../lib/image-generation.server");
       const absSrc = /^https?:\/\//i.test(src) ? src : `${externalOrigin(request)}${src.startsWith("/") ? "" : "/"}${src}`;

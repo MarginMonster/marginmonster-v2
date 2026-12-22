@@ -8,7 +8,7 @@ import { HELPURR_CSS, HelpurrBar } from "./film/HelpurrBar";
 
 /** About how long each part takes, in seconds — the bar's pace between the steps that are really known to be done. */
 export const OUTFITS_SECS = 120;
-export const FIGURES_SECS = 270;
+export const FIGURES_SECS = 210;
 
 /** How far along, 0–100: what is really finished (`done` of `total`), and between those a pace that slows and never arrives. */
 export function castPct(elapsedSecs: number, secs: number, done: number, total: number): number {
