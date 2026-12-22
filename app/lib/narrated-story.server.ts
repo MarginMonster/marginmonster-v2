@@ -94,7 +94,7 @@ import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-
 import { episodeOwnName, type ShowMeta } from "./character-series";
 // (2026-12-14 — told-truth.ts: a picture shows its own narration, in the place the maker picked)
 import { placeHolds, placeOfIdea, saidShown, toldPlaceOn, toldSaidOn } from "./told-truth";
-import { barBox, barsIn, boldCards, cameraMove, cardsInsideCuts, creatureStandIn, keepToldScenes, captionFilters, captionStyleOf, entryName, STAND_IN_PUSH, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { readingTempo, whiteFrame, barBox, barsIn, boldCards, cameraMove, cardsInsideCuts, creatureStandIn, keepToldScenes, captionFilters, captionStyleOf, entryName, STAND_IN_PUSH, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
@@ -988,6 +988,8 @@ export async function withoutBars(s: string): Promise<string> {
   const n = seedName(s);
   let crop: string[] = [];
   try { const box = barBox((await runFfmpeg(["-loop", "1", "-i", s, "-vf", "cropdetect=limit=10:round=2:reset=0", "-frames:v", "5", "-f", "null", "-"])).stderr); if (box) crop = ["-vf", `crop=${box.w}:${box.h}:${box.x}:${box.y}`]; } catch { /* as it is */ }
+  // (…and a thin WHITE frame: narrated-core.ts → whiteFrame)
+  if (!crop.length) try { const box = whiteFrame((await runFfmpeg(["-loop", "1", "-i", s, "-vf", "negate,cropdetect=limit=24:round=2:reset=0", "-frames:v", "5", "-f", "null", "-"])).stderr); if (box) { crop = ["-vf", `crop=${box.w}:${box.h}:${box.x}:${box.y}`]; console.log(`[narrated] a white frame is cut off a picture (${box.w}x${box.h} at ${box.x},${box.y})`); } } catch { /* as it is */ }
   const c = await runFfmpeg(["-y", "-i", s, ...crop, "-frames:v", "1", n]);
   return c.status === 0 && fs.existsSync(n) ? n : s;
 }
@@ -1309,6 +1311,17 @@ export async function generateNarratedStory(opts: {
   if (!voPath) {
     const made = await narrate(lines.join(" "), narrator, lang);
     voPath = made.path; voUrl = made.url;
+    // (AS LONG AS WAS ASKED — narrated-core.ts → readingTempo: a story of Narrated's own formats carries its seconds)
+    const tempo = readingTempo(ffprobeDuration(voPath), Number((treatment as { tell?: { secs?: number } }).tell?.secs) || 0, TAIL_S);
+    if (tempo > 1) {
+      const name = `nvo-${Date.now()}-${rid()}.mp3`, file = path.join(RENDERS(), name), was = ffprobeDuration(voPath);
+      const r = await runFfmpeg(["-y", "-i", voPath, "-af", `atempo=${tempo}`, "-c:a", "libmp3lame", "-b:a", "192k", file]);
+      if (r.status === 0 && fs.existsSync(file) && ffprobeDuration(file) > 2) {
+        try { await mirrorRender(name, fs.readFileSync(file)); } catch { /* the disk copy is what is used */ }
+        const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+        if (base) { voPath = file; voUrl = `${base}/renders/${name}`; console.log(`[narrated] the reading ran ${was.toFixed(1)} s — played ×${tempo} to fit what was asked`); }
+      }
+    }
     await ckpt({ ckVoPath: voPath, ckVoUrl: voUrl });
   }
   const voDur = ffprobeDuration(voPath);

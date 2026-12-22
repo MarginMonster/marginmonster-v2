@@ -58,7 +58,7 @@ export const STORY_MOODS: ReadonlyArray<{ hero: string; name: string }> = [
 /** ONE FACT, and the page it was read on */
 export type Fact = { fact: string; source: string; url: string };
 /** …and what a film of a format carries: on its script (FilmTreatment.tell), so a saved script, a finished film and its editor know it */
-export type Tell = { format: TellKey; idea?: string; facts?: Fact[] };
+export type Tell = { format: TellKey; idea?: string; facts?: Fact[]; /** the seconds asked for: the reading is fitted to them (narrated-core.ts → readingTempo) */ secs?: number };
 const line = (v: unknown, max: number): string => String(typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
 export function factsIn(raw: unknown, max = 16): Fact[] {
   if (!Array.isArray(raw)) return [];
@@ -72,7 +72,8 @@ export function tellIn(raw: unknown): Tell | null {
   if (!f) return null;
   const facts = f.truth ? factsIn((v as Tell).facts) : [];
   const idea = line((v as Tell).idea, 400);
-  return { format: f.key, ...(idea ? { idea } : {}), ...(facts.length ? { facts } : {}) };
+  const secs = Math.round(Number((v as Tell).secs)) || 0;
+  return { format: f.key, ...(idea ? { idea } : {}), ...(facts.length ? { facts } : {}), ...(secs >= 8 && secs <= 300 ? { secs } : {}) };
 }
 /** the Archive's name for a film: its format's, when it has one */
 export const tellTitle = (tell: unknown): string | null => tellFormat((tell as Tell | null)?.format)?.title || null;

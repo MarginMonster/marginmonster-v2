@@ -235,7 +235,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const sayGenre = room ? t("Pick a genre, tap Start, and I'll help you write your {g} series.", { g: name.toLowerCase() }) : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
-    shorts ? (narrow ? t("In a hurry? Type one sentence in the phone below and I'll shoot you a quick clip.") : t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.")) : t("Use the arrows, or tap any card, to flip through them."),
+    shorts && !narrow ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
     t("Anime, Kids and Music Video are only made here. They're just below."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
     t("Want a narrator instead of actors? Look under the movies."),
@@ -898,6 +898,8 @@ export const FILM_PREMIERE_CSS = `
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* (beside a taller hub the Quick clip box ends where its phone ends) */
+/* (no Quick clip on a phone — the owner, 2026-12-22: "They have the creator … Does same thing") */
+@media (max-width:760px){.fp-row .fp-qc2,.fp-row .fp-or{display:none}}
 @media (min-width:1101px){.fp-row.has-clips .fp-qc2{align-self:start;padding-bottom:26px}}
 /* DON'T KNOW: Helpurr, wondering */
 .fp-pc.is-idea .fp-tray{background:#0E3B26}

@@ -995,7 +995,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };
         }
       }
-      return json({ treatment: tell && treatment ? { ...treatment, tell: { format: tell.format } } : treatment });
+      return json({ treatment: tell && treatment ? { ...treatment, tell: { format: tell.format, ...(toldSecs ? { secs: toldSecs } : {}) } } : treatment });
     } catch (e) {
       return json({ error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably)."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }

@@ -11,13 +11,16 @@ const SCHEMA = { type: "object", properties: { title: { type: "string" }, musicM
 const FIX = { type: "object", properties: { fixes: { type: "array", items: { type: "object", properties: { scene: { type: "number" }, problem: { type: "string" }, caption: { type: "string" } }, required: ["scene", "problem", "caption"] } } }, required: ["fixes"] } as const;
 const numbered = (facts: ReadonlyArray<Fact>): string => facts.map((f, i) => `${i + 1}. ${f.fact}`).join("\n");
 
+/** the seconds its WORDS are counted for: many short captions are read with a breath between each (77 words ran 37 s, not 28) */
+const wordSecs = (o: { secs?: number; still: boolean }): number | undefined => (o.secs ? o.secs * (o.still ? 0.84 : 0.94) : undefined);
+
 export function trueAsk(o: { tell: Tell; topic: string; scenes: number; secs?: number; still: boolean; langName: string }): string {
   const f = tellFormat(o.tell.format)!;
   return `You are an award-winning documentary writer. Write ${f.brief}.\n` +
     `THE SUBJECT: "${o.topic.replace(/["\n]/g, " ").slice(0, 400)}"\n\n` +
     `THE FACTS — looked up, with sources. EVERYTHING you state as true must be in this list, with its numbers, names and dates unchanged. Leave out what does not fit. Never add a fact, a figure, a quote, a name or a cause from memory:\n${numbered(o.tell.facts || [])}\n\n` +
     `Return EXACTLY ${o.scenes} scene${o.scenes === 1 ? "" : "s"}, read by ONE narrator over ${o.still ? "still pictures" : "moving pictures"}. Nobody on screen speaks. Each scene has:\n` +
-    `• caption — the narrator's words, to be READ ALOUD: ${toldCaptionWords(o.scenes, o.secs)}. Write for the ear: short, plain, concrete sentences the way a good narrator talks. Numbers a listener can hold. No headings, no lists, no "in this video", no "did you know", no "but here's the thing", no question asked and answered in the same breath, no source named unless it matters.\n` +
+    `• caption — the narrator's words, to be READ ALOUD: ${toldCaptionWords(o.scenes, wordSecs(o))}. Write for the ear: short, plain, concrete sentences the way a good narrator talks. Numbers a listener can hold. No headings, no lists, no "in this video", no "did you know", no "but here's the thing", no question asked and answered in the same breath, no source named unless it matters.\n` +
     `• visual — the ONE picture seen while that is said, in at most 45 words, in English: a real-looking photograph of exactly what the words are about, one clear subject, the place, the light. Say who or what it is plainly every time (each picture is drawn on its own). Vary the view from scene to scene: wide, close on one thing, from above, from low down. No words, numbers, maps, charts, screens or logos in the picture. A real, named person is never shown with a face: show their hands, their back, their place or the thing itself.${o.still ? "" : " Something in it can move gently: water, dust, an animal, a crowd, the light."}\n` +
     `ONE VOICE, ONE FLOW: read straight through, the captions are one piece of talk by somebody who loves this subject, not a list of facts. Each sentence leads to the next with a real link (so, but, because, by then, and yet).${o.scenes > 3 ? " Mix long and short sentences." : ""}${o.still && o.scenes > 2 ? " The pictures change quickly, so a sentence may run on over two of them: end a caption at a comma when the thought goes on, never on half a phrase." : ""} Prefer the thing a listener can see, smell or feel over the general statement; use fewer facts and tell them well.\n` +
     `The FIRST scene opens on the most gripping true thing, in its first five words. Each scene follows from the last. The LAST scene lands: a true line worth remembering, not a summary and not a request to follow or like.\n` +
@@ -60,7 +63,7 @@ export async function writeTrueStory(o: { tell: Tell; topic: string; scenes: num
   };
   let t = await write("");
   // (as long as its length says — told-length.ts: a script well under or over its words is asked for once more, and the nearer one kept)
-  const want = toldBand(o.scenes, o.secs).want * o.scenes;
+  const want = toldBand(o.scenes, wordSecs(o)).want * o.scenes;
   const said = (x: typeof t): number => x.scenes.reduce((n, s) => n + toldWords(s.caption), 0);
   const off = (x: typeof t): number => (x.scenes.length !== o.scenes ? 1 : 0) + (o.langName === "Chinese" ? 0 : Math.abs(said(x) - want) / want);
   if (off(t) > 0.15 && o.scenes <= 14) {
@@ -72,5 +75,5 @@ export async function writeTrueStory(o: { tell: Tell; topic: string; scenes: num
     console.log(`[facts] ${o.tell.format} "${t.title}" — ${t.scenes.length} scenes, ${said(t)} of ${want} words; checked against ${facts.length} facts: ${m.changed.length ? `scene${m.changed.length > 1 ? "s" : ""} ${m.changed.map((i) => i + 1).join(", ")} mended` : "nothing to mend"}`);
     t = { ...t, scenes: m.scenes };
   } catch (e) { console.error(`[facts] the check could not run: ${e instanceof Error ? e.message.slice(0, 160) : e}`); throw new Error("the script could not be checked against its facts"); }
-  return { title: t.title, musicMood: t.musicMood || "calm, curious, cinematic", cast: [], places: [], keyObject: "", scenes: t.scenes, tell: { format: o.tell.format, idea: o.topic.slice(0, 400), facts } } as FilmTreatment;
+  return { title: t.title, musicMood: t.musicMood || "calm, curious, cinematic", cast: [], places: [], keyObject: "", scenes: t.scenes, tell: { format: o.tell.format, idea: o.topic.slice(0, 400), facts, ...(o.secs ? { secs: Math.round(o.secs) } : {}) } } as FilmTreatment;
 }

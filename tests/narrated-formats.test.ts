@@ -76,3 +76,18 @@ test("a film of another time says its time in EVERY picture, and the button name
   assert.ok(w.includes("Everything in the picture belongs to that time."));
   assert.ok(film.includes('const heroTitle = tellName || hero?.name'));
 });
+
+test("a thin white frame is cut off; a sky or a wall that touches one side is not", async () => {
+  const { whiteFrame, readingTempo } = await import("../app/lib/narrated-core.ts");
+  const rep = (c: string) => `Stream #0:0: Video: mjpeg, yuvj420p, 1536x2752, 25 fps\n[x] crop=${c}`;
+  const f = whiteFrame(rep("1488:2700:24:24"))!;
+  assert.ok(f.x >= 24 + 6 && f.x + f.w <= 1536 - 24 - 6 && f.y >= 24 + 6 && f.w % 2 === 0, JSON.stringify(f));
+  assert.equal(whiteFrame(rep("1536:2400:0:352")), null, "a white sky at the top");
+  assert.equal(whiteFrame(rep("1536:2752:0:0")), null);
+  assert.equal(whiteFrame(rep("900:2752:318:0")), null, "a picture on a wide white page is not a frame to trim");
+  // …and a reading runs what was asked, never hurried
+  assert.equal(readingTempo(29.5, 30, 0.8), 1);
+  assert.equal(readingTempo(32, 30, 0.8), 1.096);
+  assert.equal(readingTempo(60, 30, 0.8), 1.16);
+  assert.equal(readingTempo(60, 0, 0.8), 1, "nothing asked: as it was read");
+});

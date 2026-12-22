@@ -1384,6 +1384,35 @@ export function barBox(ffmpegReport: string): { w: number; h: number; x: number;
   if (pair(x, W - w - x, W)) return { w, h: H, x, y: 0 };
   return null;
 }
+/** …AND A WHITE FRAME ("Six Hours in Rome", 2026-12-22: a picture drawn inside a thin white border left a bright sliver at the
+ *  film's edge). Read off cropdetect run on the picture's NEGATIVE, so white is what it finds. A frame is on facing sides — both
+ *  sides, or top and bottom — thin (a tenth at most: a wider one is a picture on a page, and is drawn again), and is cut off with a
+ *  hair more, so nothing of its soft edge is left. A bright sky or a white wall touches one side of a pair, and is left alone. */
+export function whiteFrame(ffmpegReport: string): { w: number; h: number; x: number; y: number } | null {
+  const size = /Video:[^\n]*?\b(\d{3,5})x(\d{3,5})\b/.exec(ffmpegReport || "");
+  const crops = [...(ffmpegReport || "").matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];
+  if (!size || !crops.length) return null;
+  const W = Number(size[1]), H = Number(size[2]);
+  const [w, h, x, y] = crops[crops.length - 1].slice(1).map(Number);
+  const side = (a: number, full: number): boolean => a >= 4 && a <= full * 0.1;
+  const l = x, r = W - w - x, t = y, b = H - h - y;
+  const wide = side(l, W) && side(r, W), tall = side(t, H) && side(b, H);
+  if (!wide && !tall) return null;
+  const more = Math.ceil(Math.min(W, H) * 0.004);
+  const cut = (a: number): number => (a > 0 ? a + more : 0);
+  const X = wide ? cut(l) : 0, Y = tall ? cut(t) : 0;
+  const w2 = W - X - (wide ? cut(r) : 0), h2 = H - Y - (tall ? cut(b) : 0);
+  return { w: w2 - (w2 % 2), h: h2 - (h2 % 2), x: X, y: Y };
+}
+/** HOW MUCH FASTER A READING IS PLAYED to run what was asked (2026-12-22: asked for 30 s, a slow storyteller over eight quick pictures
+ *  ran 38 — and every second over is a second of video we pay for and nobody bought). 1: as it was read. Within a twentieth it is
+ *  left alone; never past 1.16, where a voice starts to sound hurried. */
+export const readingTempo = (voice: number, asked: number, tail: number): number => {
+  const want = Number(asked) - tail;
+  if (!(voice > 0) || !(want > 3)) return 1;
+  const f = voice / want;
+  return f <= 1.05 ? 1 : Math.round(Math.min(1.16, f) * 1000) / 1000;
+};
 /** What a picture model is told about the frame it is filling. */
 export const frameWords = (aspect: string): string =>
   `${aspect === "16:9" ? "A wide landscape" : aspect === "1:1" ? "A square" : "A tall vertical"} picture that fills the whole frame from edge to edge — no borders, no black bars, no letterboxing.`;
