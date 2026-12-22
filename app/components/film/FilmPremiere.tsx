@@ -916,7 +916,12 @@ export const FILM_PREMIERE_CSS = `
 /* THE ROSETTE RISES FROM BEHIND THE CARD, behind the cast (the owner, 12-21: "make it partial coming from behind the card
    behind the actors") */
 .fp-cast{isolation:isolate}
-.fp-cast .fp-rose{z-index:-1;top:auto;left:50%;bottom:-280px;width:560px;height:560px;margin:0 0 0 -280px;opacity:.8}
+.fp-cast .fp-rose{z-index:-1;top:auto;left:50%;bottom:-280px;width:560px;height:560px;margin:0 0 0 -280px;
+  /* ("almost looks neon … needs to be subtler", the same night: the brand gold itself, faint, no boosted colour) */
+  background:#B08D3C;filter:none;opacity:.26;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat}
+/* an iPhone saving its battery does not play the card's clip and lays its own grey play button on it: the still is shown instead */
+.fp-loop::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
+.fp-loop::-webkit-media-controls{display:none!important}
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* NARRATED: its kinds, where a genre's Start is */
