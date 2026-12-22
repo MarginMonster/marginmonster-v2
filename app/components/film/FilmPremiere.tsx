@@ -632,6 +632,8 @@ export const FILM_PREMIERE_CSS = `
 @keyframes fp-pop{from{opacity:0;transform:translateY(6px) scale(.96)}}
 .fp-acts{justify-content:flex-end;max-width:420px}
 .fp-arrow.is-r{right:16px}.fp-arrow.is-l{left:16px}
+/* (the browser turns ‹ › around in a right-to-left page; these two keep their sides, so they keep their points: outward) */
+.fp-arrow{direction:ltr}
 /* QUICK CLIPS, the side panel */
 .fp-row .fp-qc{display:flex;flex-direction:column;gap:12px;padding:22px 20px;border-radius:30px;grid-template-columns:none;
   background:radial-gradient(120% 90% at 100% 0%,#3A8660 0%,#1F5A3E 46%,#0f3222 100%)}
@@ -652,7 +654,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-eps{margin-top:20px}
 .fp-eps .fs-eps{margin:0}
 .fp-holo{min-height:300px}
-@media (max-width:1100px){.fp-row.has-clips{grid-template-columns:1fr}}
+@media (max-width:920px){.fp-row.has-clips{grid-template-columns:1fr}}
 @media (max-width:760px){
   .fp-flow{height:270px}.fp-pc{width:128px;margin-left:-64px}
   .fp-acts{max-width:none}.fp-cat{justify-content:flex-start;flex-direction:row}.fp-catimg{width:44px;height:48px}.fp-bub{font-size:11.5px;border-radius:4px 14px 14px 14px}
@@ -665,10 +667,10 @@ export const FILM_PREMIERE_CSS = `
 .fp-flow{height:340px}
 .fp-floor{height:90px}
 .fp-row{position:relative}
-.fp-or{position:absolute;z-index:8;top:50%;left:calc(100% - 336px - 24px);width:48px;height:48px;margin-top:-24px;border-radius:50%;display:grid;place-items:center;
+.fp-or{position:absolute;z-index:8;top:50%;inset-inline-start:calc(100% - 336px - 24px);width:48px;height:48px;margin-top:-24px;border-radius:50%;display:grid;place-items:center;
   font:900 15px Poppins,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#8C6614;background:radial-gradient(circle at 35% 30%,#FFF8E2,#F3D98C 70%,#D9AE4A);
   box-shadow:0 10px 24px -10px rgba(120,90,20,.6),0 0 0 4px #F4F1E6}
-@media (max-width:1100px){.fp-or{top:auto;bottom:auto;left:50%;margin:0 0 0 -24px;position:relative;grid-row:2;justify-self:center;margin:-8px 0}}
+@media (max-width:920px){.fp-or{top:auto;bottom:auto;inset-inline-start:auto;margin:0 0 0 -24px;position:relative;grid-row:2;justify-self:center;margin:-8px 0}}
 @media (max-width:760px){.fp-flow{height:300px}.fp-tag{font-size:11px;top:calc(100% + 10px)}}
 /* THE SHOWCASE: Anime, Kids, Music — gold-framed specials */
 .fp-sh-gold{display:flex;align-items:center;justify-content:center;gap:16px;margin:40px 0 18px}
@@ -809,8 +811,8 @@ export const FILM_PREMIERE_CSS = `
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.12),inset 0 4px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.35)}
 .fp-spine{width:8%;background:linear-gradient(90deg,#060908,#1e2723 55%,#0b100d);box-shadow:inset -1px 0 0 rgba(255,255,255,.14),inset 2px 0 0 rgba(255,255,255,.06)}
 .fp-spine::after{content:"";position:absolute;inset:12% 30%;border-radius:2px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.10) 0 2px,transparent 2px 6px)}
-@media (max-width:1100px){
-  .fp-row .fp-or{position:relative;left:auto;top:auto;margin:-12px auto;justify-self:center;z-index:9}
+@media (max-width:920px){
+  .fp-row .fp-or{position:relative;inset-inline-start:auto;top:auto;margin:-12px auto;justify-self:center;z-index:9}
 }
 @media (max-width:760px){
   .fp-guide{position:relative;left:auto;bottom:auto;margin:-6px 14px 16px;max-width:none}
@@ -906,7 +908,10 @@ export const FILM_PREMIERE_CSS = `
 /* (beside a taller hub the Quick clip box ends where its phone ends) */
 /* (no Quick clip on a phone — the owner, 2026-12-22: "They have the creator … Does same thing") */
 @media (max-width:760px){.fp-row .fp-qc2,.fp-row .fp-or{display:none}}
-@media (min-width:1101px){.fp-row.has-clips .fp-qc2{align-self:start;padding-bottom:26px}}
+/* (a small laptop, or one zoomed to 125%: the phone keeps its side of the page — it had dropped under the cards, where a tester never
+   saw it, 2026-12-22 — and the cast stand smaller beside the words) */
+@media (min-width:921px) and (max-width:1180px){.fp-row.has-clips{grid-template-columns:minmax(0,1fr) 272px}.fp-row.has-clips .fp-qc2{padding-inline:12px}.fp-row.has-clips .fp-or{inset-inline-start:calc(100% - 288px - 24px)}.fp-row.has-clips .fp-cast{transform:scale(.72);transform-origin:100% 0}[dir=rtl] .fp-row.has-clips .fp-cast{transform-origin:0 0}.fp-row.has-clips .fp-top{max-width:58%}}
+@media (min-width:921px){.fp-row.has-clips .fp-qc2{align-self:start;padding-bottom:26px}}
 /* DON'T KNOW: Helpurr, wondering */
 .fp-pc.is-idea .fp-tray{background:#0E3B26}
 .fp-pc .fp-cover.fp-idea{background:radial-gradient(80% 90% at 74% 45%,#2C9A62 0,#12673F 45%,#0A3A25 100%)}

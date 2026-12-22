@@ -10,22 +10,22 @@ const L = "/landing/";
 /** tonight's films, one after another — an ad among them: the app is not films alone */
 export const LOBBY_REEL: readonly Reel[] = [
   { key: "comedy", name: "Comedy", still: `${L}lobby-comedy.jpg`, clip: `${L}film-loop-comedy-tall.mp4`, at: "50% 34%" },
+  { key: "music", name: "Music Video", still: `${L}lobby-music.jpg`, clip: `${L}lobby-music.mp4` },
   { key: "ad", name: "Ad Maker", still: `${L}lobby-ad.jpg?v=1`, clip: `${L}lobby-ad.mp4?v=1`, at: "50% 30%" },
   { key: "horror", name: "Horror", still: `${L}film-loop-horrorstory.jpg?v=5`, clip: `${L}film-loop-horrorstory.mp4?v=5` },
   { key: "kids", name: "Kids Cartoon", still: `${L}film-loop-kidstv.jpg?v=5`, clip: `${L}film-loop-kidstv.mp4?v=5` },
-  { key: "drama", name: "Drama", still: `${L}film-loop-testmovie.jpg?v=5`, clip: `${L}film-loop-testmovie.mp4?v=5` },
 ];
 /** who stands behind it — stock cast only: [id, height as a share of the row] */
 export const LOBBY_CAST: ReadonlyArray<readonly [string, number]> = [["omar", 97], ["mei", 91], ["pip", 60], ["rosa", 88], ["keeper", 102]];
-export const LOBBY_SHELF: ReadonlyArray<{ name: string; pic: string; at?: string }> = [
-  { name: "Anime", pic: `${L}lobby-anime.jpg` },
-  { name: "Ad Maker", pic: `${L}lobby-ad.jpg?v=1` },
-  { name: "Facts", pic: "/narrated/facts.jpg" },
-  { name: "Kids Cartoon", pic: `${L}film-still-kidstv-tall.jpg` },
-  { name: "Scary Story", pic: "/narrated/scary.jpg" },
-  { name: "Documentary", pic: "/narrated/documentary.jpg" },
-  { name: "Music Video", pic: `${L}film-still-lyricvideo-tall.jpg` },
-  { name: "Auto-post", pic: `${L}autopost-hero.jpg?v=2`, at: "88% 50%" },
+/** WHAT PEOPLE COME FOR — five, big, each saying what it is (the owner, 2026-12-22, after his tester: "each person come on site clearly
+ *  show what purpose of this app"; his list, in his order: Music Videos, Kids Cartoons, Acted films, Narrated clips, Ad Maker). Eight small
+ *  covers stood here, half of them things nobody signs up for. */
+export const LOBBY_SHELF: ReadonlyArray<{ name: string; line: string; pic: string; /** its living loop, over the still */ clip?: string; at?: string }> = [
+  { name: "Music Videos", line: "Your artist sings on camera", pic: `${L}lobby-music.jpg`, clip: `${L}lobby-music.mp4`, at: "42% 30%" },
+  { name: "Kids Cartoons", line: "Stories and sing-alongs", pic: `${L}lobby-kids.jpg`, clip: `${L}film-loop-kidstv.mp4?v=5`, at: "22% 50%" },
+  { name: "Acted Films", line: "Our cast plays your story", pic: `${L}lobby-acted.jpg`, clip: `${L}lobby-acted.mp4`, at: "60% 30%" },
+  { name: "Narrated Clips", line: "Facts, history, scary stories", pic: `${L}lobby-history.jpg`, clip: `${L}lobby-history.mp4`, at: "50% 40%" },
+  { name: "Ad Maker", line: "Ads for what you sell", pic: `${L}lobby-ad.jpg?v=1`, clip: `${L}lobby-ad.mp4?v=1`, at: "50% 34%" },
 ];
 const TURN_MS = 6000;
 
@@ -58,17 +58,18 @@ export function LobbyStage({ lead, tail, live, t }: { lead: string; tail?: strin
     </div>
   );
 }
-export function LobbyShelf({ t }: { t: T }) {
+export function LobbyShelf({ live, t }: { live: boolean; t: T }) {
   const [a, b] = t("All of this,|from one sentence").split("|");
   return (
     <section className="lp-sh" aria-labelledby="lp-sh-h">
       <h2 id="lp-sh-h">{a} {b ? <em>{b}</em> : null}</h2>
-      <ul>{LOBBY_SHELF.map((c) => <li key={c.name}><img src={c.pic} alt="" loading="lazy" decoding="async" style={{ objectPosition: c.at }} /><b>{t(c.name)}</b></li>)}</ul>
+      <ul>{LOBBY_SHELF.map((c) => <li key={c.name}><img src={c.pic} alt="" loading="lazy" decoding="async" style={{ objectPosition: c.at }} />{c.clip && live ? <video src={c.clip} muted autoPlay loop playsInline preload="metadata" tabIndex={-1} aria-hidden="true" style={{ objectPosition: c.at }} onTimeUpdate={(e) => { if (e.currentTarget.currentTime > 0) e.currentTarget.classList.add("is-live"); }} /> : null}<span><b>{t(c.name)}</b><small>{t(c.line)}</small></span></li>)}</ul>
     </section>
   );
 }
 
 export const LOBBY_PREMIERE_CSS = `
+.lb{overflow-x:clip}
 .lp{min-width:0;padding:0 16px}
 .lp-st{position:relative;height:246px;margin:0 0 20px}
 .lp-rose{position:absolute;left:50%;bottom:-40px;width:370px;height:370px;margin-left:-185px;background:#B08D3C;opacity:.28;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat;clip-path:inset(0 0 45% 0)}
@@ -84,19 +85,20 @@ export const LOBBY_PREMIERE_CSS = `
 .lp-cd b,.lp-cd small{position:absolute;z-index:2;inset-inline-start:15px;opacity:0;transition:opacity .4s}.lp-cd.is-on b,.lp-cd.is-on small{opacity:1}
 .lp-cd b{bottom:12px;font:800 22px/1.05 Poppins,sans-serif}.lp-cd small{bottom:38px;font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#F3D98C}
 .lp-sh{min-width:0;padding:30px 0 0}
-.lp-sh h2{margin:0 16px 12px;font:800 21px/1.2 Poppins,sans-serif;letter-spacing:-.02em;color:var(--lb-ink)}.lp-sh h2 em{font-style:normal;color:#8F6A17}.lb.is-dark .lp-sh h2 em{color:#E7C879}
-.lp-sh ul{list-style:none;display:flex;gap:12px;margin:0;padding:3px 16px 22px;overflow-x:auto;scrollbar-width:none}.lp-sh ul::-webkit-scrollbar{display:none}
-.lp-sh li{position:relative;flex:none;width:132px;aspect-ratio:3/4;border-radius:17px;overflow:hidden;background:#0B120E;box-shadow:0 0 0 1.5px rgba(201,154,46,.6),0 16px 20px -15px rgba(40,28,8,.8)}
-.lp-sh li img{width:100%;height:100%;object-fit:cover}.lp-sh li::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,12,8,.92),transparent 56%)}
-.lp-sh li b{position:absolute;z-index:2;inset-inline:12px 8px;bottom:12px;font:800 16.5px/1.12 Poppins,sans-serif;color:#fff}
+.lp-sh h2{margin:0 16px 14px;font:800 26px/1.12 Poppins,sans-serif;letter-spacing:-.03em;color:var(--lb-ink)}.lp-sh h2 em{font-style:normal;color:#8F6A17}.lb.is-dark .lp-sh h2 em{color:#E7C879}
+.lp-sh ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:0;padding:0 16px 26px}
+.lp-sh li{position:relative;height:168px;border-radius:20px;overflow:hidden;background:#0B120E;box-shadow:0 0 0 2px #D9B45A,0 18px 24px -17px rgba(40,28,8,.85)}.lp-sh li:first-child{grid-column:1/-1;height:204px}
+.lp-sh li img,.lp-sh li video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.lp-sh li video{opacity:0;transition:opacity .4s}.lp-sh li video.is-live{opacity:1}.lp-sh li::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,12,8,.94),rgba(4,12,8,.5) 34%,transparent 66%)}
+.lp-sh li span{position:absolute;z-index:2;inset-inline:14px 10px;bottom:13px;color:#fff}
+.lp-sh li b{display:block;font:800 19px/1.08 Poppins,sans-serif;letter-spacing:-.02em}.lp-sh li small{display:block;margin-top:4px;font:600 12.5px/1.3 Inter,sans-serif;color:#F3E3B4}.lp-sh li:first-child b{font-size:27px}
 @media(min-width:960px){
   .lp{padding:0}.lp .lb-line{font-size:clamp(34px,3.7vw,54px);line-height:1.04;letter-spacing:-.035em;margin:0}
   .lp-st{height:min(404px,46vh);margin:4px 0 0;--c:min(222px,25vh)}
   .lp-rose{width:620px;height:620px;margin-left:-310px;bottom:-60px}
   .lp-cast{bottom:calc(var(--c) - 14px);height:calc(100% - var(--c) + 8px)}
   .lp-cd{width:calc(var(--c) * 1.72);height:var(--c);margin-left:calc(var(--c) * -.86);border-radius:22px}.lp-cd b{font-size:29px;bottom:17px;inset-inline-start:20px}.lp-cd small{bottom:51px;inset-inline-start:20px;font-size:12px}
-  .lp-sh{grid-column:1/-1;padding:16px 0 0}.lp-sh h2{margin:0 0 12px}
-  .lp-sh ul{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:14px;padding:3px 0 26px;overflow:visible}.lp-sh li{width:auto}
+  .lp-sh{grid-column:1/-1;padding:16px 0 0}.lp-sh h2{margin:0 0 14px;font-size:32px}
+  .lp-sh ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding:0 0 32px}.lp-sh li,.lp-sh li:first-child{grid-column:auto;height:clamp(210px,20vw,300px)}.lp-sh li b,.lp-sh li:first-child b{font-size:clamp(20px,1.9vw,27px)}.lp-sh li small{font-size:13.5px}
 }
 @media(prefers-reduced-motion:reduce){.lp *{animation:none!important;transition:none!important}}
 `;

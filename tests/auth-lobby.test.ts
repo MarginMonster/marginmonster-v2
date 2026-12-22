@@ -200,16 +200,17 @@ test("the ticket is exactly as it was (\"the Admit one light cream card over the
 const prem = read("app", "components", "LobbyPremiere.tsx");
 test("the premiere shows only the app's own art and stock cast, every file is there, and none is heavy for a phone", () => {
   const files = [...prem.matchAll(/\$\{L\}([a-z0-9-]+\.(?:jpg|mp4))|"\/(narrated\/[a-z]+\.jpg)/g)].map((m) => (m[1] ? `landing/${m[1]}` : m[2]));
-  assert.ok(files.length >= 16, String(files.length));
+  assert.ok(files.length >= 14, String(files.length));
   for (const f of files) { assert.ok(exists("public", f), f); if (f.endsWith(".jpg")) assert.ok(sizeOf("public", f) < 70_000, `${f} ${sizeOf("public", f)}`); }
   const cast = [...(/LOBBY_CAST[^=]*= \[(.+)\];/.exec(prem)![1]).matchAll(/\["([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(cast, ["omar", "mei", "pip", "rosa", "keeper"]);
   for (const id of cast) assert.ok(exists("public", "kits", id, "s00.webp"), id);
   assert.ok(!/<a |<Link/.test(prem), "not a link among it");
 });
-test("the app is more than films: an ad on the stage and on the shelf, and auto-posting", () => {
+test("the shelf is what people come for: five big cards, each saying what it is", () => {
   assert.equal(count(prem, 'name: "Ad Maker"'), 2);
-  assert.ok(prem.includes('name: "Auto-post"') && prem.includes('name: "Music Video"'));
+  const shelf = prem.slice(prem.indexOf("export const LOBBY_SHELF"), prem.indexOf("const TURN_MS"));
+  assert.deepEqual([...shelf.matchAll(/name: "([^"]+)", line: "[^"]+"/g)].map((m) => m[1]), ["Music Videos", "Kids Cartoons", "Acted Films", "Narrated Clips", "Ad Maker"]);
 });
 test("less motion, or saving data: no clip is ever added, and nothing drifts", () => {
   assert.ok(component.includes("setLive(!calm.matches && !saving)") && prem.includes("o === 0 && live ? <video"));
@@ -217,6 +218,6 @@ test("less motion, or saving data: no clip is ever added, and nothing drifts", (
 });
 test("every word of it is in all five languages", () => {
   const dict = read("app", "lib", "ui-i18n-dict.ts") + read("app", "lib", "auth-i18n.ts");
-  const words = new Set([...prem.matchAll(/name: "([^"]+)"/g)].map((m) => m[1]).concat(["Now showing", "Admit one", "Films. Ads. Anything.|Just describe it.", "All of this,|from one sentence"]));
+  const words = new Set([...prem.matchAll(/(?:name|line): "([^"]+)"/g)].map((m) => m[1]).concat(["Now showing", "Admit one", "Films. Ads. Anything.|Just describe it.", "All of this,|from one sentence"]));
   for (const w of words) assert.ok(count(dict, `\n  ${JSON.stringify(w)}:`) >= 5, w);
 });

@@ -14,8 +14,8 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 const SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [35, 65], 3: [22, 50, 78] };
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
-export function GenreHall({ scene, title, items, calm, onOpen, onTemplates, t }: {
-  scene: GenreScene; title: string; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
+export function GenreHall({ scene, title, hint, items, calm, onOpen, onTemplates, t }: {
+  scene: GenreScene; title: string; /** what to do first, where nobody stands in the hall to be changed */ hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
 }) {
   const first = scene.special?.items.find((i) => i.still);
   return (
@@ -25,6 +25,7 @@ export function GenreHall({ scene, title, items, calm, onOpen, onTemplates, t }:
         <img className="hv-sh-pic" src={scene.set.still} alt="" draggable={false} decoding="async" />
         <i className="hv-sh-glow" aria-hidden="true" />
         <HallCast items={items} calm={calm} onOpen={onOpen} xs={SPOTS} t={t} />
+        {!items.length && hint ? <p className="hv-step1"><b>{t(hint[0])}</b><span>{t(hint[1])}</span></p> : null}
       </div>
       {onTemplates && scene.special ? (
         <button type="button" className="hv-sh-hint" onClick={onTemplates}>{first ? <img src={first.still} alt="" draggable={false} onError={hide} /> : null}<span><b>{t("More templates")}</b><small>{t(scene.special.title)} ›</small></span></button>
@@ -53,6 +54,13 @@ export function GenreComb({ scene, title, onTake, onWing, t }: { scene: GenreSce
 }
 
 const GENRE_HALL_CSS = `
+/* the types as PICTURE CARDS, where they are not Horror's three ways (anime's styles, kids', music's) */
+.fh.is-v2 .fh-tells.is-pics{display:grid !important;grid-template-columns:repeat(auto-fill,minmax(98px,1fr)) !important;gap:9px;overflow:visible;margin:8px 0 0;padding:0;}
+.fh.is-v2 .fh-tells.is-pics .fh-tell{display:block;position:relative;width:auto;min-width:0;height:auto;min-height:0;padding:0 0 9px;border-radius:13px;overflow:hidden;text-align:start;}
+.fh.is-v2 .fh-tells.is-pics .fh-vid{display:block !important;position:relative;width:100%;height:auto;aspect-ratio:4/3;margin:0;border-radius:0;overflow:hidden;}
+.fh.is-v2 .fh-tells.is-pics .fh-vid img,.fh.is-v2 .fh-tells.is-pics .fh-vid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.fh.is-v2 .fh-tells.is-pics .fh-tell>b{display:block !important;margin:8px 9px 0;font-size:13px;line-height:1.2;}
+.fh.is-v2 .fh-tells.is-pics .fh-tell>small,.fh.is-v2 .fh-tells.is-pics .fh-tell>em{display:none !important;}
 .fh.is-v2[data-scene] .fh-hall{background:#0F1712;}
 .fh.is-v2 .is-genre .hv-sh-pic{object-position:50% 60%;}
 /* (the photographs are night rooms: the middle is lifted a little, so the people stand in light) */

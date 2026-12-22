@@ -1342,7 +1342,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-tick .fh-ico path{stroke:#04110a;}
 .fh.is-v2 .fh-pop{border-radius:3px;background:var(--hv-acc);color:#04110a;letter-spacing:.1em;}
 .fh.is-v2 .fh-tell em{color:var(--hv-acc);}
-.fh.is-v2 .fh-free{border-radius:3px;background:var(--hv-acc);color:#04110a;}
+.fh.is-v2 .fh-free{border-radius:99px;background:#0C7A46;color:#fff;}
 .fh.is-v2 .fh-surprise{border-radius:var(--hv-r);color:var(--hv-acc);box-shadow:inset 0 0 0 1px var(--hv-acc-d);transition:background .14s ease-out;}
 /* THE CURSOR: the keyboard's place, like a console menu's — a bright frame, nothing soft */
 .fh.is-v2 a:focus-visible,.fh.is-v2 button:focus-visible,.fh.is-v2 textarea:focus-visible{outline:2px solid var(--hv-acc);outline-offset:2px;border-radius:var(--hv-r);}

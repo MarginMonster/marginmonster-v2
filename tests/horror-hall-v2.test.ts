@@ -1001,7 +1001,7 @@ test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling thr
   // the heading (the Horror house's own: the room's own words stay for every other house)
   assert.ok(view.includes('{lockWay ? t("Shape") : v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}') && on.includes(">Type &amp; shape<"));
   // only the house's three ways are cards — never a blank fourth
-  assert.ok(view.includes("const tellPicks = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : picks;"));
+  assert.ok(view.includes("const tellPicks = chipped.length ? chipped : picks;"));
   // the chosen one, once: its name, what it is, its price a second
   assert.ok(/<p class="hv-tell-line" aria-live="polite"><b>Narrated Video<\/b> — [^<]+<em>≈ 2.5 tokens \/ second<\/em><\/p>/.test(on));
   // three across, each its live sample (HouseClip: muted, looping, inline, playing while on the screen)

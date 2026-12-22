@@ -6109,17 +6109,20 @@ export default function FilmStudio() {
   // (THE ORDER — the owner, 2026-12-15: "Narrator needs to be first selection when clicking either Narrated option",
   //  "Captions directly after Narrator", "the engine options should be at bottom before final CTA"): under the type of video,
   //  the narrator then the captions; the shape and length; then where, the engine, and Start
-  const roomNarrOn = roomPick !== "acted";
+  // (ANIME, KIDS and MUSIC pick a style or a format, not a telling: what THAT film is says whether a voice tells it — a music
+  //  video was asked for its narrator, found 2026-12-22)
+  const roomTold = room?.kind === "genre" ? (roomPick === "acted" ? "acted" : "narrated") : FILM_HEROES.find((h) => h.id === roomPick)?.told ?? null;
+  const roomNarrOn = roomTold === "narrated";
   // (Narrator & captions are ONE step now, 05 — the owner, 2026-12-15)
-  const roomTop = 1;
+  const roomTop = roomTold ? 1 : 0;
   // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
   const roomMid = roomShape ? 1 : 0;
   const step = (k: number) => String(3 + k).padStart(2, "0"); // (shape shares the type's step — 12-17)
   const roomEngineChips = studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
-  const roomExtrasTop = studioV2On ? (<>
+  const roomExtrasTop = studioV2On && roomTold ? (<>
     <div className="fh-sec hv-sec-extras">
-    <div className="fh-lab"><i>{step(1)}</i><span id="fh-h-voice">{roomPick !== "acted" ? t("Narrator & captions") : t("Captions")}</span></div>
-    {roomPick !== "acted" && (
+    <div className="fh-lab"><i>{step(1)}</i><span id="fh-h-voice">{roomNarrOn ? t("Narrator & captions") : t("Captions")}</span></div>
+    {roomNarrOn && (
       <div>
         <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
           {roomVoices.map((v) => (
@@ -6132,7 +6135,7 @@ export default function FilmStudio() {
       </div>
     )}
     <div>
-      {roomPick !== "acted" ? <span className="hv-cap-h" id="fh-h-caps">{t("Captions")}</span> : <span id="fh-h-caps" hidden>{t("Captions")}</span>}
+      {roomNarrOn ? <span className="hv-cap-h" id="fh-h-caps">{t("Captions")}</span> : <span id="fh-h-caps" hidden>{t("Captions")}</span>}
       <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
         {CAPTION_STYLES.map((c) => (
           <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
@@ -6146,10 +6149,10 @@ export default function FilmStudio() {
     </div>
     </div>
   </>) : null;
-  const roomLenStep = 3 + 3 + (roomEngineChips ? 1 : 0);
+  const roomLenStep = 3 + 2 + roomTop + (roomEngineChips ? 1 : 0);
   const roomExtras = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
-      <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-where">{t("Where")}</span></div>
+      <div className="fh-lab"><i>{step(roomTop + 1)}</i><span id="fh-h-where">{t("Where")}</span></div>
       {/* (the owner 12-17: "There no way to scroll through where's on desktop controls" — arrows on a computer; a phone swipes) */}
       <div className="hv-where-wrap">
       <button type="button" className="hv-where-arrow is-prev" aria-label={t("Earlier places")} onClick={(e) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: -r.clientWidth * 0.8, behavior: "smooth" }); }}>‹</button>

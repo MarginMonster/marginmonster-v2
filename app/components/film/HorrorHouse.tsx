@@ -88,7 +88,7 @@ export type HouseTeller = { id: string | null; faces: ReadonlyArray<RoomPickFace
 export type HouseParts = {
   SpecialDoor: ComponentType<{ scene: GenreScene; on: boolean; hot: boolean; calm: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
   /** (v2) Horror's hall over the genre's own photograph, and its templates under it — GenreHall.tsx */
-  GenreHall?: ComponentType<{ scene: GenreScene; title: string; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
+  GenreHall?: ComponentType<{ scene: GenreScene; title: string; hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
   GenreComb?: ComponentType<{ scene: GenreScene; title: string; onTake: (item: SpecialItem) => void; onWing: () => void; t: T }>;
   SpecialWing: ComponentType<{ scene: GenreScene; topic: string; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; teller?: HouseTeller | null; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
   SceneLights: ComponentType<{ scene: GenreScene; plane: "set" | "cast"; calm: boolean; seen: boolean; flick: { current: (seq: ReadonlyArray<readonly [number, number]>) => void } }>;
@@ -290,7 +290,11 @@ const STUDIO_TIPS = [
 ];
 /** (…and in every room but Horror, its second tip says what is true of any film — Romance said "the scariest film", 2026-12-22) */
 const TIP_ANY_ROOM = "One or two actors is plenty. Every one of them needs something to do.";
-function StudioTip({ calm, scary = true, t }: { calm: boolean; scary?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
+/** (…and where nobody is cast in the hall: anime's characters are drawn for you, a music video's artist is picked on its next page) */
+const ANIME_HINT = ["Pick your style below", "we draw the characters for you"] as const;
+const PICK_HINT = ["Pick your video below", "then choose your artist"] as const;
+const TIP_NO_CAST = ["Pick a look first. Every card is a different one.", "Then type what happens. One sentence is enough."];
+function StudioTip({ calm, scary = true, casts = true, t }: { calm: boolean; scary?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
   const n = STUDIO_TIPS.length;
@@ -311,7 +315,7 @@ function StudioTip({ calm, scary = true, t }: { calm: boolean; scary?: boolean; 
     <div className="fh-tip" role="note">
       <span className="fh-tip-pet" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>
       <span className="fh-tip-bub">
-        <span className="fh-tip-tx" key={page}>{t(!scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
+        <span className="fh-tip-tx" key={page}>{t(!casts && page < 2 ? TIP_NO_CAST[page] : !scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
         <span className="fh-tip-nav">
           <button type="button" className="fh-tip-arw" onClick={() => go(-1)} aria-label={t("Previous tip")}>‹</button>
           <span className="fh-tip-pg">{page + 1}/{n}</span>
@@ -473,7 +477,11 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
   const picks = room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
   // (v2: only the house's three ways — Pictures, Video, Acted — are cards in "Type of video"; any other way a page hands in
   //  (the owner saw an EMPTY fourth chip on his phone: a way with no chip name) is not drawn as a blank)
-  const tellPicks = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : picks;
+  // (ANIME's styles, KIDS' and MUSIC's formats are none of Horror's three ways: they stand as picture cards — all of them.
+  //  Filtered by Horror's names, those rooms had shown an empty step — 2026-12-22)
+  const chipped = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : [];
+  const tellPicks = chipped.length ? chipped : picks;
+  const picCards = !!v2 && !chipped.length;
   // THE SET: the photograph the hall is, its loop, and what its shelf is called (lib/film-rooms.ts → HOUSE_SETS)
   const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;
   const newest = films[0] || null;
@@ -898,7 +906,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
-    <G.GenreHall scene={scene!} title={name} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : PICK_HINT} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
   ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={hallItems}
@@ -1070,7 +1078,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} t={t} /> : null}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} t={t} /> : null}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? "03" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
@@ -1093,7 +1101,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
               </div>
-              {lockWay ? null : <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, tellPicks.length) } as CSSProperties}>
+              {lockWay ? null : <div className={`fh-tells${picCards ? " is-pics" : ""}`} id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, tellPicks.length) } as CSSProperties}>
                 {tellPicks.map((p) => {
                   const clip = samples?.[p.key];
                   const on = pick === p.key;

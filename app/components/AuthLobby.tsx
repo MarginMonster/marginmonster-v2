@@ -69,7 +69,7 @@ export function AuthLobby({ lang, children }: {
         </div>
       </div>
       {/* not links: a visitor has nowhere to go yet — this is what is inside */}
-      <LobbyShelf t={t} />
+      <LobbyShelf live={live} t={t} />
     </div>
   );
 }
