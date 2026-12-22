@@ -222,7 +222,7 @@ test("the page: the house is the WHOLE page, dark by the page's one switch — a
 
 test("the view: films play only while looked at, the entrance is one class, and less motion means none", () => {
   // every film-like thing is one piece: muted, inline, nothing fetched until it first plays, no poster of the video's own
-  const clip = view.slice(view.indexOf("function HouseClip("), view.indexOf("/** How far either side"));
+  const clip = view.slice(view.indexOf("function HouseClip("), view.indexOf("/** ONE OF THE CAST, STANDING IN THE HALL"));
   assert.ok(clip.includes('<video ref={ref} className="fh-clip" src={src} muted loop playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture'));
   assert.ok(clip.includes("if (!live || calm || rests) { v.pause(); return; }") && clip.includes("return () => { window.clearTimeout(id); v.pause(); };") && clip.includes("CLIP_STAGGER_MS"));
   assert.ok(!/autoPlay|poster=\{/.test(clip.replace("{poster ? <img", "")), "never autoplay, never a poster on the video");
@@ -376,7 +376,7 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // (both decoded before they are painted — a frame swapped in and decoded a moment later is a figure that blinks out)
   assert.ok(view.includes('<img ref={ref} className="fh-fig-pic" src={spinFrame(spin, base)} alt={name} draggable={false} decoding="sync" onError={hide} />'));
   assert.ok(view.includes('<img ref={lit} className="fh-fig-lit" src={spinFrame(spin, base)} alt="" aria-hidden="true" draggable={false} decoding="sync" onError={hide} />'));
-  assert.ok(view.includes("ref.current.src = src; if (lit.current) lit.current.src = src;"), "both follow the same frame");
+  assert.ok(view.includes("useFigureLife(spin, ref, lit, {"), "both follow the same frame");
   assert.ok(css.includes(".fh .fh-shadow{position:absolute;z-index:-1;") && code.includes('<i className="fh-shadow" aria-hidden="true" />{figureBody(f, i)}{plate}'));
   // (a tight dark shadow right under the soles, over the wide soft one: that is what stands somebody ON the floor)
   assert.ok(/\.fh \.fh-shadow\{[^}]*background:radial-gradient\(ellipse 15% 26% at 50% 50%,rgba\(0,0,0,\.96\) 0,[^}]*,radial-gradient\(ellipse 50% 50% at 50% 50%,/.test(css));
@@ -387,7 +387,7 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   assert.ok(/\.fh \.fh-fig\.is-open \.fh-fig-lit\{filter:brightness\(\.36\)[^}]*mask-image:radial-gradient\(ellipse 60% 21% at var\(--lx,50%\) 0,/.test(css));
   assert.ok(!css.includes("stroke-dasharray"), "no dashed outline of a person");
   assert.ok(code.includes("const spare = cast.filter((c) => !!c.spin && !(stars || []).some((s) => s?.id === c.id));"), "the stand-in is never somebody already picked");
-  assert.ok(code.includes('{who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}'));
+  assert.ok(code.includes('{who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}'));
   // SOMEBODY WITH NO KIT (a member's own avatar) is a person in the hall, not a badge: their portrait is the FACE of a
   // real figure standing in the shadow — no ring, no circle
   assert.ok(code.includes('<img className="fh-fig-face" src={f.face.img} alt={f.face.name} draggable={false} decoding="async" onError={hide} />'));

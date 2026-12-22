@@ -64,7 +64,7 @@ import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monster
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
 import { CastFaceRow, RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
-import { nearestLoaded } from "../../lib/spin-frames";
+import { useFigureLife } from "./figure-life";
 import { lengthEnergy } from "../../lib/length-energy";
 // (V2 — an operator's, behind HORROR_HALL_V2: its pieces are HANDED IN by the page, as a genre house's are, so this file
 //  imports only their type — erased when it is built — and Horror without them is drawn exactly as it was)
@@ -200,64 +200,15 @@ export function HouseClip({ src, poster, live, calm }: { src: string; poster?: s
   );
 }
 
-/** How far either side of where it stands a figure's frames are fetched: enough to sway, to glance down the hall, to
- *  turn and face you — a sixth of the turn, never the whole kit. */
-const FIG_SPAN = 7;
-/** ONE OF THE CAST, STANDING IN THE HALL: their kit's own figure (lib/presenter-kits.ts), a few frames either side of
- *  the angle they stand at. It breathes (a slow sway of a frame or two), turns to face you while the pointer is on it
- *  (`hot`), and glances down the hall when the light cuts (`nudge` counts the cuts). `calm`: it stands still, and no
- *  other frame is fetched. `asleep` (the hall is scrolled off the screen): it stands still until it is seen again.
+/** ONE OF THE CAST, STANDING IN THE HALL: their kit's own figure (lib/presenter-kits.ts), at the angle they stand at. They
+ *  drift a little from side to side and turn round once on hover or tap (figure-life.ts). `calm`, or `asleep` (the hall
+ *  is scrolled off the screen): they stand still.
  *  GRADED INTO THE PHOTOGRAPH: the frame is drawn twice — once in the hall's shadow (dark, a touch of green), and over
  *  it once in the bulb's light (warm), let through only on the side the bulb is on. The second goes out with the bulb. */
-function HallFigure({ spin, name, base, hot, nudge, calm, asleep = false }: { spin: Spin; name: string; base: number; hot: boolean; nudge: number; calm: boolean; asleep?: boolean }) {
+function HallFigure({ spin, name, base, hot, calm, asleep = false }: { spin: Spin; name: string; base: number; hot: boolean; calm: boolean; asleep?: boolean }) {
   const ref = useRef<HTMLImageElement | null>(null);
   const lit = useRef<HTMLImageElement | null>(null);
-  const goal = useRef(0);
-  useEffect(() => { goal.current = hot ? -base : 0; }, [hot, base]);
-  useEffect(() => {
-    if (!nudge || hot) return;
-    goal.current = base * 1.7;
-    const id = window.setTimeout(() => { goal.current = 0; }, 1300);
-    return () => window.clearTimeout(id);
-  }, [nudge]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (calm || asleep || typeof window === "undefined") return;
-    let alive = true;
-    const n = spin.n;
-    const at = (i: number) => ((Math.round(i) % n) + n) % n;
-    const loaded: (HTMLImageElement | null)[] = new Array(n).fill(null);
-    const want: number[] = [];
-    for (let d = 0; d <= FIG_SPAN; d++) { want.push(at(base + d)); if (d) want.push(at(base - d)); }
-    let next = 0;
-    const pump = () => {
-      if (!alive || next >= want.length) return;
-      const i = want[next++];
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => { if (alive) loaded[i] = img; pump(); };
-      img.onerror = () => pump();
-      img.src = spinFrame(spin, i);
-    };
-    for (let k = 0; k < 3; k++) pump();
-    let raf = 0;
-    let shown = -1;
-    let turn = 0;
-    let last = 0;
-    const t0 = performance.now();
-    const phase = (Math.abs(base) * 1.9 + n * 0.13) % 6;
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      // (2026-12-03, the owner: "the characters standing there look pretty robotic — they cycle through poses, maybe make
-      //  it faster": 14 pictures a second stepped visibly; now 25, and the sway's breath is quicker)
-      if (now - last < 40) return;
-      last = now;
-      turn += (goal.current - turn) * 0.3;
-      const i = nearestLoaded(base + Math.sin((now - t0) / 1600 + phase) * 1.5 + turn, loaded, n);
-      if (i >= 0 && i !== shown && ref.current) { shown = i; const src = spinFrame(spin, i); ref.current.src = src; if (lit.current) lit.current.src = src; }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { alive = false; cancelAnimationFrame(raf); };
-  }, [spin.base, spin.q, spin.n, base, calm, asleep]);
+  useFigureLife(spin, ref, lit, { start: base, wait: Math.abs(base) * 370, calm, asleep, front: hot });
   // (decoded BEFORE they are painted, never after: a frame that is swapped in and decoded a moment later is a figure
   //  that blinks out of the hall — seen, photographing the hall alive)
   return (
@@ -867,7 +818,7 @@ export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, rec
     //  drawn icon. Where the page has no stock figure to darken: the hall's own shadow of one.)
     if (f.shade) {
       const who = spare.length ? spare[i % spare.length] : null;
-      return who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true);
+      return who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true);
     }
     // (a place we cast: SOMEBODY IS STANDING THERE, in the dark — a real figure of the stock cast with the light off
     //  them, only the bulb catching the top of their head and shoulders: nobody you can name yet — and a +. Never a
@@ -875,13 +826,13 @@ export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, rec
     if (!f.face) {
       const who = spare.length ? spare[i % spare.length] : null;
       return (<>
-        {who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}
+        {who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}
         <i className="fh-fig-plus" aria-hidden="true">{PLUS}</i>
       </>);
     }
     // (hv: a STOCK actor turns a whole 360° — looked at, or their file open, they face you; a member's own never turns)
     if (f.face.spin && hv?.stockId(f.face.spin)) return <hv.Turntable spin={f.face.spin} name={f.face.name} start={spot.turn * f.face.spin.dir} wait={(i % 2) * 2900} calm={calm} asleep={!hallSeen || menuUp} front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />;
-    if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} />;
+    if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} calm={calm} asleep={!hallSeen || menuUp} />;
     // (no kit — a member's own avatar, a cartoon: their PORTRAIT is the figure's face, lit by the bulb; the rest of them
     //  is somebody real standing in the hall's shadow — the same stand-in a place we cast has — so they are a person
     //  in a dark hall and never a badge on a drawn body. Where the page has no stock figure: the hall's own shadow of one.)
@@ -1158,7 +1109,7 @@ export function FilmHouse({ lockWay = false, gore, known, extras, extrasTop, rec
               {/* SHAPE, in the same step as the type (the owner 12-17: "Video shape and type need combined into same step") */}
               {v2 && shape ? (
                 <div className="hv-sec-shape hv-shape-in">
-                  <div className="fh-lab hv-shape-lab"><span id="fh-h-shape">{t("Shape")}</span>
+                  <div className="fh-lab hv-shape-lab"><span id="fh-h-shape" hidden={lockWay}>{t("Shape")}</span>
                   <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape"> {shape.options.map((s) => ( <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}> <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b> </button> ))} </div>
                   </div>
                   {/* (what the chosen shape is FOR — the owner, 2026-12-12: "hint text under while selected… to avoid confusion") */} {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null} {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}

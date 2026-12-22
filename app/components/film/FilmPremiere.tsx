@@ -239,7 +239,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const sayGenre = room ? t(`Pick a genre, tap Start, and I'll help you write your ${name.toLowerCase()} series.`) : tell ? t("Pick what kind of story it is, tell me the idea, and a narrator reads it.") : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
-    shorts ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
+    shorts ? (narrow ? t("In a hurry? Type one sentence in the phone below and I'll shoot you a quick clip.") : t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.")) : t("Use the arrows, or tap any card, to flip through them."),
     t("Anime, Kids and Music Video are only made here. They're just below."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
     t("Want a narrator instead of actors? Pick Picture Story or Moving Story."),
@@ -883,7 +883,7 @@ export const FILM_PREMIERE_CSS = `
 @media (max-width:760px){.fp-flow{height:270px}.fp-pc{width:300px;margin-left:-150px;top:10px}.fp-pc .fp-ttl{font-size:26px;bottom:40px}}
 .fp-pc .fp-loop.fp-cut{height:135%;object-position:50% 0}
 /* THE CAST STANDS IN THE HUB — the Presenters line-up, behind the cards */
-.fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:252px;box-sizing:border-box}
+.fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:252px;justify-content:flex-start;box-sizing:border-box}
 .fp-acts{justify-content:flex-start;max-width:none}
 .fp-cast{position:absolute;z-index:2;top:20px;right:clamp(10px,2vw,28px);height:330px;display:flex;align-items:flex-end;pointer-events:none}
 .fp-act-p{position:relative;flex:0 0 auto;height:calc(var(--h) * 300px);margin:0 -13px;animation:fp-enter .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
@@ -903,9 +903,9 @@ export const FILM_PREMIERE_CSS = `
 .fp-rose{opacity:.45}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* NARRATED: its kinds, where a genre's Start is */
-.fp-kinds{display:flex;flex-wrap:wrap;gap:7px;max-width:440px}
+.fp-kinds{display:flex;flex-wrap:wrap;gap:6px;max-width:440px}
 .fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
-.fp-kinds button{min-height:36px;padding:0 13px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+.fp-kinds button{min-height:36px;padding:0 11px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
 .fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}
 .fp-kinds button:focus-visible{outline:3px solid #E7C879;outline-offset:2px}
 /* DON'T KNOW: Helpurr, wondering */
