@@ -97,6 +97,7 @@ export const CAST_MAKING_CSS = `${HELPURR_CSS}
 .cm-panel{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;max-width:440px;margin-inline:auto;padding:12px 16px 8px;border-radius:18px;background:rgba(7,26,17,.8);color:#FBF6E6;box-shadow:inset 0 0 0 1px rgba(231,200,121,.35)}
 .cm-panel b{display:block;font:800 15px/1.25 Poppins,sans-serif}
 .cm-panel>span:not(.hpb){display:block;margin-top:2px;font:500 12px/1.4 Inter,sans-serif;color:rgba(251,246,230,.8)}
+.pc-stage .cm-rev:not(.raw) img{object-fit:contain;object-position:50% 100%}
 .cm-run{display:block;width:min(100%,300px);margin:6px auto 0}
 @media(prefers-reduced-motion:reduce){.cm-beam,.cm-edge,.cm-now-txt small i{animation:none}.cm-rev .cm-lit,.cm-edge{transition:none}}
 `;
