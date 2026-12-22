@@ -89,3 +89,16 @@ test("a speaker the cast does not name is cast at Start, so one of our actors pl
   assert.ok(at < page.indexOf("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key);"), "before the figures are cast");
   assert.ok(page.includes("cast: [...treatment.cast, ...uncast.slice(0, 2).map((sp) => `${sp}, an adult the story mentions`)]"));
 });
+
+test("A NAME WITH AN INITIAL is a name everywhere (the owner's film, 2026-12-21: 'Madalynn S 0 lines', and no scene picture)", async () => {
+  const { turnsOf } = await import("../app/lib/lean-scenes.ts");
+  const { speakersIn } = await import("../app/lib/film-seeds.ts");
+  const { scriptCheck: check } = await import("../app/lib/script-check.ts");
+  assert.deepEqual(turnsOf("DANIEL S: Told you. ANNA B.: It's quiet."), [{ speaker: "DANIEL", line: "Told you." }, { speaker: "ANNA", line: "It's quiet." }]);
+  assert.deepEqual(speakersIn("DANIEL S: Told you."), ["DANIEL"]);
+  const got = check({ scenes: [{ caption: "DANIEL S: Told you." }, { caption: "ANNA B: It's quiet." }], chosen: ["Anna B", "Daniel S"], cast: ["Anna B, a cook", "Daniel S, a driver"] });
+  assert.ok(got.every((x) => x.ok), JSON.stringify(got));
+  // the engine and the picture read a label with the same expression
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["film-dialogue.server.ts", "film-dialogue-avatar.server.ts", "film-seeds.ts"]) assert.ok(readFileSync(new URL(`../app/lib/${f}`, import.meta.url), "utf8").includes("{1,20})(?: \\p{Lu}\\.?)?:/gu"), f);
+});

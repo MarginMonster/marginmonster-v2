@@ -27,7 +27,7 @@ type Scene = { scene: number; idx: number[]; urls: string[]; where: string; peop
 
 /** Split "NAME: the line" into speaker + line for the shot label. */
 function parseCaption(c: string): { speaker: string; line: string } {
-  const m = (c || "").match(/^\s*([\p{Lu}][\p{L}'’-]{1,20})\s*:\s*(.*)$/u);
+  const m = (c || "").match(/^\s*([\p{Lu}][\p{L}'’-]{1,20})(?: \p{Lu}\.?)?\s*:\s*(.*)$/u);
   return m ? { speaker: m[1], line: m[2].trim() } : { speaker: "", line: (c || "").trim() };
 }
 // (every word capitalised — "Signor Benedetti", never "Signor benedetti"; our actors' upper-case names as names: "Cole")

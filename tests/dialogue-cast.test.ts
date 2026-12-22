@@ -34,7 +34,7 @@ test("who is who: the last word of a label, bare", () => {
   assert.equal(speakerKey("  "), "");
   assert.equal(speakerKey(null), "");
   // (the shot builder reads a speaker the same way: one word before the colon)
-  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("const re = /(\\p{Lu}[\\p{L}'’-]{1,20}):/gu;"));
+  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("const re = /(\\p{Lu}[\\p{L}'’-]{1,20})(?: \\p{Lu}\\.?)?:/gu;"));
 });
 
 test("the film as it was written: the last line is nobody's who can be seen", () => {

@@ -44,7 +44,7 @@ const RENDERS = () => path.join(process.cwd(), "data", "renders");
 function firstTurn(caption: string): { speaker: string; line: string } {
   const c = (caption || "").replace(/\s+/g, " ").trim();
   if (!c) return { speaker: "", line: "" };
-  const re = /(\p{Lu}[\p{L}'’-]{1,20}):/gu;
+  const re = /(\p{Lu}[\p{L}'’-]{1,20})(?: \p{Lu}\.?)?:/gu;
   const marks: Array<{ name: string; idx: number; end: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(c)) !== null) marks.push({ name: m[1], idx: m.index, end: re.lastIndex });

@@ -36,6 +36,7 @@
  *                   staleSeeds(state, scenes, topic, filmPrintNow) — the keys a "Redraw" would draw again
  *   budget          SEED_PLACES_A_DAY · SEED_REDRAWS_A_PLACE · SEED_JOBS_A_DAY · SEED_NO_LIMIT · seedPlacesUsed(rows) · seedPlacesLeft(rows, admin)
  *                   redrawsUsed(rows, root, key) · seedRootOf(payload, id)
+ *                   rewordedPlaces(scenes, keys, basePrints, topic) — redraws that are not counted: the place's words changed
  *   the hand-over   seedsToTake(seedPayload, { filmPrint, build, onDisk, except? }) — the checkpoints a film (or a redraw)
  *                   takes from a seed job: only places that have a print, only /renders files that exist
  *   round 9         PlaceCheck · placeChecksOf(json) · placeDoubt(check) — the engine's verdict on a place's picture (3a) and
@@ -178,7 +179,7 @@ export function seedHash(text: string): string {
 
 /** Who speaks a line, by the engine's own labels (film-dialogue.server.ts → splitExchange: the SAME expression — one
  *  capitalised word and a colon; a label with no words after it is nobody). tests/film-seeds.test.ts pins the two alike. */
-export const SPEAKER_LABEL = /(\p{Lu}[\p{L}'’-]{1,20}):/gu;
+export const SPEAKER_LABEL = /(\p{Lu}[\p{L}'’-]{1,20})(?: \p{Lu}\.?)?:/gu;
 export function speakersIn(caption: string | null | undefined): string[] {
   const c = (caption || "").replace(/\s+/g, " ").trim();
   if (!c) return [];
@@ -605,9 +606,31 @@ export function seedRootOf(payload: unknown, id: string): string {
   const p = jsonObj(payload);
   return typeof p.seedsRoot === "string" && p.seedsRoot ? p.seedsRoot : id;
 }
-/** How many times `key` was asked to be drawn again for the script `root`. */
-export function redrawsUsed(rows: ReadonlyArray<SeedJobRow>, root: string, key: string): number {
-  return rows.filter((r) => { const p = jsonObj(r.payload); return p.seedsRoot === root && strList(p.redraw).includes(key); }).length;
+/** How many times `key` was asked to be drawn again for the script `root` — never counting a redraw of it after its words
+ *  were changed (`seedsReworded`, below). */
+export function redrawsUsed(rows: ReadonlyArray<SeedJobRow>, root: string, key: string, env?: Env): number {
+  const free = seedRewordedFreeOn(env);
+  return rows.filter((r) => { const p = jsonObj(r.payload); return p.seedsRoot === root && strList(p.redraw).includes(key) && !(free && strList(p.seedsReworded).includes(key)); }).length;
+}
+
+/* A MEMBER'S OWN EDIT NEVER USES UP A PLACE'S REDRAWS (2026-12-20 — the editor review, P6). A place gets two redraws a script
+ * (SEED_REDRAWS_A_PLACE), and every redraw counted: the debrief's "then redraw its picture" after a change of people or of
+ * what happens used one up, and the third edit's redraw was refused — the film was paid for with a picture the member never
+ * saw. A redraw counts now only when the place's own words (placePrint) are the words it was last drawn with (the base
+ * job's ckSeedPrints): one more go at the same picture. A place redrawn after its words changed is drawn from new words, so
+ * its job lists it in `seedsReworded` beside `redraw` (as `seedsAlong` lists the places carried along), and redrawsUsed
+ * passes it by. Still inside the day's places and boards (SEED_PLACES_A_DAY, SEED_JOBS_A_DAY). SEED_REWORDED_FREE=off:
+ * every redraw counts, as before. */
+export function seedRewordedFreeOn(env?: Env): boolean {
+  return String(envOf(env).SEED_REWORDED_FREE ?? "").trim().toLowerCase() !== "off";
+}
+/** The places of `keys` whose own words are no longer the words they were last drawn with (`basePrints`: the base job's
+ *  ckSeedPrints; `topic`: the film's, as the engine printed them — filmTopic, else topic). A place with no print kept is not
+ *  one of them. [] with the switch off. */
+export function rewordedPlaces(scenes: ReadonlyArray<SeedScene> | null | undefined, keys: ReadonlyArray<string>, basePrints: unknown, topic?: string | null, env?: Env): string[] {
+  if (!seedRewordedFreeOn(env)) return [];
+  const prints = seedPrintsOf(basePrints);
+  return keys.filter((k) => { const p = prints[k]; return !!p && placePrint(scenes, k, { topic, solo: !!p.solo }) !== p.words; });
 }
 
 /* ---- the hand-over --------------------------------------------------------------------------------------------------- */
