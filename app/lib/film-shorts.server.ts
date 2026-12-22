@@ -17,8 +17,10 @@ import path from "node:path";
 import { db } from "../db.server";
 import { levelFilm } from "./film-loudness.server";
 import { mirrorRender } from "./object-storage.server";
-import { isShortRoom, shortDirection, shortGrain, shortStillPrompt, type ShortAsk } from "./film-shorts";
-import { runFfmpeg } from "./ugc-ad-pipeline.server";
+import { QUICK_ROOM, isShortRoom, shortDirection, shortGrain, shortStillPrompt, type ShortAsk } from "./film-shorts";
+import { repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
+import { QUICK_MODEL, quickAsk, quickPrompt } from "./quick-clip";
+import { anthropicText } from "./anthropic.server";
 import { betterRoll, rollFaulty, TAKE_REF } from "./take";
 import { cutsIn, drawClothed, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
@@ -34,8 +36,11 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   if (!isShortRoom(o.room)) throw new Error(`[short] no Short for "${o.room}"`);
 
   // 1) the first frame
+  // (A QUICK CLIP is told, not drawn: no first frame, one roll on Kling 4 from plain words — quick-clip.ts)
+  const quick = o.room === QUICK_ROOM;
+  let quickSaid = "";
   let still = resume.ckShortStill || "";
-  if (!still) {
+  if (!still && !quick) {
     still = await drawClothed({ prompt: shortStillPrompt(o), aspect_ratio: o.aspect, output_format: "jpg" }, false, "[short] the first frame:");
     await ckpt({ ckShortStill: still });
   }
@@ -49,6 +54,20 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   let cuts: number[] = [];
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
+    if (quick) {
+      const air = flying();
+      let id = air.pending?.startsWith("quick|") ? air.pending.split("|")[2] : "";
+      if (!id) {
+        const shot = await anthropicText(quickAsk(o.idea, o.seconds), { maxTokens: 400 }).catch((e) => { console.error(`[quick] the shot could not be written, their own sentence is filmed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return ""; });
+        quickSaid = quickPrompt(shot, o.idea);
+        console.log(`[quick] ${quickSaid}`);
+        id = await repCreate(QUICK_MODEL, { prompt: quickSaid, duration: o.seconds, aspect_ratio: o.aspect });
+        await air.onSubmit(`quick|${QUICK_MODEL}|${id}`);
+      }
+      const url = await repPoll(id, 12 * 60_000, "quick");
+      host = "replicate kling 4"; rolls++;
+      return keepRoll(url);
+    }
     const rolled = await rollTake({ ...flying(), first: imageRef(base, still), scene: imageRef(base, still), direction, aspect: o.aspect, seconds: o.seconds });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
@@ -59,7 +78,7 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
     spoke = await heard(base, rawName);
     cuts = await cutsIn(path.join(dir, rawName));
     const said = (s: typeof spoke) => (s === null ? null : wordsIn(s));
-    for (let again = 0; again < rerolls() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, true); again++) {
+    for (let again = 0; !quick && again < rerolls() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, true); again++) {
       console.log(`[short] ${cuts.length ? `the roll cuts (at ${cuts.join("s, ")}s)` : `the engine spoke (${wordsIn(spoke)} words)`} — rolled again`);
       try {
         const next = await roll();
@@ -94,12 +113,12 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
       shopId: o.shopId,
       type: "VIDEO_AD",
       status: "PENDING",
-      title: `Short — ${o.idea.slice(0, 60)}`,
+      title: `${quick ? "Quick Clip" : "Short"} — ${o.idea.slice(0, 60)}`,
       bodyJson: JSON.stringify({ style: "SHORT", videoUrl: `/renders/${outName}`, prompt: o.idea }),
       metaJson: JSON.stringify({
         kind: "short", template: tmpl, section: o.section || "creator", aspect: o.aspect, seconds: o.seconds,
         ...(o.jobId ? { jobId: o.jobId } : {}),
-        short: { room: o.room, still, raw: `/renders/${rawName}`, host, rolls, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate).slice(0, 2400) },
+        short: { room: o.room, still, raw: `/renders/${rawName}`, host, rolls, ...(cuts.length ? { cuts } : {}), direction: (quick ? quickSaid : direction(TAKE_REF.replicate)).slice(0, 2400) },
         // what the listening model heard — the engine is given no words, so this should be empty (null = not heard)
         spoke,
       }),

@@ -548,7 +548,8 @@ test("the status page says whether ANYTHING is being made, and what the server i
   const status = read("app", "routes", "art-status.tsx");
   assert.ok(status.includes('db.job.count({ where: { status: "IN_PROGRESS" } })'), "every kind of job, not three of them");
   assert.ok(status.includes('const due = { status: "PENDING" as const, attempts: { lt: 3 }, OR: [{ runAt: null }, { runAt: { lte: new Date() } }] };'), "a drop scheduled for next week is not waiting");
-  assert.ok(status.includes("busy: { running, waiting }"));
+  // (…and a new presenter's 3D views, which are made outside the queue: a deploy would kill them — 2026-12-21)
+  assert.ok(status.includes("busy: { running: running + kits, waiting }, kits,"));
   assert.ok(status.includes("memory: memoryReport(),"));
   assert.ok(status.includes("encodes: ffmpegTurns(),"));
   assert.ok(queue.includes("const MAX_ATTEMPTS = 3;"), "the 3 above is the queue's own ceiling");

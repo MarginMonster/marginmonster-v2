@@ -514,7 +514,8 @@ test("a look made in the Movie Maker is kept on the presenter, and shows on thei
   assert.ok(pres.includes("{c.looks.some((l) => l.extra) && <span className=\"ph-lk\""), "said on the card in the grid");
   // a saved look is a portrait: no 3D view is offered for it, nor counted as missing
   assert.ok(pres.includes("c.looks.filter((l) => !l.extra && !l.spin && l.spinState !== \"building\").length"));
-  assert.equal(pres.split("{c.custom && cur && !cur.extra && !cur.spin && cur.spinState").length - 1, 2);
+  assert.equal(pres.split("{c.custom && cur && !cur.extra && !cur.spin && cur.spinState").length - 1, 1);
+  assert.ok(pres.includes(") : cur && cur.spinState === \"building\" ? ("));
   // its name is the outfit's own words — never run through the translator as if it were a label of ours
   assert.ok(pres.includes("<span className=\"pc-look-nm\">{l.extra ? l.label : t(l.label)}</span>"));
 });

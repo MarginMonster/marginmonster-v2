@@ -169,3 +169,16 @@ test("QUICK CLIPS: the neutral look is taken by the page AND by the worker, and 
   const worker = readFileSync(new URL("../app/lib/film-shorts.server.ts", import.meta.url), "utf8");
   assert.ok(worker.includes("if (!isShortRoom(o.room)) throw") && !worker.includes("SHORT_LOOKS["));
 });
+
+test("A QUICK CLIP is told in plain words: nobody added, no drawn frame, their own look left alone", async () => {
+  const q = await import("../app/lib/quick-clip.ts");
+  const ask = q.quickAsk("A cat knocks a cup off a table", 5);
+  assert.ok(ask.includes("THEIR SENTENCE: A cat knocks a cup off a table") && ask.includes("Never add a person, an animal, hands"));
+  const said = q.quickPrompt("An orange cat pushes a cup.", "A cat knocks a cup off a table");
+  assert.ok(said.startsWith("An orange cat pushes a cup.") && said.includes("85mm") && !/Real people|fully clothed|already/i.test(said));
+  assert.ok(!q.quickPrompt("A drone flies.", "Drone over a misty pine forest").includes("85mm"));
+  assert.ok(q.quickPrompt("", "A cat sleeps").startsWith("A cat sleeps"), "no writer: their own sentence");
+  const { readFileSync } = await import("node:fs");
+  const made = readFileSync(new URL("../app/lib/film-shorts.server.ts", import.meta.url), "utf8");
+  assert.ok(made.includes("if (!still && !quick) {") && made.includes("!quick && again < rerolls()"));
+});

@@ -28,6 +28,8 @@ import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from ".
 import { CHAR_DESC_MAX, genderFromWords, type CharKind } from "../lib/character-prompts";
 import { MOTION_MAX } from "../lib/character-motion";
 import { KnownForBox } from "./film/KnownForBox";
+import { HelpurrRun } from "./CastMaking";
+import { HELPURR_CSS } from "./film/HelpurrBar";
 import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
 /** One look drawn today — this sitting's, or (from the server) earlier today's: tap it to bring it back. */
@@ -263,7 +265,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
         {registering ? (
           registrar.state !== "idle" ? (
             <div className="cf-done">
-              <span className="cf-spin" aria-hidden="true" />
+              <HelpurrRun />
               <b>{t("Registering {name}…", { name: name.trim() || t("your character") })}</b>
               <p>{t("Hang tight — setting them up.")}</p>
             </div>
@@ -435,7 +437,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   );
 }
 
-export const FORGE_CSS = `
+export const FORGE_CSS = `${HELPURR_CSS}
+.cm-run{display:block;width:min(100%,300px);margin:6px auto 0}
 body.cf-on .mm-fab{display:none;}
 /* Drawn on <body>, outside the app shell that sets the type: it must bring its own font and ink (the first deploy showed the whole dialog in the browser's serif). */
 .cf-scrim{display:grid;place-items:center;padding:14px;font-family:Inter,-apple-system,sans-serif;color:var(--ink,#14201A);}

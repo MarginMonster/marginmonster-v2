@@ -19,6 +19,8 @@ import { SpinStage, SPIN_STAGE_CSS } from "../components/SpinStage";
 import { CastIdCard, CastFigure, CastHoverCard, useCastHover, CAST_ID_CSS, idCardOf, castVoiceWord, castAgeText, castSentence } from "../components/CastIdCard";
 import { favouritesFirst, passes, NO_FILTER, type CastFilter } from "../lib/favourites";
 import { KnownForBox } from "../components/film/KnownForBox";
+import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
+import { HelpurrBar } from "../components/film/HelpurrBar";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 
@@ -52,6 +54,8 @@ type Member = {
   vibe: string; about: string; gender: "f" | "m"; age: string; energy: "hype" | "warm" | "calm";
   img: string; cut: string | null; looks: Look[];
   cutsPending: boolean;
+  /** when the oldest 3D view still being built was started (ms), or 0 */
+  since: number;
   /** "" = no voice has been chosen: a stock presenter speaks in their signature voice if they have one
    *  (`signature`), anyone else in a voice picked to fit them. */
   voiceId: string; voice: string; voiceOwn: boolean; voiceSample: string;
@@ -115,6 +119,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       img: c.img, cut: cutAt(0),
       looks: [...looks, ...extraLooks(c.id)],
       cutsPending: cutting.has(c.rowId),
+      since: c.spins.filter((s) => s.state === "building").reduce((a, s) => Math.min(a, s.startedAt.getTime()), Infinity),
       ...voiceInfo(c.voiceId), signature: null,
     };
   });
@@ -138,7 +143,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       id: a.id, rowId: "", name: a.name, custom: false, kind: a.kind || "person", legend: !!a.legend, knownFor: a.knownFor || [],
       vibe: a.vibe, about: sentence(a.desc), gender: a.gender, age: ageText(a), energy: a.energy,
       img, cut, looks: [...looks, ...extraLooks(a.id)],
-      cutsPending: false,
+      cutsPending: false, since: 0,
       // the shop's own choice for them, else the voice they come with (the stock characters have one)
       ...voiceInfo(stockVoice[a.id] || a.voiceId, a.id),
       signature: DESIGNED_VOICES.has(a.id) ? { sample: `/voice-videos/${a.id}.mp4?v=4` } : null,
@@ -206,6 +211,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // "forging" means forging. A forge that had FAILED for good used to be counted here too, so one
     // bad upload left "1 presenter still forging" on this page forever.
     forging: custom.filter(stillForging).length,
+    // who they are, for the strip at the top (CastMaking.tsx)
+    making: custom.filter(stillForging).map((c) => ({ id: c.rowId, name: c.name, img: c.img, since: c.createdAt.getTime() })),
     failed: custom.filter((c) => c.status === "failed" && !stillForging(c)).map((c) => ({ id: c.id, name: c.name })),
     myVoices,
     canMakeVoice: canCloneVoice(account, shop),
@@ -468,7 +475,7 @@ export default function PresenterHub() {
 
   return (
     <div className="ph-wrap">
-      <style dangerouslySetInnerHTML={{ __html: PH_STYLE }} />
+      <style dangerouslySetInnerHTML={{ __html: PH_STYLE + CAST_MAKING_CSS }} />
       {/* The hero: what this section is, the two things to do with a cast (make one of your own, put
           them in a film — they used to be two full-width bars stacked under a banner), and the cast
           itself standing on the right. With fewer than three figures to stand there it falls back to
@@ -499,9 +506,22 @@ export default function PresenterHub() {
           </div>
         )}
       </header>
-      {d.forging > 0 && (
-        <p className="ph-forging"><Ico n="bolt" size={13} /><span>{t("{n} presenter(s) still forging — they'll appear below when ready.", { n: d.forging })}</span></p>
-      )}
+      {d.making.length || cast.some(isBuilding) ? (
+        <div className="cm-strip">
+          {d.making.map((m) => (
+            <div key={m.id}><NowMaking name={m.name} img={m.img} cut={false} since={m.since} secs={OUTFITS_SECS} done={0} total={0} top={t("In the studio now")} line={t("Making their outfits. They join your cast in a minute or two.")} /></div>
+          ))}
+          {cast.filter(isBuilding).map((c) => {
+            const { done, total } = builtOf(c);
+            return (
+              <Link key={c.id} to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset>
+                <NowMaking name={c.name} img={c.cut || c.img} cut={!!c.cut} since={c.since} secs={FIGURES_SECS} done={done} total={total} top={t("In the studio now")}
+                  line={t("Building their 3D figure · {n} of {m} outfits ready", { n: done, m: total })} />
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
       {d.failed.map((f) => (
         <p className="ph-forging bad" key={f.id}>
           <Ico n="warning" size={13} />
@@ -572,9 +592,9 @@ export default function PresenterHub() {
               {c.custom && !isBf && <span className="ph-yoursbadge">{t("Yours")}</span>}
               {c.legend ? <span className="ph-kind legend">{t("Legend")}</span> : c.kind !== "person" && <span className={`ph-kind ${c.kind}`}>{t(c.kind === "cartoon" ? "Cartoon" : "Monster")}</span>}
               <span className={`ph-face-img ph-bd${c.cut ? "" : " raw"}`}>
-                <img src={c.cut || c.img} alt={c.name} loading="lazy" draggable={false} />
+                {isBuilding(c) ? <CardMaking c={c} t={t} /> : <img src={c.cut || c.img} alt={c.name} loading="lazy" draggable={false} />}
                 {/* bottom-left of the picture: the top-right corner is the star's */}
-                {c.looks.some((l) => !!l.spin) && <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span>}
+                {!isBuilding(c) && c.looks.some((l) => !!l.spin) && <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span>}
                 {/* looks saved for them from the Movie Maker's wardrobe — they are in the card's Outfits */}
                 {c.looks.some((l) => l.extra) && <span className="ph-lk" title={t("Made in Movie Maker")}><Ico n="shirt" size={10} /> +{c.looks.filter((l) => l.extra).length}</span>}
                 <span className="ph-face-go" aria-hidden="true"><Ico n="arrow" size={15} /></span>
@@ -637,6 +657,27 @@ export default function PresenterHub() {
 }
 
 type T = ReturnType<typeof useT>;
+
+/* ---- somebody whose 3D views are still being built (CastMaking.tsx draws it) ---- */
+const isBuilding = (c: Member): boolean => c.looks.some((l) => l.spinState === "building");
+const builtOf = (c: Member): { done: number; total: number } => {
+  const own = c.looks.filter((l) => !l.extra && l.spinState !== "failed" && (!!l.spin || l.spinState === "building"));
+  return { done: own.filter((l) => !!l.spin).length, total: own.length };
+};
+/** Their card in the grid. */
+function CardMaking({ c, t }: { c: Member; t: T }) {
+  const { done, total } = builtOf(c);
+  const pct = useCastPct(c.since, FIGURES_SECS, done, total);
+  return (<><CastReveal img={c.cut || c.img} cut={!!c.cut} pct={pct} alt={c.name} />
+    <span className="cm-pill" style={{ ["--p" as string]: `${pct}%` }}>{t("In the studio · {n} of {m}", { n: done, m: total })}<i aria-hidden="true" /></span></>);
+}
+/** Their own page, on an outfit that is not turned into a figure yet. */
+function StageMaking({ c, img, cut, t }: { c: Member; img: string; cut: boolean; t: T }) {
+  const { done, total } = builtOf(c);
+  const pct = useCastPct(c.since, FIGURES_SECS, done, total);
+  return (<><CastReveal img={img} cut={cut} pct={pct} alt={c.name} />
+    <span className="cm-panel" role="status"><b>{t("Building their 3D figure")}</b><span>{t("{n} of {m} outfits ready. You can keep browsing; it carries on without you.", { n: done, m: total })}</span><HelpurrBar pct={pct} small /></span></>);
+}
 /** The name of the voice a member speaks with, as their cast card and their ID card give it. */
 const voiceWord = (c: Member, t: T): string => castVoiceWord(c, t);
 /** What a member's ID card says: idCardOf (app/components/CastIdCard.tsx) — the ONE mapping, which the
@@ -794,6 +835,8 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
         <div className="pc-stage ph-bd">
           {cur?.spin && !flat ? (
             <SpinStage key={look} spin={cur.spin} name={c.name} label={t("Turn {name} around", { name: c.name })} hint={t("Drag to turn")} loadingLabel={t("Loading 3D view")} />
+          ) : cur && cur.spinState === "building" ? (
+            <StageMaking c={c} img={cur.cut || cur.img} cut={!!cur.cut} t={t} />
           ) : cur ? (
             <img className={`pc-still${cur.cut ? "" : " raw"}`} src={cur.cut || cur.img} alt={`${c.name} — ${cur.extra ? cur.label : t(cur.label)}`} draggable={false} />
           ) : null}
@@ -806,9 +849,6 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           )}
           <button type="button" className="pc-nav prev" onClick={onPrev} aria-label={t("Previous presenter")}><Ico n="arrow" size={16} style={{ transform: "rotate(180deg)" }} /></button>
           <button type="button" className="pc-nav next" onClick={onNext} aria-label={t("Next presenter")}><Ico n="arrow" size={16} /></button>
-          {c.custom && cur && !cur.extra && !cur.spin && cur.spinState === "building" && (
-            <span className="pc-build" role="status"><i className="pc-build-spin" aria-hidden="true" />{t("Building this outfit's 3D view — a few minutes. You can keep browsing.")}</span>
-          )}
           {c.custom && cur && !cur.extra && !cur.spin && cur.spinState !== "building" && (
             <button type="button" className="pc-buildbtn" disabled={busy} onClick={() => post({ intent: "buildSpin", look: String(look) })}>
               <Ico n="sphere" size={14} />

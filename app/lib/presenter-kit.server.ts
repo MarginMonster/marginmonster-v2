@@ -78,8 +78,12 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** The generated part of a rotation is minutes of WAITING on a provider, so two may wait at once. */
-const GENERATING_AT_ONCE = 2;
+/** The generated part of a rotation is minutes of WAITING on a provider, so a presenter's four outfits wait together
+ *  (two at a time made a new presenter take two rounds of it — the owner, 2026-12-21: "Needs to be faster"). ffmpeg still
+ *  runs one at a time, whatever this is. */
+const GENERATING_AT_ONCE = Math.max(1, Number(process.env.KIT_AT_ONCE) || 4);
+/** 3D views in the making right now — for the status page: a deploy would kill them, and pay for them twice. */
+export const spinsInHand = (): number => alive.size;
 let generating = 0;
 const waiters: Array<() => void> = [];
 async function generationSlot<T>(job: () => Promise<T>): Promise<T> {

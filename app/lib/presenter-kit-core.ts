@@ -364,23 +364,11 @@ async function upload(t: KitTools, file: string, mime: string): Promise<{ id: st
  *  once (about 450 MB at full size, on a server that shares its memory with the film renderer). Its
  *  mask is shrunk by a pixel before it is merged, so it can fill a hole but never widen the outline.
  *  `matteFile` is replaced by the merged mask; if anything here fails it is left exactly as it was. */
-export async function fillMatte(t: KitTools, turnFile: string, matteFile: string, tmpDir: string): Promise<void> {
-  const src = await probe(t, turnFile);
+export async function fillMatte(t: KitTools, turnFile: string, matteFile: string, tmpDir: string, reversed?: Promise<string>): Promise<void> {
+  const revMatte = await (reversed ?? reverseMatte(t, turnFile, tmpDir));
   const mask = await probe(t, matteFile);
-  const w = Math.max(2, Math.round(src.w / 4) * 2);
-  const h = Math.max(2, Math.round(src.h / 4) * 2);
-  const rev = path.join(tmpDir, "turn-rev.mp4");
-  const revMatte = path.join(tmpDir, "matte-rev.mp4");
   const merged = path.join(tmpDir, "matte-filled.mp4");
   try {
-    await ff(t, ["-i", turnFile, "-vf", `scale=${w}:${h}:flags=area,reverse`, "-an", "-c:v", "libx264", "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", rev], "reverse");
-    const up = await upload(t, rev, "video/mp4");
-    try {
-      await save(await matte(t, up.url), revMatte);
-    } finally {
-      // best effort: an upload that isn't deleted expires by itself
-      await fetch(`${REP}/files/${up.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${t.token}` } }).catch(() => undefined);
-    }
     const back = await probe(t, revMatte);
     if (back.frames !== mask.frames) throw new Error(`[kit:fill] the reversed mask has ${back.frames} frames, the mask ${mask.frames}`);
     await ff(t, [
@@ -393,7 +381,30 @@ export async function fillMatte(t: KitTools, turnFile: string, matteFile: string
     if (out.frames !== mask.frames) throw new Error(`[kit:fill] the merged mask has ${out.frames} frames, the mask ${mask.frames}`);
     fs.renameSync(merged, matteFile);
   } finally {
-    for (const f of [rev, revMatte, merged]) fs.rmSync(f, { force: true });
+    for (const f of [revMatte, merged]) fs.rmSync(f, { force: true });
+  }
+}
+
+/** The reversed pass on its own: needs only the turn, so it can be under way while the forward mask is still being made
+ *  (2026-12-21, the owner: "It's also been loading for several minutes now … Needs to be faster"). Returns its file. */
+export async function reverseMatte(t: KitTools, turnFile: string, tmpDir: string): Promise<string> {
+  const src = await probe(t, turnFile);
+  const w = Math.max(2, Math.round(src.w / 4) * 2);
+  const h = Math.max(2, Math.round(src.h / 4) * 2);
+  const rev = path.join(tmpDir, "turn-rev.mp4");
+  const revMatte = path.join(tmpDir, "matte-rev.mp4");
+  try {
+    await ff(t, ["-i", turnFile, "-vf", `scale=${w}:${h}:flags=area,reverse`, "-an", "-c:v", "libx264", "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", rev], "reverse");
+    const up = await upload(t, rev, "video/mp4");
+    try {
+      await save(await matte(t, up.url), revMatte);
+    } finally {
+      // best effort: an upload that isn't deleted expires by itself
+      await fetch(`${REP}/files/${up.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${t.token}` } }).catch(() => undefined);
+    }
+    return revMatte;
+  } finally {
+    fs.rmSync(rev, { force: true });
   }
 }
 
@@ -711,6 +722,9 @@ export async function spinSources(t: KitTools, o: { portrait: string; tmpDir: st
     } else {
       // a turn saved by an earlier run has no address the model can read any more — give it one
       const stored = turnUrl ? null : await upload(t, turnFile, "video/mp4");
+      // (both passes at once: each is a minute or more of waiting on the model, and neither needs the other)
+      const reversed = reverseMatte(t, turnFile, o.tmpDir);
+      reversed.catch(() => undefined); // (looked at below; a refusal must not surface before then)
       try {
         await save(await matte(t, turnUrl || (stored as { url: string }).url), matteFile);
       } finally {
@@ -718,7 +732,7 @@ export async function spinSources(t: KitTools, o: { portrait: string; tmpDir: st
       }
       // The second pass only ever improves the mask; a turn is not thrown away (and paid for again)
       // because it could not be run — the one-way mask is what every kit had before it existed.
-      try { await fillMatte(t, turnFile, matteFile, o.tmpDir); }
+      try { await fillMatte(t, turnFile, matteFile, o.tmpDir, reversed); }
       catch (e) { t.log?.(`second matting pass did not run — keeping the one-way mask: ${e instanceof Error ? e.message.slice(0, 200) : e}`); }
     }
   }
