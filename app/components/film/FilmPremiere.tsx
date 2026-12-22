@@ -248,7 +248,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
-            <span className="fp-k"><i /> {room ? t("Acted by our cast") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
+            {/* THE TWO WAYS, EACH SAID PLAINLY AT ITS OWN HEAD (the owner, 2026-12-22: "now that there is a narrated here also Needs to be
+                wording Segragation and brief description … intelligent and clear"): acted here, narrated below (TellRail) */}
+            <span className="mm-way"><b>{t("Acted films")}</b><span>{t("Our cast plays your story. They talk, move and react.")}</span></span>
             <span className="fp-lc">{room ? (an(name) === "an" ? t("Let's make an") : t("Let's make a")) : t("Let me pitch you")}</span>
             <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : <>{t("Three")} <em>{t("Ideas")}</em></>}</b>
             <p className="fp-gl">{room ? t(room.line) : t("Pick one, and we make it")}</p>
@@ -291,7 +293,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <img src={wide(it.room)} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async"
                         onError={(e) => { const im = e.currentTarget; const m = it.room.media; const k = Number(im.dataset.f || 0); im.dataset.f = String(k + 1);
                           if (k === 0) im.src = poster(it.room); else if (m && k < 2) im.src = stillOf(m); else hide(e); }} />
-                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-cut" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                      {o === 0 && loopOf(it.room) && !narrowMotion ? <video className={`fp-loop${it.room.key === "horror" ? " fp-cut" : ""}`} src={loopOf(it.room)!} autoPlay muted loop playsInline aria-hidden="true" onTimeUpdate={(e) => { if (e.currentTarget.currentTime > 0) e.currentTarget.classList.add("is-live"); }} /> : null}
                       <span className="fp-ttl"><small>{an(it.room.name) === "an" ? t("Let's create an") : t("Let's create a")}</small>{label}</span>
                       <span className="fp-tl">{t(it.room.line)}</span>
                       <span className="fp-brand"><img src="/helpurr-head.png" alt="" />EASYMODE</span>
@@ -314,6 +316,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-l" aria-label={t("Previous genre")} onClick={() => go(cur - 1)}>‹</button>
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
+        {/* (where you are among them, right under the cards — his "minimalistically") */}
+        <p className="fp-at" role="status"><span aria-hidden="true">{cur + 1} / {n}</span><span className="fp-sr">{t("{n} of {total}", { n: cur + 1, total: n })}</span></p>
         <div className="fp-floor" />
         {/* OR GET IT NARRATED: its own path (web.narrated.tsx), a row of its covers here — in the place of two cards and nine genre
             pills (the owner, 2026-12-22: "this looks like shit also … narrated can get its own dedicated neutral flow") */}
@@ -893,8 +897,10 @@ export const FILM_PREMIERE_CSS = `
   /* ("almost looks neon … needs to be subtler", the same night: the brand gold itself, faint, no boosted colour) */
   background:#B08D3C;filter:none;opacity:.26;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat}
 /* an iPhone saving its battery does not play the card's clip and lays its own grey play button on it: the still is shown instead */
-.fp-loop::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
-.fp-loop::-webkit-media-controls{display:none!important}
+/* (…and an iPhone in Low Power Mode lays its grey play button on a clip it will not play: the clip is not shown until it is really running) */
+.fp-loop{opacity:0;animation:none;transition:opacity .5s}.fp-loop.is-live{opacity:1}
+.fp-at{position:relative;z-index:4;margin:10px 0 0;text-align:center;font:700 13px/1 Inter,sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#7D5C12}
+.fp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* (beside a taller hub the Quick clip box ends where its phone ends) */

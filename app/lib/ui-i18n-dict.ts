@@ -9,6 +9,13 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Acted films": "Películas actuadas",
+  "Our cast plays your story. They talk, move and react.": "Nuestro elenco actúa tu historia. Hablan, se mueven y reaccionan.",
+  "{n} of {total}": "{n} de {total}",
+  "Narrated films": "Películas narradas",
+  "One voice tells it over video or pictures. No actors.": "Una voz lo cuenta sobre video o imágenes. Sin actores.",
+  "Make a": "Crea una",
+  "narrated film": "película narrada",
   "Reading every fact": "Leyendo cada dato",
   "Finding the opening line": "Buscando la primera frase",
   "Writing for the ear": "Escribiendo para el oído",
@@ -4536,6 +4543,13 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Acted films": "Films joués",
+  "Our cast plays your story. They talk, move and react.": "Nos acteurs jouent votre histoire. Ils parlent, bougent et réagissent.",
+  "{n} of {total}": "{n} sur {total}",
+  "Narrated films": "Films racontés",
+  "One voice tells it over video or pictures. No actors.": "Une voix raconte sur des vidéos ou des images. Sans acteurs.",
+  "Make a": "Faites un",
+  "narrated film": "film raconté",
   "Reading every fact": "Lecture de chaque fait",
   "Finding the opening line": "Recherche de la première phrase",
   "Writing for the ear": "Écriture pour l'oreille",
@@ -9045,6 +9059,13 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Acted films": "Gespielte Filme",
+  "Our cast plays your story. They talk, move and react.": "Unsere Darsteller spielen deine Geschichte. Sie reden, handeln und reagieren.",
+  "{n} of {total}": "{n} von {total}",
+  "Narrated films": "Erzählte Filme",
+  "One voice tells it over video or pictures. No actors.": "Eine Stimme erzählt zu Video oder Bildern. Ohne Schauspieler.",
+  "Make a": "Mach einen",
+  "narrated film": "erzählten Film",
   "Reading every fact": "Jeden Fakt lesen",
   "Finding the opening line": "Den ersten Satz finden",
   "Writing for the ear": "Fürs Ohr schreiben",
@@ -13563,6 +13584,13 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Acted films": "真人演绎影片",
+  "Our cast plays your story. They talk, move and react.": "由我们的演员演绎你的故事，会说话、会动、会反应。",
+  "{n} of {total}": "第 {n} 个，共 {total} 个",
+  "Narrated films": "旁白影片",
+  "One voice tells it over video or pictures. No actors.": "由一个声音配合视频或图片讲述，没有演员。",
+  "Make a": "制作一部",
+  "narrated film": "旁白影片",
   "Reading every fact": "阅读每条事实",
   "Finding the opening line": "寻找开场白",
   "Writing for the ear": "为聆听而写",
@@ -18133,6 +18161,13 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Acted films": "اداکاری والی فلمیں",
+  "Our cast plays your story. They talk, move and react.": "ہمارے اداکار آپ کی کہانی نبھاتے ہیں۔ وہ بولتے، چلتے اور ردِعمل دیتے ہیں۔",
+  "{n} of {total}": "{total} میں سے {n}",
+  "Narrated films": "راوی والی فلمیں",
+  "One voice tells it over video or pictures. No actors.": "ایک آواز ویڈیو یا تصویروں پر کہانی سناتی ہے۔ کوئی اداکار نہیں۔",
+  "Make a": "بنائیں ایک",
+  "narrated film": "راوی والی فلم",
   "Reading every fact": "ہر حقیقت پڑھی جا رہی ہے",
   "Finding the opening line": "پہلا جملہ تلاش کیا جا رہا ہے",
   "Writing for the ear": "کانوں کے لیے لکھا جا رہا ہے",

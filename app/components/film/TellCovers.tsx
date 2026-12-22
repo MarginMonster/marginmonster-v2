@@ -20,11 +20,11 @@ const RAIL: readonly TellKey[] = ["facts", "scary", "documentary", "crime", "his
 export function TellRail({ rate, onPick, onAll, t }: { rate: number; onPick: (key: TellKey) => void; onAll: () => void; t: T }) {
   return (
     <div className="tr">
+      <span className="mm-way"><b>{t("Narrated films")}</b><span>{t("One voice tells it over video or pictures. No actors.")}</span></span>
       <div className="tr-h">
-        <h2>{t("Or get it")} <em>{t("narrated")}</em></h2>
+        <h2>{t("Make a")} <em>{t("narrated film")}</em></h2>
         <a href="/web/narrated" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onAll(); }}>{t("See all {n}", { n: TELL_FORMATS.length })} ›</a>
       </div>
-      <p>{t("A voice tells it. We show it. Swipe and pick one.")}</p>
       <div className="tr-row">{RAIL.map((k) => TELL_FORMATS.find((f) => f.key === k)!).map((f) => <TellCover key={f.key} f={f} rate={rate} onPick={onPick} t={t} />)}</div>
     </div>
   );
@@ -48,7 +48,12 @@ export const TELL_COVER_CSS = `
 .tc.is-lesson b{font:700 33px/.9 Caveat,cursive}.tc.is-story b{font:italic 700 27px/1 Fraunces,serif}
 /* (a script those letterings do not have is said in the app's own) */
 :is(:lang(ur),:lang(zh)) .tc .tc-t b{font:800 22px/1.35 Poppins,sans-serif;letter-spacing:0;text-transform:none}
-.tr{position:relative;z-index:4;margin:18px 0 6px}
+/* the two ways a film is told, each named at its own head */
+.mm-way{display:grid;justify-items:start;gap:7px}
+.mm-way>b{padding:7px 13px;border-radius:99px;background:#0C7A46;color:#FBF6E6;font:800 12.5px/1 Inter,sans-serif;letter-spacing:.02em}
+.mm-way>span{font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
+.tr .mm-way{margin:0 clamp(14px,2.4vw,30px) 14px}.tr .mm-way>b{background:#C99A2E;color:#1E1604}
+.tr{position:relative;z-index:4;margin:26px 0 6px;padding-top:24px;border-top:1px solid #DCD9C6}
 .tr-h{display:flex;align-items:end;justify-content:space-between;gap:10px;padding:0 clamp(14px,2.4vw,30px)}
 .tr-h h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;letter-spacing:-.02em;color:#14201A}.tr-h em{font-style:normal;color:#9A741B}
 .tr-h a{flex:none;display:inline-flex;align-items:center;min-height:44px;margin:-10px 0;font:700 13.5px Inter,sans-serif;color:#0C7A46;text-decoration:none}
