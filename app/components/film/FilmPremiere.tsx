@@ -35,6 +35,7 @@ function HelpurrPet() {
 }
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
+import { TELL_COVER_CSS, TellRail } from "./TellCovers";
 import { QUICK_ROOM, SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
@@ -89,15 +90,7 @@ const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key |
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
-/** OR HAVE IT NARRATED: a narrator instead of actors, each way a big card of its own under the genres (the owner, 2026-12-21: "I feel
- *  like Narrated Pictures and Narrated video is hidden within the genres" … "two really popular categories" … "lowkey fire").
- *  `way` is the room's own option key. The video's card moves; the pictures' card stays still: each shows what it makes. */
-const NARRATED = [
-  { way: "told", name: "Narrated Video", line: "A narrator, and the pictures move", pic: "/landing/film-loop-moralstory.jpg", clip: "/landing/film-loop-moralstory.mp4" },
-  { way: "still", name: "Narrated Pictures", line: "A narrator over still pictures", pic: "/landing/film-still-fantasystory.jpg", clip: "" },
-] as const;
-
-export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, t }: {
+export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, tell, t }: {
   rooms: ReadonlyArray<Room>;
   /** the app runs dark: the lobby stands on a cream panel of its own */
   framed?: boolean;
@@ -108,6 +101,8 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   shorts?: PremiereShorts | null;
   /** the member's "Create the next episode" cards (the page's own), shown under the hub */
   episodes?: ReactNode;
+  /** Narrated's covers, and where they lead */
+  tell?: { rate: number; onPick: (key: string) => void; onAll: () => void } | null;
   t: T;
 }) {
   const genres = rooms.filter((r) => r.kind === "genre");
@@ -205,13 +200,6 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const name = room ? t(room.name) : "";
   const loop = room ? loopOf(room) : null;
   const open = () => { if (room) onOpen(room.key, "acted"); else dontKnow?.onOpen(); };
-  // OR HAVE IT NARRATED: tap a card, then what kind of story it is
-  const [tell, setTell] = useState<"told" | "still" | null>(null);
-  const kindsRef = useRef<HTMLDivElement | null>(null);
-  const kindsOf = (way: string) => genres.filter((r) => r.options.some((op) => op.key === way));
-  const narrated = NARRATED.filter((x) => kindsOf(x.way).length);
-  useEffect(() => { if (tell) kindsRef.current?.scrollIntoView({ block: "nearest", behavior: narrowMotion ? "auto" : "smooth" }); }, [tell, narrowMotion]);
-
   // QUICK CLIPS
   const [idea, setIdea] = useState("");
   const [secs, setSecs] = useState<number>(SHORT_SECONDS.min);
@@ -327,29 +315,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
-        {narrated.length ? (
-          <div className="fp-narr">
-            <h2 className="fp-nh">{t("Or have it")} <em>{t("narrated")}</em></h2>
-            <div className="fp-nrow">
-              {narrated.map((x) => (
-                <button key={x.way} type="button" className={`fp-ncard${tell === x.way ? " is-on" : ""}`} aria-expanded={tell === x.way} aria-controls="fp-kinds"
-                  onClick={() => setTell(tell === x.way ? null : x.way)}>
-                  <img src={x.pic} alt="" loading="lazy" decoding="async" onError={hide} />
-                  {x.clip && !narrowMotion ? <video className="fp-loop" src={x.clip} autoPlay muted loop playsInline aria-hidden="true" /> : null}
-                  <span className="fp-nt">{t(x.name)}<small>{t(x.line)}</small></span>
-                </button>
-              ))}
-            </div>
-            <div id="fp-kinds" ref={kindsRef}>
-              {tell ? (
-                <div className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
-                  <small>{t("What kind of story?")}</small>
-                  {kindsOf(tell).map((r) => <button key={r.key} type="button" onClick={() => onOpen(r.key, tell)}>{t(r.name)}</button>)}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        {/* OR GET IT NARRATED: its own path (web.narrated.tsx), a row of its covers here — in the place of two cards and nine genre
+            pills (the owner, 2026-12-22: "this looks like shit also … narrated can get its own dedicated neutral flow") */}
+        {tell ? <TellRail rate={tell.rate} onPick={tell.onPick} onAll={tell.onAll} t={t} /> : null}
         <div className="fp-guide" aria-live="polite">
           <div className="fp-tip">
             <HelpurrPet />
@@ -423,7 +391,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 
   return (
     <div className={`fp${framed ? " is-framed" : ""}`}>
-      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS + HELPURR_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS + HELPURR_CSS + TELL_COVER_CSS }} />
       <header className="fp-head">
         <h1 className="fp-sr">{t("What are we making?")}</h1>
       </header>
@@ -929,27 +897,8 @@ export const FILM_PREMIERE_CSS = `
 .fp-loop::-webkit-media-controls{display:none!important}
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
-/* NARRATED: its kinds, where a genre's Start is */
 /* (beside a taller hub the Quick clip box ends where its phone ends) */
 @media (min-width:1101px){.fp-row.has-clips .fp-qc2{align-self:start;padding-bottom:26px}}
-.fp-narr{position:relative;z-index:4;margin:18px clamp(14px,2.4vw,30px) 14px}
-.fp-nh{margin:0 0 11px;font:800 clamp(19px,2vw,25px)/1.2 Poppins,sans-serif;color:#14201A}
-.fp-nh em{font-style:normal;color:#9A741B}
-.fp-nrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.fp-ncard{position:relative;height:clamp(152px,17vw,220px);padding:0;border:0;border-radius:18px;overflow:hidden;background:#0E3322;cursor:pointer;box-shadow:0 0 0 1.5px rgba(201,154,46,.7),0 14px 22px -14px rgba(60,40,10,.6);transition:transform .2s,box-shadow .2s}
-.fp-ncard:hover{transform:translateY(-2px)}
-.fp-ncard.is-on{box-shadow:0 0 0 3px #C99A2E,0 16px 24px -12px rgba(60,40,10,.6)}
-.fp-ncard:focus-visible{outline:3px solid #0C7A46;outline-offset:3px}
-.fp-ncard>img,.fp-ncard>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fp-ncard::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,24,15,.92),rgba(5,24,15,.1) 72%)}
-.fp-nt{position:absolute;z-index:2;inset-inline:13px;bottom:12px;text-align:start;color:#fff;font:800 clamp(16px,1.7vw,21px)/1.15 Poppins,sans-serif}
-.fp-nt small{display:block;margin-top:4px;font:600 clamp(11.5px,1vw,13px)/1.3 Inter,sans-serif;color:#F3D98C}
-.fp-kinds{display:flex;flex-wrap:wrap;gap:6px;padding-top:14px}
-#fp-kinds{scroll-margin-block:20px 120px}
-.fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
-.fp-kinds button{min-height:36px;padding:0 11px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
-.fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}
-.fp-kinds button:focus-visible{outline:3px solid #E7C879;outline-offset:2px}
 /* DON'T KNOW: Helpurr, wondering */
 .fp-pc.is-idea .fp-tray{background:#0E3B26}
 .fp-pc .fp-cover.fp-idea{background:radial-gradient(80% 90% at 74% 45%,#2C9A62 0,#12673F 45%,#0A3A25 100%)}
@@ -964,7 +913,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-wonder i:nth-child(2){left:44%;top:-17%;font-size:46px;animation-delay:-1.1s}
 .fp-wonder i:nth-child(3){right:-5%;top:6%;font-size:26px;animation-delay:-2.2s}
 @keyframes fp-huh{0%,100%{transform:translateY(5px) rotate(-8deg);opacity:.45}50%{transform:translateY(-6px) rotate(8deg);opacity:1}}
-@media (max-width:760px){.fp-kinds{max-width:none}.fp-kinds button{min-height:44px}.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
+@media (max-width:760px){.fp-wonder{height:64%;bottom:20%}.fp-wonder i{font-size:24px}.fp-wonder i:nth-child(2){font-size:32px}}
 @media (prefers-reduced-motion:reduce){.fp-pc .fp-wonder img+img{opacity:0}.fp *{animation:none!important;transition:none!important}}
 /* the quick clip's controls are for thumbs, and readable */
 .fp-phone{width:min(100%,236px)}

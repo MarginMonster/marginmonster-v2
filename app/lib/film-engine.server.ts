@@ -482,6 +482,8 @@ export interface FilmScene {
 }
 export interface FilmTreatment {
   title?: string; scenes: FilmScene[]; musicMood: string; cast?: string[];
+  /** NARRATED's own format (narrated-formats.ts, 2026-12-22), and the looked-up facts a true one was written from */
+  tell?: import("./narrated-formats").Tell;
   /** THE STARTER this story was written from, when the maker's own idea was under three words (film-genres.ts
    *  → nudgeFor): one of the genre's starter ideas, word for word — the page shows it, so "we wrote you a
    *  random scene" becomes "we started from THIS; change it". Absent when the maker's idea was used. */
@@ -736,6 +738,8 @@ export async function previewFilmTreatment(opts: {
   /** NARRATED: a storyteller tells the story over illustrated scenes — nobody speaks on camera —
    *  whatever the template's own way of telling it. (The cheap, quick, popular kind of story video.) */
   mode?: "narrated";
+  /** …of one of NARRATED's own formats (narrated-formats.ts): a story format's own brief, in the genre's place. (A TRUE format never comes here — story-true.server.ts) */
+  tellBrief?: string;
   /** The cast the maker PICKED for a story format, before a word was written: each one's name and what
    *  they are. The writer writes FOR them instead of inventing a cast of its own. */
   cast?: Array<{ name: string; /** the film's thing ("threat"), when it is */ role?: string; /** THREE things it is KNOWN FOR (the owner 12-17) — the member's own, else the stock creature's */ knownFor?: string[]; desc?: string; /** their portrait — read for a look when `desc` is none (story-wardrobe.ts → realLook) */ faceUrl?: string | null; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
@@ -1285,6 +1289,7 @@ export async function previewFilmTreatment(opts: {
   // short cut actually is, so the brief doesn't fight the hook-sized lyric budget above.
   const brief = tmpl.lipSyncSinger && shortCut
     ? `a SHORT ${videoSecs}-second MUSIC VIDEO cut — ONE artist actually sings a real genre hook on camera (lip-synced) ${scenes === 1 ? "in one vivid setting" : `across ${scenes} vivid settings`}`
+    : narrated && opts.tellBrief ? opts.tellBrief
     : narrated ? (tmpl.key === "fantasy" && !tmpl.ownWorld ? FANTASY_TODAY.narrated : NARRATED_BRIEF[tmpl.key] || NARRATED_BRIEF.testmovie)
     : tmpl.brief;
   // (the idea, as its writer is handed it — a whole film's below, and a long film's PLAN; a dealt starter with it)

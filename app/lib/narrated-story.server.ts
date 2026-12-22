@@ -33,6 +33,7 @@ import { voiceLangOpts, normalizeContentLang } from "./content-lang";
 import { AVATAR_VOICE_IDS } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
 import { heroName } from "./film-heroes";
+import { tellTitle } from "./narrated-formats";
 import { posterFilters, posterLayout, posterName, posterScene } from "./story-poster";
 import { trimTitle } from "./text-trim";
 import { readVoiceSound } from "./voice-sound.server";
@@ -1581,7 +1582,7 @@ export async function generateNarratedStory(opts: {
       type: "VIDEO_AD",
       status: "PENDING",
       // (named after the HERO it was made as — a narrated Short Film is a "Short Story": film-heroes.ts)
-      title: `${heroName(tmpl.key, true, tmpl.name)} — ${trimTitle(treatment.title || opts.topic || "a story", 60)}`,
+      title: `${tellTitle((treatment as { tell?: unknown }).tell) || heroName(tmpl.key, true, tmpl.name)} — ${trimTitle(treatment.title || opts.topic || "a story", 60)}`,
       bodyJson: JSON.stringify({ style: "NARRATED", videoUrl: `/renders/${outName}`, prompt: opts.topic || "", script: lines.join(" "), treatment }),
       metaJson: JSON.stringify({
         kind: "narrated", template: tmpl.key, section: opts.section || "creator", scenes: stills.length,

@@ -73,7 +73,7 @@ test("a hero is found by its id, and a finished film by how it was made", () => 
   for (const w of ["Moral Film", "A lesson, scripted and acted out"]) assert.equal(read("app", "lib", "ui-i18n-dict.ts").split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
   assert.equal(heroName("youtube", false, "YouTube Video"), "YouTube Video");
   assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("title: `${heroName(tmpl.key, false, tmpl.name)} — "));
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("title: `${heroName(tmpl.key, true, tmpl.name)} — "));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("|| heroName(tmpl.key, true, tmpl.name)} — "));
 });
 
 test("a page is offered only the heroes it can make", () => {
@@ -133,7 +133,7 @@ test("there is no Acted / Narrated switch in the builder", () => {
 test("the builder's banner, the Generate button and a kept music video all speak of the hero", () => {
   assert.ok(ui.includes("const heroTitle = hero?.name || tmpl?.name || \"Film\";"));
   assert.ok(ui.includes("<div className=\"fs-hero-ttl\">{t(heroTitle)}</div>"));
-  assert.ok(ui.includes("src={stillOf(hero?.media || template)}"));
+  assert.ok(ui.includes("`/narrated/${tell!.format}.jpg` : stillOf(hero?.media || template)}"));
   assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Generate {name} · {cost} Tokens\", { name: t(heroTitle), cost })"));
   assert.ok(ui.includes("setTemplate(k.template); setHeroId(FILM_HEROES.find((h) => h.tmpl === k.template)?.id || k.template); setEntered(true);"));
   // the landing's reel names what is playing by its hero

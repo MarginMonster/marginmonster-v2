@@ -244,7 +244,7 @@ test("RUN: when the server wrote from a dealt starter, the box holds it — and 
 });
 
 test("the nudge comes back: the box is filled with it once, while the box is what was sent — and it is not a 'new idea'", () => {
-  assert.ok(ui.includes("type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number };"));
+  assert.ok(ui.includes("type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number; /** Narrated's own format, and its facts */ tell?: Tell };"));
   const fx = between(ui, "// THE NUDGE COMES BACK (nudgeFill)", "}, [treatmentFetcher.data]);");
   assert.ok(fx.includes("if (!tr2?.nudge || !tr2.scenes?.length || topic !== sentTopic.current) return;"), "typed since it was sent: the box is theirs");
   assert.ok(fx.includes("const fill = nudgeFill(t(tr2.nudge), tr2.nudge, sentTopic.current);") && fx.includes("nudgeFilled.current = fill;\n    setTopic(fill);"));

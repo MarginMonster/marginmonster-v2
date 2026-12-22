@@ -5,7 +5,7 @@
  * estimateFilmTokens — the SAME function quotes and charges). Gated at
  * "creatorvideo" (all plans). */
 
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction, type SerializeFrom } from "@remix-run/node";
+import { json, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction, type SerializeFrom } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigate, useNavigation, type ShouldRevalidateFunction } from "@remix-run/react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { lookLabel } from "../lib/avatar-looks";
@@ -125,6 +125,8 @@ import { GENRE_HOUSE_CSS } from "../components/film/genre-house-css";
 // everything"): an operator's, behind DONT_KNOW — its card in the lobby, and each genre house's far door, "Stuck for an idea?"
 import { HOUSE_PLATES, wingIdeas } from "../lib/dont-know";
 import { readHandoff } from "../lib/idea-route";
+import { TELL_FONTS } from "../components/film/TellCovers";
+import { TELL_ENGINES, TELL_HANDOFF_KEY, readTell, tellFormat, tellIn, type Tell } from "../lib/narrated-formats";
 import { storyHeroOf } from "../lib/film-series";
 import { posterOf } from "../lib/story-poster";
 import { storyIsStill } from "../lib/story-motion";
@@ -204,6 +206,7 @@ import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } fr
 
 // (theme-color: in the DARK theme the Movie Maker is a theater — FS_THEATER, at the foot of this file — and
 //  a phone's own bar goes dark with it instead of framing it in white. The shell's loader knows the theme.)
+export const links: LinksFunction = () => [{ rel: "stylesheet", href: TELL_FONTS }];
 export const meta: MetaFunction = ({ matches }) => {
   const shell = matches.find((m) => m.id === "routes/web")?.data as { theme?: unknown } | undefined;
   return [{ title: "Movie Maker · EasyMode" }, ...(themeOf(shell?.theme) === "dark" ? [{ name: "theme-color", content: "#0A1C13" }] : [])];
@@ -921,7 +924,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         leanMode: leanMode(process.env), admin: isAdminEmail(account.email), leanCustom: leanCustomMode(process.env),
         ownFigures: storyCast.length && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [],
       })));
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      // NARRATED'S OWN FORMATS (narrated-formats.ts — /web/narrated, the owner, 2026-12-22): a TRUE one is written by the fact-first
+      // writer, from facts that were looked up — brought from the page that showed them, or looked up now when the idea changed
+      // since. Nothing with a source: no script, and the member is told so. A STORY one is the story writer's, with its brief.
+      const tell = narrated ? tellIn(form.get("filmTell")) : null;
+      const tf = tell ? tellFormat(tell.format) : null;
+      if (tell && tf?.truth) {
+        const { FACTS_MIN, NoFacts, findFacts } = await import("../lib/story-facts.server");
+        const { writeTrueStory } = await import("../lib/story-true.server");
+        const { CONTENT_LANGS, normalizeContentLang } = await import("../lib/content-lang");
+        const same = (tell.idea || "").trim().toLowerCase() === topic.trim().toLowerCase() && (tell.facts || []).length >= FACTS_MIN;
+        let facts = same ? tell.facts || [] : [];
+        if (!same) {
+          try { facts = await findFacts({ format: tell.format, idea: topic, secs: toldSecs || 30 }); }
+          catch (e) { if (e instanceof NoFacts) return json({ error: tr(lang, "We couldn't find enough facts with a source for that. Try a more specific topic."), detail: "no facts" }); throw e; }
+        }
+        return json({ treatment: await writeTrueStory({ tell: { format: tell.format, idea: topic, facts }, topic, scenes, ...(toldSecs ? { secs: toldSecs } : {}), still: toldStill, langName: CONTENT_LANGS[normalizeContentLang(writeLang)] || "English" }) });
+      }
+      const args = { ...(tf?.brief ? { tellBrief: tf.brief } : {}), shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -974,7 +994,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };
         }
       }
-      return json({ treatment });
+      return json({ treatment: tell && treatment ? { ...treatment, tell: { format: tell.format } } : treatment });
     } catch (e) {
       return json({ error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably)."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }
@@ -1724,7 +1744,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type Scene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string; kind?: "perform" | "broll"; singer?: string; /** a told story's still picture's OWN camera (CameraPick on the storyboard) */ camera?: StillCamera };
 // (`nudge`: the starter the server dealt when the idea was under three words — film-genres.ts → nudgeFor — in
 //  ENGLISH, as the dictionary keys it; the page puts it back in the idea box, said in the member's language)
-type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number };
+type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number; /** Narrated's own format, and its facts */ tell?: Tell };
 
 /** THE NUDGE COMES BACK (2026-11-25). An idea of a word or two is not written as typed: the server deals one of
  *  the genre's starters and writes from that (film-genres.ts → nudgeFor), and says which (`treatment.nudge`).
@@ -3523,11 +3543,14 @@ export default function FilmStudio() {
   // toggle but create a new hero"). Opening one sets the engine's template AND how it is told; the length
   // and the shape that go with that way of telling are set here too, since the effect that follows `told`
   // does not run when two heroes in a row are told the same way.
+  /** NARRATED's own format this story is made in, and its looked-up facts (narrated-formats.ts); null: an ordinary story */
+  const [tell, setTell] = useState<Tell | null>(null);
   const switchHero = (id: string) => {
     const h = heroById(id);
     if (!h) return;
     const nt = d.templates.find((x) => x.key === h.tmpl);
     const openNarrated = !!nt?.dialogue && h.told === "narrated" && (d.narratable || []).includes(h.tmpl);
+    setTell(null);
     setHeroId(h.id);
     setTemplate(h.tmpl); setScenes(nt?.lipSyncSinger ? mvWant : openNarrated ? d.narratedScenes.def : (nt?.minScenes || 1)); setTreatment(null); setFrames([]); setCast([]);
     setTold(openNarrated ? "narrated" : "acted"); setStoryPick([]); setStoryMonster(null); setNarrPick(""); setCapPick(""); setStoryCard(null); setStoryDone({}); setPictures("moving");
@@ -3859,6 +3882,33 @@ export default function FilmStudio() {
     rest.delete("pick");
     navigate({ search: rest.toString() ? `?${rest.toString()}` : "" }, { replace: true, preventScrollReset: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* FROM /web/narrated (narrated-formats.ts → packTell): the format, the idea, its facts, the narrator, the length and the shape were
+   * all chosen there, so this page opens ON the script being written — the same request its own button makes, and free. Read once,
+   * from this tab; then the address is tidied. */
+  const tellBrought = useRef(false);
+  useEffect(() => {
+    if (tellBrought.current || searchParams.get("tell") !== "1") return;
+    tellBrought.current = true;
+    let o: ReturnType<typeof readTell> = null;
+    try { o = readTell(window.sessionStorage.getItem(TELL_HANDOFF_KEY), Date.now()); window.sessionStorage.removeItem(TELL_HANDOFF_KEY); } catch { /* nothing brought */ }
+    if (!o || !heroById(o.hero)) { navigate("/web/narrated", { replace: true }); return; }
+    const still = o.still || !d.storyMotion;
+    switchHero(o.hero);
+    setTell({ ...o.tell, idea: o.idea });
+    setTopic(o.idea); setPictures(still ? "still" : "moving");
+    setScenes(toldScenesFor(o.secs, still)); setToldPick(o.secs);
+    setFilmAspect(o.aspect); setCapPick(o.captions);
+    if (CHARACTER_VOICES.some((v) => v.id === o!.narrator) || d.voices.some((v) => v.id === o!.narrator) || d.myVoices.some((v) => v.voiceId === o!.narrator)) setNarrPick(o.narrator);
+    if (d.storyEngineChips.some((e) => e.id === o!.engine)) setStoryEngine(o.engine);
+    setStoryDone({ genre: true, cast: true, length: true, shape: true, captions: true, voice: true });
+    setFromRoom(null); setRingRow(null);
+    setEntered(true); setAnim(""); setZoomKey(null);
+    roomDraws.current = true;
+    navigate("/web/film", { replace: true, preventScrollReset: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // (a script kept in this browser, or opened again, knows its format)
+  useEffect(() => { const x = treatment ? tellIn((treatment as { tell?: unknown }).tell) : null; if (x && !tell) setTell(x); }, [treatment]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tellName = narrated && tell ? tellFormat(tell.format)?.name || "" : "";
   const roomHero = phaseHero(room, roomPick);
   const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;
   const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null });
@@ -4237,6 +4287,7 @@ export default function FilmStudio() {
     return () => window.clearTimeout(id);
   }, [entered]); // eslint-disable-line react-hooks/exhaustive-deps
   const exitFormat = () => {
+    if (tellName) { navigate("/web/narrated"); return; }
     setAnim("out");
     window.setTimeout(() => { setEntered(false); setAnim(""); setLyricOn(false); }, 300);
   };
@@ -4295,7 +4346,7 @@ export default function FilmStudio() {
     if (noIdeaYet()) return;
     sentTopic.current = topic;
     treatmentFetcher.submit(
-      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, ...(narrated && tell ? { filmTell: JSON.stringify(tell) } : {}), filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -5075,6 +5126,13 @@ export default function FilmStudio() {
             : (hasStills
               ? t("Swipe through your story — this is exactly what renders. Re-roll any scene that's off, then Generate.")
               : t("Here's your story, scene by scene — tap any line to polish it. Add the visuals to see each scene come to life."))}{narrated && seeds ? <> {t("The narrator reads each scene's words over its picture.")}{d.storyMotion && pictures !== "still" ? <> {t("In the finished story every picture moves.")}</> : null}</> : null}</div>
+          {/* THE SOURCES of a true format: every fact it was written from, and the page it was read on */}
+          {narrated && (treatment?.tell?.facts || []).length > 0 && (
+            <details className="mm-src">
+              <summary><Ico n="check" size={13} /> {t("Written from {n} facts, each with its source", { n: (treatment?.tell?.facts || []).length })}</summary>
+              <ol>{(treatment?.tell?.facts || []).map((f, k) => <li key={k}>{f.fact} <a href={f.url} target="_blank" rel="noreferrer nofollow">{f.source}</a></li>)}</ol>
+            </details>
+          )}
           {/* THE STORY'S CAST, the way a film opens on its stars: who the maker picked (their own pictures) and
               every character the story invented — each with the ONE portrait every scene it is in is drawn
               from (story-picture.ts). Tap a face to see it whole. */}
@@ -6291,6 +6349,7 @@ export default function FilmStudio() {
           // three Only-on-EasyMode rooms, and Quick clips (the page's own Short, where it is offered)
           <FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === "dark"} stillOf={stillOf} onOpen={openRoom}
             dontKnow={d.dontKnow ? { onOpen: () => navigate("/web/ideas") } : null}
+            tell={{ rate: filmQuoteAsIs({ way: "narrated", still: !d.storyMotion, scenes: 6, ...(d.storyMotion ? { engine: TELL_ENGINES.hd } : {}) }).rate, onPick: (k) => navigate(`/web/narrated?f=${k}`), onAll: () => navigate("/web/narrated") }}
             shorts={d.filmShorts ? {
               busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null, jobId: shortFetcher.data?.shortJob || null,
               costOf: (n) => t("Admin preview · one clip ≈ ${d}", { d: shortCost(n).pro.toFixed(2) }),
@@ -6421,12 +6480,12 @@ export default function FilmStudio() {
         {entered && (
           <div className={`fs-stage${anim === "out" ? " out" : ""}${v2Builder ? " fs-v2b" : ""}`}>
             <div className="fs-hero">
-              <img className="fs-hero-blur" src={stillOf(hero?.media || template)} alt="" aria-hidden="true" onError={stillFallback} />
-              <img className="fs-hero-art" src={stillOf(hero?.media || template)} alt="" onError={stillFallback} />
+              <img className="fs-hero-blur" src={tellName ? `/narrated/${tell!.format}.jpg` : stillOf(hero?.media || template)} alt="" aria-hidden="true" onError={stillFallback} />
+              <img className="fs-hero-art" src={tellName ? `/narrated/${tell!.format}.jpg` : stillOf(hero?.media || template)} alt="" onError={stillFallback} />
               <div className="fs-hero-scrim" aria-hidden="true" />
-              <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(v2Builder ? "Back" : "Formats")}</button>
-              {v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
-              <div className="fs-hero-sub">{v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
+              <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(tellName ? "Narrated" : v2Builder ? "Back" : "Formats")}</button>
+              {tellName ? <div className="fs-hero-ttl">{t(tellName)}</div> : v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
+              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
@@ -8985,6 +9044,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-storyboard{margin:16px 0 0;}
 .mm-sb-wait{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:700;color:var(--green-d,#0A5E37);background:rgba(12,122,70,.06);border:1px solid #CDE8D9;border-radius:12px;padding:12px 14px;margin:11px 0 0;line-height:1.35;}
 .mm-sb-wait::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid #BFE0CD;border-top-color:var(--green,#0C7A46);animation:mmspin .7s linear infinite;flex:none;}
+.mm-src{margin:0 2px 12px;border-radius:13px;background:#FFF8E3;color:#5E450D;font:600 13px/1.45 Inter,system-ui,sans-serif}.mm-src summary{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;cursor:pointer;font-weight:700}.mm-src ol{margin:0;padding:2px 16px 14px 34px;display:grid;gap:8px;color:#3B3322}.mm-src a{color:#0A5F38;font-weight:700}
 .mm-sb-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:var(--green,#0C7A46);margin:14px 2px 10px;line-height:1.3;}
 .mm-sb-head svg{stroke:currentColor;stroke-width:2.4;fill:none;flex:none;}
 /* THE STORY'S CAST — a row of portraits over the scenes (a told story's storyboard) */
