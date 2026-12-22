@@ -88,12 +88,14 @@ const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key |
 // (the English word's own article: a translated name picks none — "a" and "an" have the same translation)
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
-type Item = { kind: "room"; room: Room } | { kind: "tell"; way: "still" | "told" } | { kind: "idea" };
-/** NARRATED STORIES, a card each in the row: the way it is told (a room's own option key), its picture, its words */
-const TELLS = {
-  still: { a: "Let's tell a", b: "Picture", c: "Story", line: "A narrator tells it, picture by picture", pic: "/landing/film-still-fantasystory.jpg", clip: null as string | null },
-  told: { a: "Let's tell a", b: "Moving", c: "Story", line: "A narrator tells it, and every picture moves", pic: "/landing/film-loop-moralstory.jpg", clip: "/landing/film-loop-moralstory.mp4" as string | null },
-} as const;
+type Item = { kind: "room"; room: Room } | { kind: "idea" };
+/** OR HAVE IT NARRATED: a narrator instead of actors, each way a big card of its own under the genres (the owner, 2026-12-21: "I feel
+ *  like Narrated Pictures and Narrated video is hidden within the genres" … "two really popular categories" … "lowkey fire").
+ *  `way` is the room's own option key. The video's card moves; the pictures' card stays still: each shows what it makes. */
+const NARRATED = [
+  { way: "told", name: "Narrated Video", line: "A narrator, and the pictures move", pic: "/landing/film-loop-moralstory.jpg", clip: "/landing/film-loop-moralstory.mp4" },
+  { way: "still", name: "Narrated Pictures", line: "A narrator over still pictures", pic: "/landing/film-still-fantasystory.jpg", clip: "" },
+] as const;
 
 export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, t }: {
   rooms: ReadonlyArray<Room>;
@@ -110,8 +112,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 }) {
   const genres = rooms.filter((r) => r.kind === "genre");
   const trio = rooms.filter((r) => r.kind !== "genre");
-  const items: Item[] = [...genres.map((room) => ({ kind: "room" as const, room })), ...(dontKnow ? [{ kind: "idea" as const }] : []),
-    ...(["told", "still"] as const).filter((way) => genres.some((r) => r.options.some((op) => op.key === way))).map((way) => ({ kind: "tell" as const, way }))];
+  const items: Item[] = [...genres.map((room) => ({ kind: "room" as const, room })), ...(dontKnow ? [{ kind: "idea" as const }] : [])];
   const start = Math.max(0, genres.findIndex((r) => r.key === ring));
   const [cur, setCur] = useState(start);
   const [narrow, setNarrow] = useState(false);
@@ -202,19 +203,14 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 
   const room = at?.kind === "room" ? at.room : null;
   const name = room ? t(room.name) : "";
-  const loop = room ? loopOf(room) : at?.kind === "tell" ? TELLS[at.way].clip : null;
-  const tell = at?.kind === "tell" ? at.way : null;
-  // (a genre opens acted; a narrated card asks for its genre on the page — the chips — so tapping it only picks it)
-  const open = () => { if (room) onOpen(room.key, "acted"); else if (!tell) dontKnow?.onOpen(); else askKind(); };
-  // (a narrated card in front: its question is brought into view and lights up — a tap is never a dead one)
-  const kindsRef = useRef<HTMLSpanElement | null>(null);
-  const askKind = () => {
-    const el = kindsRef.current;
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-    el.classList.remove("is-ask"); void el.offsetWidth; el.classList.add("is-ask");
-    el.querySelector("button")?.focus({ preventScroll: true });
-  };
+  const loop = room ? loopOf(room) : null;
+  const open = () => { if (room) onOpen(room.key, "acted"); else dontKnow?.onOpen(); };
+  // OR HAVE IT NARRATED: tap a card, then what kind of story it is
+  const [tell, setTell] = useState<"told" | "still" | null>(null);
+  const kindsRef = useRef<HTMLDivElement | null>(null);
+  const kindsOf = (way: string) => genres.filter((r) => r.options.some((op) => op.key === way));
+  const narrated = NARRATED.filter((x) => kindsOf(x.way).length);
+  useEffect(() => { if (tell) kindsRef.current?.scrollIntoView({ block: "nearest", behavior: narrowMotion ? "auto" : "smooth" }); }, [tell, narrowMotion]);
 
   // QUICK CLIPS
   const [idea, setIdea] = useState("");
@@ -248,13 +244,13 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const freePhone = () => { setShot(null); setIdea(""); };
   const tries = [t("Rain on a neon street, Tokyo, 2am"), t("A cat knocks a cup off a table"), t("Drone over a misty pine forest")];
 
-  const sayGenre = room ? t("Pick a genre, tap Start, and I'll help you write your {g} series.", { g: name.toLowerCase() }) : tell ? t("Pick what kind of story it is, tell me the idea, and a narrator reads it.") : t("Not sure? Tap it and I'll pitch you three ideas.");
+  const sayGenre = room ? t("Pick a genre, tap Start, and I'll help you write your {g} series.", { g: name.toLowerCase() }) : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
     shorts ? (narrow ? t("In a hurry? Type one sentence in the phone below and I'll shoot you a quick clip.") : t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.")) : t("Use the arrows, or tap any card, to flip through them."),
     t("Anime, Kids and Music Video are only made here. They're just below."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
-    t("Want a narrator instead of actors? Pick Picture Story or Moving Story."),
+    t("Want a narrator instead of actors? Look under the movies."),
   ];
   const say = tips[tip % tips.length];
   const hub = (
@@ -264,26 +260,21 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <canvas ref={dustRef} className="fp-dust" aria-hidden="true" />
         <div className="fp-top">
           <div>
-            <span className="fp-k"><i /> {room ? t("Acted by our cast") : tell ? t("Told by a narrator") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
-            <span className="fp-lc">{room ? (an(name) === "an" ? t("Let's make an") : t("Let's make a")) : tell ? t(TELLS[tell].a) : t("Let me pitch you")}</span>
-            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : tell ? <>{t(TELLS[tell].b)} <em>{t(TELLS[tell].c)}</em></> : <>{t("Three")} <em>{t("Ideas")}</em></>}</b>
-            <p className="fp-gl">{room ? t(room.line) : tell ? t(TELLS[tell].line) : t("Pick one, and we make it")}</p>
+            <span className="fp-k"><i /> {room ? t("Acted by our cast") : t("Helpurr's pick")} · {cur + 1} / {n}</span>
+            <span className="fp-lc">{room ? (an(name) === "an" ? t("Let's make an") : t("Let's make a")) : t("Let me pitch you")}</span>
+            <b key={cur} className="fp-gt">{room ? <>{name} <em>{t("Series")}</em></> : <>{t("Three")} <em>{t("Ideas")}</em></>}</b>
+            <p className="fp-gl">{room ? t(room.line) : t("Pick one, and we make it")}</p>
           </div>
           <div className="fp-acts">
-            {tell ? (
-              <span ref={kindsRef} className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
-                <small>{t("What kind of story?")}</small>
-                {genres.filter((r) => r.options.some((op) => op.key === tell)).map((r) => <button key={r.key} type="button" onClick={() => onOpen(r.key, tell)}>{t(r.name)}</button>)}
-              </span>
-            ) : <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
+            <a className="fp-btn is-main" href={room ? `/web/film?room=${room.key}` : "/web/ideas"}
               onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); open(); }}>
               {room ? t(an(name) === "an" ? "Start an {g} series" : "Start a {g} series", { g: name.toLowerCase() }) : t("Pitch me three")}
-            </a>}
+            </a>
             {loop ? <button type="button" className="fp-btn" onClick={() => setWatch(loop)}><span aria-hidden="true">{"\u25B6\uFE0E"}</span> {t("Watch an example")}</button> : null}
           </div>
         </div>
 
-        <div className="fp-cast" key={room?.key || tell || "idea"} aria-hidden="true">
+        <div className="fp-cast" key={room?.key || "idea"} aria-hidden="true">
           <span className="fp-rose" />
           {starsOf(room?.key).map(([id, h], k) => (
             <span key={id} className={`fp-act-p${k === 1 ? " is-lead" : ""}`} style={{ ["--h" as string]: h, ["--i" as string]: k } as CSSProperties}>
@@ -301,9 +292,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               transform: `translateX(${o * W}px) scale(${o === 0 ? 1 : 0.78})`,
               zIndex: 100 - a, opacity: a > 2 ? 0 : 1, pointerEvents: a > 2 ? "none" : "auto", filter: o === 0 ? "none" : "brightness(.9) saturate(.85)",
             };
-            const label = it.kind === "room" ? t(it.room.name) : it.kind === "tell" ? `${t(TELLS[it.way].b)} ${t(TELLS[it.way].c)}` : t("Don't know");
+            const label = it.kind === "room" ? t(it.room.name) : t("Don't know");
             return (
-              <button key={it.kind === "room" ? it.room.key : it.kind === "tell" ? it.way : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
+              <button key={it.kind === "room" ? it.room.key : "idea"} type="button" className={`fp-pc${o === 0 ? " is-on" : ""}${it.kind === "idea" ? " is-idea" : ""}`}
                 style={style} aria-label={label} aria-pressed={o === 0}
                 onClick={() => { if (swiped.current) { swiped.current = false; return; } if (o === 0) open(); else go(i); }}>
                 <span className="fp-tray">
@@ -319,20 +310,11 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <span className="fp-rate">{RATE[it.room.key] || "PG"}</span>
                     </span>
                   ) : (
-                    it.kind === "tell" ? (
-                      <span className="fp-cover">
-                        <img src={TELLS[it.way].pic} alt="" loading={a < 3 ? "eager" : "lazy"} decoding="async" onError={hide} />
-                        {o === 0 && TELLS[it.way].clip && !narrowMotion ? <video className="fp-loop" src={TELLS[it.way].clip!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
-                        <span className="fp-ttl"><small>{t("Narrated")}</small>{label}</span>
-                        <span className="fp-tl">{t(TELLS[it.way].line)}</span>
-                      </span>
-                    ) : (
                       <span className="fp-cover fp-idea">
                         <span className="fp-wonder" aria-hidden="true"><i>?</i><i>?</i><i>?</i><img src="/helpurr-curious-a.png" alt="" /><img src="/helpurr-curious-b.png" alt="" /></span>
                         <span className="fp-ttl"><small>{t("Not sure yet?")}</small>{label}</span>
                         <span className="fp-tl">{t("Helpurr pitches you three")}</span>
                       </span>
-                    )
                   )}
                 </span>
                 {/* the genre name trails under its own case */}
@@ -345,6 +327,29 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <button type="button" className="fp-arrow is-r" aria-label={t("Next genre")} onClick={() => go(cur + 1)}>›</button>
         </div>
         <div className="fp-floor" />
+        {narrated.length ? (
+          <div className="fp-narr">
+            <h2 className="fp-nh">{t("Or have it")} <em>{t("narrated")}</em></h2>
+            <div className="fp-nrow">
+              {narrated.map((x) => (
+                <button key={x.way} type="button" className={`fp-ncard${tell === x.way ? " is-on" : ""}`} aria-expanded={tell === x.way} aria-controls="fp-kinds"
+                  onClick={() => setTell(tell === x.way ? null : x.way)}>
+                  <img src={x.pic} alt="" loading="lazy" decoding="async" onError={hide} />
+                  {x.clip && !narrowMotion ? <video className="fp-loop" src={x.clip} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+                  <span className="fp-nt">{t(x.name)}<small>{t(x.line)}</small></span>
+                </button>
+              ))}
+            </div>
+            <div id="fp-kinds" ref={kindsRef}>
+              {tell ? (
+                <div className="fp-kinds" role="group" aria-label={t("What kind of story?")}>
+                  <small>{t("What kind of story?")}</small>
+                  {kindsOf(tell).map((r) => <button key={r.key} type="button" onClick={() => onOpen(r.key, tell)}>{t(r.name)}</button>)}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         <div className="fp-guide" aria-live="polite">
           <div className="fp-tip">
             <HelpurrPet />
@@ -925,9 +930,20 @@ export const FILM_PREMIERE_CSS = `
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
 /* NARRATED: its kinds, where a genre's Start is */
-.fp-kinds{display:flex;flex-wrap:wrap;gap:6px;max-width:440px}
-.fp-kinds.is-ask button{animation:fp-ask .5s ease 2}
-@keyframes fp-ask{50%{transform:scale(1.07);box-shadow:0 0 0 4px rgba(231,200,121,.6)}}
+.fp-narr{position:relative;z-index:4;margin:18px clamp(14px,2.4vw,30px) 14px}
+.fp-nh{margin:0 0 11px;font:800 clamp(19px,2vw,25px)/1.2 Poppins,sans-serif;color:#14201A}
+.fp-nh em{font-style:normal;color:#9A741B}
+.fp-nrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fp-ncard{position:relative;height:clamp(152px,17vw,220px);padding:0;border:0;border-radius:18px;overflow:hidden;background:#0E3322;cursor:pointer;box-shadow:0 0 0 1.5px rgba(201,154,46,.7),0 14px 22px -14px rgba(60,40,10,.6);transition:transform .2s,box-shadow .2s}
+.fp-ncard:hover{transform:translateY(-2px)}
+.fp-ncard.is-on{box-shadow:0 0 0 3px #C99A2E,0 16px 24px -12px rgba(60,40,10,.6)}
+.fp-ncard:focus-visible{outline:3px solid #0C7A46;outline-offset:3px}
+.fp-ncard>img,.fp-ncard>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fp-ncard::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,24,15,.92),rgba(5,24,15,.1) 72%)}
+.fp-nt{position:absolute;z-index:2;inset-inline:13px;bottom:12px;text-align:start;color:#fff;font:800 clamp(16px,1.7vw,21px)/1.15 Poppins,sans-serif}
+.fp-nt small{display:block;margin-top:4px;font:600 clamp(11.5px,1vw,13px)/1.3 Inter,sans-serif;color:#F3D98C}
+.fp-kinds{display:flex;flex-wrap:wrap;gap:6px;padding-top:14px}
+#fp-kinds{scroll-margin-block:20px 120px}
 .fp-kinds small{flex-basis:100%;font:800 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7D5C12}
 .fp-kinds button{min-height:36px;padding:0 11px;border:0;border-radius:999px;background:#0C7A46;color:#FBF6E6;font:700 13px Inter,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
 .fp-kinds button:hover{background:#0A5F38;transform:translateY(-1px)}

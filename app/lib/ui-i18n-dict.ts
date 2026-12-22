@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Or have it": "O hazla",
+  "narrated": "narrada",
+  "A narrator, and the pictures move": "Un narrador, y las imágenes se mueven",
+  "A narrator over still pictures": "Un narrador sobre imágenes fijas",
+  "Want a narrator instead of actors? Look under the movies.": "¿Prefieres un narrador en vez de actores? Mira debajo de las películas.",
   // (2026-12-21) the Movie Maker home, the casting studio, quick clips, the spoken-language switch
   "It didn't finish — your tokens were refunded.": "No terminó: te devolvimos los tokens.",
   "Rain on a neon street, Tokyo, 2am": "Lluvia en una calle de neón, Tokio, 2 a. m.",
@@ -4432,6 +4437,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Or have it": "Ou faites-la",
+  "narrated": "raconter",
+  "A narrator, and the pictures move": "Un narrateur, et les images bougent",
+  "A narrator over still pictures": "Un narrateur sur des images fixes",
+  "Want a narrator instead of actors? Look under the movies.": "Un narrateur plutôt que des acteurs ? Regardez sous les films.",
   // (2026-12-21) the Movie Maker home, the casting studio, quick clips, the spoken-language switch
   "It didn't finish — your tokens were refunded.": "Ça n'a pas abouti : vos jetons ont été remboursés.",
   "Rain on a neon street, Tokyo, 2am": "Pluie sur une rue au néon, Tokyo, 2 h du matin",
@@ -8837,6 +8847,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Or have it": "Oder lass sie",
+  "narrated": "erzählen",
+  "A narrator, and the pictures move": "Ein Erzähler, und die Bilder bewegen sich",
+  "A narrator over still pictures": "Ein Erzähler zu stehenden Bildern",
+  "Want a narrator instead of actors? Look under the movies.": "Lieber ein Erzähler statt Schauspieler? Schau unter den Filmen.",
   // (2026-12-21) the Movie Maker home, the casting studio, quick clips, the spoken-language switch
   "It didn't finish — your tokens were refunded.": "Es wurde nicht fertig – deine Tokens wurden erstattet.",
   "Rain on a neon street, Tokyo, 2am": "Regen auf einer Neonstraße, Tokio, 2 Uhr nachts",
@@ -13251,6 +13266,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Or have it": "或者让它",
+  "narrated": "由旁白讲述",
+  "A narrator, and the pictures move": "旁白讲述，画面会动",
+  "A narrator over still pictures": "旁白讲述，配静态图片",
+  "Want a narrator instead of actors? Look under the movies.": "想要旁白而不是演员？看看电影下方。",
   // (2026-12-21) the Movie Maker home, the casting studio, quick clips, the spoken-language switch
   "It didn't finish — your tokens were refunded.": "未能完成，代币已退还。",
   "Rain on a neon street, Tokyo, 2am": "东京凌晨两点，霓虹街头下着雨",
@@ -17717,6 +17737,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Or have it": "یا اسے",
+  "narrated": "راوی سے سنیں",
+  "A narrator, and the pictures move": "راوی کی آواز، اور تصویریں حرکت کرتی ہیں",
+  "A narrator over still pictures": "ساکن تصویروں پر راوی کی آواز",
+  "Want a narrator instead of actors? Look under the movies.": "اداکاروں کے بجائے راوی چاہیے؟ فلموں کے نیچے دیکھیں۔",
   // (2026-12-21) the Movie Maker home, the casting studio, quick clips, the spoken-language switch
   "It didn't finish — your tokens were refunded.": "یہ مکمل نہیں ہو سکا، آپ کے ٹوکن واپس کر دیے گئے۔",
   "Rain on a neon street, Tokyo, 2am": "ٹوکیو، رات کے دو بجے، نیون روشنیوں والی سڑک پر بارش",
