@@ -27,6 +27,8 @@ test("every take is a body Wan's schema takes: its own names for pictures and vo
       assert.ok(Number.isInteger(b.duration) && b.duration >= 2 && b.duration <= 30);
       assert.equal(b.resolution, engine.resolution);
       assert.ok(!/@(?:Element|Image)\d/.test(b.prompt), "none of Kling's tags");
+      for (const p of c.elements.filter((x) => !x.creature)) assert.match(b.prompt, new RegExp(`shows ${p.name}'s face and hair only: never the clothes in it.*In every shot, close or wide, ${p.name} `));
+      assert.ok(!/^\d+–\d+ s: .*Image [2-9]/m.test(b.prompt), "a shot calls people by name, never by their portrait");
       if (b.reference_audio_urls) {
         voiced++;
         assert.ok(b.reference_audio_urls.length <= WAN_VOICES_MAX);
@@ -44,4 +46,9 @@ test("every cast member with a voice has the short sample Wan takes", () => {
 });
 test("operators only, until a whole film on it has been watched", () => {
   for (const k of ["wan30", "wan30720"]) { assert.equal(engineOfferedTo(k, false), false); assert.equal(engineOfferedTo(k, true), true); }
+});
+test("an idea that opens at night is filmed at night, though it speaks of the morning", () => {
+  const people = [{ id: "omar", name: "OMAR", kind: "person" }, { id: "mei", name: "MEI", kind: "person" }] as never;
+  const calls = leanCalls({ scenes: [{ where: "Diner: long counter, red stools", visual: "Medium: OMAR stands behind the counter.", caption: "OMAR: Where's it go?", seconds: 4 }] as never, people, topic: "Late at night in their closed diner, OMAR finds a ticket. MEI is leaving in the morning." });
+  assert.equal(calls[0].light, "night");
 });

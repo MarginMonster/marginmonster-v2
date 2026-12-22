@@ -919,7 +919,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const lightOf = new Map<string, "night" | "day">();
   if (process.env.LEAN_TIME_OF_DAY !== "off") for (const k of new Set(keys)) {
     const at = keys.map((x, n) => (x === k ? n : -1)).filter((n) => n >= 0);
-    const l = lightIn(at.map((n) => String(wheres[n] || "")).join(" ")) || lightIn(at.map((n) => String(scenes[n]?.visual || "")).join(" ")) || lightIn(String(o.topic || ""));
+    const l = lightIn(at.map((n) => String(wheres[n] || "")).join(" ")) || lightIn(at.map((n) => String(scenes[n]?.visual || "")).join(" ")) || lightIn(String(o.topic || ""))
+      // ("Late at night in their closed diner … she leaves in the morning" says both, so it said neither, and the diner was filmed by
+      //  day: the idea's opening words are when it happens — "First Dollar, Framed", 2026-12-22)
+      || lightIn(String(o.topic || "").split(/[.!?,;]/)[0]);
     if (l) lightOf.set(k, l);
   }
   // (the dark CARRIES on into the next place until a shot relights — the owner on round 14: "The light dimmed then came back on
@@ -2575,9 +2578,13 @@ export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor
     tagOf.set(k + 1, `Image ${first}`);
     const more = mine.slice(1).map((_, m) => `Image ${first + 1 + m}`);
     const v = heard ? speakers.indexOf(p) : -1;
-    roles.push(`Image ${first} is ${p.name}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
+    // (THE PORTRAIT IS A FACE, NEVER A COSTUME — the first whole film on Wan, "First Dollar, Framed": in every close-up they wore the
+    //  T-shirts of their portraits, in every wide the script's clothes. So the picture is said to be the face alone, the clothes are
+    //  said outright, and the shots call people by NAME, which points at no picture.)
+    const wear = p.creature ? "" : p.look ? ` In every shot, close or wide, ${p.name} is ${oneLine(p.look).replace(/[()]/g, "")}: the same clothes from the first second to the last.` : ` In every shot, close or wide, ${p.name} wears the same clothes as in Image 1.`;
+    roles.push(`${p.creature ? `Image ${first} is ${p.name}` : `Image ${first} shows ${p.name}'s face and hair only: never the clothes in it`}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${wear}${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
   });
-  const words = guidePrompt(call, o.genre).replace(/@Element(\d+)/g, (m, n) => tagOf.get(Number(n)) || m).replace(/@Image1\b/g, "Image 1");
+  const words = guidePrompt(call, o.genre).replace(/^WHO: .*? (Nobody else is seen\.)/, "$1").replace(/@Element(\d+)/g, (m, n) => (tagOf.has(Number(n)) ? call.elements[Number(n) - 1].name : m)).replace(/@Image1\b/g, "Image 1");
   const opening = "Image 1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
   return {
     prompt: [opening, ...roles, words].join("\n"),
