@@ -12,13 +12,13 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
-import { CONTENT_LANG_NATIVE, normalizeContentLang } from "../lib/content-lang";
+import { normalizeContentLang } from "../lib/content-lang";
 import { NARRATOR_VOICES, characterVoiceSample } from "../lib/character-voices";
 import { CAPTION_STYLES, type CaptionStyle } from "../lib/narrated-core";
 import { filmPricedFrom, filmQuote, toldPerFor, toldScenesFor, toldSecondStops } from "../lib/film-length";
 import { STORY_MOODS, TELL_ENGINES, TELL_FORMATS, TELL_HANDOFF_KEY, factsIn, packTell, tellFormat, type Fact } from "../lib/narrated-formats";
 import { TELL_COVER_CSS, TELL_FONTS, TellCover } from "../components/film/TellCovers";
-import { LangToggle } from "../components/LangToggle";
+import { LangChips } from "../components/LangChips";
 import { useT } from "../lib/ui-lang";
 
 export const meta: MetaFunction = () => [{ title: "Narrated · EasyMode" }];
@@ -174,7 +174,7 @@ export default function Narrated() {
                   <button type="button" className="nr-hear" onClick={() => hear(v.id)} aria-label={playing === v.id ? t("Stop") : t("Hear {name}", { name: t(v.label) })}><span aria-hidden="true">{playing === v.id ? "■" : "▶\uFE0E"}</span></button>
                   <button type="button" className="nr-who" aria-pressed={narrator === v.id} onClick={() => setVoice(v.id)}><b>{t(v.label)}</b><small>{t(v.blurb)}</small></button>
                 </div>))}</div>
-              <div className="nr-lang"><span>{t("Spoken in")}</span><LangToggle value={lang} labels={CONTENT_LANG_NATIVE} align="left" title={t("The language your film is spoken and captioned in")} onPick={(c) => { setLang(c); langFetcher.submit({ intent: "setLang", contentLang: c }, { method: "post", action: "/web" }); }} /></div>
+              <LangChips value={lang} label={t("What language should it speak?")} onPick={(c) => { setLang(c); langFetcher.submit({ intent: "setLang", contentLang: c }, { method: "post", action: "/web" }); }} />
             </div>
             <div className="nr-f"><label htmlFor="nr-len">{t("How long?")}</label>
               <div className="nr-len"><output htmlFor="nr-len">{clock(secs)}</output><input id="nr-len" type="range" min={0} max={STOPS.length - 1} step={1} value={at} aria-valuetext={clock(secs)} onChange={(e) => setAt(Number(e.target.value))} style={{ ["--v" as string]: `${(at / (STOPS.length - 1)) * 100}%` }} /><span>5:00</span></div>

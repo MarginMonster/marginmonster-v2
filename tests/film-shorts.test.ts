@@ -32,8 +32,8 @@ test("the switch: an operator's only, on unless FILM_SHORTS says off — and the
   assert.ok(ui.includes("filmShorts: shortsOn(process.env, isAdminEmail(account.email)),"));
   assert.ok(ui.includes("  houseUp(rooms, d.genreHouses);\n  // (…and, for an operator while FILM_SHORTS is on, the Short as a fourth telling of every genre room — film-shorts.ts)\n  withShorts(rooms, !!d.filmShorts);\n"));
   const act = ui.slice(ui.indexOf('  if (intent === "short") {'), ui.indexOf("  // HOW THE BOARD'S REAL SCENE PICTURES ARE COMING ON"));
-  assert.ok(act.startsWith('  if (intent === "short") {\n    if (!shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });'));
-  assert.ok(act.includes("shortJob({ idea: form.get(\"shortIdea\"), room: form.get(\"shortRoom\")") && act.includes('enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload)'));
+  assert.ok(act.startsWith('  if (intent === "short") {\n    const quick = String(form.get("shortRoom") ?? "").trim().toLowerCase() === QUICK_ROOM;\n    if (quick ? !quickOn(process.env) : !shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });'));
+  assert.ok(act.includes("shortJob({ idea: form.get(\"shortIdea\"), room: form.get(\"shortRoom\")") && act.includes('enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload,'));
   // (after the plan checks every film passes)
   assert.ok(ui.indexOf('  if (intent === "short") {') > ui.indexOf('if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) {'));
 });
@@ -181,4 +181,14 @@ test("A QUICK CLIP is told in plain words: nobody added, no drawn frame, their o
   const { readFileSync } = await import("node:fs");
   const made = readFileSync(new URL("../app/lib/film-shorts.server.ts", import.meta.url), "utf8");
   assert.ok(made.includes("if (!still && !quick) {") && made.includes("!quick && again < rerolls()"));
+});
+
+test("a Quick clip is everyone's, paid for before it is queued and given back when it cannot be", async () => {
+  const { quickOn, quickTokens, QUICK_COGS } = await import("../app/lib/quick-clip.ts");
+  assert.equal(quickOn({}), true);
+  assert.equal(quickOn({ FILM_SHORTS: "off" }), false);
+  assert.equal(quickTokens(8), 75);
+  for (const s of [5, 8, 10]) assert.ok(1 - (QUICK_COGS.perSecond * s + QUICK_COGS.fixed) / (quickTokens(s) * 0.036) >= 0.3 - 1e-9, "30% kept at " + s + "s");
+  const act = ui.slice(ui.indexOf('  if (intent === "short") {'), ui.indexOf("  // HOW THE BOARD'S REAL SCENE PICTURES ARE COMING ON"));
+  assert.ok(act.indexOf("spendTokens(shop.id, clipCost)") < act.indexOf("enqueueJob(") && act.includes("refundTokens(shop.id, owed, owedExtra)"));
 });

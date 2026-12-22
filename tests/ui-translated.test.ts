@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const ts = rq("typescript");
 const mod = { exports: {} as { UI_DICT: Record<string, Record<string, string>> } };
 new Function("module", "exports", "require", ts.transpileModule(fs.readFileSync(path.join(root, "app/lib/ui-i18n-dict.ts"), "utf8"), { compilerOptions: { module: 1, target: 9 } }).outputText)(mod, mod.exports, rq);
-const FILES = ["app/components/film/GenreHall.tsx", "app/components/film/FilmPremiere.tsx", "app/components/film/TellCovers.tsx", "app/routes/web.narrated.tsx", "app/components/film/HorrorHouse.tsx", "app/components/CharacterForge.tsx", "app/components/OutfitMaker.tsx", "app/components/CastMaking.tsx", "app/components/VoicePicker.tsx", "app/routes/web.presenters.tsx", "app/routes/web.archive.tsx"];
+const FILES = ["app/components/LangChips.tsx", "app/components/film/GenreHall.tsx", "app/components/film/FilmPremiere.tsx", "app/components/film/TellCovers.tsx", "app/routes/web.narrated.tsx", "app/components/film/HorrorHouse.tsx", "app/components/CharacterForge.tsx", "app/components/OutfitMaker.tsx", "app/components/CastMaking.tsx", "app/components/VoicePicker.tsx", "app/routes/web.presenters.tsx", "app/routes/web.archive.tsx"];
 // (a word that is the same in Spanish, French or German is left out of those on purpose; Chinese and Urdu have every one)
 const NOT_WORDS = new Set([" — ", ", "]);
 
@@ -34,11 +34,18 @@ test("no untranslated text on the pages a customer meets first", () => {
 
 test("the rooms say what a film is SPOKEN in, and let it be changed", () => {
   const film = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
-  assert.ok(film.includes("spoken={langOn ? (") && film.includes("onPick={pickStoryLang} title={t(\"The language your film is spoken and captioned in\")}"));
+  assert.ok(film.includes("spoken={langOn ? (") && film.includes("onPick={pickStoryLang} label={t(\"What language should it speak?\")}"));
 });
 
 test("changing the page's language stays on the page", () => {
   const act = fs.readFileSync(path.join(root, "app/routes/set-ui-lang.tsx"), "utf8"), shell = fs.readFileSync(path.join(root, "app/routes/web.tsx"), "utf8");
   assert.ok(shell.includes("submitLang({ lang: c, to: loc.pathname + loc.search }"));
   assert.ok(act.includes('if (/^\\/web(?:[/?]|$)/.test(to)) return redirect(to,'), "only our own pages, never another site");
+});
+
+test("the film's language is asked in the open, in every place a film is made", () => {
+  const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
+  assert.ok(read("app/routes/web.film.tsx").includes('armed={wipeArm.startsWith("lang:") ? wipeArm.slice(5) : null}'), "a first tap that only asks says so, on the button itself");
+  assert.ok(read("app/routes/web.narrated.tsx").includes("<LangChips value={lang}"));
+  assert.ok(/\.fp-cast\{[^}]*inset-inline-end:/.test(read("app/components/film/FilmPremiere.tsx")), "in Urdu the cast stands on the other side, never on the title");
 });

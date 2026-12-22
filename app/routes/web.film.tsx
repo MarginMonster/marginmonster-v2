@@ -16,7 +16,7 @@ import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from "../lib/speech-meter";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../lib/content-lang";
-import { LangToggle } from "../components/LangToggle";
+import { LangChips } from "../components/LangChips";
 import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
@@ -104,7 +104,8 @@ import { SURPRISE_MEMORY, SURPRISE_POOLS, surpriseIdea } from "../lib/surprise-p
 // with a 'special'"): Horror's house, stamped onto a genre room for an operator, its own scene, pieces and sheet
 import { genreHouseKeys, houseUp, sceneOf, type SpecialItem } from "../lib/film-houses";
 // SHORTS (film-shorts.ts — an operator's, FILM_SHORTS): one punchy clip, a fourth telling in every genre room
-import { SHORT_KEY, SHORT_SECONDS, shortCost, shortJob, shortPreview, shortStarters, shortsOn, withShorts } from "../lib/film-shorts";
+import { SHORT_KEY, SHORT_SECONDS, shortCost, shortJob, shortPreview, shortStarters, shortsOn, withShorts, QUICK_ROOM } from "../lib/film-shorts";
+import { quickOn, quickTokens } from "../lib/quick-clip";
 /** A Short's preview panel (below the room it was picked in): cream, or dark under a dark room or a house; phone-first. */
 const SHORT_CSS = `.fs-short{margin:16px;padding:16px;border-radius:18px;background:#FBF7EE;color:#14201A;border:1px solid rgba(12,122,70,.25)}
 .fs-short.is-dark{background:#101A14;color:#EEF3EE;border-color:rgba(255,255,255,.14)}
@@ -420,6 +421,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     foundFootage: isAdminEmail(account.email) || footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN),
     // SHORTS (film-shorts.ts): the Short card in every genre room — an operator's, while FILM_SHORTS is not "off"
     filmShorts: shortsOn(process.env, isAdminEmail(account.email)),
+    // QUICK CLIPS (the home's phone) are everyone's since 2026-12-22, at a price (quick-clip.ts → quickTokens)
+    quickClips: quickOn(process.env), quickFree: isAdminEmail(account.email),
     // THE ENGINE, A REAL CHOICE (film-engine-choice.ts — FILM_ENGINE_CHOICE: an operator's unless "on"; "off": nobody)
     engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),
     // AN ENGINE WHOSE COST IS NOT VERIFIED (film-engine-costs.ts → engineOfferedTo: Veo today) is an operator's only
@@ -716,13 +719,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json(url ? { done: true, url } : { done: false });
   }
   if (intent === "short") {
-    if (!shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });
+    const quick = String(form.get("shortRoom") ?? "").trim().toLowerCase() === QUICK_ROOM;
+    if (quick ? !quickOn(process.env) : !shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });
     const job = shortJob({ idea: form.get("shortIdea"), room: form.get("shortRoom"), seconds: form.get("shortSeconds"), aspect: form.get("shortAspect") });
     if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
     const making = await db.job.count({ where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"contentType":"short"' } } });
     if (making >= 3) return json({ error: tr(lang, "Three Shorts are already being made — wait for one to land in your Archive.") });
-    try { return json({ ok: true as const, shortJob: await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload) }); }
-    catch (e) { console.error("[short] could not be queued:", e instanceof Error ? e.message : e); return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") }); }
+    // (taken before it is queued; given back here if it cannot be, and by the queue if it fails — chargedTokens)
+    const clipCost = quick && !isAdminEmail(account.email) ? quickTokens(job.ask.seconds) : 0;
+    let owed = 0, owedExtra = 0;
+    try {
+      const paid = clipCost > 0 ? await spendTokens(shop.id, clipCost) : { fromExtra: 0 };
+      owed = clipCost; owedExtra = paid.fromExtra;
+      const id = await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload, ...(clipCost > 0 ? { prePaid: true, chargedTokens: clipCost, chargedFromExtra: paid.fromExtra } : {}) });
+      owed = 0;
+      return json({ ok: true as const, shortJob: id });
+    } catch (e) {
+      if (owed > 0) { try { await refundTokens(shop.id, owed, owedExtra); } catch { /* the owed-refund path logs inside */ } }
+      if (e instanceof Error && e.name === "InsufficientTokensError") return json({ error: e.message });
+      console.error("[short] could not be queued:", e instanceof Error ? e.message : e);
+      return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") });
+    }
   }
 
   // HOW THE BOARD'S REAL SCENE PICTURES ARE COMING ON (filmSeedsState — film-seeds.ts, FILM_BOARD_SEEDS): asked by the page
@@ -6345,10 +6362,7 @@ export default function FilmStudio() {
             spoken={langOn ? (
             // (THE ROOMS HAD NO WAY TO CHANGE IT — a tester, 12-21: "video urdu select i try to change English but not worked": the menu at
             //  the top is the page's own language; what the films are SPOKEN in is this)
-            <div className="fh-spoken"><span>{t("Spoken in")}</span>
-              <LangToggle value={storyLang} labels={CONTENT_LANG_NATIVE} align="left" onPick={pickStoryLang} title={t("The language your film is spoken and captioned in")} />
-              {wipeNote("lang:")}
-            </div>
+            <LangChips value={storyLang} armed={wipeArm.startsWith("lang:") ? wipeArm.slice(5) : null} onPick={pickStoryLang} label={t("What language should it speak?")} note={t("That starts your script over — tap it again to go ahead.")} />
           ) : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         ) : (
@@ -6365,9 +6379,9 @@ export default function FilmStudio() {
           <FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === "dark"} stillOf={stillOf} onOpen={openRoom}
             dontKnow={d.dontKnow ? { onOpen: () => navigate("/web/ideas") } : null}
             tell={{ rate: filmQuoteAsIs({ way: "narrated", still: !d.storyMotion, scenes: 6, ...(d.storyMotion ? { engine: TELL_ENGINES.hd } : {}) }).rate, onPick: (k) => navigate(`/web/narrated?f=${k}`), onAll: () => navigate("/web/narrated") }}
-            shorts={d.filmShorts ? {
+            shorts={d.quickClips ? {
               busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null, jobId: shortFetcher.data?.shortJob || null,
-              costOf: (n) => t("Admin preview · one clip ≈ ${d}", { d: shortCost(n).pro.toFixed(2) }),
+              costOf: (n) => (d.quickFree ? t("Free for you") : t("{n} tokens", { n: quickTokens(n) })),
               submit: (a) => shortFetcher.submit({ intent: "short", shortIdea: a.idea, shortRoom: a.room, shortSeconds: String(a.seconds), shortAspect: a.aspect }, { method: "post" }),
             } : null}
             episodes={(() => {
@@ -6990,13 +7004,8 @@ export default function FilmStudio() {
         {ideaChanged && (seeds || treatment) && <p className="mm-note mm-idea-kept" role="status">{isStoryboard && !narrated ? t("Your script stays as it is — Rewrite to use the new idea.") : t("What you've made stays as it is — start over to use the new idea.")}</p>}
         {/* THE LANGUAGE IT IS TOLD IN — हिन्दी and اردو among them (2026-11-24, a tester in Pakistan) */}
         {langOn && (
-          <div className="fs-toldin">
-            <span>{t("Told in")}</span>
-            <LangToggle value={storyLang} labels={CONTENT_LANG_NATIVE} align="left" onPick={pickStoryLang}
-              title={t("The language the story is written, spoken and captioned in")} />
-          </div>
+          <LangChips value={storyLang} armed={wipeArm.startsWith("lang:") ? wipeArm.slice(5) : null} onPick={pickStoryLang} label={t("What language should it speak?")} note={t("That starts your script over — tap it again to go ahead.")} />
         )}
-        {langOn && wipeNote("lang:")}
         {!isStoryboard && (
         <div className="fs-len fs-len-topic">
           <span>{t("Scenes")}</span>

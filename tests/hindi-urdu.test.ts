@@ -319,7 +319,7 @@ test("captions in these scripts go to the renderer — and anything that only ha
 
 test("the Movie Maker: 'Told in' with हिन्दी and اردو, sent with every write and the render", () => {
   const f = read("app", "routes", "web.film.tsx");
-  assert.ok(f.includes("<LangToggle value={storyLang} labels={CONTENT_LANG_NATIVE} align=\"left\" onPick={pickStoryLang}"));
+  assert.ok(f.includes("<LangChips value={storyLang}") && f.includes("onPick={pickStoryLang}"));
   assert.ok(f.includes("const langOn = isStoryboard && !tmpl?.lipSyncSinger && !tmpl?.sung && !editing;"), "the story formats; not a song, not a story being edited");
   assert.ok(f.includes("langFetcher.submit({ intent: \"setLang\", contentLang: code }, { method: \"post\", action: \"/web\" });"), "the account's content language — the Studio's 'Writing in'");
   assert.ok(f.includes("orArm(`lang:${code}`, true, () => {"), "a written story is asked about before it starts over");

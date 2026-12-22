@@ -419,5 +419,6 @@ test("AUDIT 2: the \"Told in\" pill reads on the cream idea card in both themes 
   assert.ok(read("app", "components", "LangToggle.tsx").includes("border:1.5px solid var(--line,#E6E0CC);background:var(--card,#fff);color:var(--ink,#14201A);"), "the shared picker: as it was");
   // only the idea card's pill: the page names .lt-btn nowhere else
   assert.equal([...css.matchAll(/[^{}]*\.lt-btn[^{}]*\{/g)].filter((m) => !m[0].includes(".fs-toldin")).length, 0);
-  assert.ok(ui.includes('<div className="fs-toldin">\n            <span>{t("Told in")}</span>\n            <LangToggle'));
+  // (buttons in the open since 2026-12-22 — LangChips.tsx: a menu kept the last film's language unseen)
+  assert.equal(ui.split("<LangChips value={storyLang}").length - 1, 2, "asked in the room and on page two");
 });

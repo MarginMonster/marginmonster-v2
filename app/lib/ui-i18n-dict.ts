@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Free for you": "Gratis para ti",
+  "What language should it speak?": "¿En qué idioma debe hablar?",
   "All of this,|from one sentence": "Todo esto,|con una sola frase",
   "{name} templates": "Plantillas de {name}",
   "One or two actors is plenty. Every one of them needs something to do.": "Con uno o dos actores basta. Cada uno necesita algo que hacer.",
@@ -4546,6 +4548,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Free for you": "Gratuit pour vous",
+  "What language should it speak?": "Dans quelle langue doit-il parler ?",
   "All of this,|from one sentence": "Tout cela,|en une seule phrase",
   "{name} templates": "Modèles {name}",
   "One or two actors is plenty. Every one of them needs something to do.": "Un ou deux acteurs suffisent. Chacun doit avoir quelque chose à faire.",
@@ -9065,6 +9069,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Free for you": "Für dich kostenlos",
+  "What language should it speak?": "In welcher Sprache soll er sprechen?",
   "All of this,|from one sentence": "All das,|aus einem einzigen Satz",
   "{name} templates": "{name}-Vorlagen",
   "One or two actors is plenty. Every one of them needs something to do.": "Ein oder zwei Darsteller reichen. Jeder braucht etwas zu tun.",
@@ -13593,6 +13599,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Free for you": "对你免费",
+  "What language should it speak?": "影片说哪种语言？",
   "All of this,|from one sentence": "这一切，|只需一句话",
   "{name} templates": "{name}模板",
   "One or two actors is plenty. Every one of them needs something to do.": "一两个演员就够了，每个人都要有事可做。",
@@ -18173,6 +18181,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Free for you": "آپ کے لیے مفت",
+  "What language should it speak?": "ویڈیو کس زبان میں ہو؟",
   "All of this,|from one sentence": "یہ سب کچھ،|صرف ایک جملے سے",
   "{name} templates": "{name} ٹیمپلیٹس",
   "One or two actors is plenty. Every one of them needs something to do.": "ایک یا دو اداکار کافی ہیں۔ ہر ایک کے پاس کرنے کو کچھ ہونا چاہیے۔",

@@ -61,7 +61,7 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
         const shot = await anthropicText(quickAsk(o.idea, o.seconds), { maxTokens: 400 }).catch((e) => { console.error(`[quick] the shot could not be written, their own sentence is filmed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return ""; });
         quickSaid = quickPrompt(shot, o.idea);
         console.log(`[quick] ${quickSaid}`);
-        id = await repCreate(QUICK_MODEL, { prompt: quickSaid, duration: o.seconds, aspect_ratio: o.aspect });
+        id = await repCreate(QUICK_MODEL, { prompt: quickSaid, duration: o.seconds, aspect_ratio: o.aspect, resolution: "1080p" });
         await air.onSubmit(`quick|${QUICK_MODEL}|${id}`);
       }
       const url = await repPoll(id, 12 * 60_000, "quick");

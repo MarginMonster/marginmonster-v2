@@ -875,7 +875,7 @@ export const FILM_PREMIERE_CSS = `
 /* THE CAST STANDS IN THE HUB — the Presenters line-up, behind the cards */
 .fp-top{position:relative;z-index:4;align-items:flex-start;flex-direction:column;gap:16px;max-width:52%;min-height:252px;justify-content:flex-start;box-sizing:border-box}
 .fp-acts{justify-content:flex-start;max-width:none}
-.fp-cast{position:absolute;z-index:2;top:20px;right:clamp(10px,2vw,28px);height:330px;display:flex;align-items:flex-end;pointer-events:none}
+.fp-cast{position:absolute;z-index:2;top:20px;inset-inline-end:clamp(10px,2vw,28px);height:330px;display:flex;align-items:flex-end;pointer-events:none}
 .fp-act-p{position:relative;flex:0 0 auto;height:calc(var(--h) * 300px);margin:0 -13px;animation:fp-enter .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
 .fp-act-p img{display:block;height:100%;width:auto;filter:drop-shadow(0 14px 16px rgba(40,30,10,.22))}
 .fp-act-p{pointer-events:auto;cursor:pointer}
@@ -884,7 +884,7 @@ export const FILM_PREMIERE_CSS = `
 .fp-stage{z-index:3;margin-top:0}
 @media (max-width:760px){
   .fp-top{max-width:none;min-height:0}
-  .fp-cast{position:relative;top:auto;right:auto;height:170px;margin:4px 0 -34px;justify-content:center}
+  .fp-cast{position:relative;top:auto;inset-inline-end:auto;height:170px;margin:4px 0 -34px;justify-content:center}
   .fp-act-p{height:calc(var(--h) * 158px);margin:0 -5px}
 }
 /* THE DASHBOARD'S OWN CARD (web.tsx .wd-hero) — the owner, 12-21: "the background color of the card to match the actual dashboard" */

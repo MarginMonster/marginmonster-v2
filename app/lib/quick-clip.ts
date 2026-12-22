@@ -8,9 +8,16 @@
  * 1. THE WRITER (quickAsk) turns the sentence into a few plain ones: who is there, what they do, step by step, how it ends.
  *    It adds NOBODY and nothing that changes the idea.
  * 2. THE LOOK (QUICK_LOOK_LINE) is one line, left out where the member named a look of their own. */
-import { shortIdea } from "./film-shorts.ts";
+import { shortIdea, shortSeconds } from "./film-shorts.ts";
+import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
 
 export const QUICK_MODEL = "kwaivgi/kling-v4.0";
+/** What a second of it costs us (Replicate, 1080p from words alone, read 2026-12-22), and the few cents around a clip. */
+export const QUICK_COGS = { perSecond: 0.235, fixed: 0.01 } as const;
+/** WHAT A CLIP IS SOLD FOR, in tokens: cost / (1 - our share) / the annual token, rounded up to a five — a take's own sum. */
+export const quickTokens = (seconds: number): number => Math.ceil((QUICK_COGS.perSecond * shortSeconds(seconds) + QUICK_COGS.fixed) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
+/** Offered to everyone (2026-12-22: a tester could not see it), unless FILM_SHORTS says off. */
+export const quickOn = (env: Record<string, string | undefined>): boolean => String(env.FILM_SHORTS ?? "").trim().toLowerCase() !== "off";
 
 /** What the writer is told. */
 export function quickAsk(idea: string, seconds: number): string {
