@@ -655,7 +655,7 @@ export default function PresenterHub() {
         />,
         document.body,
       ) : null}
-      <CharacterForge open={forgeOpen} onClose={() => setForgeOpen(false)} />
+      <CharacterForge open={forgeOpen} onClose={() => setForgeOpen(false)} start={sp.get("kind") === "monster" ? "monster" : undefined} />
     </div>
   );
 }

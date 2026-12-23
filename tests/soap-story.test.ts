@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_CAST, SOAP_KINDS, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -38,11 +38,25 @@ test("sold at our share at both lengths; every face is in the repository, and a 
   for (const f of ["demo.mp4", "demo.jpg"]) assert.ok(fs.existsSync(new URL(`../public/soaps/${f}`, import.meta.url)), f);
   assert.equal(new Set(SOAP_CAST.map((a) => a.id)).size, SOAP_CAST.length);
 });
-test("twenty-four grown animals, half women and half men, and six children — and a child is only ever asked for as a child", () => {
+test("two women and two men of every species at the least, six children — and a child is only ever asked for as a child", () => {
   const an = SOAP_CAST.filter((a) => a.world === "animals"), grown = an.filter((a) => !a.kid), kids = an.filter((a) => a.kid);
-  assert.equal(grown.length, 24); assert.equal(grown.filter((a) => a.sex === "f").length, 12); assert.equal(kids.length, 6);
-  for (const k of kids) { assert.ok(/CHILD/.test(soapBuild(k)) && !/curvy|bust|glamorous|masculine/.test(soapBuild(k)), k.id); }
+  for (const k of SOAP_KINDS.filter((x) => x !== "Kids")) for (const sex of ["f", "m"]) assert.ok(grown.filter((a) => a.kind === k && a.sex === sex).length >= 2, `${k} ${sex}`);
+  assert.equal(kids.length, 6); assert.ok(kids.every((k) => k.kind === "Kids")); assert.equal(new Set(SOAP_CAST.map((a) => a.name)).size, SOAP_CAST.length);
+  for (const k of kids) assert.ok(/CHILD/.test(soapBuild(k)) && !/curvy|bust|glamorous|masculine/.test(soapBuild(k)), k.id);
   for (const g of grown) assert.ok(/grown/.test(soapBuild(g)) && /dressed|masculine/.test(soapBuild(g)), g.id);
+});
+test("a maker's own creature acts like any other: only when it is theirs, by its own picture, in either world", () => {
+  const mine = ownSoapActor({ rowId: "abc", name: "Bubbles", desc: 'a pink "axolotl"\nwith frills', gender: "f", img: "/renders/x.jpg" });
+  const raw = { ...RAW, shots: RAW.shots.map((x) => ({ ...x, cast: x.cast.map((c) => (c === "tom" ? "own:abc" : c)), by: x.by === "tom" ? "own:abc" : x.by })) };
+  assert.ok(!soapCastOf(soapStoryIn(raw)!).some((a) => a.own), "not handed over, not in it");
+  const s = soapStoryIn(raw, [mine])!, o = soapOpenAsk(s, [mine]);
+  assert.ok(soapCastOf(s, [mine]).some((a) => a.id === "own:abc")); assert.ok(o.refs.includes("own:abc") && o.ask.includes("a pink axolotl with frills") && !/bust|masculine man/.test(soapBuild(mine)));
+  assert.ok(soapTakeAsk(s, undefined, [mine]).ask.includes('BUBBLES says: "It\'s mine."'));
+  assert.ok(soapAsk({ world: "food", idea: "", cast: ["own:abc"], seconds: 15, lang: "English", own: [mine] }).includes("own:abc (Bubbles"));
+});
+test("a script with too much talking goes back once with the count it has to come down to", () => {
+  const s = soapStoryIn({ ...RAW, shots: RAW.shots.map((x) => ({ ...x, say: x.say && "one two three four five six seven eight nine ten" })) })!;
+  assert.ok(soapWords(s) > soapWordsMax(15)); const p = soapTrimAsk(s); assert.ok(p.includes("come to 40 words") && p.includes("25 words or fewer") && p.includes(JSON.stringify(s)));
 });
 test("the writer is given who was picked, the idea as a subject, the words there is time for, and the last episode", () => {
   const p = soapAsk({ world: "animals", idea: 'he hid a "second phone"', cast: ["tom", "ava", "snow"], seconds: 15, lang: "Spanish" });

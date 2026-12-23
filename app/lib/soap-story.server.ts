@@ -11,14 +11,35 @@ import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_ART, soapAsk, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
-export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; lang: string; after?: SoapStory | null }): Promise<SoapStory> {
-  const said = await anthropicText(soapAsk(o), { maxTokens: 3500 });
-  let raw: Record<string, unknown> | null = null;
-  try { raw = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { raw = null; }
-  const story = raw ? soapStoryIn({ ...raw, world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}) }) : null;
+/** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
+export async function ownSoapActors(shopId: string): Promise<Own> {
+  const rows = await db.customAvatar.findMany({ where: { shopId, status: "ready", kind: { in: ["cartoon", "monster"] } }, orderBy: { createdAt: "desc" }, take: 40 });
+  return rows.flatMap((r) => {
+    let first = "";
+    try { first = String((JSON.parse(r.files) as unknown[])[0] || ""); } catch { first = ""; }
+    return /^[\w.-]+$/.test(first) ? [ownSoapActor({ rowId: r.id, name: r.name, desc: r.desc, gender: r.gender, img: `/renders/${first}` })] : [];
+  });
+}
+
+/** nobody picked: a dozen of them, different every time, and one child */
+function somebody(world: SoapWorld): string[] {
+  const all = SOAP_CAST.filter((a) => a.world === world), mix = (x: typeof all): typeof all => x.map((a) => [Math.random(), a] as const).sort((a, b) => a[0] - b[0]).map(([, a]) => a);
+  return [...mix(all.filter((a) => !a.kid)).slice(0, 12), ...mix(all.filter((a) => a.kid)).slice(0, 1)].map((a) => a.id);
+}
+const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
+export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; lang: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
+  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}) };
+  const raw = jsonIn(await anthropicText(soapAsk({ ...o, pool: o.cast.length ? [] : somebody(o.world) }), { maxTokens: 3500 }));
+  let story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
   if (!story) throw new Error("the episode came back unreadable");
+  if (soapWords(story) > soapWordsMax(story.seconds)) {
+    try {
+      const less = jsonIn(await anthropicText(soapTrimAsk(story), { maxTokens: 3500 })), cut = less ? soapStoryIn({ ...less, ...fixed, title: story.title }, own) : null;
+      if (cut && cut.shots.length === story.shots.length && soapWords(cut) < soapWords(story)) story = cut;
+    } catch (e) { console.error("[soap] not shortened:", e instanceof Error ? e.message.slice(0, 160) : e); }
+  }
   return story;
 }
 
@@ -33,14 +54,15 @@ export function soapAss(caps: ReadonlyArray<{ text: string; from: number; to: nu
     ...caps.filter((c) => c.to - c.from > 0.1).map((c) => `Dialogue: 0,${T(c.from)},${T(c.to)},T,,0,0,0,,${c.text.replace(/[{}\\]/g, "")}`), ""].join("\n");
 }
 
-export async function generateSoap(o: { shopId: string; story: SoapStory; section?: string; jobId?: string; have?: { picture?: string; take?: string } }): Promise<string> {
+export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string } }): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""), dir = path.join(process.cwd(), "data", "renders");
   fs.mkdirSync(dir, { recursive: true });
-  const face = (id: string): string => `${base}/soaps/${id}.jpg?v=${SOAP_ART}`;
+  const own = o.own || [], face = (id: string): string => `${base}${soapImg(soapActor(id, own) || id)}`;
+  if (soapCastOf(o.story, own).some((a) => a.own && !fs.existsSync(path.join(dir, path.basename(a.own))))) throw new Error("[soap] a character's picture is gone");
   // THE OPENING PICTURE
   let picture = o.have?.picture || "";
   if (!/^\/renders\/[\w.-]+$/.test(picture) || !fs.existsSync(path.join(dir, path.basename(picture)))) {
-    const p = soapOpenAsk(o.story);
+    const p = soapOpenAsk(o.story, own);
     const ask = { prompt: p.ask, image_input: p.refs.map(face), aspect_ratio: "9:16", output_format: "jpg" };
     let drawn: string;
     try { drawn = await repRun("google/nano-banana-pro", { ...ask, resolution: "1K" }, 240_000); }
@@ -50,7 +72,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; sectio
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapPicture: picture });
   }
   // THE TAKE
-  const t = soapTakeAsk(o.story, (n) => refWord("kling4", n));
+  const t = soapTakeAsk(o.story, (n) => refWord("kling4", n), own);
   const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: t.refs.map(face), seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
   if (!made.ok) throw new Error(`[soap] ${made.error}`);
   let take = o.have?.take || "";

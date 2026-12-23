@@ -1,8 +1,8 @@
 /* A MEME STORY, PLAYED ON THE PAGE before it is made (lib/meme-story.ts) — the same beats, faces, words and seconds the finished video
  * has, over a plain dusk until its places are drawn; the card that opens the maker from the Movie Maker's home; the cast's shelf. */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MEME_CAST, beatSeconds, beatText, memeImg, type MemeStory } from "../../lib/meme-story";
-import { SOAP_CAST, soapImg } from "../../lib/soap-story";
+import { SOAP_CAST, SOAP_KINDS, soapImg } from "../../lib/soap-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -56,10 +56,13 @@ export function MemeCastShelf({ t }: { t: T }) {
 
 /** …and the soap stars: animals, their kids, the food — no wardrobe: an episode dresses them */
 export function SoapCastShelf({ t }: { t: T }) {
+  const [kind, setKind] = useState(SOAP_KINDS[0]);
   return (
     <section className="mcs is-soap" id="soap-cast">
       <h2>{t("Soap cast")}</h2><p>{t("They act in Soaps, dressed for the scene. Tap one to put them in an episode.")}</p>
-      <div>{SOAP_CAST.map((c) => <a key={c.id} href={`/web/soaps?with=${c.id}`}><img src={soapImg(c.id)} alt="" loading="lazy" /><b>{c.name}</b><small>{t(c.role)}</small></a>)}</div>
+      <nav aria-label={t("Which animal?")}>{[...SOAP_KINDS, "Food"].map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</nav>
+      <div>{SOAP_CAST.filter((c) => c.kind === kind).map((c) => <a key={c.id} href={`/web/soaps?with=${c.id}`}><img src={soapImg(c.id)} alt="" loading="lazy" /><b>{c.name}</b><small>{t(c.role)}</small></a>)}
+        <a className="mcs-new" href="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><small>{t("Any animal you can describe")}</small></a></div>
     </section>
   );
 }
@@ -86,6 +89,8 @@ export const MEME_CSS = `
 .mb2 b{display:block;font:800 21px/1.15 Poppins,sans-serif}.mb2 small{display:block;margin-top:3px;font:500 13.5px/1.4 Inter,sans-serif;color:#C9CDD4}.mb2 em{margin-inline-start:auto;flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;background:#fff;color:#101113;font:normal 800 13.5px Inter,sans-serif}
 @media(max-width:640px){.mb2{flex-wrap:wrap}.mb2-p{width:100%}.mb2 em{margin-inline-start:0}}
 .mcs{margin:34px 0 10px}.mcs h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;color:#14201A}.mcs>p{margin:3px 0 14px;font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
+.mcs nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px}.mcs nav button{min-height:40px;padding:0 14px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:600 13.5px Inter,sans-serif;cursor:pointer}.mcs nav .on{background:#0C7A46;color:#fff}.mcs nav button:focus-visible{outline:3px solid #C99A2E;outline-offset:2px}.mcs.is-soap img{aspect-ratio:3/4}
+.mcs .mcs-new{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:190px;background:#F4FAF5;box-shadow:none;border:2px dashed #8FB39C;color:#0A5F38}.mcs-new i{font:normal 400 42px/1 Poppins,sans-serif}
 .mcs>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .mcs a{display:block;overflow:hidden;border-radius:18px;background:linear-gradient(#DCE9DF 62%,#fff 62%);box-shadow:0 0 0 1px #D7DCCB;text-align:center;text-decoration:none;color:#14201A;padding-bottom:10px}.mcs a:hover{box-shadow:0 0 0 2px #0C7A46;color:#14201A}.mcs a:focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
 .mcs img{display:block;width:100%;aspect-ratio:1/1.12;object-fit:cover;object-position:50% 0}.mcs b{display:block;margin-top:8px;font:700 14px Poppins,sans-serif}.mcs small{display:block;padding:0 6px;font:500 12px/1.3 Inter,sans-serif;color:#4A554E}

@@ -1587,10 +1587,12 @@ async function runJob(
           const { assertCapability } = await import("./capabilities.server");
           assertCapability(shop.activePlan, "creatorvideo");
         }
-        const told = (await import("./soap-story")).soapStoryIn(payload.soapStory);
+        const { generateSoap, ownSoapActors } = await import("./soap-story.server");
+        const own = await ownSoapActors(shopId);
+        const told = (await import("./soap-story")).soapStoryIn(payload.soapStory, own);
         if (!told) throw new Error("[soap] no story on the job");
-        const soapAssetId = await (await import("./soap-story.server")).generateSoap({
-          shopId, story: told, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
+        const soapAssetId = await generateSoap({
+          shopId, story: told, own, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
           have: { picture: typeof payload.ckSoapPicture === "string" ? payload.ckSoapPicture : undefined, take: typeof payload.ckSoapTake === "string" ? payload.ckSoapTake : undefined },
         });
         try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }

@@ -57,14 +57,14 @@ const voiceFor = (kind: CharKind, gender: "f" | "m") => (kind === "person" ? DEF
  *  before anything is charged — the price follows it. */
 export type ForgeSeed = { img: string; name: string; look: string; kind: CharKind; gender: "f" | "m" };
 
-export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: ForgeSeed | null }) {
+export function CharacterForge({ open, onClose, seed, start }: { open: boolean; onClose: () => void; seed?: ForgeSeed | null; /** what is being made when it opens ("Create your own" beside the soap animals: a creature) */ start?: CharKind }) {
   const t = useT();
   const revalidator = useRevalidator();
   const info = useFetcher<Info>();
   const drawer = useFetcher<PreviewReply>();
   const registrar = useFetcher<RegisterReply>();
 
-  const [kind, setKind] = useState<CharKind>("person");
+  const [kind, setKind] = useState<CharKind>(start || "person");
   const [file, setFile] = useState<File | null>(null);
   const [thumb, setThumb] = useState("");
   const [desc, setDesc] = useState("");
