@@ -832,7 +832,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
     return (
       <div className="fr-tray hv-pick is-mon" role="group" aria-label={t("Pick an anomaly")}>
         <p className="hv-tray-top"><b>{t("Pick an anomaly")}</b></p>
-        <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: plainName(m.picked.name) }) : t("Add anomaly")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: plainName(m.picked.name) }) : t("Add anomaly")}</b>{m.picked ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onMonster(null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
         {c.armed !== null && c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={ANOM_ICONS}
           auto={{ label: t("None"), title: t("None"), on: !m.picked, onPick: () => c.onMonster(null) }}
@@ -847,7 +847,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
     const autoWord = extra ? t("Leave it empty") : t("Auto-cast");
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
-        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : extra ? t("Add someone") : t("Pick who plays them")}</b>{inSlot ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onStar(slot, null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
         {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
           auto={{ label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
@@ -940,7 +940,8 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   const fileNode = hv && fileFig?.face && file !== null ? (
     <hv.CastFile key={fileFig.face.id || fileFig.face.name} face={fileFig.face} ours={!!fileFig.ours} calm={calm}
       onClose={() => { setFile(null); root.current?.querySelector<HTMLElement>(phone ? `.hv-slide[data-slot="${file}"]` : `.hv-hc[data-slot="${file}"]`)?.focus({ preventScroll: true }); }}
-      onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }} t={t} />
+      onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }}
+      armed={!!casting && casting.armed === fileFig.face.id} onRemove={casting && !fileFig.ours && typeof file === "number" ? () => casting.onStar(file, null) : undefined} t={t} />
   ) : null;
   const sceneOf = (f: RoomFilm) => `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
   const coverOf = (f: RoomFilm) => f.poster || `/vthumb/${f.video.split("?")[0].split("/").pop()}`;

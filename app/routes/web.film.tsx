@@ -3131,6 +3131,11 @@ export default function FilmStudio() {
   const castDrawn = !!tmpl?.drawn;
   const pickedStars = castDrawn ? [] : storyPick.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is (typeof d.roster)[number] => !!r);
   const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;
+  /** WHO IS REALLY IN THE SCRIPT: the idea's own people and monster in place of the pair (and the creature) that only stood in the room */
+  const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars;
+  const filmMonster = (treatment as { ownThing?: unknown } | null)?.ownThing ? null : pickedMonster;
+  const ownFaces = (() => { const tr = treatment as unknown as { cast?: string[]; faces?: Record<string, string>; ownThing?: { name?: string } } | null; return tr?.faces ? leanFiguresOf(tr.cast, filmStars.map((x) => ({ name: x.name, id: "chosen" })), template, tr.ownThing?.name).filter((x) => tr.faces?.[x.id]).map((x) => ({ name: x.name, img: tr.faces![x.id] })) : []; })();
+  const inFilm = [...filmStars.map((x) => ({ name: x.name, img: x.img })), ...(filmMonster ? [{ name: filmMonster.name, img: filmMonster.img }] : []), ...ownFaces];
   // THE OUTFIT SWITCH (2026-11-29 — the owner: "a SIMPLE toggle … either lock the outfit selected or randomize based on
   // scene to deliver best look. Needs to work in unison not against it self"). ONE choice for the whole film, read by the
   // engine in one place (acted-staging.ts → dressesCast): "keep" — they wear exactly what their picture wears; "story" —
@@ -6567,7 +6572,7 @@ export default function FilmStudio() {
               <div className="fs-hero-scrim" aria-hidden="true" />
               <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(tellName ? "Narrated" : v2Builder ? "Back" : "Formats")}</button>
               {tellName ? <div className="fs-hero-ttl">{t(tellName)}</div> : v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
-              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
+              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [inFilm.map((r) => r.name).join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
@@ -7666,7 +7671,7 @@ export default function FilmStudio() {
         <div className="fs-card fs-scenecard">
           {/* THE WRITERS' ROOM (WritersRoom.tsx — the owner 12-17): the film as set up, and the script being written, alive */}
           <WritersRoom t={t} scary={tmpl?.key === "horror"} writing={writing} onWrite={writeTreatment} error={treatmentFetcher.data?.error || null}
-            faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))}
+            faces={inFilm}
             plot={topic.trim()}
             chips={[
               t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"),
@@ -7831,9 +7836,9 @@ export default function FilmStudio() {
               not in the cast, the writer's extra people, how long it runs, the seating — said before a token is spent */}
           {isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {
             const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number; faces?: Record<string, string> };
-            const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });
+            const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: filmStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });
             // (the writer's extra people, with the faces drawn for them at Start — who will be in it, before a token is spent)
-            const extras = leanFiguresOf(tr.cast, pickedStars.map((r) => ({ name: r.name, id: "chosen" })), template, (tr as { ownThing?: { name?: string } }).ownThing?.name).filter((f) => tr.faces?.[f.id]);
+            const extras = leanFiguresOf(tr.cast, filmStars.map((r) => ({ name: r.name, id: "chosen" })), template, (tr as { ownThing?: { name?: string } }).ownThing?.name).filter((f) => tr.faces?.[f.id]);
             return items.length ? (
               <ul className="fs-check" aria-label={t("Script check")} style={{ listStyle: "none", margin: "0 0 10px", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line, #d9e2dc)", display: "grid", gap: 4, fontSize: 13.5 }}>
                 {items.map((it, k) => (
@@ -7900,7 +7905,7 @@ export default function FilmStudio() {
             it renders — the panel goes, rather than putting the new story's title and cast on the film still rolling) */}
         {actionData?.ok && (storySent || alreadySent) && (<>
           <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
-          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} sentAt={sentAt.current.at || undefined} minutes={renderAbout} archiveHref="/web/archive" faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))} />
+          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} sentAt={sentAt.current.at || undefined} minutes={renderAbout} archiveHref="/web/archive" faces={inFilm} />
         </>)}
       </div>
       </>)}

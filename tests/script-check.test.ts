@@ -56,7 +56,7 @@ test("a clean script is all ticks", () => {
 
 test("the storyboard shows it above Generate, for an acted film only", () => {
   const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  const at = page.indexOf("const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });");
+  const at = page.indexOf("const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: filmStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });");
   assert.ok(at > 0);
   assert.ok(at < page.indexOf("<button type=\"submit\" className={`fs-go${storySent ? \" is-sent\" : \"\"}`}", at));
   assert.ok(page.lastIndexOf("{isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {", at) > 0);

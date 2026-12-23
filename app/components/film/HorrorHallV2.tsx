@@ -76,7 +76,7 @@ const STOP = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><rec
 
 /** THE CAST FILE: who is standing there — turning — their name, their voice, and the house's own change. Escape or ×
  *  closes it; the voice plays only when tapped, and stops when the file closes. */
-export function CastFile({ face, ours, calm, onChange, onClose, t }: { face: { id?: string; name: string; img?: string; spin?: Spin | null }; ours: boolean; calm: boolean; onChange: () => void; onClose: () => void; t: T }) {
+export function CastFile({ face, ours, calm, onChange, onRemove, armed, onClose, t }: { face: { id?: string; name: string; img?: string; spin?: Spin | null }; ours: boolean; calm: boolean; onChange: () => void; /** out of the film again (the owner, 12-23: "after selecting cast members theres no way to deselect them") */ onRemove?: () => void; /** a script would start over: the second tap does it */ armed?: boolean; onClose: () => void; t: T }) {
   const box = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -110,6 +110,7 @@ export function CastFile({ face, ours, calm, onChange, onClose, t }: { face: { i
       <div className="hv-file-txt">
         <span className="hv-file-tag">{ours ? t("Recommended — tap to change") : t("In your film")}</span>
         <b className="hv-file-name">{face.name}</b>
+        {armed ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <div className="hv-file-acts">
           {id ? (
             <button type="button" className={`hv-voice${playing ? " on" : ""}`} aria-pressed={playing} onClick={voice}>
@@ -118,6 +119,7 @@ export function CastFile({ face, ours, calm, onChange, onClose, t }: { face: { i
             </button>
           ) : null}
           <button type="button" className="hv-change" onClick={onChange}>{SWAP}{t("Change")}</button>
+          {onRemove ? <button type="button" className="hv-change hv-remove" onClick={onRemove}><span aria-hidden="true">×</span>{t("Remove")}</button> : null}
         </div>
       </div>
       <button type="button" className="hv-file-x" aria-label={t("Close")} onClick={onClose}><span aria-hidden="true">×</span></button>
@@ -1999,6 +2001,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-h b,.fh.is-v2.hv-look-tile .fh-tray .cfr-note{color:#46564E;}
 .fh.is-v2.hv-look-tile .fh-tray .mm-autoface-img,.fh.is-v2.hv-look-tile .fh-tray .mm-newface-img{color:#0C7A46;background:#E6F4EE;}
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-x{color:#fff;background:#0C7A46;}
+.fh.is-v2 .fh-tray .fr-tray-h{gap:8px;}.fh.is-v2 .fh-tray .fr-tray-h>b{flex:1;min-width:0;}
+.fh.is-v2.hv-look-tile .fh-tray .fr-tray-x.is-out,.fh.is-v2 .fh-tray .fr-tray-x.is-out{color:#8E1F17;background:#fff;box-shadow:inset 0 0 0 1.5px #D9A6A0;}.fh.is-v2 .hv-remove span{font-size:18px;line-height:1;}
 .fh.is-v2.hv-look-tile .fh-tray .fs-rface.on:not(.mm-newface)::after{color:#fff;background:#1E9C98;box-shadow:0 0 0 2px #F7FAF9;}
 .fh.is-v2.hv-look-tile .fh-tray .mm-propmaker input{color:#14201A;background:#fff;box-shadow:inset 0 0 0 1px rgba(26,60,60,.2);}
 /* ───────── THE LIVE REVIEW, 2026-12-11 (a 390 phone and a 1536 × 730 laptop): cosmetic fixes ───────── */

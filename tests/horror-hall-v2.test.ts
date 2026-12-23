@@ -299,7 +299,9 @@ test("THE CAST FILE: the turning figure, the name, the voice on a tap only, the 
   // the house: a STOCK actor's tap opens their file; its Change is the house's own tray; a tray opened anywhere closes it
   assert.ok(view.includes("const openFile = (slot: number) => { hold(); setTray(null); setFile((cur) => (cur === slot ? null : slot)); };"));
   assert.ok(view.includes("useEffect(() => { if (tray) setFile(null); }, [tray]);"));
-  assert.ok(view.includes('onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }} t={t} />'), "on a phone the change is the studio's tray, where the customer is");
+  assert.ok(view.includes('onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }}'), "on a phone the change is the studio's tray, where the customer is");
+  // …AND OUT AGAIN (the owner, 12-23: "no way to deselect them"): Remove in the file, in the picker and on the anomaly
+  assert.ok(view.includes('() => casting.onStar(file, null)') && view.includes('onClick={() => c.onStar(slot, null)}>{t("Remove")}') && view.includes('onClick={() => c.onMonster(null)}>{t("Remove")}'));
   // the words, in all five languages
   for (const w of ["Hear their voice", "In your film", "Change", "Stop", "Close", "Recommended — tap to change", "Pick a monster"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
