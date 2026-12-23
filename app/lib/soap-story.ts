@@ -71,7 +71,8 @@ export function soapStoryIn(raw: unknown, own: Own = []): SoapStory | null {
   let here = moves && opens ? opens : place; const start = here;
   shots.forEach((x, i) => { if (!x.where) return; if (i && elsewhere(here, x.where)) here = x.where; else delete x.where; });
   if (shots.length < SOAP_SHOTS_MIN || !place || !shots.some((s) => s.by)) return null;
-  const w = (v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
+  // (the writer answers with a list: {who, wears}; what is kept is by id)
+  const w = (Array.isArray(v.wear) ? Object.fromEntries(v.wear.map((x) => [String((x as { who?: unknown })?.who || ""), (x as { wears?: unknown })?.wears])) : v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
   const wear = Object.fromEntries(met.map((id) => [id, line(w[id], SOAP_WEAR_MAX)]).filter(([, x]) => x)) as Record<string, string>;
   return { title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}) };
 }
@@ -83,9 +84,16 @@ export function soapTimes(s: Pick<SoapStory, "shots" | "seconds">): Array<{ from
   return need.map((n, i) => { const from = t; t = i === need.length - 1 ? s.seconds : Math.round((t + (n / all) * s.seconds) * 2) / 2; return { from, to: t }; });
 }
 
+/** the shape the writer's answer is held to (12-23: five of six scripts came back as broken JSON and the page said "didn't come through") */
+export const SOAP_SCHEMA = { type: "object", required: ["title", "place", "wear", "shots"], properties: {
+  title: { type: "string" }, place: { type: "string" },
+  wear: { type: "array", items: { type: "object", required: ["who", "wears"], properties: { who: { type: "string" }, wears: { type: "string" } } } },
+  shots: { type: "array", items: { type: "object", required: ["cast", "where", "see", "by", "say"], properties: { cast: { type: "array", items: { type: "string" } }, where: { type: "string" }, see: { type: "string" }, by: { type: "string" }, say: { type: "string" } } } },
+} } as const;
+
 /** WHAT ONE COSTS US: the script, the opening picture, the take by the second (Kling 4 at 720p and a cent, film-engine-costs.ts), the captions.
  *  Sold at our share, up to a five. */
-export const SOAP_COGS = { script: 0.05, picture: 0.24, second: 0.167, captions: 0.01 } as const;
+export const SOAP_COGS = { script: 0.1, picture: 0.24, second: 0.167, captions: 0.01 } as const;
 export const soapTokens = (s: SoapLength): number => Math.ceil((SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.captions + SOAP_COGS.second * s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
 
 /** WHAT THEY ASKED FOR IS THE EPISODE (a tester, 12-23: "they need more accuracy to read what commands we do … instead they forget what we ask
@@ -130,7 +138,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
       "9. Feelings, never cruelty: nobody is beaten, killed or bleeding, no child is hurt or in danger, nothing sexual, no real people, no brands, no writing on anything.",
     ].join("\n"),
     `Write every "say" and the title in ${o.lang}. Everything else stays in English.`,
-    `Answer with ONLY this JSON: {"title":"…","place":"…","wear":{"${all[0].id}":"…"},"shots":[{"cast":["${all[0].id}","${all[1].id}"],"where":"","see":"Medium shot of both. …","by":"${all[0].id}","say":"…"}]}`,
+    `Answer with ONLY this JSON: {"title":"…","place":"…","wear":[{"who":"${all[0].id}","wears":"…"}],"shots":[{"cast":["${all[0].id}","${all[1].id}"],"where":"","see":"Medium shot of both. …","by":"${all[0].id}","say":"…"}]}`,
   ].join("\n\n");
 }
 

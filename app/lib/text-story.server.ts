@@ -8,7 +8,7 @@ import { runFfmpeg } from "./ugc-ad-pipeline.server";
 import { TEXT_H, TEXT_W, textAsk, textFilm, textSound, textStoryIn, type TextMood, type TextStory } from "./text-story";
 
 export async function writeText(o: { idea: string; mood: TextMood; lang: string }): Promise<TextStory> {
-  const said = await anthropicText(textAsk(o), { maxTokens: 1500 });
+  const said = await anthropicText(textAsk(o), { maxTokens: 3000, think: "low" });
   const story = textStoryIn(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1));
   if (!story) throw new Error("the chat came back unreadable");
   return story;

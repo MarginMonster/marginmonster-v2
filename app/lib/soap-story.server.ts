@@ -11,7 +11,7 @@ import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -28,23 +28,30 @@ function somebody(world: SoapWorld): string[] {
   const all = SOAP_CAST.filter((a) => a.world === world), mix = (x: typeof all): typeof all => x.map((a) => [Math.random(), a] as const).sort((a, b) => a[0] - b[0]).map(([, a]) => a);
   return [...mix(all.filter((a) => !a.kid)).slice(0, 12), ...mix(all.filter((a) => a.kid)).slice(0, 1)].map((a) => a.id);
 }
+/** THE WRITER: the thinking one the films have (12-23: soaps were written by our smallest model, and it did not follow what people typed) */
+const told = (ask: string, think: "low" | "medium"): Promise<string> => anthropicText(ask, { maxTokens: 6000, think, jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
 export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; lang: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
   const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea };
-  const raw = jsonIn(await anthropicText(soapAsk({ ...o, pool: o.cast.length ? [] : somebody(o.world) }), { maxTokens: 3500 }));
-  let story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
+  const ask = soapAsk({ ...o, pool: o.cast.length ? [] : somebody(o.world) });
+  let story: SoapStory | null = null;
+  for (let i = 0; i < 2 && !story; i++) {
+    const said = await told(ask, "medium"), raw = jsonIn(said);
+    story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
+    if (!story) console.error(`[soap] the script could not be used (try ${i + 1}): ${said.replace(/\s+/g, " ").slice(0, 600)}`);
+  }
   if (!story) throw new Error("the episode came back unreadable");
   // WHAT WAS ORDERED IS THERE? held against the maker's words once, and put right
   if (o.idea.trim()) {
     try {
-      const held = jsonIn(await anthropicText(soapCheckAsk(story, o.idea), { maxTokens: 3500 })), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
+      const held = jsonIn(await told(soapCheckAsk(story, o.idea), "low")), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
       if (right) story = right;
     } catch (e) { console.error("[soap] not held against the order:", e instanceof Error ? e.message.slice(0, 160) : e); }
   }
   story = soapGoesOn(story, o.after);
   if (soapWords(story) > soapWordsMax(story.seconds)) {
     try {
-      const less = jsonIn(await anthropicText(soapTrimAsk(story), { maxTokens: 3500 })), cut = less ? soapStoryIn({ ...less, ...fixed, title: story.title }, own) : null;
+      const less = jsonIn(await told(soapTrimAsk(story), "low")), cut = less ? soapStoryIn({ ...less, ...fixed, title: story.title }, own) : null;
       if (cut && cut.shots.length === story.shots.length && soapWords(cut) < soapWords(story)) story = cut;
     } catch (e) { console.error("[soap] not shortened:", e instanceof Error ? e.message.slice(0, 160) : e); }
   }
