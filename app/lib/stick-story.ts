@@ -1,6 +1,6 @@
 /* STICK FIGURES (the owner, 2026-12-23: "Do all three of the new styles", and of the first one: "Fire"). A question answered in thirty
  * seconds by a voice over funny marker drawings that wobble. TRUE: the writer looks it up, and the page it read is kept with the script.
- * NO VIDEO MODEL: one picture a line in one house style (public/stick/style.jpg is every picture's reference), one voice, ffmpeg.
+ * NO VIDEO MODEL: one picture a line in one house style (public/stick/style2.jpg is every picture's reference), one voice, ffmpeg.
  * Pure: the page, the maker and the tests read this one file. */
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
 
@@ -50,7 +50,7 @@ export function stickAsk(o: { topic: string; lang: string }): string {
 
 /** What the picture model is asked for; the reference picture holds the hand, the paper and the people */
 export const stickDrawAsk = (draw: string): string =>
-  `Exactly the same hand, paper, marker line and character design as the reference picture, but a NEW drawing. A funny hand-drawn stick-figure cartoon on clean off-white paper: thick wobbly black marker lines, round white heads with big simple expressive faces, thin stick bodies, only tomato red and sunny yellow as flat accents, lots of empty space, simple props. One clear idea, readable in half a second. Vertical picture, the drawing in the middle, the bottom quarter empty. No words, letters or numbers anywhere. The drawing: ${draw}`;
+  `Exactly the same hand, paper, marker line and character design as the reference picture, but a NEW drawing. A funny hand-drawn stick-figure cartoon on clean off-white paper: thick wobbly black marker lines, round white heads with big simple expressive faces, thin stick bodies, only tomato red and sunny yellow as flat accents, lots of empty space, simple props. One clear idea, readable in half a second. Vertical picture, the drawing in the middle, the bottom quarter empty. No words, letters or numbers anywhere. ONE single scene, never panels or a comic strip, everyone whole and well inside the frame. The colour goes on clothes and props only: no coloured dots or patches on knees, elbows, hands or skin. The drawing: ${draw}`;
 
 /** A line cut into the few words shown at a time, each for its share of the reading */
 export function stickCaptions(say: string, seconds: number): Array<{ text: string; from: number; to: number }> {

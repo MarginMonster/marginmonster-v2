@@ -67,7 +67,7 @@ export async function generateStick(o: { shopId: string; story: StickStory; voic
     await Promise.all([i, i + 1].filter((k) => k < n).map(async (k) => {
       const s = o.story.scenes[k];
       if (!reads[k]) reads[k] = await persistRemoteAudio(await repPoll(await repCreate("minimax/speech-02-turbo", { text: s.say, voice_id: o.voice, speed: 1.1, emotion: "happy", ...voiceLangOpts(o.lang) }), 3 * 60_000, "stick-voice"));
-      if (!pics[k]) pics[k] = await persistRemote(await repRun("google/nano-banana", { prompt: stickDrawAsk(s.draw), image_input: [`${base}/stick/style.jpg`], aspect_ratio: "9:16", output_format: "jpg" }), "jpg");
+      if (!pics[k]) pics[k] = await persistRemote(await repRun("google/nano-banana", { prompt: stickDrawAsk(s.draw), image_input: [`${base}/stick/style2.jpg`], aspect_ratio: "9:16", output_format: "jpg" }), "jpg");
     }));
     await keep();
   }

@@ -2,6 +2,7 @@
  * has, over a plain dusk until its places are drawn; the card that opens the maker from the Movie Maker's home; the cast's shelf. */
 import { useEffect } from "react";
 import { MEME_CAST, beatSeconds, beatText, memeImg, type MemeStory } from "../../lib/meme-story";
+import { soapImg } from "../../lib/soap-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -25,6 +26,7 @@ export function MemeStage({ story, playing, at, onAt }: { story: MemeStory; play
   );
 }
 
+const SOAPS = ["mittens", "tom", "snow", "lorenzo"] as const;
 const HOME = ["stacy", "doomer", "nia", "chad"] as const;
 /** The home's card: four of the cast over a street at night */
 export function MemeBanner({ onOpen, t }: { onOpen: () => void; t: T }) {
@@ -34,6 +36,7 @@ export function MemeBanner({ onOpen, t }: { onOpen: () => void; t: T }) {
       <span className="mb-c" aria-hidden="true">{HOME.map((id, k) => <img key={id} src={memeImg(id, k === 1 ? "shocked" : "calm")} alt="" loading="lazy" />)}</span>
     </a>
     {/* …and the other styles beside it (2026-12-23) */}
+    <a className="mb is-soap" href="/web/soaps"><span className="mb-t"><b>{t("Soaps")}</b><span>{t("Betrayal, secrets and revenge, played by cats or by toast.")}</span><em>{t("Make one")} ›</em></span><span className="mbs-c" aria-hidden="true">{SOAPS.map((id) => <img key={id} src={soapImg(id)} alt="" loading="lazy" />)}</span></a>
     <div className="mb2s">
     <a className="mb2" href="/web/texts"><span className="mb2-p" aria-hidden="true"><i>who was in my kitchen</i><i>Did you see him leave?</i></span><span><b>{t("Text Stories")}</b><small>{t("A story told in messages. It types itself out, with sound.")}</small></span><em>{t("Make one")} ›</em></a>
     <a className="mb2 is-stick" href="/web/stick"><img src="/stick/demo.jpg?v=1" alt="" loading="lazy" /><span><b>{t("Stick Figures")}</b><small>{t("Ask a question. We look it up, draw it badly and tell it well.")}</small></span><em>{t("Make one")} ›</em></a>
@@ -64,6 +67,8 @@ export const MEME_CSS = `
 .mb-t em{display:inline-flex;align-items:center;min-height:44px;margin-top:14px;padding:0 18px;border-radius:99px;background:#C99A2E;color:#1E1604;font:normal 800 14px Inter,sans-serif}
 .mb-c{position:absolute;inset-inline-end:0;bottom:0;display:flex;height:100%;align-items:flex-end}.mb-c img{height:112%;width:auto;margin-inline-start:-74px;margin-bottom:-6%}
 @media(max-width:640px){.mb{min-height:350px;align-items:flex-start}.mb-t{flex:1;min-width:0;max-width:none;padding:20px 18px}.mb-c{height:50%;inset-inline:0;justify-content:center}.mb-c img{height:108%;margin-inline-start:-58px}.mb-c img:first-child{margin-inline-start:0}}
+.mb.is-soap{margin-top:12px;background:linear-gradient(100deg,#3B1020,#7A1F35 60%,#A8453F)}.mbs-c{display:flex;gap:8px;align-self:stretch;padding:14px 16px 14px 0}.mbs-c img{display:block;flex:none;width:112px;height:182px;object-fit:cover;object-position:50% 15%;border-radius:16px;box-shadow:0 0 0 2px rgba(255,255,255,.75)}
+@media(max-width:900px){.mbs-c img:first-child{display:none}}@media(max-width:640px){.mb.is-soap{flex-direction:column;align-items:stretch;min-height:0;gap:0}.mbs-c{padding:0 14px 16px}.mbs-c img,.mbs-c img:first-child{display:block;flex:1 1 0;min-width:0;width:0;height:116px}}
 .mb2s{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0 8px}
 .mb2.is-stick{background:#F6F5F0;color:#14201A;box-shadow:0 0 0 1.5px #14201A,0 18px 26px -22px #000}.mb2.is-stick:hover{color:#14201A}.mb2.is-stick small{color:#4A554E}.mb2.is-stick em{background:#14201A;color:#fff}.mb2.is-stick img{flex:none;width:132px;height:104px;object-fit:cover;object-position:50% 30%;border-radius:14px;mix-blend-mode:multiply}
 .mb2{display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:22px;background:#101113;color:#fff;text-decoration:none;box-shadow:0 0 0 1.5px #3A3D42,0 18px 26px -22px #000}.mb2:hover{color:#fff}.mb2:focus-visible{outline:3px solid #C99A2E;outline-offset:3px}

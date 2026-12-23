@@ -25,7 +25,7 @@ test("sold at our share, by the longest there is; its voices and its style are i
   const cost = STICK_COGS.script + STICK_COGS.scene * STICK_SCENES_MAX;
   assert.ok(STICK_TOKENS % 5 === 0 && 1 - cost / (STICK_TOKENS * TOKEN_VALUE_ANNUAL) >= 0.3, String(STICK_TOKENS));
   for (const [id] of STICK_VOICES) assert.ok(fs.existsSync(new URL(`../public/voice-samples/${id}.mp3`, import.meta.url)), id);
-  for (const f of ["style.jpg", "demo.mp4", "demo.jpg"]) assert.ok(fs.existsSync(new URL(`../public/stick/${f}`, import.meta.url)), f);
+  for (const f of ["style2.jpg", "demo.mp4", "demo.jpg"]) assert.ok(fs.existsSync(new URL(`../public/stick/${f}`, import.meta.url)), f);
   assert.equal(stickVoice("nope"), STICK_VOICES[0][0]);
 });
 test("the writer looks it up and says only what the page supports; the drawing has no words in it", () => {

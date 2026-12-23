@@ -1580,6 +1580,26 @@ async function runJob(
         }
         break;
       }
+      // A SOAP EPISODE (2026-12-23, soap-story.ts): a picture a scene, moved slowly, music — no video model.
+      if (payload.contentType === "soap") {
+        if (!shop?.activePlan) throw new Error("Shop missing active plan");
+        {
+          const { assertCapability } = await import("./capabilities.server");
+          assertCapability(shop.activePlan, "creatorvideo");
+        }
+        const told = (await import("./soap-story")).soapStoryIn(payload.soapStory);
+        if (!told) throw new Error("[soap] no story on the job");
+        const soapAssetId = await (await import("./soap-story.server")).generateSoap({
+          shopId, story: told, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
+          have: Array.isArray(payload.ckSoapPics) ? (payload.ckSoapPics as string[]) : undefined,
+        });
+        try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
+        if (payload.prePaid) {
+          try { await maybeTickQuestline(payload, shopId, true, soapAssetId); }
+          catch (e) { console.error("[job] soap accounting failed (non-fatal):", e); }
+        }
+        break;
+      }
       // A STICK-FIGURE EXPLAINER (2026-12-23, stick-story.ts): a picture and a reading a line, ffmpeg — no video model.
       if (payload.contentType === "stick") {
         if (!shop?.activePlan) throw new Error("Shop missing active plan");

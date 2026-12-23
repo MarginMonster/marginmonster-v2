@@ -1,0 +1,196 @@
+/* SOAPS (lib/soap-story.ts — the owner, 2026-12-23): food or animals, who is in it, a scandal of theirs or one of ours, every line and picture
+ * changed if they like, the episode made, and the next one from where it stopped. Writing is free; making it is the only thing that costs. */
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import { Link, useFetcher, useLoaderData } from "@remix-run/react";
+import { useEffect, useRef, useState } from "react";
+import { db } from "../db.server";
+import { requireWebIdentity } from "../lib/web-auth.server";
+import { capabilitiesFor } from "../lib/capabilities.server";
+import { isAdminEmail } from "../lib/admin.server";
+import { readUiLang, tr } from "../lib/ui-i18n";
+import { normalizeContentLang } from "../lib/content-lang";
+import { SOAP_CAST, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_IN_A_SCENE, SOAP_MUSIC, SOAP_SAY_MAX, SOAP_SCENES_MIN, SOAP_SEE_MAX, SOAP_TOKENS, soapActor, soapImg, soapLength, soapStoryIn, soapWorld, type SoapScene, type SoapStory, type SoapWorld } from "../lib/soap-story";
+import { useT } from "../lib/ui-lang";
+
+export const meta: MetaFunction = () => [{ title: "Soaps · EasyMode" }];
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { shop, account } = await requireWebIdentity(request);
+  return json({ canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
+};
+
+/** the languages the lettering has (any other shop's are written in English) */
+const LANGS: Record<string, string> = { en: "English", es: "Spanish", fr: "French", de: "German", hi: "Hindi" };
+/** writing is free to the member and costs us: so many an account a day (counted in this process; an operator's have no end) */
+const WRITES = new Map<string, { day: string; n: number }>();
+const WRITES_A_DAY = 40;
+const CAST_MAX = 4;
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { shop, account } = await requireWebIdentity(request);
+  const lang = await readUiLang(request);
+  const form = await request.formData();
+  const admin = isAdminEmail(account.email);
+  if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) return json({ error: tr(lang, "Pick a plan to make this.") }, { status: 403 });
+  if (form.get("intent") === "write") {
+    const day = new Date().toISOString().slice(0, 10), c = WRITES.get(shop.id), n = c?.day === day ? c.n : 0;
+    if (n >= WRITES_A_DAY && !admin) return json({ error: tr(lang, "That's a lot of stories for one day. Come back tomorrow.") }, { status: 429 });
+    WRITES.set(shop.id, { day, n: n + 1 });
+    const { writeSoap } = await import("../lib/soap-story.server");
+    const after = form.get("after") ? soapStoryIn(form.get("after")) : null;
+    const cast = String(form.get("cast") || "").split(",").filter((id) => soapActor(id)).slice(0, CAST_MAX);
+    try { return json({ story: await writeSoap({ world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, lang: LANGS[normalizeContentLang(shop.contentLang)] || "English", after }) }); }
+    catch (e) {
+      console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
+      return json({ error: tr(lang, "The story didn't come through. Try again.") });
+    }
+  }
+  const story = soapStoryIn(form.get("story"));
+  if (!story) return json({ error: tr(lang, "Every scene needs a picture and a line.") }, { status: 400 });
+  const making = await db.job.count({ where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"contentType":"soap"' } } });
+  if (making >= 3) return json({ error: tr(lang, "Three are already being made. Wait for one to land in your Archive.") });
+  const { refundTokens, spendTokens } = await import("../lib/tokens.server");
+  const { enqueueJob } = await import("../lib/job-queue.server");
+  const cost = admin ? 0 : SOAP_TOKENS;
+  let owed = 0, extra = 0;
+  try {
+    if (cost > 0) { const paid = await spendTokens(shop.id, cost); owed = cost; extra = paid.fromExtra; }
+    const job = await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { section: "creator", contentType: "soap", soapStory: JSON.stringify(story), ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: extra } : {}) });
+    owed = 0;
+    return json({ job });
+  } catch (e) {
+    if (owed > 0) { try { await refundTokens(shop.id, owed, extra); } catch { /* the owed-refund path logs inside */ } }
+    if (e instanceof Error && e.name === "InsufficientTokensError") return json({ error: e.message });
+    console.error("[soap] could not be queued:", e instanceof Error ? e.message : e);
+    return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") });
+  }
+};
+
+type Answer = { story?: SoapStory; job?: string; error?: string };
+
+export default function Soaps() {
+  const d = useLoaderData<typeof loader>();
+  const t = useT();
+  const [world, setWorld] = useState<SoapWorld>("animals");
+  const [cast, setCast] = useState<string[]>([]);
+  const [idea, setIdea] = useState("");
+  const [story, setStory] = useState<SoapStory | null>(null);
+  const [job, setJob] = useState("");
+  const [video, setVideo] = useState("");
+  const [err, setErr] = useState("");
+  const [playing, setPlaying] = useState("");
+  const writer = useFetcher<Answer>();
+  const maker = useFetcher<Answer>();
+  const writing = writer.state !== "idle", sending = maker.state !== "idle";
+  const script = useRef<HTMLElement>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => () => { audio.current?.pause(); }, []);
+  const hear = (k: string) => {
+    audio.current?.pause();
+    if (playing === k) { setPlaying(""); return; }
+    const a = new Audio(`/soaps/${k}.mp3`);
+    audio.current = a; setPlaying(k);
+    a.onended = () => setPlaying("");
+    a.play().catch(() => setPlaying(""));
+  };
+  useEffect(() => {
+    const s = writer.data?.story;
+    if (!s) return;
+    setStory(s); setJob(""); setVideo(""); setErr("");
+    window.setTimeout(() => script.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }, [writer.data]);
+  useEffect(() => { if (maker.data?.job) { setJob(maker.data.job); setErr(""); } }, [maker.data]);
+  useEffect(() => {
+    if (!job || video) return;
+    let off = false;
+    const look = async () => {
+      const fd = new FormData(); fd.append("intent", "shortStatus"); fd.append("jobId", job);
+      try {
+        const r = await (await fetch("/web/film?_data=routes%2Fweb.film", { method: "POST", body: fd, credentials: "include" })).json() as { url?: string; failed?: boolean; error?: string };
+        if (off) return;
+        if (r.url) setVideo(r.url); else if (r.failed) { setErr(r.error || ""); setJob(""); }
+      } catch { /* asked again */ }
+    };
+    const id = window.setInterval(() => void look(), 4000);
+    return () => { off = true; window.clearInterval(id); };
+  }, [job, video]);
+
+  // (an edit is another video: what was made stays in the Archive, and the button is back)
+  const edit = (f: (s: SoapStory) => SoapStory) => { setStory((s) => (s ? f(s) : s)); setJob(""); setVideo(""); };
+  const scene = (i: number, p: Partial<SoapScene>) => edit((s) => ({ ...s, scenes: s.scenes.map((x, k) => (k === i ? { ...x, ...p } : x)) }));
+  const write = (after?: SoapStory) => { setErr(""); audio.current?.pause(); setPlaying(""); writer.submit({ intent: "write", world, idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
+  const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
+  const ready = !!story && story.scenes.every((s) => s.see.trim() && s.say.trim());
+  const inIt = story ? SOAP_CAST.filter((a) => story.scenes.some((s) => s.cast.includes(a.id))) : [];
+
+  return (
+    <div className="so">
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <section className="so-top">
+        <div className="so-form">
+          <Link to="/web/film" className="so-back">‹ {t("Movie Maker")}</Link>
+          <h1>{t("Soaps")}</h1><p className="so-lead">{t("Betrayal, secrets and revenge, played by cats or by toast.")}</p>
+          <div className="so-worlds" role="group" aria-label={t("Who plays it?")}>{([["animals", t("Animals")], ["food", t("Food")]] as [SoapWorld, string][]).map(([k, n]) => <button key={k} type="button" className={world === k ? "on" : ""} aria-pressed={world === k} onClick={() => { if (k !== world) { setWorld(k); setCast([]); setIdea(""); } }}>{n}</button>)}</div>
+          <b className="so-h">{t("Who's in it?")}<small>{t("Pick up to 4, or leave it to us.")}</small></b>
+          <div className="so-cast">{SOAP_CAST.filter((a) => a.world === world).map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} disabled={!on && cast.length >= CAST_MAX} onClick={() => setCast((c) => (on ? c.filter((x) => x !== a.id) : [...c, a.id]))}><img src={soapImg(a.id)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{t(a.role)}</span></button>; })}</div>
+          <label htmlFor="so-idea">{t("What's the scandal?")}</label>
+          <textarea id="so-idea" rows={2} maxLength={SOAP_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Leave it blank and we'll surprise you.")} />
+          <div className="so-ideas">{SOAP_IDEAS[world].map((x) => <button key={x} type="button" onClick={() => setIdea(t(x))}>{t(x)}</button>)}</div>
+          <button type="button" className="so-go" disabled={!d.canFilm || writing} onClick={() => write()}>{writing ? t("Stirring up trouble…") : story ? t("Write another") : t("Write my episode")}<small>{t("Free to read first")}</small></button>
+          {!d.canFilm ? <p className="so-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
+          {said ? <p className="so-err" role="alert">{said}</p> : null}
+        </div>
+        <video className="so-demo" src="/soaps/demo.mp4?v=1" poster="/soaps/demo.jpg?v=1" autoPlay muted loop playsInline controls aria-label={t("An example")} />
+      </section>
+      {story ? (
+        <section className="so-script" ref={script}>
+          <h2>{story.title}</h2><p className="so-ep">{t("Episode {n}", { n: story.episode })} · {t("{n} seconds", { n: Math.round(soapLength(story)) })}</p>
+          <div className={video ? "so-two" : ""}>
+            <ol>{story.scenes.map((s, i) => (
+              <li key={i}><i aria-hidden="true">{i + 1}</i><div>
+                <textarea rows={2} value={s.say} maxLength={SOAP_SAY_MAX} dir="auto" aria-label={t("Line {n}", { n: i + 1 })} onChange={(e) => scene(i, { say: e.target.value })} />
+                <div className="so-in" role="group" aria-label={t("Who's in it?")}>{inIt.map((a) => { const on = s.cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} aria-label={a.name} title={a.name} disabled={!on && s.cast.length >= SOAP_IN_A_SCENE} onClick={() => scene(i, { cast: on ? s.cast.filter((x) => x !== a.id) : [...s.cast, a.id] })}><img src={soapImg(a.id)} alt="" /></button>; })}</div>
+                <label><span>{t("The picture")}</span><textarea rows={3} value={s.see} maxLength={SOAP_SEE_MAX} onChange={(e) => scene(i, { see: e.target.value })} /></label></div>
+                <button type="button" className="so-x" disabled={story.scenes.length <= SOAP_SCENES_MIN} onClick={() => edit((x) => ({ ...x, scenes: x.scenes.filter((_, k) => k !== i) }))} aria-label={t("Remove this scene")}>×</button></li>))}</ol>
+            {video ? <video src={video} controls autoPlay loop playsInline /> : null}
+          </div>
+          <b className="so-h">{t("Music")}</b>
+          <div className="so-music">{SOAP_MUSIC.map(([k, n]) => <span key={k} className={story.music === k ? "on" : ""}><button type="button" onClick={() => hear(k)} aria-label={playing === k ? t("Stop") : t("Hear {name}", { name: t(n) })}>{playing === k ? "■" : "▶\uFE0E"}</button><button type="button" aria-pressed={story.music === k} onClick={() => edit((s) => ({ ...s, music: k }))}>{t(n)}</button></span>)}</div>
+          {video ? <div className="so-done"><button type="button" className="so-go" disabled={writing} onClick={() => write(story)}>{writing ? t("Stirring up trouble…") : t("Next episode")}<small>{t("Picks up where this one stopped")}</small></button><a className="so-go is-2" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "soap"}-${story.episode}.mp4`}>{t("Download")}<small>{t("It's in your Archive too")}</small></a></div>
+            : job ? <p className="so-wait" role="status"><i aria-hidden="true" />{t("Drawing the scenes. About two minutes. It lands in your Archive too.")}</p>
+              : <button type="button" className="so-go" disabled={sending || !ready || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" })}>{sending ? t("Sending…") : t("Make my episode")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: SOAP_TOKENS })}</small></button>}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+const CSS = `
+.so{max-width:1080px;margin:0 auto;display:grid;gap:18px;color:#14201A}.so>*{min-width:0}.so button{font-family:inherit;cursor:pointer}
+.so :is(button,textarea,a):focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
+.so-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,310px);gap:28px;align-items:start;padding:24px;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 1px #D7DCCB,0 24px 40px -28px rgba(60,40,10,.45)}.so-form{min-width:0}
+.so-back{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:99px;background:#EAF4EC;color:#0A5F38;font:700 13.5px Inter,sans-serif;text-decoration:none}
+.so h1{margin:14px 0 0;font:800 clamp(34px,5vw,56px)/1.03 Poppins,sans-serif;letter-spacing:-.03em}.so-lead{margin:6px 0 0;font:500 15.5px/1.45 Inter,sans-serif;color:#4A554E}
+.so-worlds{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:16px;padding:4px;border-radius:16px;background:#E8EDE5}.so-worlds button{min-height:46px;border:0;border-radius:13px;background:none;color:#14201A;font:700 15.5px Poppins,sans-serif}.so-worlds .on{background:#0C7A46;color:#fff}
+.so-form>label,.so-h{display:block;margin:18px 0 8px;font:700 14.5px Poppins,sans-serif}.so-h small{margin-inline-start:8px;font:500 13px Inter,sans-serif;color:#5A655E}.so textarea{display:block;width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #AFBBB3;border-radius:14px;background:#fff;font:500 16px/1.45 Inter,sans-serif;color:#14201A;resize:vertical}
+.so-cast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.so-cast button{min-width:0;padding:0 0 9px;border:0;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB;color:#14201A;text-align:center}.so-cast .on{box-shadow:0 0 0 3px #0C7A46;background:#F1F9F3}.so-cast button:disabled{opacity:.45;cursor:default}
+.so-cast img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}.so-cast b{display:block;margin-top:7px;padding:0 4px;font:700 13.5px/1.2 Poppins,sans-serif}.so-cast span{display:block;margin-top:2px;padding:0 5px;font:500 12px/1.25 Inter,sans-serif;color:#5A655E}
+.so-ideas{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.so-ideas button{min-height:38px;padding:6px 13px;border:0;border-radius:19px;background:#EAF4EC;color:#0A5F38;font:600 13px/1.25 Inter,sans-serif;text-align:start}
+.so-demo{position:sticky;top:12px;display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:24px;background:#000;box-shadow:0 0 0 6px #14201A,0 26px 40px -26px rgba(20,32,26,.8)}
+.so-go{display:block;box-sizing:border-box;width:100%;min-height:64px;margin-top:18px;padding:12px;border:0;border-radius:18px;background:#0C7A46;color:#fff;text-align:center;text-decoration:none;font:800 18px Poppins,sans-serif!important;box-shadow:0 14px 22px -14px rgba(12,122,70,.9)}.so-go:hover{color:#fff;background:#0A6A3D}.so-go small{display:block;margin-top:2px;font:600 13px Inter,sans-serif;color:#D9F0E2}.so-go:disabled{background:#6E8578;box-shadow:none;cursor:default}
+.so-go.is-2{background:#fff;color:#0A5F38;box-shadow:0 0 0 2px #0C7A46}.so-go.is-2 small{color:#4A554E}.so-done{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.so-err{margin:12px 0 0;padding:11px 14px;border-radius:13px;background:#FDECEA;color:#8E1F17;font:600 13.5px Inter,sans-serif}
+.so-script{padding:24px;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 1px #D7DCCB,0 24px 40px -28px rgba(60,40,10,.45);scroll-margin-top:12px}.so-script h2{margin:0;font:800 24px/1.2 Poppins,sans-serif}.so-ep{margin:4px 0 0;font:600 13.5px/1.4 Inter,sans-serif;color:#0A5F38}
+.so-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:24px;align-items:start}.so-two>video{position:sticky;top:12px;display:block;width:100%;margin-top:14px;aspect-ratio:9/16;border-radius:24px;background:#000}
+.so-script ol{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}.so-script li{display:grid;grid-template-columns:34px minmax(0,1fr) 40px;gap:10px;align-items:start;padding:12px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #D7DCCB}
+.so-script li>i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#14201A;color:#fff;font:normal 800 15px Poppins,sans-serif}.so-x{width:40px;height:44px;border:0;background:none;color:#6B756E;font-size:22px}.so-x:disabled{opacity:.3}
+.so-script li textarea{font-weight:600}.so-script li label{display:block;margin-top:8px}.so-script li label span{display:block;margin-bottom:4px;font:600 12.5px Inter,sans-serif;color:#7D5C12}.so-script li label textarea{font-weight:500;font-size:15px;background:#FFFBEF;border-color:#E2D4A8}
+.so-in{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.so-in button{width:46px;height:46px;padding:0;border:0;border-radius:50%;overflow:hidden;background:#EDEFEA;opacity:.4;filter:grayscale(1)}.so-in .on{opacity:1;filter:none;box-shadow:0 0 0 2.5px #0C7A46}.so-in img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.so-music{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.so-music span{display:flex;align-items:center;border-radius:14px;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB}.so-music .on{box-shadow:0 0 0 2.5px #0C7A46;background:#F1F9F3}
+.so-music button{min-height:46px;border:0;background:none;color:#14201A}.so-music button:first-child{flex:none;width:44px;color:#0A5F38}.so-music button:last-child{flex:1;padding-inline-end:10px;text-align:start;font:700 14px Poppins,sans-serif}
+.so-wait{display:flex;align-items:center;gap:11px;margin:16px 0 0;padding:16px;border-radius:16px;background:#FFF8E3;font:700 14.5px/1.4 Inter,sans-serif;color:#5E450D}.so-wait i{flex:none;width:22px;height:22px;border-radius:50%;border:3px solid #EAD9A5;border-top-color:#C99A2E;animation:so-r .9s linear infinite}@keyframes so-r{to{transform:rotate(1turn)}}
+@media(max-width:760px){.so-top{grid-template-columns:minmax(0,1fr);padding:18px 16px}.so-demo{position:static;order:-1;width:min(210px,62%);margin:0 auto}.so-script{padding:18px 14px}.so-two{grid-template-columns:minmax(0,1fr)}.so-two>video{position:static;order:-1;width:min(260px,80%);margin:14px auto 0}
+.so-cast{display:flex;overflow-x:auto;margin:0 -16px;padding:4px 16px 8px;scroll-snap-type:x proximity}.so-cast button{flex:0 0 118px;scroll-snap-align:center}}
+@media(prefers-reduced-motion:reduce){.so *{animation:none!important}}
+`;
