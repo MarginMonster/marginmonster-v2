@@ -1580,6 +1580,24 @@ async function runJob(
         }
         break;
       }
+      // A TEXT STORY (2026-12-23, text-story.ts): a phone drawn by one .ass file and its own sounds — no model at all.
+      if (payload.contentType === "textstory") {
+        if (!shop?.activePlan) throw new Error("Shop missing active plan");
+        {
+          const { assertCapability } = await import("./capabilities.server");
+          assertCapability(shop.activePlan, "creatorvideo");
+        }
+        const { textMood, textStoryIn } = await import("./text-story");
+        const chat = textStoryIn(payload.textStory);
+        if (!chat) throw new Error("[text] no story on the job");
+        const textAssetId = await (await import("./text-story.server")).generateText({ shopId, story: chat, mood: textMood(payload.textMood), section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined });
+        try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
+        if (payload.prePaid) {
+          try { await maybeTickQuestline(payload, shopId, true, textAssetId); }
+          catch (e) { console.error("[job] text story accounting failed (non-fatal):", e); }
+        }
+        break;
+      }
       // A MEME STORY (2026-12-23, meme-story.ts): our drawings, up to three pictures of places, ffmpeg — no video model.
       if (payload.contentType === "meme") {
         if (!shop?.activePlan) throw new Error("Shop missing active plan");

@@ -28,12 +28,14 @@ export function MemeStage({ story, playing, at, onAt }: { story: MemeStory; play
 const HOME = ["stacy", "doomer", "nia", "chad"] as const;
 /** The home's card: four of the cast over a street at night */
 export function MemeBanner({ onOpen, t }: { onOpen: () => void; t: T }) {
-  return (
+  return (<>
     <a className="mb" href="/web/meme" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); onOpen(); }}>
       <span className="mb-t"><b>{t("Meme Stories")}</b><span>{t("Real stories, told by memes. Add a song and post it.")}</span><em>{t("Make one")} ›</em></span>
       <span className="mb-c" aria-hidden="true">{HOME.map((id, k) => <img key={id} src={memeImg(id, k === 1 ? "shocked" : "calm")} alt="" loading="lazy" />)}</span>
     </a>
-  );
+    {/* …and the other styles beside it (2026-12-23) */}
+    <a className="mb2" href="/web/texts"><span className="mb2-p" aria-hidden="true"><i>who was in my kitchen</i><i>Did you see him leave?</i></span><span><b>{t("Text Stories")}</b><small>{t("A story told in messages. It types itself out, with sound.")}</small></span><em>{t("Make one")} ›</em></a>
+  </>);
 }
 /** The cast page's shelf: all of them, each opening the maker with them picked */
 export function MemeCastShelf({ t }: { t: T }) {
@@ -59,6 +61,10 @@ export const MEME_CSS = `
 .mb-t em{display:inline-flex;align-items:center;min-height:44px;margin-top:14px;padding:0 18px;border-radius:99px;background:#C99A2E;color:#1E1604;font:normal 800 14px Inter,sans-serif}
 .mb-c{position:absolute;inset-inline-end:0;bottom:0;display:flex;height:100%;align-items:flex-end}.mb-c img{height:112%;width:auto;margin-inline-start:-74px;margin-bottom:-6%}
 @media(max-width:640px){.mb{min-height:350px;align-items:flex-start}.mb-t{flex:1;min-width:0;max-width:none;padding:20px 18px}.mb-c{height:50%;inset-inline:0;justify-content:center}.mb-c img{height:108%;margin-inline-start:-58px}.mb-c img:first-child{margin-inline-start:0}}
+.mb2{display:flex;align-items:center;gap:16px;margin:12px 0 8px;padding:14px 18px;border-radius:22px;background:#101113;color:#fff;text-decoration:none;box-shadow:0 0 0 1.5px #3A3D42,0 18px 26px -22px #000}.mb2:hover{color:#fff}.mb2:focus-visible{outline:3px solid #C99A2E;outline-offset:3px}
+.mb2-p{flex:none;display:grid;gap:4px;width:190px}.mb2-p i{justify-self:end;padding:7px 12px;border-radius:16px;background:#0A84FF;font:normal 400 13px/1.25 Inter,sans-serif}.mb2-p i+i{justify-self:start;background:#2C2D31}
+.mb2 b{display:block;font:800 21px/1.15 Poppins,sans-serif}.mb2 small{display:block;margin-top:3px;font:500 13.5px/1.4 Inter,sans-serif;color:#C9CDD4}.mb2 em{margin-inline-start:auto;flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;background:#fff;color:#101113;font:normal 800 13.5px Inter,sans-serif}
+@media(max-width:640px){.mb2{flex-wrap:wrap}.mb2-p{width:100%}.mb2 em{margin-inline-start:0}}
 .mcs{margin:34px 0 10px}.mcs h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;color:#14201A}.mcs>p{margin:3px 0 14px;font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
 .mcs>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .mcs a{display:block;overflow:hidden;border-radius:18px;background:linear-gradient(#DCE9DF 62%,#fff 62%);box-shadow:0 0 0 1px #D7DCCB;text-align:center;text-decoration:none;color:#14201A;padding-bottom:10px}.mcs a:hover{box-shadow:0 0 0 2px #0C7A46;color:#14201A}.mcs a:focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
