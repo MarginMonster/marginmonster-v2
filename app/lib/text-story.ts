@@ -6,7 +6,7 @@
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
 
 export type TextMsg = { me: boolean; say: string };
-export type TextStory = { title: string; /** who is on the other end */ name: string; /** the clock in the corner, "11:52" */ clock: string; msgs: TextMsg[] };
+export type TextStory = { title: string; /** who is on the other end */ name: string; /** the clock in the corner, "11:52" */ clock: string; msgs: TextMsg[]; /** which phone it is on (TEXT_LOOKS) */ look?: TextLook };
 export const TEXT_IDEA_MAX = 500, TEXT_SAY_MAX = 90, TEXT_MSGS_MAX = 16;
 export const TEXT_MOODS = [["scary", "Scary"], ["funny", "Funny"], ["drama", "Drama"], ["sweet", "Sweet"]] as const;
 export type TextMood = (typeof TEXT_MOODS)[number][0];
@@ -20,7 +20,7 @@ export function textStoryIn(raw: unknown): TextStory | null {
   const msgs = (Array.isArray(v.msgs) ? v.msgs : []).flatMap((m): TextMsg[] => { const q = (m && typeof m === "object" ? m : {}) as Record<string, unknown>; const say = line(q.say, TEXT_SAY_MAX); return say ? [{ me: q.me === true, say }] : []; }).slice(0, TEXT_MSGS_MAX);
   if (msgs.length < 2) return null;
   const clock = /^(?:[1-9]|1[0-2]):[0-5]\d$/.test(line(v.clock, 5)) ? line(v.clock, 5) : "11:52";
-  return { title: line(v.title, 60) || "Text Story", name: line(v.name, 22) || "Unknown", clock, msgs };
+  return { title: line(v.title, 60) || "Text Story", name: line(v.name, 22) || "Unknown", clock, msgs, look: textLook(v.look) };
 }
 
 /** The script is all it costs (a writer's call), sold at our share, up to a five */
@@ -87,13 +87,31 @@ const tail = (w: number, h: number, me: boolean): string => (me ? ` m ${w - 22} 
 const T = (s: number): string => { const x = Math.max(0, s); return `0:${String(Math.floor(x / 60)).padStart(2, "0")}:${(x % 60).toFixed(2).padStart(5, "0")}`; };
 /** (a member's own words are words, never the drawing's commands) */
 const safe = (s: string): string => s.replace(/[{}\\]/g, "").replace(/\r?\n/g, " ");
-const C = { in: "&H2B2726&", me: "&HFF840A&", grey: "&H938E8E&", white: "&HFFFFFF&", key: "&H6E6A6B&", key2: "&H494546&" };
+
+/* THE FOUR PHONES (the owner, 2026-12-23: "That's the IPhone dark theme, need one for android dark/light and iPhone light theme"). Two
+ * SHAPES — one with tails on its bubbles, a name in the middle and a bordered box; one with round bubbles, the name at the left, a
+ * filled box and a round send button — each in the dark and in the light. */
+export const TEXT_LOOKS = [["ios-dark", "iPhone dark"], ["ios-light", "iPhone light"], ["droid-dark", "Android dark"], ["droid-light", "Android light"]] as const;
+export type TextLook = (typeof TEXT_LOOKS)[number][0];
+export const textLook = (v: unknown): TextLook => TEXT_LOOKS.find(([k]) => k === v)?.[0] ?? "ios-dark";
+type Paint = { droid: boolean; bg: string; bar: string; line: string; text: string; grey: string; in: string; inText: string; me: string; meText: string; accent: string; onAccent: string; box: string; edge: string; hint: string; board: string; key: string; key2: string; keyText: string; pop: string };
+/** the page's preview wears the same colours (web.texts.tsx) */
+export const TEXT_PAINT: Record<TextLook, Paint> = {
+  "ios-dark": { droid: false, bg: "#000000", bar: "#1A1A1C", line: "#37363A", text: "#FFFFFF", grey: "#8E8E93", in: "#26272B", inText: "#FFFFFF", me: "#0A84FF", meText: "#FFFFFF", accent: "#0A84FF", onAccent: "#FFFFFF", box: "#0B0B0C", edge: "#37363A", hint: "#5A5A60", board: "#27272A", key: "#6B6A6E", key2: "#464549", keyText: "#FFFFFF", pop: "#8B8A8E" },
+  "ios-light": { droid: false, bg: "#FFFFFF", bar: "#F6F6F7", line: "#D6D6DA", text: "#000000", grey: "#8A8A8F", in: "#E9E9EB", inText: "#000000", me: "#007AFF", meText: "#FFFFFF", accent: "#007AFF", onAccent: "#FFFFFF", box: "#FFFFFF", edge: "#C6C6CB", hint: "#B4B4B9", board: "#D2D5DB", key: "#FFFFFF", key2: "#ABB0BA", keyText: "#000000", pop: "#FFFFFF" },
+  "droid-dark": { droid: true, bg: "#131314", bar: "#131314", line: "#131314", text: "#E3E3E3", grey: "#A9ACAA", in: "#2D2F31", inText: "#E3E3E3", me: "#0842A0", meText: "#D9E6FF", accent: "#A8C7FA", onAccent: "#062E6F", box: "#2D2F31", edge: "#2D2F31", hint: "#A9ACAA", board: "#1E1F20", key: "#37393B", key2: "#2A2C2E", keyText: "#E3E3E3", pop: "#55585B" },
+  "droid-light": { droid: true, bg: "#FFFFFF", bar: "#FFFFFF", line: "#FFFFFF", text: "#1F1F1F", grey: "#5F6368", in: "#E9EEF6", inText: "#1F1F1F", me: "#0B57D0", meText: "#FFFFFF", accent: "#0B57D0", onAccent: "#FFFFFF", box: "#E9EEF6", edge: "#E9EEF6", hint: "#5F6368", board: "#ECEFF4", key: "#FFFFFF", key2: "#D5DCE8", keyText: "#1F1F1F", pop: "#C9D7EF" },
+};
+/** "#RRGGBB" the way an .ass file says it */
+const ink = (h: string): string => `&H${h.slice(5, 7)}${h.slice(3, 5)}${h.slice(1, 3)}&`;
 
 export function textFilm(s: TextStory): { ass: string; clock: TextClock } {
   const clock = textClock(s), { at, dots, typed, end } = clock;
+  const P = TEXT_PAINT[textLook(s.look)], D = P.droid;
+  const C = Object.fromEntries(Object.entries(P).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, ink(v as string)])) as Record<Exclude<keyof Paint, "droid">, string>;
   const ev: string[] = [];
   const add = (a: number, b: number, layer: number, tags: string, body: string): void => { if (b - a > 0.015) ev.push(`Dialogue: ${layer},${T(a)},${T(b)},T,,0,0,0,,{\\bord0\\shad0${tags}}${body}`); };
-  const M = s.msgs.map((m, i, all) => { const ls = wrapText(safe(m.say)); return { me: m.me, ls, w: Math.round(Math.max(...ls.map(wid)) + PX * 2), h: ls.length * LH + PY * 2, tail: all[i + 1]?.me !== m.me, gap: all[i + 1]?.me === m.me ? 5 : 20 }; });
+  const M = s.msgs.map((m, i, all) => { const ls = wrapText(safe(m.say)); return { me: m.me, ls, w: Math.round(Math.max(...ls.map(wid)) + PX * 2), h: ls.length * LH + PY * 2 + (D ? 6 : 0), tail: all[i + 1]?.me !== m.me, gap: all[i + 1]?.me === m.me ? 5 : 20 }; });
   // THE THREAD: at every change, everything slides from where it was to where it now is
   type Mark = { t: number; n: number; dots: boolean };
   const marks: Mark[] = [{ t: 0, n: 0, dots: false }];
@@ -101,80 +119,110 @@ export function textFilm(s: TextStory): { ass: string; clock: TextClock } {
   const topFor = (k: Mark): number => { const need = 46 + M.slice(0, k.n).reduce((a, m) => a + m.h + m.gap, 0) + (k.dots ? 66 : 0) + (k.n && M[k.n - 1].me && !k.dots ? 30 : 0); return TOP - Math.max(0, need - (FLOOR - TOP)); };
   const clip = `\\clip(0,${TOP - 14},${W},${FLOOR + 4})`;
   const lastMine = s.msgs.map((m) => m.me).lastIndexOf(true);
+  add(0, end, 0, `\\an7\\pos(0,0)\\1c${C.bg}\\p1`, `m 0 0 l ${W} 0 l ${W} ${H} l 0 ${H}`);
   let was = TOP;
   marks.forEach((k, j) => {
     const a = k.t, b = marks[j + 1]?.t ?? end, y0 = was, y1 = topFor(k); was = y1;
     const go = (x: number, dy: number): string => (Math.abs(y0 - y1) > 1 ? `\\move(${x},${r1(y0 + dy)},${x},${r1(y1 + dy)},0,170)` : `\\pos(${x},${r1(y1 + dy)})`);
-    add(a, b, 1, `${clip}\\an5\\fs27\\1c${C.grey}${go(W / 2, 14)}`, `Today ${s.clock} PM`);
+    add(a, b, 1, `${clip}\\an5\\fs27\\1c${C.grey}${go(W / 2, 14)}`, D ? `${s.clock} PM` : `Today ${s.clock} PM`);
     let y = 46;
     M.slice(0, k.n).forEach((m, i) => {
       const x = m.me ? W - SIDE - m.w : SIDE, fresh = i === k.n - 1 && !k.dots;
       // (mine flies up from the box it was typed in; theirs comes in where the dots were)
       const put = (dx: number, dy: number): string => (fresh && m.me ? `\\move(${x + dx},${FLOOR + 14 + dy},${x + dx},${r1(y1 + y + dy)},0,190)` : go(x + dx, y + dy));
-      add(a, b, 1, `${clip}\\an7${put(0, 0)}\\1c${m.me ? C.me : C.in}\\p1${fresh && !m.me ? "\\alpha&H60&\\t(0,90,\\alpha&H00&)" : ""}`, box(m.w, m.h, 32) + (m.tail || i === k.n - 1 ? tail(m.w, m.h, m.me) : ""));
-      m.ls.forEach((l, q) => add(a, b, 2, `${clip}\\an4\\fs${FS}\\1c${C.white}${put(PX, PY + LH / 2 + q * LH)}`, l));
+      add(a, b, 1, `${clip}\\an7${put(0, 0)}\\1c${m.me ? C.me : C.in}\\p1${fresh && !m.me ? "\\alpha&H60&\\t(0,90,\\alpha&H00&)" : ""}`, box(m.w, m.h, D ? 38 : 32) + (!D && (m.tail || i === k.n - 1) ? tail(m.w, m.h, m.me) : ""));
+      m.ls.forEach((l, q) => add(a, b, 2, `${clip}\\an4\\fs${FS}\\1c${m.me ? C.meText : C.inText}${put(PX, PY + (D ? 3 : 0) + LH / 2 + q * LH)}`, l));
       y += m.h + m.gap;
       if (m.me && fresh) add(a + 0.45, b, 2, `${clip}\\an9\\fs25\\1c${C.grey}\\pos(${W - SIDE - 8},${r1(y1 + y - m.gap + 5)})\\fad(140,0)`, i === lastMine ? "Read" : "Delivered");
     });
     if (k.dots) {
-      add(a, b, 1, `${clip}\\an7${go(SIDE, y)}\\1c${C.in}\\p1\\fad(120,0)`, box(104, 60, 30) + tail(104, 60, false));
+      add(a, b, 1, `${clip}\\an7${go(SIDE, y)}\\1c${C.in}\\p1\\fad(120,0)`, box(104, 60, 30) + (D ? "" : tail(104, 60, false)));
       for (let d = 0; d < 3; d++) for (let c = a; c < b; c += 0.72) add(c, Math.min(b, c + 0.72), 3, `${clip}\\an5\\pos(${SIDE + 30 + d * 22},${r1(y1 + y + 30)})\\1c${C.grey}\\p1\\alpha&H70&\\t(${d * 130},${d * 130 + 150},\\alpha&H00&)\\t(${d * 130 + 190},${d * 130 + 360},\\alpha&H70&)`, "m 7 0 b 11 0 14 3 14 7 b 14 11 11 14 7 14 b 3 14 0 11 0 7 b 0 3 3 0 7 0");
     }
   });
-  // THE BOX IT IS TYPED IN, and the keyboard with the key that is down
-  const BY = 760;
-  add(0, end, 4, `\\an7\\pos(0,${BY - 16})\\1c&H000000&\\p1`, `m 0 0 l ${W} 0 l ${W} 96 l 0 96`);
-  add(0, end, 5, `\\an7\\pos(84,${BY})\\1c&H3A3637&\\p1`, box(W - 110, 62, 31));
-  add(0, end, 6, `\\an7\\pos(86,${BY + 2})\\1c&H0C0B0B&\\p1`, box(W - 114, 58, 29));
-  add(0, end, 6, `\\an5\\pos(46,${BY + 31})\\fs58\\1c${C.grey}`, "+");
-  const hint = (a: number, b: number): void => add(a, b, 7, `\\an4\\pos(112,${BY + 31})\\fs39\\1c&H605A5A&`, "Message");
+  // THE BOX IT IS TYPED IN
+  const BY = 760, BX = D ? 22 : 84, BW = D ? W - 122 : W - 110, IN = D ? 88 : 112;
+  add(0, end, 4, `\\an7\\pos(0,${BY - 16})\\1c${C.bg}\\p1`, `m 0 0 l ${W} 0 l ${W} 96 l 0 96`);
+  add(0, end, 5, `\\an7\\pos(${BX},${BY})\\1c${C.edge}\\p1`, box(BW, 62, 31));
+  add(0, end, 6, `\\an7\\pos(${BX + 2},${BY + 2})\\1c${C.box}\\p1`, box(BW - 4, 58, 29));
+  add(0, end, 7, `\\an5\\pos(${D ? 54 : 46},${BY + 31})\\fs${D ? 50 : 58}\\1c${C.grey}`, "+");
+  if (D) add(0, end, 5, `\\an7\\pos(${W - 86},${BY - 1})\\1c${C.box}\\p1`, box(64, 64, 32));
+  const hint = (a: number, b: number): void => add(a, b, 7, `\\an4\\pos(${IN},${BY + 31})\\fs39\\1c${C.hint}`, "Message");
   let free = 0;
   for (const w of typed) {
     hint(free, w.from);
-    const shown = (x: string): string => { let y = x; while (wid(y) > W - 210) y = y.slice(1); return safe(y).replace(/^ | $/g, "\\h"); };
+    const shown = (x: string): string => { let y = x; while (wid(y) > (D ? BW - 100 : W - 210)) y = y.slice(1); return safe(y).replace(/^ | $/g, "\\h"); };
     const done = w.step[w.step.length - 1] + 0.28;
-    w.step.forEach((a, i) => add(a, w.step[i + 1] ?? done, 7, `\\an4\\pos(112,${BY + 31})\\fs${FS}\\1c${C.white}`, shown(w.say.slice(0, i + 1))));
-    add(w.step[0], done, 8, `\\an7\\pos(${W - 78},${BY + 8})\\1c${C.me}\\p1`, box(46, 46, 23));
-    add(w.step[0], done, 9, `\\an7\\pos(${W - 55},${BY + 19})\\1c${C.white}\\p1`, "m 0 0 l 11 12 l 7 15 l 2 9 l 2 25 l -2 25 l -2 9 l -7 15 l -11 12");
+    w.step.forEach((a, i) => add(a, w.step[i + 1] ?? done, 7, `\\an4\\pos(${IN},${BY + 31})\\fs${FS}\\1c${C.text}`, shown(w.say.slice(0, i + 1))));
+    if (D) {
+      add(w.step[0], done, 8, `\\an7\\pos(${W - 86},${BY - 1})\\1c${C.accent}\\p1`, box(64, 64, 32));
+      add(w.step[0], done, 9, `\\an7\\pos(${W - 69},${BY + 18})\\1c${C.onAccent}\\p1`, "m 0 0 l 32 13 l 0 26 l 0 16 l 18 13 l 0 10");
+    } else {
+      add(w.step[0], done, 8, `\\an7\\pos(${W - 78},${BY + 8})\\1c${C.accent}\\p1`, box(46, 46, 23));
+      add(w.step[0], done, 9, `\\an7\\pos(${W - 55},${BY + 19})\\1c${C.onAccent}\\p1`, "m 0 0 l 11 12 l 7 15 l 2 9 l 2 25 l -2 25 l -2 9 l -7 15 l -11 12");
+    }
     free = done;
   }
   hint(free, end);
-  const KY = 850, KH = 78, KG = 11, KW = (W - 12) / 10;
-  add(0, end, 4, `\\an7\\pos(0,${KY - 14})\\1c&H2A2727&\\p1`, `m 0 0 l ${W} 0 l ${W} ${H - KY + 14} l 0 ${H - KY + 14}`);
+  // THE KEYBOARD, with the key that is down
+  const KY = 850, KH = D ? 80 : 78, KG = D ? 12 : 11, KW = (W - 12) / 10, KR = D ? 14 : 10;
+  add(0, end, 4, `\\an7\\pos(0,${KY - 14})\\1c${C.board}\\p1`, `m 0 0 l ${W} 0 l ${W} ${H - KY + 14} l 0 ${H - KY + 14}`);
   const keys: Record<string, [number, number, number]> = {};
-  const key = (x: number, y: number, w: number, label: string, col: string, id = ""): void => {
-    add(0, end, 5, `\\an7\\pos(${r1(x)},${y})\\1c${col}\\p1`, box(r1(w), KH, 10));
-    if (label) add(0, end, 6, `\\an5\\pos(${r1(x + w / 2)},${y + KH / 2 - 1})\\fs${label.length > 1 ? 32 : 48}\\1c${C.white}`, label);
+  const key = (x: number, y: number, w: number, label: string, col: string, id = "", r = KR, on = C.keyText): void => {
+    if (!D && P.bg === "#FFFFFF") add(0, end, 4, `\\an7\\pos(${r1(x)},${y + 2})\\1c&H8E8A88&\\p1`, box(r1(w), KH, r));
+    add(0, end, 5, `\\an7\\pos(${r1(x)},${y})\\1c${col}\\p1`, box(r1(w), KH, r));
+    if (label) add(0, end, 6, `\\an5\\pos(${r1(x + w / 2)},${y + KH / 2 - 1})\\fs${label.length > 1 ? 32 : 48}\\1c${on}`, label);
     if (id) keys[id] = [x, y, w];
   };
   ["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach((row, i) => { const x0 = 6 + (i === 1 ? KW / 2 : i === 2 ? KW * 1.5 : 0); [...row].forEach((c, k) => key(x0 + k * KW + 4, KY + i * (KH + KG), KW - 8, c, C.key, c)); });
   const K3 = KY + 2 * (KH + KG), KB = KY + 3 * (KH + KG);
   key(10, K3, KW * 1.25, "", C.key2); key(W - 10 - KW * 1.25, K3, KW * 1.25, "", C.key2);
-  add(0, end, 6, `\\an7\\pos(${r1(10 + KW * 0.625 - 14)},${K3 + 25})\\1c${C.white}\\p1`, "m 14 0 l 28 15 l 20 15 l 20 28 l 8 28 l 8 15 l 0 15");
-  add(0, end, 6, `\\an7\\pos(${r1(W - 10 - KW * 0.625 - 20)},${K3 + 26})\\1c${C.white}\\p1`, "m 0 13 l 12 0 l 38 0 l 38 26 l 12 26");
-  key(10, KB, KW * 1.25, "123", C.key2); key(10 + KW * 1.25 + 8, KB, KW * 1.1, "", C.key2);
-  key(10 + KW * 2.35 + 16, KB, W - 20 - KW * 4.45 - 24, "space", C.key, " "); key(W - 10 - KW * 2.1, KB, KW * 2.1, "return", C.key2);
+  add(0, end, 6, `\\an7\\pos(${r1(10 + KW * 0.625 - 14)},${K3 + 25})\\1c${C.keyText}\\p1`, "m 14 0 l 28 15 l 20 15 l 20 28 l 8 28 l 8 15 l 0 15");
+  add(0, end, 6, `\\an7\\pos(${r1(W - 10 - KW * 0.625 - 20)},${K3 + 26})\\1c${C.keyText}\\p1`, "m 0 13 l 12 0 l 38 0 l 38 26 l 12 26");
+  if (D) {
+    key(10, KB, KW * 1.3, "?123", C.key2, "", 38); key(10 + KW * 1.3 + 8, KB, KW - 8, ",", C.key2, ",");
+    key(10 + KW * 2.3 + 8, KB, W - 20 - KW * 4.6 - 16, "", C.key, " "); key(W - 10 - KW * 2.3, KB, KW - 8, ".", C.key2, ".");
+    key(W - 10 - KW * 1.3, KB, KW * 1.3, "", C.accent, "", 38);
+    add(0, end, 6, `\\an7\\pos(${r1(W - 10 - KW * 0.65 - 17)},${KB + 25})\\1c${C.onAccent}\\p1`, "m 0 15 l 13 2 l 13 12 l 29 12 l 29 0 l 35 0 l 35 18 l 13 18 l 13 28");
+  } else {
+    key(10, KB, KW * 1.25, "123", C.key2); key(10 + KW * 1.25 + 8, KB, KW * 1.1, "", C.key2);
+    key(10 + KW * 2.35 + 16, KB, W - 20 - KW * 4.45 - 24, "space", C.key, " "); key(W - 10 - KW * 2.1, KB, KW * 2.1, "return", C.key2);
+  }
   for (const w of typed) w.step.forEach((a, i) => {
-    const c = w.say[i].toLowerCase(), k = keys[c];
+    const c = w.say[i].toLowerCase(), k = keys[c], b = Math.min(a + 0.1, w.step[i + 1] ?? a + 1);
     if (!k) return;
-    if (c === " ") { add(a, a + 0.07, 7, `\\an7\\pos(${r1(k[0])},${k[1]})\\1c&H8E8A8B&\\1a&H70&\\p1`, box(r1(k[2]), KH, 10)); return; }
-    add(a, Math.min(a + 0.1, w.step[i + 1] ?? a + 1), 8, `\\an7\\pos(${r1(k[0] - 8)},${k[1] - 74})\\1c&H8E8A8B&\\p1`, box(r1(k[2] + 16), 82, 14));
-    add(a, Math.min(a + 0.1, w.step[i + 1] ?? a + 1), 9, `\\an5\\pos(${r1(k[0] + k[2] / 2)},${k[1] - 36})\\fs62\\1c${C.white}`, c);
+    if (c === " ") { add(a, b, 7, `\\an7\\pos(${r1(k[0])},${k[1]})\\1c${C.grey}\\1a&H70&\\p1`, box(r1(k[2]), KH, KR)); return; }
+    if (!D && P.bg === "#FFFFFF") add(a, b, 7, `\\an7\\pos(${r1(k[0] - 10)},${k[1] - 76})\\1c&HB4AFAC&\\p1`, box(r1(k[2] + 20), 86, 15));
+    add(a, b, 8, `\\an7\\pos(${r1(k[0] - 8)},${k[1] - 74})\\1c${C.pop}\\p1`, box(r1(k[2] + 16), 82, D ? 24 : 14));
+    add(a, b, 9, `\\an5\\pos(${r1(k[0] + k[2] / 2)},${k[1] - 36})\\fs62\\1c${C.keyText}`, c);
   });
-  add(0, end, 6, `\\an7\\pos(${W / 2 - 110},${H - 20})\\1c${C.white}\\p1`, box(220, 8, 4));
+  add(0, end, 6, `\\an7\\pos(${W / 2 - (D ? 90 : 110)},${H - 20})\\1c${C.keyText}\\p1`, box(D ? 180 : 220, D ? 6 : 8, D ? 3 : 4));
   // THE TOP: the phone's own bar, and who this is
-  const name = safe(s.name);
-  add(0, end, 5, "\\an7\\pos(0,0)\\1c&H1C1A1A&\\p1", `m 0 0 l ${W} 0 l ${W} 218 l 0 218`);
-  add(0, end, 6, "\\an7\\pos(0,218)\\1c&H3A3637&\\p1", `m 0 0 l ${W} 0 l ${W} 1.5 l 0 1.5`);
-  add(0, end, 7, `\\an5\\pos(92,44)\\fs40\\b1\\1c${C.white}`, s.clock);
-  [0, 1, 2, 3].forEach((k) => add(0, end, 7, `\\an7\\pos(${W - 196 + k * 11},${48 - k * 6})\\1c${k > 2 ? C.key : C.white}\\p1`, box(7.5, 8 + k * 6, 2.5)));
-  add(0, end, 7, `\\an4\\pos(${W - 146},44)\\fs30\\b1\\1c${C.white}`, "5G");
-  add(0, end, 7, `\\an7\\pos(${W - 92},32)\\1c${C.grey}\\p1`, box(48, 24, 8)); add(0, end, 8, `\\an7\\pos(${W - 90},34)\\1c&H1C1A1A&\\p1`, box(44, 20, 6));
-  add(0, end, 9, `\\an7\\pos(${W - 88},36)\\1c&H3B4BFF&\\p1`, box(9, 16, 4)); add(0, end, 7, `\\an7\\pos(${W - 42},40)\\1c${C.grey}\\p1`, box(4, 9, 2));
-  add(0, end, 7, `\\an7\\pos(28,120)\\1c${C.me}\\p1`, "m 17 0 l 21 4 l 6 20 l 21 36 l 17 40 l 0 22 l 0 18");
-  add(0, end, 7, `\\an7\\pos(${W / 2 - 38},84)\\1c&H9A8A84&\\p1`, box(76, 76, 38));
-  add(0, end, 8, `\\an5\\pos(${W / 2},121)\\fs48\\1c${C.white}`, [...name][0]?.toUpperCase() || "?");
-  add(0, end, 7, `\\an5\\pos(${W / 2},186)\\fs27\\1c${C.white}`, `${name} ›`);
+  const name = safe(s.name), first = [...name][0]?.toUpperCase() || "?";
+  add(0, end, 5, `\\an7\\pos(0,0)\\1c${C.bar}\\p1`, `m 0 0 l ${W} 0 l ${W} 218 l 0 218`);
+  add(0, end, 6, `\\an7\\pos(0,218)\\1c${C.line}\\p1`, `m 0 0 l ${W} 0 l ${W} 1.5 l 0 1.5`);
+  if (D) {
+    add(0, end, 7, `\\an4\\pos(44,44)\\fs34\\1c${C.text}`, s.clock);
+    // (wi-fi, signal, an upright battery nearly empty)
+    add(0, end, 7, `\\an7\\pos(${W - 182},33)\\1c${C.text}\\p1`, "m 0 6 b 8 -2 24 -2 32 6 l 16 24");
+    add(0, end, 7, `\\an7\\pos(${W - 142},33)\\1c${C.text}\\p1`, "m 24 0 l 24 24 l 0 24");
+    add(0, end, 7, `\\an7\\pos(${W - 106},31)\\1c${C.text}\\p1`, "m 4 0 l 11 0 l 11 3 l 15 3 l 15 27 l 0 27 l 0 3 l 4 3"); add(0, end, 8, `\\an7\\pos(${W - 104},36)\\1c${C.bar}\\p1`, "m 0 0 l 11 0 l 11 15 l 0 15");
+    add(0, end, 7, `\\an4\\pos(${W - 84},44)\\fs30\\1c${C.text}`, "9%");
+    add(0, end, 7, `\\an7\\pos(34,126)\\1c${C.text}\\p1`, "m 0 16 l 16 0 l 19 3 l 8 14 l 32 14 l 32 18 l 8 18 l 19 29 l 16 32");
+    add(0, end, 7, `\\an7\\pos(96,108)\\1c${ink("#7B61C9")}\\p1`, box(68, 68, 34)); add(0, end, 8, `\\an5\\pos(130,141)\\fs42\\1c&HFFFFFF&`, first);
+    add(0, end, 7, `\\an4\\pos(186,141)\\fs47\\1c${C.text}`, name);
+    [0, 1, 2].forEach((k) => add(0, end, 7, `\\an7\\pos(${W - 46},${127 + k * 12})\\1c${C.text}\\p1`, box(6, 6, 3)));
+  } else {
+    add(0, end, 7, `\\an5\\pos(92,44)\\fs40\\b1\\1c${C.text}`, s.clock);
+    [0, 1, 2, 3].forEach((k) => add(0, end, 7, `\\an7\\pos(${W - 196 + k * 11},${48 - k * 6})\\1c${k > 2 ? C.grey : C.text}\\p1`, box(7.5, 8 + k * 6, 2.5)));
+    add(0, end, 7, `\\an4\\pos(${W - 146},44)\\fs30\\b1\\1c${C.text}`, "5G");
+    add(0, end, 7, `\\an7\\pos(${W - 92},32)\\1c${C.grey}\\p1`, box(48, 24, 8)); add(0, end, 8, `\\an7\\pos(${W - 90},34)\\1c${C.bar}\\p1`, box(44, 20, 6));
+    add(0, end, 9, `\\an7\\pos(${W - 88},36)\\1c&H3B4BFF&\\p1`, box(9, 16, 4)); add(0, end, 7, `\\an7\\pos(${W - 42},40)\\1c${C.grey}\\p1`, box(4, 9, 2));
+    add(0, end, 7, `\\an7\\pos(28,120)\\1c${C.accent}\\p1`, "m 17 0 l 21 4 l 6 20 l 21 36 l 17 40 l 0 22 l 0 18");
+    add(0, end, 7, `\\an7\\pos(${W / 2 - 38},84)\\1c&H9A8A84&\\p1`, box(76, 76, 38));
+    add(0, end, 8, `\\an5\\pos(${W / 2},121)\\fs48\\1c&HFFFFFF&`, first);
+    add(0, end, 7, `\\an5\\pos(${W / 2},186)\\fs27\\1c${C.text}`, `${name} ›`);
+  }
   const ass = ["[Script Info]", "ScriptType: v4.00+", `PlayResX: ${W}`, `PlayResY: ${H}`, "WrapStyle: 2", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     `Style: T,Inter,${FS},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`, "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", ...ev, ""].join("\n");

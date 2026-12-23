@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Which phone?": "¿Qué teléfono?",
+  "iPhone dark": "iPhone oscuro",
+  "iPhone light": "iPhone claro",
+  "Android dark": "Android oscuro",
+  "Android light": "Android claro",
   "Stick Figures": "Monigotes",
   "Ask a question. We look it up, draw it badly and tell it well.": "Haz una pregunta. La investigamos, la dibujamos mal y la contamos bien.",
   "What's the question?": "¿Cuál es la pregunta?",
@@ -4668,6 +4673,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Which phone?": "Quel téléphone ?",
+  "iPhone dark": "iPhone sombre",
+  "iPhone light": "iPhone clair",
+  "Android dark": "Android sombre",
+  "Android light": "Android clair",
   "Stick Figures": "Bonshommes bâtons",
   "Ask a question. We look it up, draw it badly and tell it well.": "Posez une question. On cherche, on dessine mal et on raconte bien.",
   "What's the question?": "Quelle est la question ?",
@@ -9309,6 +9319,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Which phone?": "Welches Handy?",
+  "iPhone dark": "iPhone dunkel",
+  "iPhone light": "iPhone hell",
+  "Android dark": "Android dunkel",
+  "Android light": "Android hell",
   "Stick Figures": "Strichmännchen",
   "Ask a question. We look it up, draw it badly and tell it well.": "Stell eine Frage. Wir schlagen nach, zeichnen schlecht und erzählen gut.",
   "What's the question?": "Was ist die Frage?",
@@ -13959,6 +13974,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Which phone?": "哪款手机？",
+  "iPhone dark": "iPhone 深色",
+  "iPhone light": "iPhone 浅色",
+  "Android dark": "安卓深色",
+  "Android light": "安卓浅色",
   "Stick Figures": "火柴人",
   "Ask a question. We look it up, draw it badly and tell it well.": "提个问题。我们去查证，画得丑，讲得妙。",
   "What's the question?": "你的问题是什么？",
@@ -18661,6 +18681,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Which phone?": "کون سا فون؟",
+  "iPhone dark": "آئی فون ڈارک",
+  "iPhone light": "آئی فون لائٹ",
+  "Android dark": "اینڈرائیڈ ڈارک",
+  "Android light": "اینڈرائیڈ لائٹ",
   "Stick Figures": "اسٹک فگرز",
   "Ask a question. We look it up, draw it badly and tell it well.": "سوال پوچھیں۔ ہم تحقیق کریں گے، برا بنائیں گے اور اچھا سنائیں گے۔",
   "What's the question?": "سوال کیا ہے؟",
