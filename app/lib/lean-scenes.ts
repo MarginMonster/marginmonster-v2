@@ -94,6 +94,9 @@ export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
   wan30720: { key: "wan30720", model: "alibaba/wan-3.0/reference-to-video", name: "Wan 3.0 · 720p", resolution: "720p", maxSeconds: 30, voices: false, multiPrompt: false, perSecond: 0.1, family: "wan", chainMax: 30 },
 };
 export const leanEngineOf = (key: unknown): LeanEngine | null => (typeof key === "string" && Object.prototype.hasOwnProperty.call(LEAN_ENGINES, key) ? LEAN_ENGINES[key as LeanEngineKey] : null);
+/** Can it speak in a voice the maker chose? Kling binds one; Wan is handed a few seconds of it (the owner, 2026-12-22, of the difference
+ *  I had made between the cast's voices and a member's own: "What do you mean, we optimize it first anyway"). */
+export const takesMakerVoice = (e: Pick<LeanEngine, "voices" | "family">): boolean => e.voices || e.family === "wan";
 export const CALL_MAX_SECONDS = 30;
 export const CALL_MIN_SECONDS = 3;
 // (1 s, not 2: "some scenes will only be 1 second, some will be several" — the owner, 2026-12-06; Kling 4 takes shots of 1–30 s)

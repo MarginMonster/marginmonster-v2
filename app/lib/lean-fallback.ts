@@ -12,7 +12,7 @@
  * engineRefundOwed); one that fell back for a reason nobody could see coming (no fal key, a refused call) keeps its quote —
  * a film is never charged more than the page showed.
  */
-import { LEAN_ENGINES, leanAllowed, leanCastOf, leanCustomAllowed, leanEngineOf, turnsOf, type LeanCastIn, type LeanCustom, type LeanMode } from "./lean-scenes.ts";
+import { LEAN_ENGINES, leanAllowed, leanCastOf, leanCustomAllowed, leanEngineOf, turnsOf, type LeanCastIn, type LeanCustom, type LeanMode, takesMakerVoice } from "./lean-scenes.ts";
 import { isPersonalVoice } from "./avatar-voice-catalog.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { priceEngineOfJob, type PriceEngineKey, type StoryEngineId } from "./film-engine-costs.ts";
@@ -60,7 +60,7 @@ export function leanFallbackWhy(o: FilmEngineJob): string {
   if (!chosen && !leanAllowed(o.leanMode, o.admin)) return "the lean engine is not open to this film";
   const custom = leanCustomAllowed(o.leanCustom || "off", o.admin);
   const own = new Set((o.ownFigures || []).map((u) => String(u || "").split(/[?#]/)[0]).filter(Boolean));
-  const cast = leanCastOf((o.cast || []).map((c): LeanCastIn => (c ? { voiceId: c.voiceId, name: c.name, faceUrl: c.faceUrl, kind: c.kind, role: c.role, ownVoice: voiceIsMakers(c.voiceId, o.lockVoices), charVoice: isCharacterVoice(c.voiceId || ""), figure: own.has(String(c.faceUrl || "").split(/[?#]/)[0]) } : c)), { custom, makerVoices: (chosen || LEAN_ENGINES.kling4).voices, speakers: (o.script || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
+  const cast = leanCastOf((o.cast || []).map((c): LeanCastIn => (c ? { voiceId: c.voiceId, name: c.name, faceUrl: c.faceUrl, kind: c.kind, role: c.role, ownVoice: voiceIsMakers(c.voiceId, o.lockVoices), charVoice: isCharacterVoice(c.voiceId || ""), figure: own.has(String(c.faceUrl || "").split(/[?#]/)[0]) } : c)), { custom, makerVoices: takesMakerVoice(chosen || LEAN_ENGINES.kling4), speakers: (o.script || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
   return cast.ok ? "" : cast.why;
 }
 

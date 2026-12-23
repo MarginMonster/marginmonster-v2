@@ -9,10 +9,11 @@
  * forgotten when the member deletes the voice (forgetMakerVoice). "" when it cannot be made: the film goes to today's engine. */
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { db } from "../db.server";
 import { mirrorRender } from "./object-storage.server";
 import { falCreateVoice } from "./take-elements.server";
-import { repCreate, repPoll } from "./ugc-ad-pipeline.server";
+import { repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 
 const LINE = "Okay, so here is what happened. I walked in, I put my keys down, and the whole house was quiet. Then I heard it again, right behind me. I'm telling you, I have never moved that fast in my life.";
 const keyOf = (voiceId: string) => `kling-voice:maker:${voiceId}`;
@@ -50,8 +51,38 @@ export function makerKlingVoice(voiceId: string): Promise<string> {
   return p;
 }
 
-/** The member deleted the voice: our key to Kling's copy goes with it. */
+/** THE SAME VOICE FOR WAN: a sample under five seconds (three of them fit its fifteen), spoken by the CLONE — never the recording.
+ *  Kept on our disk under a name nobody can guess, made once a voice, gone when the member deletes the voice. */
+const SHORT_LINE = "Okay, so here is what happened. I walked in, and the whole house was quiet.";
+const sampleKeyOf = (voiceId: string) => `wan-voice:maker:${voiceId}`;
+export async function makerVoiceSample(voiceId: string): Promise<string> {
+  const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+  if (!base) return "";
+  const dir = path.join(process.cwd(), "data", "renders");
+  try {
+    const kept = (await db.setting.findUnique({ where: { key: sampleKeyOf(voiceId) } }))?.value || "";
+    if (/^wanvoice-[a-z0-9-]+\.mp3$/.test(kept) && fs.existsSync(path.join(dir, kept))) return `${base}/renders/${kept}`;
+    const url = await repPoll(await repCreate("minimax/speech-02-hd", { text: SHORT_LINE, voice_id: voiceId }), 3 * 60_000, "maker-voice");
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`the spoken line could not be fetched: ${res.status}`);
+    const name = `wanvoice-${randomUUID()}.mp3`, raw = path.join(dir, `raw-${name}`), out = path.join(dir, name);
+    fs.writeFileSync(raw, Buffer.from(await res.arrayBuffer()));
+    const cut = await runFfmpeg(["-y", "-i", raw, "-t", "4.8", "-ac", "1", "-ar", "24000", "-b:a", "64k", out]);
+    fs.rmSync(raw, { force: true });
+    if (cut.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 3000) throw new Error("the sample could not be cut");
+    await db.setting.upsert({ where: { key: sampleKeyOf(voiceId) }, create: { key: sampleKeyOf(voiceId), value: name }, update: { value: name } });
+    console.log("[maker-voice] a maker's voice is ready for Wan");
+    return `${base}/renders/${name}`;
+  } catch (e) {
+    console.error(`[maker-voice] no sample for Wan: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
+    return "";
+  }
+}
+
+/** The member deleted the voice: our key to Kling's copy goes with it, and Wan's sample. */
 export async function forgetMakerVoice(voiceId: string): Promise<void> {
   making.delete(voiceId);
-  await db.setting.deleteMany({ where: { key: keyOf(voiceId) } });
+  const sample = (await db.setting.findUnique({ where: { key: sampleKeyOf(voiceId) } }))?.value || "";
+  if (/^wanvoice-[a-z0-9-]+\.mp3$/.test(sample)) fs.rmSync(path.join(process.cwd(), "data", "renders", sample), { force: true });
+  await db.setting.deleteMany({ where: { key: { in: [keyOf(voiceId), sampleKeyOf(voiceId)] } } });
 }

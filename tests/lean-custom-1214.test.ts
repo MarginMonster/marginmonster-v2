@@ -79,7 +79,7 @@ test("a thing the script gives LINES keeps its character voice: today's engine; 
   const job: FilmEngineJob = { narrated: false, dialogueEngine: "kling3", photoreal: true, cast: [{ ...OMAR, voiceId: null }, { ...KEEPER, voiceId: "char:keeper", role: "threat" }], leanMode: "on", admin: true, leanCustom: "admin" };
   assert.equal(priceEngineOfFilm({ ...job, script: [{ caption: "OMAR: Who's there?" }, { caption: "The ward is silent." }] }), "kling4");
   assert.equal(priceEngineOfFilm({ ...job, script: [{ caption: "OMAR: Who's there?" }, { caption: "THE KEEPER: Lie down." }] }), "kling3");
-  assert.ok(src("../app/lib/lean-scenes.server.ts").includes("{ custom, makerVoices: (chosen || LEAN_ENGINES.kling4).voices, speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });"));
+  assert.ok(src("../app/lib/lean-scenes.server.ts").includes("{ custom, makerVoices: takesMakerVoice(chosen || LEAN_ENGINES.kling4), speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });"));
 });
 
 test("A VOICE THE MAKER CHOSE GOES FAST (12-21: \"just have the polished version of the voice we already make sent with the video\")", async () => {

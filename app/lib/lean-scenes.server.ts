@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk } from "./lean-scenes.ts";
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
@@ -115,6 +115,8 @@ export type LeanDeps = {
   voiceFor: (id: string) => Promise<string>;
   /** a voice the maker chose, as Kling's own voice id (maker-voice.server.ts); "" when it cannot be made */
   makerVoice?: (voiceId: string) => Promise<string>;
+  /** (Wan) a few seconds of a voice the maker chose, spoken by the CLONE, as a link — "" when it cannot be made */
+  makerSample?: (voiceId: string) => Promise<string>;
   /** a /renders picture's width and height ([0, 0] when it cannot be read) */
   sizeOf: (url: string) => Promise<[number, number]>;
   drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect; /** a picture of the room to keep exactly (the figure is drawn INTO it) */ room?: string; /** an EMPTY place: its own words whole, no two-shot staging line */ empty?: boolean }) => Promise<string | null>;
@@ -208,7 +210,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const needsCustom = o.cast.some((c) => c && (c.kind === "monster" || c.role === "threat" || (!!c.faceUrl && !ELEMENT_CAST_IDS.includes(stockIdOfFace(c.faceUrl)))));
   const custom = needsCustom && customMode !== "off" && leanCustomAllowed(customMode, customMode === "admin" ? await deps.isAdminShop(o.shopId).catch(() => false) : false);
   const ownFaces = custom && deps.ownFigures ? await deps.ownFigures(o.shopId).catch(() => [] as string[]) : [];
-  const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom, makerVoices: (chosen || LEAN_ENGINES.kling4).voices, speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
+  const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom, makerVoices: takesMakerVoice(chosen || LEAN_ENGINES.kling4), speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
   if (!cast.ok) { deps.log(`[lean] not this film — ${cast.why}: today's engine`); return null; }
   const kept = leanKeptOf(await deps.kept(o.jobId, "ckLean"));
   // (A FAILED FINISH IS TRIED AGAIN WITH ITS OWN TAKES — 12-20, "Room Nine": its three takes came back, paid, and the join could
@@ -411,7 +413,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // (…AND A VOICE THE MAKER CHOSE — 12-21: theirs is bound, and in a call where they speak everybody else's is too, for Kling takes
   //  all of a call's speakers or none — voicesLocked. One that cannot be made: today's engine, which re-voices the lines; nothing
   //  has been asked of Kling yet.)
-  if (cast.people.some((p) => p.voice)) {
+  // (WAN is handed a few seconds of each voice, not an id: the cast's from their files, a member's own spoken by its clone)
+  const samples: Record<string, string> = {};
+  if (engine.family === "wan" && process.env.WAN_VOICES !== "off") {
+    for (const e of new Map(calls.flatMap((c) => c.elements.filter((x) => c.voiced.includes(x.name))).map((x) => [x.id, x] as const)).values()) {
+      const theirs = cast.people.find((p) => p.id === e.id)?.voice;
+      samples[e.id] = theirs ? (deps.makerSample ? await deps.makerSample(theirs).catch(() => "") : "") : ELEMENT_CAST_IDS.includes(e.id) ? `${base}/cast-elements/${e.id}/voice-short.mp3` : "";
+      if (theirs && !samples[e.id]) { deps.log(`[lean] ${e.name}'s own voice could not be made for ${engine.name} — today's engine`); return null; }
+    }
+  } else if (cast.people.some((p) => p.voice)) {
     for (const c of calls) for (const e of c.elements.filter((x) => c.voiced.includes(x.name))) {
       const theirs = cast.people.find((p) => p.id === e.id)?.voice;
       if (voices[e.id] !== undefined && voices[e.id] !== "") continue;
@@ -685,7 +695,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (fit.applied.length) { c.shots[0].plain = fit.text; deps.log(`[lean] scene ${c.scene + 1} — its first shot fitted to the frame it starts on: ${fit.applied.map((x) => `"${x.from}" → "${x.to}"`).join("; ").slice(0, 400)}`); }
         else deps.log(`[lean] scene ${c.scene + 1} — its first shot ${changes === null ? "could not be checked against" : "already fits"} the frame it starts on`);
       }
-      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor: takeFilesFor, voiceFor: (id) => voices[id] || "", sampleFor: (id) => (ELEMENT_CAST_IDS.includes(id) && process.env.WAN_VOICES !== "off" ? `${base}/cast-elements/${id}/voice-short.mp3` : ""), aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
+      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor: takeFilesFor, voiceFor: (id) => voices[id] || "", sampleFor: (id) => samples[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
       for (const sh of c.shots) if (sh.cut?.length) deps.log(`[lean] scene ${c.scene + 1} shot ${sh.index + 1} — the creature's first sight is filmed alone; written for this shot and NOT in this take: "${sh.cut.join(" ").slice(0, 300)}"`);
@@ -989,6 +999,7 @@ export const liveDeps: LeanDeps = {
   },
   voiceFor: async (id) => (await import("./take-elements.server")).klingVoiceFor(id),
   makerVoice: async (voiceId) => (await import("./maker-voice.server")).makerKlingVoice(voiceId),
+  makerSample: async (voiceId) => (await import("./maker-voice.server")).makerVoiceSample(voiceId),
   sizeOf: async (url) => {
     const local = String(url).startsWith("/renders/") ? localOf(url) : "";
     if (!local || !fs.existsSync(local)) return [0, 0];

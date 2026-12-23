@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEAN_ENGINES, WAN_PICTURES_MAX, WAN_VOICES_MAX, leanCalls, leanRequestBody } from "../app/lib/lean-scenes.ts";
+import { LEAN_ENGINES, WAN_PICTURES_MAX, WAN_VOICES_MAX, leanCalls, leanRequestBody, takesMakerVoice } from "../app/lib/lean-scenes.ts";
 import { ELEMENT_CAST_IDS } from "../app/lib/take-elements.ts";
 import { engineOfferedTo } from "../app/lib/film-engine-costs.ts";
 
@@ -58,4 +58,13 @@ test("an actor already drawn in the film's clothes is given as they are, and tha
   assert.equal(b.reference_image_urls.length, 1 + c.elements.length);
   assert.match(b.prompt, /in the clothes they wear all through/);
   assert.ok(!/never the clothes in it/.test(b.prompt));
+});
+test("a voice the member made goes to Wan as the cast's do — the clone's, never the recording — and is gone when they delete it", () => {
+  assert.equal(takesMakerVoice(LEAN_ENGINES.wan30720), true);
+  assert.equal(takesMakerVoice(LEAN_ENGINES.kling4), true);
+  assert.equal(takesMakerVoice(LEAN_ENGINES.seedance25), false);
+  const maker = fs.readFileSync(path.join(root, "app", "lib", "maker-voice.server.ts"), "utf8");
+  const sample = maker.slice(maker.indexOf("export async function makerVoiceSample"), maker.indexOf("export async function forgetMakerVoice"));
+  assert.ok(sample.includes('"minimax/speech-02-hd", { text: SHORT_LINE, voice_id: voiceId }'), "spoken by the clone");
+  assert.ok(maker.slice(maker.indexOf("export async function forgetMakerVoice")).includes("sampleKeyOf(voiceId)"));
 });

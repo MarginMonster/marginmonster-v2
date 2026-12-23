@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Casi como Kling 4, por menos. Conserva las voces de tu elenco y la tuya.",
+  "The best value. Keeps your cast's voices, and yours.": "El mejor precio. Conserva las voces de tu elenco y la tuya.",
   "Building the big moment": "Construyendo el gran momento",
   "Now the part you'll remember…": "Ahora la parte que recordarás…",
   "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
@@ -4568,6 +4570,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Proche de Kling 4, moins cher. Garde les voix de vos acteurs, et la vôtre.",
+  "The best value. Keeps your cast's voices, and yours.": "Le meilleur prix. Garde les voix de vos acteurs, et la vôtre.",
   "Building the big moment": "On construit le grand moment",
   "Now the part you'll remember…": "Et maintenant, le moment inoubliable…",
   "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
@@ -9109,6 +9113,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Nah an Kling 4, günstiger. Behält die Stimmen deiner Darsteller und deine.",
+  "The best value. Keeps your cast's voices, and yours.": "Das beste Preis-Leistungs-Verhältnis. Behält die Stimmen deiner Darsteller und deine.",
   "Building the big moment": "Der große Moment entsteht",
   "Now the part you'll remember…": "Jetzt der Teil, der hängen bleibt…",
   "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
@@ -13659,6 +13665,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "接近 Kling 4，更便宜。保留演员和你自己的声音。",
+  "The best value. Keeps your cast's voices, and yours.": "最划算。保留演员和你自己的声音。",
   "Building the big moment": "正在打造高潮",
   "Now the part you'll remember…": "现在是让人难忘的部分……",
   "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
@@ -18261,6 +18269,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Kling 4 کے قریب، کم قیمت میں۔ آپ کے اداکاروں کی اور آپ کی آواز برقرار رہتی ہے۔",
+  "The best value. Keeps your cast's voices, and yours.": "سب سے بہتر قیمت۔ آپ کے اداکاروں کی اور آپ کی آواز برقرار رہتی ہے۔",
   "Building the big moment": "بڑا لمحہ بن رہا ہے",
   "Now the part you'll remember…": "اب وہ حصہ جو یاد رہے گا…",
   "Wan 3.0 · 1080p": "Wan 3.0 · 1080p",
