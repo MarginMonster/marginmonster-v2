@@ -182,7 +182,9 @@ export type LeanPerson = {
  *  FIGURES_MAX, people only (never an animal, a creature or a thing), never in horror (whose figure is half-seen on purpose),
  *  never one of the maker's own cast — gets ONE portrait drawn from the writer's words (lean-scenes.server.ts), handed to
  *  Kling as an element: the same face in every shot and every call. */
-export const FIGURES_MAX = 2;
+/** (12-23, the owner: "Can create characters if mentioned to keep continuity": four, and in horror too — its thing never) */
+export const FIGURES_MAX = 4;
+const THREAT_SAID = /\b(?:figure|intruder|stalker|killer|entity|apparition|masked|hooded|faceless|pale thing|the thing|stranger)\b/i;
 /** A WRITER-CAST PERSON PLAYED BY ONE OF OUR STOCK ACTORS (2026-12-07 — the owner: "make the client thing work being told the
  *  first time"). One drawn portrait was too weak a hold: the client of "Fluent In Trouble" and "Fluent By Friday" came out
  *  as a second OMAR, whatever the portrait showed. Our stock actors have four angles each and hold. So a person the writer
@@ -336,7 +338,8 @@ export function shortLook(look: string): string {
 const NOT_A_PERSON = /\b(?:dog|puppy|cat|kitten|horse|bird|parrot|wolf|bear|fox|snake|creature|monster|ghost|demon|spirit|thing|shape|shadow|robot|alien|animal|beast|doll|statue)s?\b/i;
 export const figureId = (name: string): string => `fig-${nameToken(name).replace(/[^a-z0-9-]/gi, "").toLowerCase() || "x"}`;
 export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, genre?: string | null): Array<{ name: string; look: string; id: string }> {
-  if (String(genre || "") === "horror" || !Array.isArray(cast)) return [];
+  if (!Array.isArray(cast)) return [];
+  const horror = String(genre || "") === "horror";
   const taken = new Set(people.map((p) => nameToken(p.name)).filter(Boolean));
   const out: Array<{ name: string; look: string; id: string }> = [];
   for (const e of cast) {
@@ -347,7 +350,7 @@ export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, 
     const name = oneLine(s.slice(0, at)).replace(/["“”]/g, "");
     const look = oneLine(s.slice(at + 1)).replace(/["“”]/g, "").slice(0, 300);
     const tok = nameToken(name);
-    if (!tok || taken.has(tok) || look.length < 8 || NOT_A_PERSON.test(`${name} ${look}`)) continue;
+    if (!tok || taken.has(tok) || look.length < 8 || NOT_A_PERSON.test(`${name} ${look}`) || (horror && THREAT_SAID.test(`${name} ${look}`))) continue;
     taken.add(tok);
     out.push({ name, look, id: figureId(name) });
     if (out.length >= FIGURES_MAX) break;

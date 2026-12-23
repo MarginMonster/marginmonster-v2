@@ -100,7 +100,7 @@ test("any acted genre is briefed on the page: the maker's own lines word for wor
   assert.ok(lean.includes(leanFieldsFor({ creature: false, more: true })), "outside horror the fields let in the one more person a story turns on");
   assert.doesNotMatch(lean, /ALWAYS THE SAME TWO|both are in every shot|THE THREAT|FEAR IS AN ACTION|This is FICTIONAL/);
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — added ~340 characters)
-  assert.ok(lean.length < 5300, String(lean.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(lean.length < 5700, String(lean.length)); // (12-23: whoever the idea mentions is in it, ~350 characters) // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   // (a long brief that cannot be read safely is used whole: no page)
   assert.equal(leanBriefFrom(LONG_COMEDY.replace(/^SAFETY:.*$/m, ""), { scenes: 7, genre: "comedy" }), null);
   // (A HORROR FILM TODAY'S ENGINE FILMS — a creature in a customer's cast — IS LEFT AS IT WAS: the rules as they stood before
@@ -253,7 +253,7 @@ test("film-engine.server.ts: a script written on the page for the lean engine sk
   //  route passes the price's own prediction, lean-fallback.ts → leanFallbackWhy)
   has(`const leanFilm = freeLines && opts.leanEngine !== false;`);
   has(`const pageRules = (): string => leanRulesNow(process.env, { genre: tmpl.key, creature: tmpl.key === "horror", before: oldWay });`);
-  has(`const leanPage = oneCall && langCode === "en" && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))`);
+  has(`const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))`);
   has(`leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay })`);
   // (LEAN_OLD_PASSES=on — the way back — gives back the older passes AND the page as it was before them: its old fields, its
   //  old rules. The review, 12-19: with only the passes back, they rewrote a script that had none of the fields they read.)
@@ -262,7 +262,7 @@ test("film-engine.server.ts: a script written on the page for the lean engine sk
   has(`const asWritten = !!leanPage && leanFilm && !oldPasses;`);
   const route = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
   assert.ok(route.includes("const leanEngine = freeLines && madeLean(String(priceEngineOfFilm({"), "the route predicts the engine the price is made with — from the cast, the engine picked and the voices locked that it sends");
-  assert.ok(route.includes("topic, freeLines, ...(freeLines ? { leanEngine } : {}), "), "…and tells the writer");
+  assert.ok(route.includes("topic, ...(ownPeople ? { ownPeople } : {}), freeLines, ...(freeLines ? { leanEngine } : {}), "), "…and tells the writer");
   // the answer's shape, the ending, the captions
   has(`asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA`);
   has(`const shotsKept = asWritten ? leanShotsKept(shotsBack, scenes) : { shots: shotsBack.slice(0, scenes), dropped: 0 };`);

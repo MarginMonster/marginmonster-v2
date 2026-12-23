@@ -231,11 +231,11 @@ test("outside horror the page lets a one-person story have a second voice, and a
     "SAFETY: keep it general and true.",
   ].join("\n");
   const solo = leanBriefFrom(long(" The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first.", "OMAR — a man"), { scenes: 6, genre: "comedy" })!;
-  assert.match(solo, /The story needs a second voice: invent ONE more character with a simple first name and add them to "cast" after the first\./);
+  assert.match(solo, /The story needs a second voice: when the idea brings nobody else, invent ONE more character with a simple first name/);
   const pair = leanBriefFrom(long(" Do NOT add any other named character.", "OMAR — a man; MEI — a woman"), { scenes: 6, genre: "comedy" })!;
   // (as the long brief has it: a role left over once every chosen character has one is somebody else, never another NAMED one)
-  assert.match(pair, /When the idea has ONE more role than they can play \(the client, the boss, the date\), add that person to "cast" after the chosen ones, called by the role in capitals \("THE CLIENT"\) in every shot, with one fixed look/);
-  assert.match(leanFieldsFor({ more: true }), /one entry per chosen person \(then the idea's one left-over role, if it has one\), in the order given/);
+  assert.match(pair, /Anybody else the idea mentions or the story truly needs \(a father, a sister, a child, a waiter, the client\) is their OWN character: add them to "cast" after the chosen ones, up to four/);
+  assert.match(leanFieldsFor({ more: true }), /one entry per chosen person in the order given, then one for each of the story's own people/);
   assert.doesNotMatch(leanFieldsFor({ creature: true }), /one more person/);
 });
 

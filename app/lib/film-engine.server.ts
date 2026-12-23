@@ -57,7 +57,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
-import { LEAN_TREATMENT_SCHEMA, leanBriefFrom, leanCaption, leanRulesNow, leanShotsKept } from "./lean-brief";
+import { LEAN_TREATMENT_SCHEMA, ALSO_PEOPLE, OWN_PEOPLE, leanBriefFrom, leanCaption, leanRulesNow, leanShotsKept } from "./lean-brief";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
@@ -512,6 +512,8 @@ export interface FilmTreatment {
   faces?: Record<string, string>;
   /** …or the stock actor picked to PLAY each of them (by figureId — lean-scenes.ts → stockForLook) */
   figureStock?: Record<string, string>;
+  /** its people are the idea's own, none of them picked: the pair that stood in the room is not in it */
+  ownPeople?: boolean;
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
    *  many were rewritten for one of the two who are, and what went wrong if anything did. */
   castFit?: { unseen: number; fixed: number; note?: string };
@@ -757,6 +759,8 @@ export async function previewFilmTreatment(opts: {
   /** …and WHO TELLS IT: the name of the one of the chosen cast whose own voice narrates. The story is then
    *  theirs, told as "I" — a told story only, and only for somebody who is in `cast`. */
   teller?: string;
+  /** nobody was picked and the idea says who is in it: the story is cast with its own people (own-people.server.ts) */
+  ownPeople?: boolean;
   /** A JOB THAT IS WRITING SAYS SO (2026-11-25, films up to five minutes): called when a long film's plan, and each
    *  of its parts, comes back. A five-minute script written inside a job is ten answers or more one after another
    *  — each up to two minutes, and asked again down the rungs — and the worker took a job nobody had touched for 25
@@ -1014,9 +1018,9 @@ export async function previewFilmTreatment(opts: {
   // (a told story's writer gets the look WITHOUT its clothes — story-wardrobe.ts → lookWithoutWear: what they wear is the story's)
   const castPlainFor = (desc: string): string => (acted ? castPlain(desc, { horror: tmpl.key === "horror", stock: AVATARS.map((a) => a.desc) }) : narrated ? lookWithoutWear(desc) || desc : desc);
   const pickedLine = castChosen.length
-    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " That fixed look fixes their FACE, HAIR and BUILD — not their clothes: what each one WEARS in this story ends their entry, by the ONE EXACT OUTFIT rule below, dressed for the job or role the idea gives them." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to TWO more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
+    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " That fixed look fixes their FACE, HAIR and BUILD — not their clothes: what each one WEARS in this story ends their entry, by the ONE EXACT OUTFIT rule below, dressed for the job or role the idea gives them." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to FOUR more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : freeLines ? ` ${ALSO_PEOPLE}` : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
     : "";
-  const castLine = pickedLine ? pickedLine : tmpl.castBible
+  const castLine = pickedLine ? pickedLine : opts.ownPeople && !tmpl.sing ? `\n${OWN_PEOPLE}${noSlop}` : tmpl.castBible
     ? (tmpl.sing && !tmpl.childSafe
       ? (artistName
         ? `\nThe artist is named "${artistName}" — use THIS EXACT name everywhere; do NOT give them a stage name, alias, rap name or ANY other name. Return "cast" as an array of vivid FIXED visual descriptions, EACH STARTING WITH THE PERSON'S EXACT NAME: the FIRST entry is ${artistName} (e.g. "${artistName}, a singer with long dark wavy hair and a black leather jacket")${castNames.length ? `, then ONE entry for EACH co-star, in this order and with these EXACT names — ${castNames.map((n) => `"${n}"`).join(", ")} (e.g. "${castNames[0]}, …")` : ""}. Every scene's VISUAL and caption must use ONLY these exact names — NEVER a made-up or stage name.${coStars} Every scene's VISUAL features this SAME performer.${noSlop}`
@@ -1542,7 +1546,9 @@ export async function previewFilmTreatment(opts: {
   //  12-19, found it sent with the short answer's shape)
   const oldPasses = (process.env.LEAN_OLD_PASSES || "").trim().toLowerCase() === "on" || (process.env.LEAN_BRIEF_FULL === "on" && tmpl.key === "horror");
   const oldWay = !leanFilm || oldPasses;
-  const leanPage = oneCall && langCode === "en" && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))
+  // (EVERY LANGUAGE — 12-23: the page was English's alone, so a member writing in Urdu had the brief of 47,000 characters, two people in every
+  //  shot and nobody else, all this while. Its LANGUAGE line has always been on it. LEAN_BRIEF_LANGS=en: as before.)
+  const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))
     ? leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay }) : null;
   if (leanPage) console.log(`[film] lean brief (${tmpl.key}): ${leanPage.length} chars (the long brief was ${promptLong.length})`);
   /** THE SCRIPT IS FILMED AS IT IS WRITTEN (12-19 — the owner: "keep fixing the the code that rewrites script after writer. please

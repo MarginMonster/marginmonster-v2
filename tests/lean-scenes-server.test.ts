@@ -299,16 +299,16 @@ test("no last frame (it cannot be taken, or no way to take it): the part starts 
  * video"; "We need accuracy") ---- */
 import { leanFiguresOf, figureId, FIGURES_MAX } from "../app/lib/lean-scenes.ts";
 
-test("leanFiguresOf: the writer's extra PEOPLE after the cast — never the maker's own, an animal, a creature, or in horror", () => {
+test("leanFiguresOf: the writer's extra PEOPLE after the cast — never the maker's own, an animal, a creature — in horror too, but never its thing", () => {
   const people = [{ name: "Mei", id: "mei" }, { name: "Omar", id: "omar" }];
   const cast = ["MEI, a gentle woman", "OMAR, a warm man", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit", "BISCUIT, a scruffy terrier dog", "THE BOSS, a woman in her fifties, grey bob, navy blazer", "THE INTERN, a lanky man of twenty"];
   const f = leanFiguresOf(cast, people, "comedy");
-  assert.deepEqual(f.map((x) => x.name), ["THE CLIENT", "THE BOSS"], "people only, at most FIGURES_MAX, in order");
-  assert.equal(FIGURES_MAX, 2);
+  assert.deepEqual(f.map((x) => x.name), ["THE CLIENT", "THE BOSS", "THE INTERN"], "people only, at most FIGURES_MAX, in order");
+  assert.equal(FIGURES_MAX, 4);
   assert.equal(f[0].look, "a silver-haired man in his sixties in a charcoal suit");
   assert.equal(f[0].id, figureId("THE CLIENT"));
   assert.equal(figureId("THE CLIENT"), "fig-client");
-  assert.deepEqual(leanFiguresOf(cast, people, "horror"), [], "horror's figure stays half-seen");
+  assert.deepEqual(leanFiguresOf(["ALI, a boy of nine in a school shirt", "SARA, a girl of seven", "THE FIGURE, a tall pale woman in black", "THE STRANGER, a hooded man"], [], "horror").map((x) => x.name), ["ALI", "SARA"], "a father, two kids: yes — horror's figure stays half-seen");
   assert.deepEqual(leanFiguresOf(["THE GHOST, a pale shape in a nightgown"], people, "comedy"), []);
   assert.deepEqual(leanFiguresOf(["THE CLIENT"], people, "comedy"), [], "no look, no face");
   assert.deepEqual(leanFiguresOf(undefined, people, "comedy"), []);

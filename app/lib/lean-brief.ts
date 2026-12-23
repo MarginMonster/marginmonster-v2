@@ -152,7 +152,7 @@ export const LEAN_BRIEF_FIELDS = [
 export const leanFieldsFor = (o: { creature?: boolean; /** outside horror: the one more person a story may turn on */ more?: boolean } = {}): string => [
   "WHAT TO RETURN — one JSON object:",
   "· \"title\": see THE TITLE below. \"musicMood\": a short phrase.",
-  `· "cast": one entry per chosen person${o.more ? " (then the idea's one left-over role, if it has one)" : ""}, in the order given, each starting with their exact NAME, then their fixed look and age, then the one outfit they wear all film ("JAMAL, a … man in his early thirties, wearing a grey henley shirt and dark jeans").${o.creature ? " The creature has no \"cast\" entry." : ""}`,
+  `· "cast": one entry per chosen person in the order given, then one for each of the story's own people, each starting with their exact NAME, then their fixed look and age, then the one outfit they wear all film ("JAMAL, a … man in his early thirties, wearing a grey henley shirt and dark jeans").${o.creature ? " The creature has no \"cast\" entry." : ""}`,
   ...(o.creature ? ["· \"figure\": the creature's NAME in capitals and its look, in one sentence (leave out when there is none)."] : []),
   "· \"scenes\": the shots, in order. Each has:",
   "    \"visual\": what the camera films (rule 2) · \"where\": the place (rule 4)",
@@ -334,6 +334,11 @@ const STAGING_WORDS: ReadonlyArray<readonly [string, string]> = [
 export const pageGenreLine = (g: string): string => STAGING_WORDS.reduce((s, [from, to]) => s.split(from).join(to), g);
 /** The lean brief for an acted film, built from the long one: the maker's own lines kept word for word, the rules said
  *  once. null when the long brief is not one this can read. */
+/** THE STORY'S OWN PEOPLE (the owner, 2026-12-23: "The main story prompts need to follow this also in all of the hubs, to prevent restriction. Can
+ *  create characters if mentioned"). Nobody was picked and the idea says who is in it: they are the cast. (own-people.server.ts) */
+export const OWN_PEOPLE = "THE CAST IS THE IDEA'S OWN PEOPLE — everybody it names or mentions, exactly as it says they are, with its names and ages. A child is a child, an old man is an old man. Nobody named: a simple first name each. Only as many as the idea needs, four at most: somebody who is alone in the idea is alone in the film. Return them as \"cast\", ONE entry each, starting with their one-word name (or THE FATHER, THE CLIENT) and then one fixed look: age, man, woman, boy or girl, where they are from when the idea or its language says it, face, hair, what they wear. In a spoken line people call each other as family and friends really do, never by a description.";
+/** …and with a cast that WAS picked, whoever else it needs */
+export const ALSO_PEOPLE = "They play the roles that FIT them. Anybody else the idea mentions or the story truly needs (a father, a sister, a child, a waiter, the client) is their OWN character: add them to \"cast\" after the chosen ones, up to four, called by the name or the role the idea gives in capitals (\"ALI\", \"THE FATHER\"), with one fixed look: age, man, woman, boy or girl, face, hair, clothes. They are in shots and speak like anybody else. A grown-up never plays a child. Nobody the idea does not need, and no pets it does not mention. In a spoken line people call each other as family and friends really do, never by a description.";
 export function leanBriefFrom(long: string, o: { scenes: number; /** the film's genre key (film-engine.server.ts → tmpl.key); none: horror */ genre?: string; /** the film is NOT the lean engine's (today's engine films it): it is asked for the beats and staging that engine reads — LEAN_BRIEF_FIELDS */ oldFields?: boolean }): string | null {
   if ((process.env.LEAN_BRIEF || "").trim().toLowerCase() === "off") return null;
   const lines = String(long || "").split("\n");
@@ -351,7 +356,7 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   const theme = themeAt < 0 ? "" : `${lines.slice(themeAt, themeLast + 1).join("\n")}${dealt ? `\n${dealt}` : ""}`;
   // (the brief's own lines are read only OUTSIDE the idea — an idea line that begins "SAFETY:" is the maker's, never the rule)
   const rest = lines.map((l, i) => (themeAt >= 0 && i > themeAt && i <= themeLast ? "" : l));
-  const cast = line(rest, "THE CAST IS ALREADY CHOSEN");
+  const cast = line(rest, "THE CAST IS ALREADY CHOSEN") || line(rest, "THE CAST IS THE IDEA'S OWN PEOPLE");
   const genders = line(rest, "CAST GENDERS");
   // (a horror film's safety line; any other genre's is its own — "SAFETY: keep it general and true…", word for word)
   const horror = String(o.genre || "horror") === "horror";
@@ -402,13 +407,12 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   //  a second voice, and lets ONE more person the story turns on (the client, the boss, the date) into "cast" with a look of their
   //  own, so they get a face — web.film.tsx gives the writer's extra people one of our actors. The page forbade both, so a comedy
   //  about an Italian client had no client. Horror's page is as it was.)
-  const castTail = horror
-    ? "Do not add any other named character, and no pets; unnamed background people are fine where the place calls for them."
-    : / The story needs a second voice:/.test(cast)
-      ? "The story needs a second voice: invent ONE more character with a simple first name and add them to \"cast\" after the first. Nobody else is named, and no pets."
-      : "When the idea has ONE more role than they can play (the client, the boss, the date), add that person to \"cast\" after the chosen ones, called by the role in capitals (\"THE CLIENT\") in every shot, with one fixed look; they may have a line or two. Nobody else is named, and no pets.";
+  // (12-23, the owner: every room, horror too — its creature is still only the one the maker chose, never one of these)
+  const castTail = / The story needs a second voice:/.test(cast) && !horror
+    ? `The story needs a second voice: when the idea brings nobody else, invent ONE more character with a simple first name and add them to "cast" after the first. ${ALSO_PEOPLE}`
+    : `${ALSO_PEOPLE}${horror ? " The creature or the figure is never one of these." : ""}`;
   const castLine = castCut > 0
-    ? `${cast.slice(0, castCut).trim()} They play the idea's own roles, called only by these names. ${castTail}`
+    ? `${cast.slice(0, castCut).trim()} Each is called only by that name. ${castTail}`
     : cast;
   return [
     `You are a film director and screenwriter who writes short ${GENRE_WORD[String(o.genre || "horror")] ?? ""}films people watch twice. You think in pictures and timing; your people act and talk exactly as real people would; you say less than you know. Be intelligent and creative with THE IDEA YOU ARE GIVEN, faithful to it, and find the one small true detail only this story has.`,

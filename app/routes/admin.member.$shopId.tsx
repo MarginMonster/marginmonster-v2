@@ -78,7 +78,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       media = (b.videoUrl as string) || (b.imageUrl as string) || (b.audioUrl as string) || (b.url as string) || null;
       // The prompt / instruction that drove the generation (for accuracy review).
       const p = (b.prompt as string) || (b.script as string) || (b.editPrompt as string) || (b.direction as string) || (b.customPrompt as string) || "";
-      if (p) prompt = p.replace(/\s+/g, " ").trim().slice(0, 400);
+      if (p) prompt = p.replace(/\s+/g, " ").trim().slice(0, 1500);
       // For text creations, show a short readable snippet instead of a thumbnail.
       const raw = (b.blogHtml as string) || (b.html as string) || (b.body as string) || (b.adCopy as string) || (b.copy as string) || (b.caption as string) || "";
       if (!media && raw) text = raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
