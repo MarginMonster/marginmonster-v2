@@ -31,7 +31,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
   assert.equal(horror, LEAN_BRIEF_RULES_SHORT);
   // (UPDATED 2026-12-20: rules 10 and 11 — WRITE WHAT WE SEE, A WARNING IS ANSWERED — and rule 9's example, from the Room Nine
   //  rerun; the owner: "Do what you think is right". Every genre has them; the creature's two and the ending are 12–14.)
-  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   assert.match(horror, /FEAR IS AN ACTION/);
   assert.match(horror, /WHEN THE CREATURE IS FIRST SEEN/);
   assert.match(horror, /Most shots have no line\./);
@@ -48,7 +48,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
     // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
     assert.ok(r.length < (genre === "comedy" ? 3000 : 2450), `${genre}: ${r.length} chars`);
   }
-  assert.ok(horror.length < 3000, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
+  assert.ok(horror.length < 3300, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
   assert.match(horror, /one big move we see happen \(it grabs one of them; they run out the door\)\. Never a pose: nobody just looms, stares or cowers\./);
   // (LEAN_BRIEF_FULL=on brings the 22 back for a horror film only — another genre has no such set)
   assert.equal(leanRulesNow({ LEAN_BRIEF_FULL: "on" }, { genre: "comedy" }), leanRulesFor({ genre: "comedy" }));
@@ -150,7 +150,7 @@ test("the head writer of a page script gets the page's own rules and a short lis
   const rules = leanRulesFor({ genre: "horror", creature: true });
   const ask = headWriterAsk({ idea: "Two friends fold laundry; something watches.", genre: "Horror Film", cast: ["DANIEL, a man", "MEI, a woman"], scenes: SCRIPT, seconds: 23, rules, lean: true, creature: true });
   assert.ok(ask.includes(rules), "the same rules the writer had");
-  assert.ok(ask.length < 7450, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(ask.length < 8200, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   assert.match(ask, /^You are the HEAD WRITER, giving a short horror film's script its last read before it is filmed\./);
   assert.match(ask, /THE IDEA'S EVENTS ARE ALL ON SCREEN, IN ORDER/);
   assert.match(ask, /THE WORLD STAYS STRAIGHT/);

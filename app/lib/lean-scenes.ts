@@ -1703,7 +1703,9 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   const things = tagged.filter((x) => x.p.creature);
   const n = sight ? 0 : humans.length;
   const thingWords = things.length ? ` ${things.map((x) => x.t).join(" and ")} is the creature.` : "";
-  const who = !call.elements.length ? "Nobody is in this scene." : n === 0 ? `No people in this scene.${thingWords} Nobody else is ever seen.` : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${humans.map((x) => x.t).join(n === 2 ? " and " : ", ")}.${thingWords} Nobody else is ever seen.`;
+  const full = isCrowded(call.where, call.shots.map((x) => String(x.plain !== undefined ? x.plain : x.prompt || "")).join(" "));
+  const others = full ? " Around and behind them the place is full of other people, small, busy with their own business, never in front and never looking at the camera." : " Nobody else is ever seen.";
+  const who = !call.elements.length ? (full ? "The place is full of people, none of them close." : "Nobody is in this scene.") : n === 0 ? `No people in this scene.${thingWords}${others}` : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${humans.map((x) => x.t).join(n === 2 ? " and " : ", ")}.${thingWords}${others}`;
   const acts = things.length && !sight ? `CREATURE: ${things.map((x) => x.t).join(" and ")} is never only standing still — whenever it is seen it moves with purpose toward the people (creeping, lurching, closing the distance), its eyes on them and never on the camera. The people react to it with real fear and flee AWAY from it, never through or past where it stands.` : "";
   const global = leanGlobalLine(genre);
   const strip = (p: string): string => {
@@ -1722,13 +1724,13 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       ? `@Element${i + 1} is ${p.full || p.name}, a creature.${sight ? " It stands still, far back, half hidden, in shadow, at its full height." : p.moves && process.env.LEAN_CREATURE_WORDS === "on" ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
-      `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,
+      `WHO: ${plainRoles.join(" ") || "Nobody."} ${full ? others.trim() : "Nobody else is seen."}`,
       `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. Keep the room exactly as in the picture.${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
-      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sameThingNotes(eyelineNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt)))))), spans); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
+      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sideNotes(call, sameThingNotes(eyelineNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt)))))), spans)); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
       // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
@@ -2476,7 +2478,46 @@ export const homeRoom = (where: unknown): boolean => {
  *  car and a laundromat were all told to be "ONE ordinary room… the back wall and both side walls". Now: the WHERE as written,
  *  nobody in it, THEN the photograph words, and the home-room sentences only for a room of a home. LEAN_PLACE_ORDER=off: as before. */
 export const placeHint = (where: unknown): string => (homeRoom(where) ? PLACE_REAL_HINT : PLACE_REAL_ANYWHERE);
-export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): string {
+/** WHICH SIDE THE CREATURE IS ON (12-23 — the owner: "the monster will be behind them, then appear in front of them. Or they will see the monster in one
+ *  direction and run towards it and monster will be behind them … it is rough to watch"). Read off each shot's own words, kept from shot to shot, and
+ *  said outright in every shot of a take they share: behind — farther from the camera than they are; ahead — they face it and only move away.
+ *  LEAN_SIDES=off: as before. */
+const IT_BEHIND = /\bbehind (?:them|him|her|us|both|the (?:two|kids|children|boys|girls|couple|pair)|@Element\d+)|\b(?:chas(?:es?|ing)|pursu(?:es?|ing)|gaining|after them|after (?:him|her)|on their heels|follow(?:s|ing))\b|\b(?:run|runs|running|sprint(?:s|ing)?|flee(?:s|ing)?|race(?:s|d)?|racing|bolt(?:s|ing)?) (?:\w+ ){0,3}(?:away|ahead|from|off)\b|\bover (?:their|his|her) shoulders?\b/i;
+const IT_AHEAD = /\b(?:in front of|ahead of|before) (?:them|him|her|both|@Element\d+)|\bblock(?:s|ing)? (?:their|his|her|the) (?:way|path|door|exit)|\b(?:their|his|her) path\b|\b(?:turns?|turning|spins?|whirls?)(?: \w+){0,3} (?:and |to )?(?:sees?|faces?|facing|finds?)\b|\bfac(?:e|es|ing) (?:it|@Element\d+)|\b(?:back|backs|backing) (?:up|away)\b|\bface to face\b/i;
+export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray<string>, env: Env = process.env): string[] {
+  if (env.LEAN_SIDES === "off") return [...texts];
+  const tag = (i: number): string => `@Element${i + 1}`, has = (t: string, i: number): boolean => new RegExp(`${tag(i)}(?!\\d)`).test(t) || t.toLowerCase().includes(call.elements[i].name.toLowerCase());
+  const it = call.elements.findIndex((p) => p.creature), people = call.elements.map((p, i) => ({ p, i })).filter((x) => !x.p.creature);
+  if (it < 0 || !people.length) return [...texts];
+  let side: "behind" | "ahead" | "" = "";
+  // (THE CULPRIT — "Whoever screams, freezes or backs away turns to face @Element3", added to every frightened shot since 12-20 for people who
+  //  stared at nothing: in a chase it turned the ones running AWAY round to face it. Read without it, and out where they run.)
+  const TURN = /\s*Whoever [^.]*? turns? to face @Element\d+[^.]*\./gi;
+  return texts.map((whole) => {
+    let t = whole.replace(TURN, "");
+    // (a shot that says both — "she spins round to face it" after running — is where it ends up: the last thing said)
+    const last = (re: RegExp): number => { let at = -1; for (const m of t.matchAll(new RegExp(re.source, "gi"))) at = m.index ?? at; return at; };
+    const b = last(IT_BEHIND), a = last(IT_AHEAD);
+    // (…"X floats behind it" is the creature's own back, never read as behind the people)
+    if (b >= 0 || a >= 0) side = b > a ? "behind" : "ahead";
+    const seen = people.filter((x) => has(t, x.i)).map((x) => tag(x.i));
+    if (side !== "behind") t = whole;
+    if (!side || !has(t, it) || !seen.length || /Static locked camera/.test(t)) return t;
+    const who = seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(", ")} and ${seen[seen.length - 1]}`, T = tag(it), is = seen.length === 1 ? "is" : "are";
+    return side === "behind"
+      ? `${t.replace(/\b(?:towards?|at) (?:the (?:lens|camera)|us|the viewer)\b/gi, "after them").replace(/\s*$/, "")} ${T} stays BEHIND ${who} the whole shot: ${who} ${is} nearer to the camera and ${seen.length === 1 ? "moves" : "move"} away from it, toward the camera. It never passes them, never comes level with them, never is in front of them.`
+      : `${t.replace(/\s*$/, "")} ${T} is IN FRONT of ${who}, who ${seen.length === 1 ? "faces" : "face"} it and only ${seen.length === 1 ? "moves" : "move"} away from it, never toward it.`;
+  });
+}
+
+/** IS THE PLACE FULL OF PEOPLE? (12-23, a tester's Ali and Sara: "they burst into the crowded, noisy market filled with people and lights. Confused by
+ *  the … big crowd, the ghost vanished" — and the market was filmed empty, because every place was drawn empty and every take was told nobody else is
+ *  ever seen.) Said by the place or by the shot, and never when it says the opposite. */
+const CROWD = /\b(?:crowd(?:s|ed)?|packed|bustling|thronged|teeming|full of (?:people|shoppers|guests|customers|children|students|passengers|dancers|fans)|filled with (?:people|shoppers|guests|customers|children|students|passengers)|busy (?:\w+ )?(?:market|street|bazaar|station|restaurant|cafe|café|bar|mall|shop|square|airport|platform|classroom|playground|beach|party|hall|kitchen)|many (?:people|shoppers|guests|customers|strangers)|audience|shoppers|onlookers|wedding guests|party guests)\b/i;
+const NO_CROWD = /\b(?:empty|deserted|abandoned|closed|no (?:people|one|crowd)|nobody)\b/i;
+// (the shots' words can say it is full, and only the PLACE's own can say it is empty: a take's text is full of "Nobody speaks.")
+export const isCrowded = (where: string, shots = ""): boolean => process.env.LEAN_CROWDS !== "off" && CROWD.test(`${where} ${shots}`) && !NO_CROWD.test(String(where).replace(/\bempty (?:cup|glass|plate|box|bag|crate|chair)s?\b/gi, ""));
+export function emptyPlaceVisual(where: string, light?: "night" | "day" | "", /** its shots speak of a crowd there */ crowd = false): string {
   const w = String(where || "").replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain").trim().replace(/[.\s]+$/, "");
   const label = w.split(/[,:—-]/)[0] || "";
   const stairs = /\b(?:stairs?|staircase|stairwell|steps)\b/i.test(label);
@@ -2491,7 +2532,7 @@ export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): s
     const said = stairs || !home ? w : w.replace(/\b(?:plain,?\s+)?(?:clean|tidy|neat|spotless|pristine|immaculate|modern|minimal(?:ist)?|sterile|white-walled)\b,?\s*/gi, process.env.LEAN_ROOM_LIVED === "off" ? "$&" : "").replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes").replace(/\b(metal|wooden|steel) one old shelf\b/gi, "one old $1 shelf");
     return [
       `${said}.`,
-      "Nobody in the picture: the place is empty of people.",
+      crowd || isCrowded(w) ? "It is full of people: many different ordinary local people, men, women and children, small in the background and at the sides, busy with their own business, nobody posing, nobody looking at the camera. The middle of the foreground is clear, with nobody close to us." : "Nobody in the picture: the place is empty of people.",
       `It is ${byDay ? placeHint(where).replace(/lit only by its own (?:lamps|lights)/, "lit by the daylight") : placeHint(where)}.`,
       stairs
         ? (/\b(?:basement|cellar|down)\b/i.test(w)
@@ -2635,7 +2676,7 @@ export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor
     pictures.push(t.image);
     roles.push(`Image ${pictures.length} is the ${t.name}: whenever it is seen it is this very one, the same size, shape and colour, never a bigger or another one.`);
   }
-  const words = guidePrompt(call, o.genre).replace(/^WHO: .*? (Nobody else is seen\.)/, "$1").replace(/@Element(\d+)/g, (m, n) => (tagOf.has(Number(n)) ? call.elements[Number(n) - 1].name : m)).replace(/@Image1\b/g, "Image 1");
+  const words = guidePrompt(call, o.genre).replace(/^WHO: .*? (Nobody else is seen\.|Around and behind them the place is full of other people[^\n]*)/, "$1").replace(/@Element(\d+)/g, (m, n) => (tagOf.has(Number(n)) ? call.elements[Number(n) - 1].name : m)).replace(/@Image1\b/g, "Image 1");
   const opening = "Image 1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
   return {
     prompt: [opening, ...roles, words].join("\n"),

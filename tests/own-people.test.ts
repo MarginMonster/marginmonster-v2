@@ -61,3 +61,22 @@ test("a monster the idea describes is made as described (the owner, 12-23: \"mon
   const page = read("app/routes/web.film.tsx"); assert.ok(page.includes('storyMonster && !anomalyChosen.current ? { filmMonsterOurs: "1" }'), "one that was tapped is locked");
 });
 test("every language is told to think in its own", () => { const s = read("app/lib/film-engine.server.ts"); assert.ok(s.includes("Every spoken line is THOUGHT in that language") && !/talkEnglish && storyFormat|talkEnglish && tmpl\.dialogue/.test(s)); });
+
+import { emptyPlaceVisual, isCrowded } from "../app/lib/lean-scenes.ts";
+test("a crowded market is crowded (12-23: Ali and Sara burst into a market with nobody in it)", () => {
+  for (const w of ["Market: bright shop lights, crowded noisy stalls, a busy street edge", "a busy night bazaar in Lahore", "a school hall full of students", "a wedding tent packed with guests"]) assert.ok(isCrowded(w), w);
+  for (const w of ["a dark empty road", "a deserted market, the stalls closed", "a kitchen at night", "she is busy with the dishes"]) assert.ok(!isCrowded(w), w);
+  assert.ok(isCrowded("Market: bright stalls", "they burst into the crowd. Nobody speaks.") && !isCrowded("an empty market", "a crowd once stood here"));
+  assert.ok(emptyPlaceVisual("a crowded night market in Lahore", "night").includes("It is full of people") && !emptyPlaceVisual("a crowded night market in Lahore", "night").includes("empty of people"));
+  assert.ok(emptyPlaceVisual("a dark road", "night").includes("empty of people") && emptyPlaceVisual("a night market", "night", true).includes("full of people"));
+});
+
+import { sideNotes } from "../app/lib/lean-scenes.ts";
+test("the monster stays on its side of them (12-23, the owner: behind them, then in front of them… rough to watch)", () => {
+  const call = { elements: [{ name: "ALI", id: "a" }, { name: "SARA", id: "s" }, { name: "GHOST", id: "g", creature: true }] } as never;
+  const n = sideNotes(call, ["Wide: @Element1 and @Element2 run down the road, looking back over their shoulders. @Element3 floats close behind them.", "Wide: @Element3 floats fast along the road toward the lens. @Element1 and @Element2 run ahead of it.", "Close on @Element1's face.", "Medium: @Element2 stops, turns and faces @Element3."]);
+  assert.ok(n[0].includes("@Element3 stays BEHIND @Element1 and @Element2") && n[0].includes("toward the camera")); assert.ok(n[1].includes("after them") && !n[1].split("@Element3 stays")[0].includes("toward the lens") && n[1].includes("never is in front of them"));
+  assert.equal(n[2], "Close on @Element1's face.", "a shot without it says nothing of it"); assert.ok(n[3].includes("@Element3 is IN FRONT of @Element2"));
+  const run = sideNotes(call, ["Wide: @Element1 and @Element2 run away from @Element3, screaming. Whoever screams, freezes or backs away turns to face @Element3."])[0]; assert.ok(!run.includes("turns to face") && run.includes("BEHIND"), "nobody running from it is told to turn round");
+  assert.deepEqual(sideNotes({ elements: [{ name: "ALI", id: "a" }] } as never, ["@Element1 runs away."]), ["@Element1 runs away."]);
+});

@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
@@ -393,7 +393,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // (THE WHOLE ASK ARRIVES — 12-19: the picture model was handed its first 500 characters and a "TWO-SHOT… BOTH characters"
       //  line for a room with nobody in it; `empty` sends the place's own words whole — lean-scenes.ts → emptyPlaceVisual)
       const ordered = real && wholeShots() && process.env.LEAN_PLACE_ORDER !== "off";
-      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where), c.light) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: ordered ? "" : real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect, ...(ordered ? { empty: true } : {}) });
+      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where), c.light, calls.filter((x) => x.placeKey === k).some((x) => isCrowded(x.where, x.shots.map((sh) => String(scenes[sh.index]?.visual || "")).join(" ")))) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: ordered ? "" : real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect, ...(ordered ? { empty: true } : {}) });
       if (!drawnEmpty) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
       deps.log(`[lean] "${k.slice(0, 40)}" — drawn EMPTY (the people come from their elements alone)`);
       pictures[k] = state.places[keptKey] = drawnEmpty;

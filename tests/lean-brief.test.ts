@@ -33,7 +33,7 @@ test("the lean brief keeps the maker's own lines word for word and drops the old
   assert.ok(!lean.includes("NOT one of the two who talk"));
   assert.ok(lean.includes(LEAN_BRIEF_RULES_SHORT));
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — took it from ~2,000 to ~2,300)
-  assert.ok(LEAN_BRIEF_RULES_SHORT.length < 3000, String(LEAN_BRIEF_RULES_SHORT.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(LEAN_BRIEF_RULES_SHORT.length < 3300, String(LEAN_BRIEF_RULES_SHORT.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
 });
 
 test("the rules are one page, and a brief it cannot read falls back to the long one", () => {
