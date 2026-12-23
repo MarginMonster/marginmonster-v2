@@ -1580,6 +1580,28 @@ async function runJob(
         }
         break;
       }
+      // A STICK-FIGURE EXPLAINER (2026-12-23, stick-story.ts): a picture and a reading a line, ffmpeg — no video model.
+      if (payload.contentType === "stick") {
+        if (!shop?.activePlan) throw new Error("Shop missing active plan");
+        {
+          const { assertCapability } = await import("./capabilities.server");
+          assertCapability(shop.activePlan, "creatorvideo");
+        }
+        const { stickStoryIn, stickVoice } = await import("./stick-story");
+        const told = stickStoryIn(payload.stickStory);
+        if (!told) throw new Error("[stick] no story on the job");
+        const list = (k: string): string[] | undefined => (Array.isArray(payload[k]) ? (payload[k] as string[]) : undefined);
+        const stickAssetId = await (await import("./stick-story.server")).generateStick({
+          shopId, story: told, voice: stickVoice(payload.stickVoice), lang: typeof payload.stickLang === "string" ? payload.stickLang : "en", section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
+          have: { pics: list("ckStickPics"), reads: list("ckStickReads") },
+        });
+        try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
+        if (payload.prePaid) {
+          try { await maybeTickQuestline(payload, shopId, true, stickAssetId); }
+          catch (e) { console.error("[job] stick figures accounting failed (non-fatal):", e); }
+        }
+        break;
+      }
       // A TEXT STORY (2026-12-23, text-story.ts): a phone drawn by one .ass file and its own sounds — no model at all.
       if (payload.contentType === "textstory") {
         if (!shop?.activePlan) throw new Error("Shop missing active plan");

@@ -217,7 +217,7 @@ function ReadyNotice({ cooking, stamp }: { cooking: number; stamp: number }) {
 export default function WebLayout() {
   const { authed, hud, isAdmin, savedMode, cooking, cookingAt } = useLoaderData<typeof loader>();
   const loc = useLocation();
-  const tab = (p: string) => (loc.pathname === p || (p === "/web/film" && (loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts")) ? "wb-tab on" : "wb-tab");
+  const tab = (p: string) => (loc.pathname === p || (p === "/web/film" && (loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts" || loc.pathname === "/web/stick")) ? "wb-tab on" : "wb-tab");
   // UI display language — the header pill. t() translates chrome; the pill
   // POSTs to /set-ui-lang, which sets the cookie and redirects back so every
   // loader re-runs and the whole app re-renders in the chosen language.
@@ -318,7 +318,7 @@ export default function WebLayout() {
           <nav className="wb-bottom" aria-label={t("Primary")}>
             <Link to="/web" className={`wb-bt wb-bt-mid${loc.pathname === "/web" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="grid" size={22} /></span><span>{t("Dashboard")}</span></Link>
             <Link to="/web/studio" onClick={() => chooseMode("casual")} className={`wb-bt${loc.pathname === "/web/studio" && mode === "casual" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="palette" size={22} /></span><span>{t("Creator")}</span></Link>
-            <Link to="/web/film" className={`wb-bt${loc.pathname === "/web/film" || loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="filmreel" size={22} /></span><span>{t("Movie Maker")}</span></Link>
+            <Link to="/web/film" className={`wb-bt${loc.pathname === "/web/film" || loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts" || loc.pathname === "/web/stick" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="filmreel" size={22} /></span><span>{t("Movie Maker")}</span></Link>
             <Link to="/web/studio" onClick={() => chooseMode("marketing")} className={`wb-bt${loc.pathname === "/web/studio" && mode === "marketing" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="megaphone" size={22} /></span><span>{t("Ad Maker")}</span></Link>
             <Link to="/web/presenters" className={`wb-bt${loc.pathname === "/web/presenters" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="presenter" size={22} /></span><span>{t("Presenters")}</span></Link>
             <Link to="/web/autopost" className={`wb-bt${AUTOPOST_PATHS.includes(loc.pathname) ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="rocket" size={22} /></span><span>{t("Auto-post")}</span></Link>

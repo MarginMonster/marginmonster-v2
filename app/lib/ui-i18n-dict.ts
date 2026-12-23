@@ -9,6 +9,18 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Stick Figures": "Monigotes",
+  "Ask a question. We look it up, draw it badly and tell it well.": "Haz una pregunta. La investigamos, la dibujamos mal y la contamos bien.",
+  "What's the question?": "¿Cuál es la pregunta?",
+  "Leave it blank and we'll surprise you.": "Déjalo vacío y te sorprendemos.",
+  "An example": "Un ejemplo",
+  "Facts from": "Datos de",
+  "The drawing": "El dibujo",
+  "Drawing it. About two minutes. It lands in your Archive too.": "Dibujándolo. Unos dos minutos. También llegará a tu Archivo.",
+  "Why can't you tickle yourself?": "¿Por qué no puedes hacerte cosquillas?",
+  "Why do we yawn?": "¿Por qué bostezamos?",
+  "What if you never slept?": "¿Y si nunca durmieras?",
+  "Why does time feel faster as you get older?": "¿Por qué el tiempo pasa más rápido con la edad?",
   "Text Stories": "Historias por mensaje",
   "A story told in messages. It types itself out, with sound.": "Una historia contada en mensajes. Se escribe sola, con sonido.",
   "What happens? Leave it blank and we'll surprise you.": "¿Qué pasa? Déjalo vacío y te sorprendemos.",
@@ -4656,6 +4668,18 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Stick Figures": "Bonshommes bâtons",
+  "Ask a question. We look it up, draw it badly and tell it well.": "Posez une question. On cherche, on dessine mal et on raconte bien.",
+  "What's the question?": "Quelle est la question ?",
+  "Leave it blank and we'll surprise you.": "Laissez vide et on vous surprend.",
+  "An example": "Un exemple",
+  "Facts from": "Faits tirés de",
+  "The drawing": "Le dessin",
+  "Drawing it. About two minutes. It lands in your Archive too.": "On dessine. Environ deux minutes. Il arrive aussi dans vos Archives.",
+  "Why can't you tickle yourself?": "Pourquoi ne peut-on pas se chatouiller ?",
+  "Why do we yawn?": "Pourquoi bâille-t-on ?",
+  "What if you never slept?": "Et si vous ne dormiez jamais ?",
+  "Why does time feel faster as you get older?": "Pourquoi le temps passe-t-il plus vite en vieillissant ?",
   "Text Stories": "Histoires par SMS",
   "A story told in messages. It types itself out, with sound.": "Une histoire racontée en messages. Elle s'écrit toute seule, avec le son.",
   "What happens? Leave it blank and we'll surprise you.": "Que se passe-t-il ? Laissez vide et on vous surprend.",
@@ -9285,6 +9309,18 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Stick Figures": "Strichmännchen",
+  "Ask a question. We look it up, draw it badly and tell it well.": "Stell eine Frage. Wir schlagen nach, zeichnen schlecht und erzählen gut.",
+  "What's the question?": "Was ist die Frage?",
+  "Leave it blank and we'll surprise you.": "Leer lassen, und wir überraschen dich.",
+  "An example": "Ein Beispiel",
+  "Facts from": "Fakten von",
+  "The drawing": "Die Zeichnung",
+  "Drawing it. About two minutes. It lands in your Archive too.": "Wird gezeichnet. Etwa zwei Minuten. Landet auch in deinem Archiv.",
+  "Why can't you tickle yourself?": "Warum kannst du dich nicht selbst kitzeln?",
+  "Why do we yawn?": "Warum gähnen wir?",
+  "What if you never slept?": "Was, wenn du nie schlafen würdest?",
+  "Why does time feel faster as you get older?": "Warum vergeht die Zeit im Alter schneller?",
   "Text Stories": "Chat-Geschichten",
   "A story told in messages. It types itself out, with sound.": "Eine Geschichte in Nachrichten. Sie tippt sich selbst, mit Ton.",
   "What happens? Leave it blank and we'll surprise you.": "Was passiert? Leer lassen, und wir überraschen dich.",
@@ -13923,6 +13959,18 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Stick Figures": "火柴人",
+  "Ask a question. We look it up, draw it badly and tell it well.": "提个问题。我们去查证，画得丑，讲得妙。",
+  "What's the question?": "你的问题是什么？",
+  "Leave it blank and we'll surprise you.": "留空就由我们给你惊喜。",
+  "An example": "示例",
+  "Facts from": "事实来自",
+  "The drawing": "画面",
+  "Drawing it. About two minutes. It lands in your Archive too.": "正在绘制，约两分钟，也会存入你的作品库。",
+  "Why can't you tickle yourself?": "为什么你挠不痒自己？",
+  "Why do we yawn?": "我们为什么打哈欠？",
+  "What if you never slept?": "如果你永远不睡觉会怎样？",
+  "Why does time feel faster as you get older?": "为什么年纪越大时间过得越快？",
   "Text Stories": "短信故事",
   "A story told in messages. It types itself out, with sound.": "用消息讲的故事，自动逐字打出，带声音。",
   "What happens? Leave it blank and we'll surprise you.": "发生了什么？留空就由我们给你惊喜。",
@@ -18613,6 +18661,18 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Stick Figures": "اسٹک فگرز",
+  "Ask a question. We look it up, draw it badly and tell it well.": "سوال پوچھیں۔ ہم تحقیق کریں گے، برا بنائیں گے اور اچھا سنائیں گے۔",
+  "What's the question?": "سوال کیا ہے؟",
+  "Leave it blank and we'll surprise you.": "خالی چھوڑیں تو ہم حیران کریں گے۔",
+  "An example": "ایک مثال",
+  "Facts from": "حقائق بحوالہ",
+  "The drawing": "ڈرائنگ",
+  "Drawing it. About two minutes. It lands in your Archive too.": "بن رہی ہے۔ تقریباً دو منٹ۔ آرکائیو میں بھی آئے گی۔",
+  "Why can't you tickle yourself?": "آپ خود کو گدگدی کیوں نہیں کر سکتے؟",
+  "Why do we yawn?": "ہم جمائی کیوں لیتے ہیں؟",
+  "What if you never slept?": "اگر آپ کبھی نہ سوئیں تو؟",
+  "Why does time feel faster as you get older?": "عمر بڑھنے پر وقت تیز کیوں لگتا ہے؟",
   "Text Stories": "ٹیکسٹ کہانیاں",
   "A story told in messages. It types itself out, with sound.": "پیغامات میں کہی گئی کہانی۔ خود ٹائپ ہوتی ہے، آواز کے ساتھ۔",
   "What happens? Leave it blank and we'll surprise you.": "کیا ہوتا ہے؟ خالی چھوڑیں تو ہم حیران کریں گے۔",

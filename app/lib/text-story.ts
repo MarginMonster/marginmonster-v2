@@ -158,8 +158,8 @@ export function textFilm(s: TextStory): { ass: string; clock: TextClock } {
     const c = w.say[i].toLowerCase(), k = keys[c];
     if (!k) return;
     if (c === " ") { add(a, a + 0.07, 7, `\\an7\\pos(${r1(k[0])},${k[1]})\\1c&H8E8A8B&\\1a&H70&\\p1`, box(r1(k[2]), KH, 10)); return; }
-    add(a, a + 0.1, 8, `\\an7\\pos(${r1(k[0] - 8)},${k[1] - 74})\\1c&H8E8A8B&\\p1`, box(r1(k[2] + 16), 82, 14));
-    add(a, a + 0.1, 9, `\\an5\\pos(${r1(k[0] + k[2] / 2)},${k[1] - 36})\\fs62\\1c${C.white}`, c);
+    add(a, Math.min(a + 0.1, w.step[i + 1] ?? a + 1), 8, `\\an7\\pos(${r1(k[0] - 8)},${k[1] - 74})\\1c&H8E8A8B&\\p1`, box(r1(k[2] + 16), 82, 14));
+    add(a, Math.min(a + 0.1, w.step[i + 1] ?? a + 1), 9, `\\an5\\pos(${r1(k[0] + k[2] / 2)},${k[1] - 36})\\fs62\\1c${C.white}`, c);
   });
   add(0, end, 6, `\\an7\\pos(${W / 2 - 110},${H - 20})\\1c${C.white}\\p1`, box(220, 8, 4));
   // THE TOP: the phone's own bar, and who this is
