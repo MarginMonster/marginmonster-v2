@@ -152,6 +152,8 @@ export type RoomSampleClip = { src: string; poster: string };
 /** PHASE ONE — the shape: the builder's own options, its own pick, and its own "tap again" (`armed`: the shape a first
  *  tap is waiting on — it would draw a storyboard again — or null). */
 export type RoomShape = { value: string; options: ReadonlyArray<{ key: string; name: string }>; armed: string | null; onPick: (key: string) => void };
+/** the engines an acted film can be made on, each with what the length picked comes to on it */
+export type RoomEngines = { value: string; options: ReadonlyArray<{ key: string; maker: string; res: string; blurb: string; tokens: number; best?: boolean }>; onPick: (key: string) => void };
 
 /** A plain tap follows the page (no reload); a tap that asks for a new tab is the link it is. */
 const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);

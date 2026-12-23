@@ -62,7 +62,7 @@ import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
 import type { GenreScene, SpecialItem } from "../../lib/film-houses";
 import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
-import { CastFaceRow, RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
+import { CastFaceRow, RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomEngines, type RoomShape } from "./FilmRooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { useFigureLife } from "./figure-life";
 import { lengthEnergy } from "../../lib/length-energy";
@@ -278,6 +278,52 @@ const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: 
 const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for YouTube, TVs and computers", "9:16": "Vertical — best for TikTok, Reels and Shorts on a phone", "1:1": "Square — best for Instagram and Facebook feeds" };
 
 
+/** THE SHAPE AND THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "Shape needs built into the length slider and removed from the
+ *  top steps. Also I don't see engine selection options here?"): who films it, then how sharp — two small picks, never six cards. */
+function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; t: T }) {
+  const now = engines?.options.find((x) => x.key === engines.value) || null;
+  const makers = engines ? [...new Set(engines.options.map((x) => x.maker))] : [];
+  const sizes = now ? engines!.options.filter((x) => x.maker === now.maker).sort((a, b) => parseInt(a.res, 10) - parseInt(b.res, 10)) : [];
+  /** a maker's option at the size picked now (its first, where it has no such size) */
+  const of = (m: string) => engines!.options.find((x) => x.maker === m && x.res === now?.res) || engines!.options.find((x) => x.maker === m)!;
+  return (
+    <>
+      {shape ? (
+        <div className="hv-lx">
+          <span className="hv-lx-h" id="fh-h-shape">{t("Shape")}</span>
+          <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape">
+            {shape.options.map((s) => (
+              <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
+                <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b>
+              </button>
+            ))}
+          </div>
+          {SHAPE_FOR[shape.value] ? <p className="hv-lx-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null}
+          {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+        </div>
+      ) : null}
+      {engines && now ? (
+        <div className="hv-lx">
+          <span className="hv-lx-h" id="fh-h-engine">{t("Engine")}</span>
+          {sizes.length > 1 ? (
+            <div className="hv-lx-res" role="group" aria-label={t("Quality")}>
+              {sizes.map((x) => <button type="button" key={x.key} data-res={x.res} className={x.key === now.key ? "on" : ""} aria-pressed={x.key === now.key} onClick={() => engines.onPick(x.key)}>{x.res}</button>)}
+            </div>
+          ) : null}
+          <div className="hv-lx-eng" role="group" aria-labelledby="fh-h-engine">
+            {makers.map((m) => { const x = of(m), on = m === now.maker; return (
+              <button type="button" key={m} data-engine={x.key} className={`fh-shape${on ? " on" : ""}`} aria-pressed={on} onClick={() => engines.onPick(x.key)}>
+                <b>{m}</b><small>{t("≈ {n} tokens", { n: x.tokens.toLocaleString("en-US") })}</small>
+              </button>
+            ); })}
+          </div>
+          <p className="hv-lx-hint" aria-live="polite">{t(now.blurb)}</p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** HELPURR'S TIP (the owner, 2026-12-15: Creator's cat with hints, here — "Select atleast one avatar, clips with less actors
  *  will be easier for the models to create… as a hint"): the film cat, blinking, and one tip at a time, turning on its own */
 const STUDIO_TIPS = [
@@ -335,8 +381,10 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
+  /** (v2) the engine an acted film is made on, picked in the length card */
+  engines?: RoomEngines | null;
   /** the lobby already chose the way (acted, or a narrated one): no "Type of video" cards here */
   lockWay?: boolean;
   /** a builder is opening: the house steps back */
@@ -1081,7 +1129,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} t={t} /> : null}</header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>{v2 ? "03" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
@@ -1095,8 +1143,9 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
               {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
 
-            <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}</span>
+            {/* (v2, the way already chosen: this step was only the shape, and the shape is in the length card — 2026-12-23) */}
+            {v2 && lockWay && shape ? null : <div className="fh-sec fh-sec-tells">
+              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
@@ -1127,16 +1176,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
               {v2 && !lockWay ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
               {v2 && !lockWay ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
-              {/* SHAPE, in the same step as the type (the owner 12-17: "Video shape and type need combined into same step") */}
-              {v2 && shape ? (
-                <div className="hv-sec-shape hv-shape-in">
-                  <div className="fh-lab hv-shape-lab"><span id="fh-h-shape" hidden={lockWay}>{t("Shape")}</span>
-                  <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape"> {shape.options.map((s) => ( <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}> <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b> </button> ))} </div>
-                  </div>
-                  {/* (what the chosen shape is FOR — the owner, 2026-12-12: "hint text under while selected… to avoid confusion") */} {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null} {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
-                </div>
-              ) : null}
-            </div>
+            </div>}
 
             <div className="fh-sec">
               {/* (v2: the cast is the hall's Step 1 — here a plain row, no number of its own: "Your cast · tap to change") */}
@@ -1247,7 +1287,7 @@ export function FilmHouse({ spoken, lockWay = false, gore, known, extras, extras
                  <div className="fh-lab"><i>{String(lenStep ?? 4 + topSteps).padStart(2, "0")}</i><span>{t("How long?")}</span>
                    <span className="hv-how">{t(lengthUse(length.secondsOf ? length.secondsOf(length.value) : 0))}</span>
                  </div>
-                 <div id="fh-len"><LengthSlider {...length} t={t} /></div>
+                 <div id="fh-len"><LengthSlider {...length} foot={shape || engines ? <LengthFoot shape={shape} engines={engines} t={t} /> : undefined} t={t} /></div>
                  {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
                </div>
              ) : null;

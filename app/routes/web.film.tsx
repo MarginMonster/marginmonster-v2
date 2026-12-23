@@ -85,7 +85,7 @@ import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
 // (2026-11-30) PHASE ONE, THE FIVE — the owner: "Do all five ideas": the total on Start, three seconds of each telling on
 // its card, the length and the shape picked in the room, "Surprise me", and the room's last cast remembered (film-rooms.ts)
 import { ROOM_CAST_KEY, ROOM_SHAPES, ROOM_WAY_KEY, cleanRoomCast, lengthSaid, mergeRoomCast, mergeRoomWay, packRoomCast, readRoomCast, readRoomWay, roomSamples, roomSurprise, roomTotal, startWrites, surpriseDeals, type RoomCastPick, type RoomWayPick } from "../lib/film-rooms";
-import type { RoomShape } from "../components/film/FilmRooms";
+import type { RoomEngines, RoomShape } from "../components/film/FilmRooms";
 // (2026-11-30) THE HOUSE — a phase-one room that runs dark (Horror) is drawn as the hub its owner picked, mock-up B: the
 // whole page dark, a hallway with the cast standing in it and a monster of the cast in the far doorway, the wings as its
 // doors, the studio beside it (film-rooms.ts → HOUSE_ROOMS, isHouse; components/film/HorrorHouse.tsx). The same state and
@@ -192,7 +192,7 @@ import { grammarFor } from "../lib/acted-grammar";
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { footageOpenFrom } from "../lib/footage-mode";
-import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE, toldSecondsHeld, toldPerFor, toldScenesFor, toldSecondStops } from "../lib/film-length";
+import { priceWay, rateFor, tokensAt, filmQuote, filmPricedFrom, NARRATOR_PACE, toldSecondsHeld, toldPerFor, toldScenesFor, toldSecondStops } from "../lib/film-length";
 /** film-length.ts's own filmQuote, by another name: the page's component asks through one that knows the story's engine. */
 const filmQuoteAsIs = filmQuote;
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
@@ -3462,7 +3462,8 @@ export default function FilmStudio() {
   // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
   // (…and Kling 3's when the lean path will not make it — lean-fallback.ts, with the very cast the hidden "cast" field posts)
   const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;
-  const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
+  const actedEngineOn = (key: FilmEngineKey) => priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(key) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
+  const actedEngine = actedEngineOn(filmEngine);
   // (the run as the engine that films it times it — the whole-shot engine for a Kling 4 film, today's timing for any other: the
   //  review, 12-19, saw a Kling 3 film's price move with the new engine's 3-second floor)
   const runEnvNow = madeLean(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };
@@ -4077,6 +4078,8 @@ export default function FilmStudio() {
       still: tells && (!d.storyMotion || op.rung === "still"),
       shots: tells ? d.narratedScenes.def : (nt?.minScenes || 1),
       per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
+      // (while films are free the figure is an ESTIMATE: it is the picked engine's — it stayed Kling's after Wan became the default, 2026-12-23)
+      ...(tells ? {} : { rate: rateFor("acted", actedEngine).rate }),
     };
     // (priced: filmQuote at this telling — chargeFor; FILM_PRICED=off: 0, and the estimate is shown beside "free")
     return tellingRate(o, chargeFor(o));
@@ -4102,7 +4105,7 @@ export default function FilmStudio() {
   // (Horror: the Blood & gore switch — off is classic horror; the owner, 2026-12-16)
   const [goreOn, setGoreOn] = useState(false);
   const toldNow = narrated && toldPick !== null ? toldPick : null;
-  const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
+  const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined, ...(narrated ? {} : { rate: rateFor("acted", actedEngine).rate }) } : null;
   // (ONE TAKE, 12-20: an acted story is held to 20 s — Start says what the slider says: film-length.ts → heldSeconds)
   const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes, held: !narrated && !tmpl?.lipSyncSinger }, chargeFor(roomTelling)) : null;
   const roomRuns = roomTotalNow ? lengthSaid(toldNow ?? roomTotalNow.seconds) : null;
@@ -4518,6 +4521,17 @@ export default function FilmStudio() {
     options: ROOM_SHAPES,
     armed: wipeArm.startsWith("shape:") ? wipeArm.slice(6) : null,
     onPick: (key) => { const a = ROOM_SHAPES.find((s) => s.key === key)?.key; if (a) orArm(`shape:${a}`, filmAspect !== a && (!!seeds || frames.some(Boolean)), () => setFilmAspect(a)); },
+  } : null;
+  /* THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "I don't see engine selection options here?"): the builder's own pick
+   * (filmEngine, pickEngine) and its own options; each says what THIS length comes to on it. Not where today's engine films it
+   * whatever is picked (a drawn film, a sung one). */
+  const roomEngines: RoomEngines | null = roomLenOn && roomLength && !narrated && d.engineChoice && !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing && !tmpl?.lipSyncSinger && !tmpl?.sung ? {
+    value: filmEngine,
+    options: FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.leanAdmin)).map((o) => ({
+      key: o.key, maker: o.name.split(" · ")[0], res: o.name.split(" · ")[1] || "", blurb: o.blurb, best: o.tag === "recommended",
+      tokens: tokensAt(rateFor("acted", actedEngineOn(o.key)).rate, roomLength.secondsOf(roomLength.value)),
+    })),
+    onPick: (key) => { const o = FILM_ENGINE_OPTIONS.find((x) => x.key === key); if (o) pickEngine(o.key); },
   } : null;
   /* "SURPRISE ME" (film-rooms.ts → roomSurprise): one tap — one of the room's own starters in the box (the three under
    * it, said as they are shown), and a cast dealt into every slot from the Cast step's own roster: its PEOPLE (in a genre
@@ -6118,8 +6132,10 @@ export default function FilmStudio() {
   // (Narrator & captions are ONE step now, 05 — the owner, 2026-12-15)
   const roomTop = roomTold ? 1 : 0;
   // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
-  const roomMid = roomShape ? 1 : 0;
-  const step = (k: number) => String(3 + k).padStart(2, "0"); // (shape shares the type's step — 12-17)
+  // (SHAPE AND ENGINE ARE IN THE LENGTH CARD — 2026-12-23, the owner: "Shape needs built into the length slider and removed from the
+  //  top steps": where the lobby already chose the way, nothing is left of step 02 and every number after it moves up)
+  const ideaStep = room && wayOf(room) && roomShape ? 2 : 3;
+  const step = (k: number) => String(ideaStep + k).padStart(2, "0");
   const roomEngineChips = studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
   const roomExtrasTop = studioV2On && roomTold ? (<>
     <div className="fh-sec hv-sec-extras">
@@ -6151,7 +6167,7 @@ export default function FilmStudio() {
     </div>
     </div>
   </>) : null;
-  const roomLenStep = 3 + 2 + roomTop + (roomEngineChips ? 1 : 0);
+  const roomLenStep = ideaStep + 2 + roomTop + (roomEngineChips ? 1 : 0);
   const roomExtras = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
       <div className="fh-lab"><i>{step(roomTop + 1)}</i><span id="fh-h-where">{t("Where")}</span></div>
@@ -6191,7 +6207,7 @@ export default function FilmStudio() {
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
       // (the owner, 2026-12-15: "better with a red outline and description for things that are missing preventing video from being generated")
-      const missing = [!topic.trim() ? t("Type what happens (step 03)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
+      const missing = [!topic.trim() ? t(ideaStep === 2 ? "Type what happens (step 02)" : "Type what happens (step 03)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
       return (
       <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
@@ -6203,6 +6219,7 @@ export default function FilmStudio() {
           roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
           captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
           filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? (() => { const [pk, sk] = filmPlace.split("/"); const b = roomPlaces.find((p) => p.key === pk); const s = sk ? b?.spots?.find((x) => x.key === sk) : null; return b ? `${t(b.label)}${s ? ` · ${t(s.label)}` : ""}` : ""; })() : "",
+          roomEngines ? roomEngines.options.filter((o) => o.key === filmEngine).map((o) => `${o.maker} ${o.res}`)[0] || "" : "",
           roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
         ].filter(Boolean).join(" · ")}</span>
       {missing.length ? <span className="hv-picked-miss" role="status">{t("Still needed:")} {missing.join(" · ")}</span> : null}
@@ -6357,7 +6374,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
-            extras={roomExtras} recap={roomRecap} lenStep={roomLenStep}
+            extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}

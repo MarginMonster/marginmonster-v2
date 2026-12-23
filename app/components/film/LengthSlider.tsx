@@ -23,7 +23,7 @@
  * Knows nothing of the route. The look is film-kit-style.ts (class prefix fk-). */
 
 import { useId } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { filmClock } from "../../lib/film-flow";
 import { LENGTH_ENERGY_CSS, lengthEnergy, rampAt } from "../../lib/length-energy";
 
@@ -46,6 +46,8 @@ export type LengthSliderProps = {
   free: boolean;
   /** Greyed and still (while something else is being asked). */
   disabled?: boolean;
+  /** what else is picked in this card, under its figures (the film's shape and engine) */
+  foot?: ReactNode;
   t: T;
 };
 
@@ -92,7 +94,7 @@ function span(mins: number, t: T): string {
   return m % 60 ? t("{h} h {m} min", { h, m: m % 60 }) : t("{h} h", { h });
 }
 
-export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minutesOf, unit, free, disabled, t }: LengthSliderProps) {
+export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minutesOf, unit, free, disabled, foot, t }: LengthSliderProps) {
   const id = useId();
   const list = stops.length ? stops : [value];
   // the stop the picked count is (or is nearest to)
@@ -156,6 +158,7 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
         <span className="fk-len-takes fk-num">{takes}</span>
         {free && <span className="fk-len-free">{t("free while we finish films")}</span>}
       </p>
+      {foot ? <div className="fk-len-foot">{foot}</div> : null}
       {/* the energy look, last in the box so the control and its figures come first in the markup */}
       <style dangerouslySetInnerHTML={{ __html: LENGTH_ENERGY_CSS }} />
     </div>

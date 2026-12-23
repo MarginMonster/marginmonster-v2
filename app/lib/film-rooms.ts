@@ -31,7 +31,7 @@ import { dealStarters } from "./film-genres.ts";
 import { HERO_STARTERS } from "./idea-route.ts";
 import type { StoryPictures } from "./story-motion.ts";
 // (PHASE ONE's "≈ N tokens / second": the page's own estimate — film-length.ts — at the builder's opening length)
-import { heldSeconds, priceWay, secondsFor, tokensFor } from "./film-length.ts";
+import { heldSeconds, priceWay, secondsFor, tokensAt, tokensFor } from "./film-length.ts";
 // (…and a length said as the Length slider says it — the slider's own clock)
 import { filmClock } from "./film-flow.ts";
 // (a Short's starters — film-shorts.ts imports only this file's types)
@@ -242,13 +242,13 @@ export function swapPick(picks: ReadonlyArray<string>, slot: number, id: string,
  *  priceWay). The very expression of the builder's Length card (web.film.tsx → lenTokens), at the length the builder
  *  opens with, over the seconds that length runs. `free` = nothing is charged today. Null where there is no figure. */
 export function tellingRate(
-  o: { acted: boolean; /** told over its STILL pictures (or on a server whose pictures cannot move) */ still?: boolean; /** the builder's opening length: shots, or told scenes */ shots: number; /** a slow narrator's seconds a scene */ per?: number; /** ONE TAKE (12-20): an acted story held to ACTED_MAX_SECONDS, as its slider is — film-length.ts → heldSeconds */ held?: boolean },
+  o: { acted: boolean; /** tokens a second of the engine picked — the estimate shown while films are free (2026-12-23) */ rate?: number; /** told over its STILL pictures (or on a server whose pictures cannot move) */ still?: boolean; /** the builder's opening length: shots, or told scenes */ shots: number; /** a slow narrator's seconds a scene */ per?: number; /** ONE TAKE (12-20): an acted story held to ACTED_MAX_SECONDS, as its slider is — film-length.ts → heldSeconds */ held?: boolean },
   charge: (shots: number, /** the seconds it runs (held: 0:20, 0:40, 1:00) */ seconds?: number) => number,
 ): { tokens: number; seconds: number; perSecond: number; free: boolean } | null {
   const way = o.acted ? "acted" : "narrated";
   const seconds = o.acted && o.held ? heldSeconds(o.shots) : secondsFor(way, o.shots, o.acted ? undefined : o.per);
   const charged = Math.max(0, Number(charge(o.shots, seconds)) || 0);
-  const tokens = charged > 0 ? charged : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);
+  const tokens = charged > 0 ? charged : Number(o.rate) > 0 ? tokensAt(Number(o.rate), seconds) : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);
   if (!(seconds > 0) || !(tokens > 0)) return null;
   return { tokens, seconds, perSecond: Math.round((tokens / seconds) * 10) / 10, free: charged === 0 };
 }
@@ -275,7 +275,7 @@ export const builderLook = <T extends string>(room: Pick<FilmRoom, "dark"> | nul
  *  is not an input because it is not one of the price function's: a cast of three is charged what a cast of none is.)
  *  `free` = nothing is charged today — the figure is what it WOULD come to. Null where there is nothing to say. */
 export function roomTotal(
-  o: { acted: boolean; still?: boolean; /** the length the builder holds: shots, or told scenes */ shots: number; per?: number; held?: boolean },
+  o: { acted: boolean; rate?: number; still?: boolean; /** the length the builder holds: shots, or told scenes */ shots: number; per?: number; held?: boolean },
   charge: (shots: number) => number,
 ): { tokens: number; seconds: number; free: boolean } | null {
   const r = tellingRate(o, charge);

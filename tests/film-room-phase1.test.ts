@@ -92,7 +92,9 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
 
   // THE PAGE: the one function that quotes and charges; the builder's own way of telling, length and narrator's pace; the
   // rung of the card that is picked — which is the rung Start opens the builder on
-  assert.ok(ui.includes("const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === \"still\"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;"));
+  assert.ok(ui.includes("const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === \"still\"), per: narrated ? NARRATOR_PACE[narratorId] : undefined, ...(narrated ? {} : { rate: rateFor(\"acted\", actedEngine).rate }) } : null;"));
+  // (while films are free, the estimate is the PICKED engine's — it stayed Kling's after Wan became the default, 2026-12-23)
+  assert.deepEqual(roomTotal({ acted: true, shots: 4, held: true, rate: 5 }, () => 0), { tokens: 100, seconds: 20, free: true });
   // (UPDATED 2026-12-09, the price on: the charge is chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
   assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes, held: !narrated && !tmpl?.lipSyncSinger }, chargeFor(roomTelling)) : null;"));
   assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && madeLean(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);"));

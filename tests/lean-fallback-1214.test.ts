@@ -62,11 +62,11 @@ test("the page and the action both price with priceEngineOfFilm, from the same f
   const ui = src("../app/routes/web.film.tsx");
   assert.ok(ui.includes("      engine: quoteEngine,"));
   assert.ok(ui.includes("const quoteEngine = priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,"));
-  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
+  assert.ok(ui.includes("const actedEngineOn = (key: FilmEngineKey) => priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(key) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
   assert.ok(/    leanMode: leanMode\(process\.env\),\r?\n    leanAdmin: isAdminEmail\(account\.email\),\r?\n/.test(ui));
   // the cast the page prices with is the very one its hidden field posts
   assert.ok(ui.includes("const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== \"person\" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;"));
   assert.ok(ui.includes("{isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) && <input type=\"hidden\" name=\"cast\" value={JSON.stringify([...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== \"person\" ? { kind: c.kind"));
   // (read before its line would throw: lockVoices is declared before the quote)
-  assert.ok(ui.indexOf("const [lockVoices, setLockVoices]") < ui.indexOf("const actedEngine = priceEngineOfFilm("));
+  assert.ok(ui.indexOf("const [lockVoices, setLockVoices]") < ui.indexOf("const actedEngineOn = (key: FilmEngineKey) => priceEngineOfFilm("));
 });

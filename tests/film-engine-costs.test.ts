@@ -137,7 +137,7 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   // …and the job keeps what it was quoted on, for the settling
   assert.ok(action.includes("...(filmPriced ? { quotedEngine: quote.engine, quotedSeconds: quote.seconds } : {}),"));
   // THE PAGE: the same fields — the Engine step's pick through engineJobFields, else the camera
-  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
+  assert.ok(ui.includes("const actedEngineOn = (key: FilmEngineKey) => priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(key) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
   const pq = between(ui, "  const quoteNow = filmQuote({", "  const cost = d.filmPriced");
   assert.ok(pq.includes("engine: narrated ? toldEngine : actedEngine,"));
   assert.ok(ui.includes("rate: String(quoteNow.rate), cost: cost.toLocaleString(\"en-US\"),"), "the line under Generate says the engine's own rate");
@@ -161,7 +161,7 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   }
   // the rooms' per-second figure, the Archive's "tell it again" and the builder's slider all go through filmQuote / tokensFor
   assert.ok(read("app", "lib", "story-translate.ts").includes("return filmQuote({ way: \"narrated\", still: storyIsStill(m) || !o.motion, scenes: n, per: NARRATOR_PACE[str(m.narrator)] }).tokens;"));
-  assert.ok(read("app", "lib", "film-rooms.ts").includes("const tokens = charged > 0 ? charged : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);"));
+  assert.ok(read("app", "lib", "film-rooms.ts").includes("const tokens = charged > 0 ? charged : Number(o.rate) > 0 ? tokensAt(Number(o.rate), seconds) : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);"));
 });
 
 test("AN ENGINE WHOSE COST IS NOT VERIFIED: priced from the higher figure, and an operator's only", () => {

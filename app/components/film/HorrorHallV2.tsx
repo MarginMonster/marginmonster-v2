@@ -2202,6 +2202,16 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-pane>.fh-sec-tells~*{order:5;}
 .fh.is-v2 .fh-pane>.hv-sec-shape{order:2;}
 .fh.is-v2 .fh-pane>.fh-sec:has(>#fr-idea){order:3;border-top:1px solid rgba(20,32,26,.09);padding-top:18px;margin-top:18px;}
+/* (2026-12-23 — the shape and the engine, in the length card: HorrorHouse.tsx → LengthFoot) */
+.fh.is-v2 .fk-len .fk-len-foot{grid-column:1/-1;margin-top:14px;}
+.fh.is-v2 .hv-lx{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding-top:12px;border-top:1px solid rgba(20,32,26,.1);}.fh.is-v2 .hv-lx+.hv-lx{margin-top:14px;}
+.fh.is-v2 .hv-lx-h{font:700 12px/1.2 Poppins,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(20,32,26,.66);min-height:32px;display:flex;align-items:center;}
+.fh.is-v2 .hv-lx .fh-shapes,.fh.is-v2 .hv-lx-eng{grid-column:1/-1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.fh.is-v2 .hv-lx .fh-shape{min-height:46px;}
+.fh.is-v2 .hv-lx-eng .fh-shape{flex-direction:column;gap:2px;min-height:56px;padding:7px 4px;text-align:center;}.fh.is-v2 .hv-lx-eng .fh-shape b{font-size:13px;font-weight:700;white-space:normal;line-height:1.15;}.fh.is-v2 .hv-lx-eng .fh-shape small{font:600 11px/1.2 Poppins,sans-serif;color:#4A554E;font-variant-numeric:tabular-nums;}
+.fh.is-v2 .hv-lx-res{display:inline-flex;padding:3px;border-radius:999px;background:rgba(20,32,26,.07);}.fh.is-v2 .hv-lx-res button{min-height:32px;min-width:58px;padding:0 12px;border:0;border-radius:999px;background:none;font:700 12px Poppins,sans-serif;color:#4A554E;cursor:pointer;position:relative;}.fh.is-v2 .hv-lx-res button::before{content:"";position:absolute;inset:-7px 0;}.fh.is-v2 .hv-lx-res button.on{background:#0C7A46;color:#fff;}
+.fh.is-v2 .hv-lx-hint{grid-column:1/-1;margin:0;font:600 12.5px/1.4 Inter,sans-serif;color:#0C7A46;}.fh.is-v2 .hv-lx .fh-warn{grid-column:1/-1;}
+.fh.is-v2 .fh-pane:not(:has(>.fh-sec-tells))>.fh-sec:has(>#fr-idea){order:0;border-top:0;margin-top:4px;padding-top:0;}
 .fh.is-v2 .hv-cap-h{display:block;margin:16px 0 8px;font:800 12px/1.2 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#4A554E;}
 .fh.is-v2 .hv-tell-best{display:block;margin:6px 4px 0;padding:5px 8px;border-radius:9px;font:700 11px/1.3 Poppins,sans-serif;text-align:start;}
 .fh.is-v2 .fh-tell[data-pick=still] .hv-tell-best{background:#FFF4CC;color:#8A6400;}
