@@ -2,7 +2,7 @@
  * has, over a plain dusk until its places are drawn; the card that opens the maker from the Movie Maker's home; the cast's shelf. */
 import { useEffect } from "react";
 import { MEME_CAST, beatSeconds, beatText, memeImg, type MemeStory } from "../../lib/meme-story";
-import { soapImg } from "../../lib/soap-story";
+import { SOAP_CAST, soapImg } from "../../lib/soap-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -26,7 +26,7 @@ export function MemeStage({ story, playing, at, onAt }: { story: MemeStory; play
   );
 }
 
-const SOAPS = ["mittens", "tom", "snow", "lorenzo"] as const;
+const SOAPS = ["ellie", "leo", "snow", "lorenzo"] as const;
 const HOME = ["stacy", "doomer", "nia", "chad"] as const;
 /** The home's card: four of the cast over a street at night */
 export function MemeBanner({ onOpen, t }: { onOpen: () => void; t: T }) {
@@ -36,7 +36,7 @@ export function MemeBanner({ onOpen, t }: { onOpen: () => void; t: T }) {
       <span className="mb-c" aria-hidden="true">{HOME.map((id, k) => <img key={id} src={memeImg(id, k === 1 ? "shocked" : "calm")} alt="" loading="lazy" />)}</span>
     </a>
     {/* …and the other styles beside it (2026-12-23) */}
-    <a className="mb is-soap" href="/web/soaps"><span className="mb-t"><b>{t("Soaps")}</b><span>{t("Betrayal, secrets and revenge, played by cats or by toast.")}</span><em>{t("Make one")} ›</em></span><span className="mbs-c" aria-hidden="true">{SOAPS.map((id) => <img key={id} src={soapImg(id)} alt="" loading="lazy" />)}</span></a>
+    <a className="mb is-soap" href="/web/soaps"><span className="mb-t"><b>{t("Soaps")}</b><span>{t("Betrayal, secrets and revenge, played by cats, lions or toast.")}</span><em>{t("Make one")} ›</em></span><span className="mbs-c" aria-hidden="true">{SOAPS.map((id) => <img key={id} src={soapImg(id)} alt="" loading="lazy" />)}</span></a>
     <div className="mb2s">
     <a className="mb2" href="/web/texts"><span className="mb2-p" aria-hidden="true"><i>who was in my kitchen</i><i>Did you see him leave?</i></span><span><b>{t("Text Stories")}</b><small>{t("A story told in messages. It types itself out, with sound.")}</small></span><em>{t("Make one")} ›</em></a>
     <a className="mb2 is-stick" href="/web/stick"><img src="/stick/demo.jpg?v=1" alt="" loading="lazy" /><span><b>{t("Stick Figures")}</b><small>{t("Ask a question. We look it up, draw it badly and tell it well.")}</small></span><em>{t("Make one")} ›</em></a>
@@ -50,6 +50,16 @@ export function MemeCastShelf({ t }: { t: T }) {
       <style dangerouslySetInnerHTML={{ __html: MEME_CSS }} />
       <h2>{t("Meme cast")}</h2><p>{t("Five faces each, for Meme Stories. Tap one to put them in a story.")}</p>
       <div>{MEME_CAST.map((c) => <a key={c.id} href={`/web/meme?a=${c.id}`}><img src={memeImg(c.id, "calm")} alt="" loading="lazy" /><b>{c.name}</b><small>{t(c.vibe)}</small></a>)}</div>
+    </section>
+  );
+}
+
+/** …and the soap stars: animals, their kids, the food — no wardrobe: an episode dresses them */
+export function SoapCastShelf({ t }: { t: T }) {
+  return (
+    <section className="mcs is-soap" id="soap-cast">
+      <h2>{t("Soap cast")}</h2><p>{t("They act in Soaps, dressed for the scene. Tap one to put them in an episode.")}</p>
+      <div>{SOAP_CAST.map((c) => <a key={c.id} href={`/web/soaps?with=${c.id}`}><img src={soapImg(c.id)} alt="" loading="lazy" /><b>{c.name}</b><small>{t(c.role)}</small></a>)}</div>
     </section>
   );
 }

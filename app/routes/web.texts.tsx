@@ -179,7 +179,7 @@ const CSS = `
 .tx-thread{display:flex;flex-direction:column;gap:3px;padding:12px 14px 20px}.tx-thread>small{align-self:center;margin-bottom:9px;font:500 12px Inter,sans-serif;color:var(--gr)}
 .tx-m{display:flex;align-items:center;gap:6px;max-width:92%}.tx-m.me{align-self:flex-end;flex-direction:row-reverse}.tx-m.end{margin-bottom:9px}
 .tx-grow{position:relative;display:inline-grid;max-width:100%;min-width:0;padding:8px 14px;border-radius:19px;background:var(--in);color:var(--it);font:400 16px/1.3 Inter,sans-serif;overflow-wrap:anywhere}.tx-m.me .tx-grow{background:var(--me);color:var(--mt)}
-.tx-screen.is-droid .tx-who{display:flex;gap:12px}.tx-screen.is-droid .tx-who i{background:#7B61C9}.tx-screen.is-droid .tx-who input{text-align:start}.tx-screen.is-droid .tx-grow{border-radius:22px}
+.tx-screen.is-droid .tx-who{display:flex;align-items:center;gap:12px}.tx-screen.is-droid .tx-who :is(input,label){margin-top:0}.tx-screen.is-droid .tx-who i{background:#7B61C9}.tx-screen.is-droid .tx-who input{text-align:start}.tx-screen.is-droid .tx-grow{border-radius:22px}
 .tx-grow[data-say]::after{content:attr(data-say) " ";grid-area:1/1;visibility:hidden;white-space:pre-wrap}.tx-grow textarea{grid-area:1/1;width:100%;min-width:2ch;padding:0;border:0;overflow:hidden;background:none;color:inherit;font:inherit;resize:none;overflow-wrap:anywhere}
 .tx-tools{flex:none;display:flex}.tx-tools button{width:32px;height:36px;border:0;background:none;color:var(--gr);font-size:17px}.tx-tools button:hover{color:var(--tx)}.tx-tools button:disabled{opacity:.3}
 .tx-add{align-self:center;min-height:42px;margin-top:8px;padding:0 18px;border:1.5px dashed var(--gr);border-radius:99px;background:none;color:var(--tx);font:600 13.5px Inter,sans-serif}

@@ -1580,7 +1580,7 @@ async function runJob(
         }
         break;
       }
-      // A SOAP EPISODE (2026-12-23, soap-story.ts): a picture a scene, moved slowly, music — no video model.
+      // A SOAP EPISODE (2026-12-23, soap-story.ts): one opening picture and one Kling 4 take that acts it, captioned.
       if (payload.contentType === "soap") {
         if (!shop?.activePlan) throw new Error("Shop missing active plan");
         {
@@ -1591,7 +1591,7 @@ async function runJob(
         if (!told) throw new Error("[soap] no story on the job");
         const soapAssetId = await (await import("./soap-story.server")).generateSoap({
           shopId, story: told, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
-          have: Array.isArray(payload.ckSoapPics) ? (payload.ckSoapPics as string[]) : undefined,
+          have: { picture: typeof payload.ckSoapPicture === "string" ? payload.ckSoapPicture : undefined, take: typeof payload.ckSoapTake === "string" ? payload.ckSoapTake : undefined },
         });
         try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
         if (payload.prePaid) {

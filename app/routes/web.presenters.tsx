@@ -22,7 +22,7 @@ import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
 import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
-import { MemeCastShelf } from "../components/film/MemeStage";
+import { MemeCastShelf, SoapCastShelf } from "../components/film/MemeStage";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 
@@ -625,6 +625,7 @@ export default function PresenterHub() {
           their figure turning on it. It is mounted HERE, once, and portals itself to <body> — not inside
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
       <MemeCastShelf t={t} />
+      <SoapCastShelf t={t} />
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
           <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}
