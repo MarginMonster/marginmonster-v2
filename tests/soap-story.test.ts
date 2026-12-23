@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_IDEA_MAX, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { elsewhere, SOAP_IDEA_MAX, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -64,6 +64,12 @@ test("what the maker typed is followed: kept whole, held against the script once
   assert.equal(s.idea, long); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s); assert.equal(s.shots[3].where, "A garden at dawn"); assert.ok(!("where" in s.shots[0]));
   const t = soapTakeAsk(s).ask; assert.ok(t.includes("NEW PLACE, a clean cut to: A garden at dawn.") && t.includes("WHERE IT STARTS") && !soapTakeAsk(soapStoryIn(RAW)!).ask.includes("NEW PLACE"));
   assert.ok(soapCheckAsk(s, long).includes(long) && soapTrimAsk(s).includes("word for word"));
+});
+test("a cut is a cut only when it goes somewhere, or some time has passed", () => {
+  assert.ok(!elsewhere("The kitchen counter", "The kitchen stove") && !elsewhere("The ring", "The ring") && !elsewhere("Pearl's living room with a fireplace glowing", "Pearl's living room, door to hallway"));
+  assert.ok(elsewhere("A suburban street in heavy rain at night", "Pearl's living room with a fireplace") && elsewhere("Pearl's living room", "Pearl's living room, the next morning, soft daylight"));
+  const w = ["A street in heavy rain at night", "A living room with a fireplace", "The living room, by the fireplace", "The living room the next morning", "The living room, morning"], s = soapStoryIn({ ...RAW, place: "A street, then a room", shots: RAW.shots.map((x, i) => ({ ...x, where: w[i] })) })!;
+  assert.equal(s.place, w[0]); assert.deepEqual(s.shots.map((x) => x.where || ""), ["", w[1], "", w[3], ""]); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s);
 });
 test("a script with too much talking goes back once with the count it has to come down to", () => {
   const s = soapStoryIn({ ...RAW, shots: RAW.shots.map((x) => ({ ...x, say: x.say && "one two three four five six seven eight nine ten" })) })!;
