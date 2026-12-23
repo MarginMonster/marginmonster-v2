@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_KINDS, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_CAST, SOAP_KINDS, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -64,6 +64,12 @@ test("the writer is given who was picked, the idea as a subject, the words there
   assert.ok(!p.includes("ava (") && !p.includes("mittens (") && !p.includes("EPISODE"));
   const n = soapAsk({ world: "animals", idea: "", cast: [], seconds: 30, lang: "English", after: soapStoryIn(RAW) });
   assert.ok(n.includes('THIS IS EPISODE 2 of "TEST"') && n.includes('Snow: "Tom. You forgot your tie."'));
+});
+test("the next episode is the same moment: same room, same clothes, and the last picture shows the room", () => {
+  const one = soapStoryIn(RAW)!, two = soapGoesOn(soapStoryIn({ ...RAW, episode: 2, place: "Another room.", wear: { mittens: "a suit", tom: "a hat", snow: "a coat" } })!, one);
+  assert.equal(two.place, one.place); assert.equal(two.wear.mittens, "a blue wrap dress"); assert.equal(two.wear.snow, "a black gown"); assert.equal(soapGoesOn(one, null), one);
+  const p = soapOpenAsk(two, [], true); assert.deepEqual(p.refs, ["mittens", "tom"]); assert.ok(p.ask.includes("Reference picture 3 is THIS SAME ROOM") && !soapOpenAsk(two).ask.includes("SAME ROOM"));
+  const n = soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English", after: one }); assert.ok(n.includes("Mittens, a blue wrap dress") && n.includes("the SAME clothes"));
 });
 test("the opening picture holds only who is in the first shot; whoever comes later is brought to the take by their own portrait", () => {
   const s = soapStoryIn(RAW)!, o = soapOpenAsk(s), t = soapTakeAsk(s);

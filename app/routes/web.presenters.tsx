@@ -624,8 +624,8 @@ export default function PresenterHub() {
       {/* The ID card of the cast card that is pointed at: the card the character view shows, small, with
           their figure turning on it. It is mounted HERE, once, and portals itself to <body> — not inside
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
-      <MemeCastShelf t={t} />
       <SoapCastShelf t={t} />
+      <MemeCastShelf t={t} />
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
           <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}

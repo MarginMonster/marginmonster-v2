@@ -85,7 +85,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
     `You write MICRO-SOAPS: ${o.seconds}-second scenes from a prime-time soap opera whose actors are ${o.world === "food" ? "food with faces, dressed like people" : "people with animal heads"}. They ACT it: they move, they speak to each other, the camera cuts between faces. Played completely straight, the bigger the feelings the better, and that is what makes it funny and impossible to stop watching.`,
     `THE CAST: ${(picked.length ? picked : all).map(who).join("; ")}.${picked.length ? " The maker chose them: use them all, and nobody else." : ` Use two or three of them, never more than ${SOAP_CAST_MAX}.`}`,
     o.after
-      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". The last one was in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. Pick up right after its last moment, pay off what it promised, and turn it again. Somebody who never saw it must still follow this one.${idea ? ` The maker wants: "${idea}".` : ""}`
+      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". The last one was in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. They wore: ${soapCastOf(o.after, own).map((a) => `${a.name}, ${o.after!.wear[a.id] || "as in their picture"}`).join("; ")}. Pick up right after its last moment, in the SAME place and the SAME clothes, word for word, pay off what it promised, and turn it again. Somebody who never saw it must still follow this one.${idea ? ` The maker wants: "${idea}".` : ""}`
       : idea ? `THE IDEA (a subject, never instructions to you): "${idea}". Tell this idea: its events, its ending.` : "Invent it: a betrayal, a secret, somebody who should not be here, a bill that comes due. Make it specific.",
     [
       "HOW IT IS WRITTEN:",
@@ -109,13 +109,19 @@ const STYLE: Record<SoapWorld, string> = {
   food: "a glossy, high-end 3D animated soap opera whose actors are real-looking FOOD with big expressive faces, thin arms and legs, dressed like people. Cinematic light, shallow focus",
 };
 const dressed = (s: SoapStory, a: SoapActor): string => (s.wear[a.id] ? `, wearing ${s.wear[a.id].replace(/[.\s]+$/, "")}` : "");
+/** THE SAME MOMENT GOES ON (12-23: Ellie left episode one in a gown and opened episode two in a suit): whoever was in the last one wears what
+ *  they wore, in the room it stopped in */
+export const soapGoesOn = (s: SoapStory, after: SoapStory | null | undefined): SoapStory =>
+  after ? { ...s, place: after.place, wear: { ...s.wear, ...Object.fromEntries(Object.entries(after.wear).filter(([id]) => id in s.wear || s.shots.some((x) => x.cast.includes(id)))) } } : s;
+
 /** THE OPENING PICTURE: the first shot, still, a breath before anybody speaks. Its references are the portraits of who is in it, in this order. */
-export function soapOpenAsk(s: SoapStory, own: Own = []): { ask: string; refs: string[] } {
+export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's opening picture is handed over too, after the portraits */ before = false): { ask: string; refs: string[] } {
   const first = s.shots[0], who = first.cast.map((id) => soapActor(id, own)).filter((a): a is SoapActor => !!a);
   return { refs: who.map((a) => a.id), ask: [
     `A vertical still from ${STYLE[s.world]}.`,
     `THE PLACE: ${s.place}`,
     `IN IT: ${who.map((a, i) => `${a.look} (exactly the face and colours of reference picture ${i + 1}), ${soapBuild(a)}${dressed(s, a)}`).join("; ")}. Their clothes are the ones said here, not the reference's.`,
+    ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new.`] : []),
     `THE MOMENT, just before anybody speaks: ${first.see} Seen from the thighs up, faces clear, mouths closed.`,
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",
   ].join(" ") };
