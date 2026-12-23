@@ -2463,20 +2463,24 @@ export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): s
   const stairs = /\b(?:stairs?|staircase|stairwell|steps)\b/i.test(label);
   const oneBulb = /\bbulb\b/i.test(w);
   const living = /\b(?:living room|lounge|family room|den|bedroom|kitchen|dining)\b/i.test(label);
+  // (A PLACE BY DAY IS LIT BY DAY — "Joan Already Knows", 2026-12-23: "bright morning light" and, in the same breath, "lit only by its
+  //  own lamps … Evening, the lamps on and warm" — words written for a horror's basement, said to every home. It was filmed at night.)
+  const byDay = (lightIn(w) || light) === "day";
+  const lampsOn = byDay ? "Daytime: daylight comes in through the windows and lights the room, the sky outside is bright, the lamps are off." : "Evening, the lamps on and warm.";
   if (process.env.LEAN_PLACE_ORDER !== "off" && wholeShots()) {
     const home = homeRoom(where);
     const said = stairs || !home ? w : w.replace(/\b(?:plain,?\s+)?(?:clean|tidy|neat|spotless|pristine|immaculate|modern|minimal(?:ist)?|sterile|white-walled)\b,?\s*/gi, process.env.LEAN_ROOM_LIVED === "off" ? "$&" : "").replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes").replace(/\b(metal|wooden|steel) one old shelf\b/gi, "one old $1 shelf");
     return [
       `${said}.`,
       "Nobody in the picture: the place is empty of people.",
-      `It is ${placeHint(where)}.`,
+      `It is ${byDay ? placeHint(where).replace(/lit only by its own (?:lamps|lights)/, "lit by the daylight") : placeHint(where)}.`,
       stairs
         ? (/\b(?:basement|cellar|down)\b/i.test(w)
           ? "The picture IS the staircase, seen from the TOP looking DOWN: one straight flight of plain wooden steps between two painted walls, going down to a concrete basement floor we can see at the bottom; a wooden handrail on the right."
           : "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top.")
         : home && process.env.LEAN_ROOM_SQUARE !== "off" ? "One ordinary room with a normal low ceiling, its back wall and side walls in the picture — not a corridor or a passage. Its things are few, mismatched and a little untidy, the way a family leaves them." : "",
       oneBulb ? "The only light is one bare bulb hanging on its cord, switched on; the far corners are in shadow." : "",
-      home && living ? "Evening, the lamps on and warm." : "",
+      home && living ? lampsOn : "",
       timeSentence(w, light),
       "No clock. No readable writing anywhere.",
     ].filter(Boolean).join(" ");
@@ -2492,7 +2496,7 @@ export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): s
         : "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door.")
       : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
     oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window. It lights the middle of the room; the walls dim away from it and the far corners are in deep shadow." : "",
-    living ? "Evening, the lamps on and warm." : "",
+    living ? lampsOn : "",
     timeSentence(w, light),
   ].filter(Boolean).join(" ");
 }

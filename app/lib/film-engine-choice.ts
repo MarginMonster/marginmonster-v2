@@ -36,13 +36,13 @@ export type FilmEngineOption = {
  * no longer offered; their keys stay so a film already made or queued on one is still priced (film-engine-costs.ts), and
  * today's Kling 3 engine stays the automatic fallback for a film the lean path cannot make. */
 export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
-  { key: "kling4", name: "Kling 4 · 1080p", blurb: "The best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond, tag: "recommended" },
+  // (Wan first: the default — 2026-12-23)
+  { key: "wan30720", name: "Wan 3.0 · 720p", blurb: "The best value. Keeps your cast's voices, and yours.", perSecond: LEAN_ENGINES.wan30720.perSecond, tag: "recommended" },
+  { key: "wan30", name: "Wan 3.0 · 1080p", blurb: "Close to Kling 4 for less. Keeps your cast's voices, and yours.", perSecond: LEAN_ENGINES.wan30.perSecond },
+  { key: "kling4", name: "Kling 4 · 1080p", blurb: "The best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond },
   { key: "kling4720", name: "Kling 4 · 720p", blurb: "The same film, a smaller picture.", perSecond: LEAN_ENGINES.kling4720.perSecond },
   { key: "seedance25", name: "Seedance 2.5 · 1080p", blurb: "Seedance's own look and sound. Voices may change between takes.", perSecond: LEAN_ENGINES.seedance25.perSecond, tag: "premium" },
   { key: "seedance25720", name: "Seedance 2.5 · 720p", blurb: "Seedance's own look and sound, a smaller picture.", perSecond: LEAN_ENGINES.seedance25720.perSecond },
-  // (2026-12-22 — the owner: "Add wan as an option"; operators only until a whole film on it is watched: film-engine-costs.ts → TRIAL_ENGINES)
-  { key: "wan30", name: "Wan 3.0 · 1080p", blurb: "Close to Kling 4 for less. Keeps your cast's voices, and yours.", perSecond: LEAN_ENGINES.wan30.perSecond },
-  { key: "wan30720", name: "Wan 3.0 · 720p", blurb: "The best value. Keeps your cast's voices, and yours.", perSecond: LEAN_ENGINES.wan30720.perSecond },
 ];
 /** No longer offered (kept for the films already made on them). */
 export const RETIRED_FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
@@ -55,7 +55,9 @@ export const RETIRED_FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
   { key: "wan26f", name: TRIAL_DIALOGUE_ENGINES.wan26f.name, blurb: "The cheapest — 5, 10 or 15 second takes, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.wan26f.perSecond },
 ];
 /** What is picked when nothing else is. */
-export const DEFAULT_FILM_ENGINE: FilmEngineKey = "kling4";
+/** (WAN since 2026-12-23 — the owner, once its fifth film held its cast, clothes, voices and things: "yes". Kling 4 is a tap away, and
+ *  takes over by itself when Wan will not make a film: lean-scenes.server.ts → leanFilm.) */
+export const DEFAULT_FILM_ENGINE: FilmEngineKey = "wan30720";
 
 /** A posted engine key, or "" when it is none of ours. */
 export function filmEngineOf(raw: unknown): FilmEngineKey | "" {

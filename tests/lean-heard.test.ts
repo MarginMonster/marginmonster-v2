@@ -335,3 +335,13 @@ test("round 38: basement stairs are seen from the top looking down; the first si
   assert.match(emptyPlaceVisual("the front stairs, carpeted stairs up to the bedrooms"), /seen from the bottom looking up/);
   assert.match(firstSightWords("@Keeper", "the water heater"), /more than half of the body hidden behind the water heater/);
 });
+
+test("a place by day is lit by day, whatever kind of room it is; one with no time said keeps its evening lamps", async () => {
+  const { emptyPlaceVisual } = await import("../app/lib/lean-scenes.ts");
+  const day = emptyPlaceVisual("Kitchen: bright morning light, wooden table, a window behind", "day");
+  assert.match(day, /lit by the daylight/); assert.match(day, /Daytime: daylight/);
+  assert.ok(!/Evening|own lamps|lamps on/.test(day), day);
+  assert.match(emptyPlaceVisual("Kitchen: wooden table", "day"), /Daytime/);
+  assert.match(emptyPlaceVisual("Kitchen: wooden table", "night"), /Evening, the lamps on and warm/);
+  assert.match(emptyPlaceVisual("Kitchen: wooden table"), /Evening, the lamps on and warm/);
+});
