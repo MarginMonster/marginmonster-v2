@@ -22,7 +22,7 @@ test("somebody picked: they play what fits them, and a father, a sister, a child
 });
 test("the pair that stood in the room is sent as ours, and gives way to the idea's own people", () => {
   const page = read("app/routes/web.film.tsx");
-  assert.ok(page.includes('castOurs.current = hallPicks.length ? "" : hallIds.join(",");'), "a pick is never ours");
+  assert.ok(page.includes('castOurs.current = hallPicks.length && !(hallSaved && !hallHeld) ? "" : (hallPicks.length ? hallPicks : hallIds).join(",");'), "a pick is never ours");
   assert.ok(page.includes('{ intent: "previewFilmTreatment", ...oursSent(),') && page.includes('{ intent: "previewFilmScenes", ...oursSent(),'), "acted and told");
   assert.ok(page.includes('const storyCast = ownPeople ? castSent.filter((c) => c.role === "threat" || c.kind === "monster") : castSent;'), "the creature the maker chose stays");
   assert.ok(page.includes("ownPeople ? pickedCast.filter((r) => r === pickedMonster) : pickedCast"), "…and the pair is not sent with the film either");
@@ -35,4 +35,15 @@ test("a next episode brings the invented people back, by name, look and face, an
   assert.ok(p.includes("SARA, a girl of seven") && p.includes("Two kids, Ali and Sara"));
   assert.ok(leanBriefFrom(long(OWN_PEOPLE).split("\n").filter((l) => !l.startsWith("THEME")).join("\n"), { scenes: 6, genre: "horror", series: brief })!.includes("Decide what happens next"), "no idea typed: what happens next is the writer's");
   const page = read("app/routes/web.film.tsx"); assert.ok(page.includes("const back = seriesHit?.figures;") && page.includes("back?.faces[f.id]"));
+});
+
+import { childLook, leanFiguresOf } from "../app/lib/lean-scenes.ts";
+test("a child is read as a child however the line is written (12-23: Ali, nine, was handed MEI's face)", () => {
+  const f = leanFiguresOf(["Ali — a 9-year-old Pakistani boy, short black hair, round face, a blue sweater", "SARA, an 8-year-old girl with two braids", "THE FATHER: a man of about forty, short beard"], [], "horror");
+  assert.deepEqual(f.map((x) => [x.name, childLook(x.look)]), [["Ali", true], ["SARA", true], ["THE FATHER", false]]);
+  assert.ok(f[0].look.startsWith("a 9-year-old Pakistani boy"));
+});
+test("ours stay when the idea names them; every language is written on the page", () => {
+  assert.ok(read("app/routes/web.film.tsx").includes("const ownPeople = !saidOurs && ownPeopleSaid;"));
+  assert.ok(read("app/lib/film-engine.server.ts").includes('const freeLines = !!opts.freeLines && (talkEnglish || '));
 });

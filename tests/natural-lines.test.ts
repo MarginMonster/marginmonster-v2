@@ -39,7 +39,7 @@ test("free lines follow the lean switch: admin-only by default, everyone when on
 test("the writer's brief: the talk rule on every acted film, the old window kept word for word where lines are not free, no grow pass on free lines", () => {
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   // ENGLISH ONLY — the owner can't spot-check the other languages: any other is written exactly as before
-  assert.match(src, /const talkEnglish = langCode === "en";\r?\n  const freeLines = !!opts\.freeLines && talkEnglish;/);
+  assert.match(src, /const talkEnglish = langCode === "en";\r?\n  [\s\S]{0,420}const freeLines = !!opts\.freeLines && \(talkEnglish \|\| /);
   assert.match(src, /\(talkEnglish \? `\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}\\n` : ""\)/);
   assert.match(src, /\$\{freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
   assert.match(src, /!freeLines && GENRE_FILMS\.some/);

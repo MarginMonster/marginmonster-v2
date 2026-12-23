@@ -834,8 +834,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // NOBODY WAS PICKED (the pair is the room's own) AND THE IDEA SAYS WHO IS IN IT: its own people are the cast, never our pair in their place
   // (own-people.server.ts — the owner, 2026-12-23). A creature the maker chose stays. Asked for a script only; the script carries it on.
   // (a NEXT EPISODE nobody of ours is in: its people are the series' own, and whoever the idea adds)
-  const ownPeople = form.get("seriesFrom") ? !castSent.some((c) => c.role !== "threat" && c.kind !== "monster") && intent === "previewFilmTreatment" : form.get("filmCastOurs") === "1" && (intent === "previewFilmTreatment" || intent === "previewFilmScenes") && !form.get("approvedTreatment") && !!topicSaid
+  const ownPeopleSaid = form.get("seriesFrom") ? !castSent.some((c) => c.role !== "threat" && c.kind !== "monster") && intent === "previewFilmTreatment" : form.get("filmCastOurs") === "1" && (intent === "previewFilmTreatment" || intent === "previewFilmScenes") && !form.get("approvedTreatment") && !!topicSaid
     ? await (await import("../lib/own-people.server")).ideaBringsPeople(topicSaid) : false;
+  const saidOurs = castSent.some((c) => c.name.trim().length > 1 && new RegExp(`(^|[^\\p{L}])${c.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "iu").test(topicSaid)); // (the idea names one of ours: they are in it)
+  const ownPeople = !saidOurs && ownPeopleSaid;
   const storyCast = ownPeople ? castSent.filter((c) => c.role === "threat" || c.kind === "monster") : castSent;
   // DRAMA'S SPECIAL (film-houses.ts — "In their own words"): who of the cast tells it as "I". Taken only from an operator,
   // only for a narrated film, and only as a name in the cast THIS request sends (storyCast — a narrated film's cast is the
@@ -4293,7 +4295,8 @@ export default function FilmStudio() {
       //  at all is still "Auto-cast", as the line above Start says.)
       if (hallV2On && hallPicks.length) { if (hallPicks.join(",") !== storyPick.join(",")) setStoryPick(hallPicks); }
       else if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);
-      castOurs.current = hallPicks.length ? "" : hallIds.join(",");
+      // (…and the cast only REMEMBERED from the last visit, never touched in this one, is not a pick for this story either)
+      castOurs.current = hallPicks.length && !(hallSaved && !hallHeld) ? "" : (hallPicks.length ? hallPicks : hallIds).join(",");
       try {
         // (REMEMBERED: only who the CUSTOMER chose — hallPicks. The pair we cast into an untouched hall is not their
         //  cast: kept, it would stand there on every visit after and the hall would never revolve again.)

@@ -881,7 +881,9 @@ export async function previewFilmTreatment(opts: {
   // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts — in an ENGLISH film only: the owner, 2026-12-06, "This would be an English
   //  exclusive problem… I can't speak the other languages to reference or spot check". Any other language: as before.)
   const talkEnglish = langCode === "en";
-  const freeLines = !!opts.freeLines && talkEnglish;
+  // (every language — 12-23: English only until now, so an Urdu film was written for the old engine and its old passes ran over it: The Keeper
+  //  was added to the last shot of a story that had its own ghost. LEAN_BRIEF_LANGS=en: as before.)
+  const freeLines = !!opts.freeLines && (talkEnglish || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en");
   // THE SKETCH ROOM (comedy-room.ts — the owner: "almost like a skit maker, there has to be a punchline and funny stuff"): a
   // comedy is FOUND before it is written — sketches pitched, a separate judge picks the funniest, and the writer is handed
   // it as the film's spine. A lean (English) comedy only, never an episode; any trouble: the idea as it was.

@@ -345,10 +345,11 @@ export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, 
   for (const e of cast) {
     const x = (e && typeof e === "object" ? e : null) as Record<string, unknown> | null;
     const s = typeof e === "string" ? e : x ? `${String(x.name ?? "")}, ${String(x.desc ?? x.look ?? "")}` : "";
-    const at = s.indexOf(",");
+    // ("Ali — a 9-year-old Pakistani boy, short black hair": cut at the comma he lost his age, and MEI was to play him — 12-23)
+    const at = s.search(/\s+[—–-]\s|[,:(]/);
     if (at <= 0) continue;
     const name = oneLine(s.slice(0, at)).replace(/["“”]/g, "");
-    const look = oneLine(s.slice(at + 1)).replace(/["“”]/g, "").slice(0, 300);
+    const look = oneLine(s.slice(at)).replace(/^[\s—–,:(-]+/, "").replace(/["“”]/g, "").slice(0, 300);
     const tok = nameToken(name);
     if (!tok || taken.has(tok) || look.length < 8 || NOT_A_PERSON.test(`${name} ${look}`) || (horror && THREAT_SAID.test(`${name} ${look}`))) continue;
     taken.add(tok);
@@ -438,7 +439,8 @@ export function turnsOf(caption: string | null | undefined): LeanTurn[] {
   }
   return out;
 }
-const wordsIn = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+// (Chinese has no spaces: about 1.7 characters are said in the time of a word)
+const wordsIn = (s: string): number => { const han = (s.match(/[\u3400-\u9fff]/g) || []).length; return han ? Math.ceil(han / 1.7) : s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length; };
 /** A shot's length: a spoken one ≈ its words at 2.6 a second and one second more, 2–8; a silent one or an insert, 3. */
 // (A BREATH, NOT A SECOND — the owner, of "Hit It Again", 2026-12-07: "It just doesn't feel very natural". Measured: the
 //  speech ran at 2.5 words a second as planned, but every shot had a full second more, rounded UP, and was then stretched to

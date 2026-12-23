@@ -327,7 +327,7 @@ function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; engines?:
 /** HELPURR'S TIP (the owner, 2026-12-15: Creator's cat with hints, here — "Select atleast one avatar, clips with less actors
  *  will be easier for the models to create… as a hint"): the film cat, blinking, and one tip at a time, turning on its own */
 const STUDIO_TIPS = [
-  "Pick at least one avatar. Fewer actors are easier for the models to film well.",
+  "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.",
   "One actor alone is often the scariest film.",
   "Short and simple ideas come out best. Say who, where, and the one thing that goes wrong.",
   "Pick a place under Where. One setting keeps every scene in the same room.",
