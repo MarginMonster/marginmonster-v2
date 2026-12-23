@@ -16,8 +16,8 @@ export const soapWorld = (v: unknown): SoapWorld => (v === "food" ? "food" : "an
 export function soapBuild(a: SoapActor): string {
   if (a.own) return "built and shaped exactly as in their picture, fully dressed";
   if (a.kid) return `a young CHILD of about seven, small, in ordinary children's clothes`;
-  if (a.world === "food") return a.sex === "f" ? "an attractive slim grown woman, small waist, long legs, dressed" : "a slim, fit grown man, dressed";
-  return a.sex === "f" ? "an attractive, slim, fit grown woman with a soft hourglass figure, completely dressed, with the same styled human hair as in their picture" : "a handsome, fit grown man, broad shoulders, dressed";
+  if (a.world === "food") return a.sex === "f" ? "an attractive slim grown woman with a curvy hourglass figure, fully dressed, with the same styled human hair as in her picture" : "a slim, fit grown man, dressed";
+  return a.sex === "f" ? "an attractive, slim grown woman with a curvy hourglass figure and a full bust, completely dressed in a top that covers her, with the same thick, styled human hair as in her picture" : "a handsome, fit grown man, broad shoulders, dressed";
 }
 
 /** a scandal to start from, one tap (the page translates them) */

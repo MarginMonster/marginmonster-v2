@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { memeImg } from "../../lib/meme-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-const V = 3;
+const V = 4;
 const art = (f: string): string => `/viral/${f}?v=${V}`;
 type Item = { key: string; /** its picture and its loop, in public/viral */ media: string; to: string; name: string; /** on the card, after "Let's create a" */ one: string; tag: string; line: string; cast: ReadonlyArray<readonly [src: string, height: number]>; busts?: true };
 export const VIRAL: readonly Item[] = [
