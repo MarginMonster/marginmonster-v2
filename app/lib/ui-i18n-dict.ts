@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Haunted cameras and cursed tapes.": "Cámaras embrujadas y cintas malditas.",
   "Type what happens (step 02)": "Escribe qué pasa (paso 02)",
   "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Casi como Kling 4, por menos. Conserva las voces de tu elenco y la tuya.",
   "The best value. Keeps your cast's voices, and yours.": "El mejor precio. Conserva las voces de tu elenco y la tuya.",
@@ -4571,6 +4572,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Haunted cameras and cursed tapes.": "Caméras hantées et cassettes maudites.",
   "Type what happens (step 02)": "Écrivez ce qui se passe (étape 02)",
   "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Proche de Kling 4, moins cher. Garde les voix de vos acteurs, et la vôtre.",
   "The best value. Keeps your cast's voices, and yours.": "Le meilleur prix. Garde les voix de vos acteurs, et la vôtre.",
@@ -9115,6 +9117,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Haunted cameras and cursed tapes.": "Verfluchte Kameras und verhexte Bänder.",
   "Type what happens (step 02)": "Schreib, was passiert (Schritt 02)",
   "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Nah an Kling 4, günstiger. Behält die Stimmen deiner Darsteller und deine.",
   "The best value. Keeps your cast's voices, and yours.": "Das beste Preis-Leistungs-Verhältnis. Behält die Stimmen deiner Darsteller und deine.",
@@ -13668,6 +13671,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Haunted cameras and cursed tapes.": "闹鬼的摄像头，被诅咒的录像带。",
   "Type what happens (step 02)": "写下发生了什么（第 02 步）",
   "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "接近 Kling 4，更便宜。保留演员和你自己的声音。",
   "The best value. Keeps your cast's voices, and yours.": "最划算。保留演员和你自己的声音。",
@@ -18273,6 +18277,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Haunted cameras and cursed tapes.": "آسیب زدہ کیمرے اور منحوس ٹیپیں۔",
   "Type what happens (step 02)": "لکھیں کیا ہوتا ہے (مرحلہ 02)",
   "Close to Kling 4 for less. Keeps your cast's voices, and yours.": "Kling 4 کے قریب، کم قیمت میں۔ آپ کے اداکاروں کی اور آپ کی آواز برقرار رہتی ہے۔",
   "The best value. Keeps your cast's voices, and yours.": "سب سے بہتر قیمت۔ آپ کے اداکاروں کی اور آپ کی آواز برقرار رہتی ہے۔",

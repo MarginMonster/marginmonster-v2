@@ -1054,7 +1054,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, 
           <header className="hv-menu-head">
             {/* (the owner, 2026-12-10: "isn't very explanatory to what it is" — it says what it holds) */}
             <h2>{camsOpen ? t("Caught on camera") : t("More horror")}</h2>
-            <p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p>
+            <p>{camsOpen ? t("Pick a camera") : shelf.groups ? <><span className="hv-line-wide">{t(shelf.line)}</span><span className="hv-line-ph">{t("Haunted cameras and cursed tapes.")}</span></> : t(shelf.line)}</p>
           </header>
           {shelf.groups ? (
             <div ref={grid} className="hv-menu-groups" key={camsOpen ? "cams" : "tiles"}>
@@ -2441,6 +2441,41 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .fh-lab:has(.fh-surprise) .hv-how{flex:1 1 0;min-width:120px;align-self:center;margin-top:0;}
   .fh.is-v2 .fh-lab .fh-surprise{order:10;}
 }
+/* (2026-12-23 — the owner, of this page on his phone: "too much padding at the top, and the text doesn't look exciting enough"; of the
+   neon title: "Make it green") */
+.fh.is-v2.hv-trip .hv-line-ph{display:none;}
+@keyframes hvNeon{0%,93%,97%,100%{opacity:1;}95%{opacity:.82;}}
+@media(max-width:719px){
+  .fh.is-v2.hv-trip .hv-line-ph{display:inline;}.fh.is-v2.hv-trip .hv-line-wide{display:none;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped{justify-content:flex-start;padding-top:calc(66px + env(safe-area-inset-top,0px));}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:0;margin:0 0 16px;max-width:none;text-align:center;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head::before{inset:-70px -40px -26px;background:radial-gradient(closest-side,rgba(1,16,9,.84),rgba(1,16,9,.52) 60%,transparent);}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2{font-size:min(13vw,56px);line-height:.95;letter-spacing:-.035em;text-transform:uppercase;text-wrap:balance;color:#D9FFE8;text-shadow:0 0 10px rgba(40,240,130,.42),0 0 26px rgba(20,210,110,.24),0 2px 0 rgba(0,70,36,.7);animation:hvNeon 11s linear 3s infinite;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2::after{display:none;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head p{margin-top:10px;font:700 14px/1.35 Poppins,sans-serif;}
+}
+/* (a computer — the owner, the same day: "that desktop room they need enlarged bigger to fill the page more": four over three) */
+@media(min-width:900px){
+  .fh.is-v2.hv-trip .hv-line-ph{display:inline;}.fh.is-v2.hv-trip .hv-line-wide{display:none;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped{max-width:min(1720px,96vw);padding:clamp(28px,5vh,60px) 24px 28px;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups,.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{max-width:min(1640px,calc((100vh - 235px) * 2.36));}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{grid-template-columns:repeat(8,minmax(0,1fr));gap:18px;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:0;margin-bottom:22px;text-align:center;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2{font-size:clamp(46px,5.4vw,82px);line-height:.95;letter-spacing:-.035em;text-transform:uppercase;color:#D9FFE8;text-shadow:0 0 10px rgba(40,240,130,.42),0 0 26px rgba(20,210,110,.24),0 2px 0 rgba(0,70,36,.7);animation:hvNeon 11s linear 3s infinite;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2::after{display:none;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head::before{inset:-60px 12% -20px;background:radial-gradient(closest-side,rgba(1,16,9,.8),rgba(1,16,9,.45) 60%,transparent);}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head p{margin-top:10px;font:700 17px/1.35 Poppins,sans-serif;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{margin-top:0;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=phone]{grid-row:1 !important;grid-column:1 / 3 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=camcorder]{grid-row:1 !important;grid-column:3 / 5 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{grid-row:1 !important;grid-column:5 / 7 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:1 !important;grid-column:7 / 9 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:2 !important;grid-column:2 / 4 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{grid-row:2 !important;grid-column:4 / 6 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:2 !important;grid-column:6 / 8 !important;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt b{font-size:clamp(16px,1.55vw,23px);}
+}
+@media(prefers-reduced-motion:reduce){.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2{animation:none;}}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
