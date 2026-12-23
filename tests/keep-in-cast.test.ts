@@ -117,7 +117,7 @@ test("the server: only our own picture, screened words, and step two is the regi
 test("the dialog opens ON the character: their portrait, name and words — and the kind can still be changed", () => {
   const cf = read("app", "components", "CharacterForge.tsx");
   assert.ok(cf.includes("export type ForgeSeed = { img: string; name: string; look: string; kind: CharKind; gender: \"f\" | \"m\" };"));
-  assert.ok(cf.includes("export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: ForgeSeed | null }) {"));
+  assert.ok(cf.includes("export function CharacterForge({ open, onClose, seed, start }: { open: boolean; onClose: () => void; seed?: ForgeSeed | null;"));
   // opened on a seed: filled in from the story and adopted at once
   assert.ok(cf.includes("const seedKey = open && seed ? seed.img : \"\";"));
   assert.ok(cf.includes("setName(seed.name.trim().slice(0, 40)); setGender(seed.gender); setVoice(voiceFor(seed.kind, seed.gender)); setEnergy(\"warm\"); setRegistering(false);"));
