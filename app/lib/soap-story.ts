@@ -6,7 +6,7 @@
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
 
 import { SOAP_CAST, type SoapActor, type SoapWorld } from "./soap-cast.ts";
-export { SOAP_ART, SOAP_CAST, SOAP_KINDS, SOAP_OWN, ownSoapActor, soapImg, type SoapActor, type SoapWorld } from "./soap-cast.ts";
+export { SOAP_ART, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, SOAP_OWN, ownSoapActor, soapImg, type SoapActor, type SoapWorld } from "./soap-cast.ts";
 /** one of the cast — or one of the maker's own creatures, when they are handed over (the server reads those off the account itself) */
 export type Own = ReadonlyArray<SoapActor>;
 export const soapActor = (id: unknown, own: Own = []): SoapActor | null => SOAP_CAST.find((a) => a.id === id) || own.find((a) => a.id === id) || null;

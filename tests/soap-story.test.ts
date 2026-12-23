@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -41,6 +41,9 @@ test("sold at our share at both lengths; every face is in the repository, and a 
 test("two women and two men of every species at the least, six children — and a child is only ever asked for as a child", () => {
   const an = SOAP_CAST.filter((a) => a.world === "animals"), grown = an.filter((a) => !a.kid), kids = an.filter((a) => a.kid);
   for (const k of SOAP_KINDS.filter((x) => x !== "Kids")) for (const sex of ["f", "m"]) assert.ok(grown.filter((a) => a.kind === k && a.sex === sex).length >= 2, `${k} ${sex}`);
+  // every food has its woman and its man, side by side in the list
+  for (const k of SOAP_FOODS) { const x = SOAP_CAST.filter((a) => a.kind === k), w = x.filter((a) => a.sex === "f"), m = x.filter((a) => a.sex === "m"); assert.ok(w.length >= 5 && w.length === m.length, k);
+    const word = (l: string): string => l.match(/strawberry|blueberry|raspberry|blackberry|cherry|avocado|lime|banana|peach|watermelon|pineapple|lemon|tomato|onion|potato|broccoli|corn|chili|toast|brie|cheese|pizza|egg|donut/)![0].replace("brie", "cheese"); w.forEach((a, i) => assert.equal(word(a.look), word(m[i].look))); }
   assert.equal(kids.length, 6); assert.ok(kids.every((k) => k.kind === "Kids")); assert.equal(new Set(SOAP_CAST.map((a) => a.name)).size, SOAP_CAST.length);
   for (const k of kids) assert.ok(/CHILD/.test(soapBuild(k)) && !/curvy|bust|glamorous|masculine/.test(soapBuild(k)), k.id);
   for (const g of grown) assert.ok(/grown/.test(soapBuild(g)) && /dressed|masculine/.test(soapBuild(g)), g.id);

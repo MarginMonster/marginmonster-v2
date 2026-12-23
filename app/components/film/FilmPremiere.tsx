@@ -407,7 +407,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
       </div>
 
       {/* MEME STORIES first (the owner, 2026-12-23: "a viral styling also and needs focus on the apps main pages") */}
-      {onMeme ? <><style dangerouslySetInnerHTML={{ __html: MEME_CSS }} /><MemeBanner onOpen={onMeme} t={t} /></> : null}
+      {onMeme ? <><style dangerouslySetInnerHTML={{ __html: MEME_CSS }} /><MemeBanner t={t} /></> : null}
 
       {/* NARRATED: its own path (web.narrated.tsx), a section of its own the whole page wide — inside the hub's card it was cut off beside the
           Quick clip (the owner, 2026-12-22: "Narrated cuts off on desktop, needs to flow under the quick clips also") */}

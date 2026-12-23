@@ -146,27 +146,78 @@ const KIDS: Array<["f" | "m", ...Row]> = [
   ["m", "cub", "Cub", "The heir", "a lion cub boy", ""],
   ["f", "poppy", "Poppy", "Found the letter", "a little fox girl", ""],
 ];
-const FOOD: Array<["f" | "m", ...Row]> = [
-  ["f", "ava", "Ava", "The one with the secret", "an avocado woman: half an avocado, her brown pit her round belly", "soft"],
-  ["m", "toby", "Toby", "The faithful husband", "a slice-of-toast man with heavy crust eyebrows", "deep"],
-  ["m", "lorenzo", "Lorenzo", "The charmer", "a shiny lime man with a pencil moustache", "smooth, smug"],
-  ["f", "scarlett", "Scarlett", "The schemer", "a ripe strawberry woman, her leaves a swept hairstyle", "sharp, smooth"],
-  ["m", "bruno", "Bruno", "The gambler", "a half-peeled banana man", "tired, rough"],
-  ["f", "brie", "Brie", "The mother-in-law", "an elegant wedge-of-brie woman", "dry, elderly"],
-  ["m", "tony", "Tony", "The boss", "a pepperoni-pizza-slice man", "gravelly"],
-  ["m", "eggbert", "Eggbert", "The best friend", "a boiled-egg man in round glasses, a tiny crack on his head", "nervous"],
-  ["f", "carmen", "Carmen", "The ex", "a long red chili-pepper woman", "fiery"],
-  ["f", "dolly", "Dolly", "Too sweet for this town", "a pink-glazed donut woman with sprinkles", "sweet, young"],
+/** THE FOOD (the owner, 12-23: "We need berry and strawberry face cast members"; "each species of fruit has male and female also"): every
+ *  row's woman and man, in order, are the same food */
+const FOOD: Array<[kind: string, women: Row[], men: Row[]]> = [
+  ["Berries", [
+    ["scarlett", "Scarlett", "The schemer", "a ripe strawberry woman, her leaves a swept hairstyle", "sharp, smooth"],
+    ["violet", "Violet", "The quiet one who knows", "a plump deep-blue blueberry woman with a little crown top", "soft, knowing"],
+    ["raz", "Raz", "The party girl", "a bright pink-red raspberry woman", "laughing, husky"],
+    ["noir", "Odette", "The elegant widow", "a violet-purple blackberry woman made of round shiny berry beads", "cool, slow"],
+    ["cherise", "Cherise", "The torch singer", "a shiny dark-red cherry woman with a long curved stem", "velvet"],
+  ], [
+    ["romeo", "Romeo", "The playboy", "a ripe red strawberry man with swept-back green leaves", "smooth, teasing"],
+    ["indigo", "Indigo", "The bank manager", "a big blueberry man", "worried"],
+    ["raspy", "Jasper", "The gossip columnist", "a dark-pink raspberry man", "dry, amused"],
+    ["jet", "Jett", "The mysterious cousin", "a violet-purple blackberry man made of round shiny berry beads", "low, quiet"],
+    ["rudy", "Rudy", "The twin nobody mentions", "a shiny dark-red cherry man with a green stem", "slick"],
+  ]],
+  ["Fruit", [
+    ["ava", "Ava", "The one with the secret", "an avocado woman: half an avocado, her brown pit her round belly", "soft"],
+    ["lola", "Lola", "The nightclub singer", "a shiny lime woman", "smoky"],
+    ["goldie", "Goldie", "The bombshell", "a half-peeled ripe banana woman, her yellow peel falling like long blonde hair", "breathy"],
+    ["georgia", "Georgia", "The sweetheart who isn't", "a fuzzy golden-pink peach woman with one leaf", "sugary southern"],
+    ["melody", "Melody", "The news anchor", "a watermelon woman, her face on the red cut side", "crisp"],
+    ["ananda", "Ananda", "The hotel owner", "a pineapple woman with a tall spiky green crown", "grand"],
+    ["lemony", "Limona", "The sour sister", "a bright yellow lemon woman", "sour, clipped"],
+  ], [
+    ["carlos", "Carlos", "The ex-husband", "half an avocado, a man with green skin and a brown pit for a belly", "deep, tired"],
+    ["lorenzo", "Lorenzo", "The charmer", "a shiny lime man with a pencil moustache", "smooth, smug"],
+    ["bruno", "Bruno", "The gambler", "a half-peeled banana man", "tired, rough"],
+    ["fuzz", "Clint", "The farm boy", "a fuzzy golden peach man with a leaf", "honest, slow"],
+    ["walter", "Walter", "The loud uncle", "a big round watermelon man, his face on the red cut side", "booming, laughing"],
+    ["pine", "Keoni", "Came back rich", "a tall pineapple man with a spiky green crown", "easy, deep"],
+    ["limon", "Cedric", "The bitter brother", "a bright yellow lemon man", "sour, flat"],
+  ]],
+  ["Vegetables", [
+    ["roma", "Roma", "The mother of the family", "a glossy red tomato woman with green calyx hair", "loud, warm"],
+    ["olivia", "Olivia", "Makes everybody cry", "a purple onion woman with a swept top knot", "trembling"],
+    ["tatiana", "Tatiana", "The maid who marries up", "a golden potato woman with freckles", "plain, determined"],
+    ["brooke", "Brooke", "The doctor", "a green broccoli woman with a huge curly top", "calm, kind"],
+    ["maizie", "Maizie", "Country girl in the big city", "a golden corn-cob woman with corn silk like long blonde hair", "bright country"],
+    ["carmen", "Carmen", "The ex", "a long red chili-pepper woman", "fiery"],
+  ], [
+    ["marzano", "Marzano", "The restaurant king", "a big round red tomato man with a thick moustache", "rich, loud"],
+    ["vidal", "Vidal", "The poet", "a brown onion man with papery skin", "sad, soft"],
+    ["spud", "Spud", "The working man", "a brown potato man with a dented honest face", "plain, low"],
+    ["basil", "Basil", "The fitness coach", "a green broccoli man with a huge curly top", "energetic"],
+    ["amos", "Amos", "The farm patriarch", "an old golden corn-cob man with green husk leaves like a tall collar", "gruff, old"],
+    ["diablo", "Diablo", "The hot-headed fighter", "a long red chili-pepper man", "hot, fast"],
+  ]],
+  ["Kitchen", [
+    ["crystal", "Crystal", "The perfect wife", "a slice-of-golden-toast woman with a soft crust like a bob haircut", "sweet, tense"],
+    ["brie", "Brie", "The mother-in-law", "an elegant wedge-of-brie woman", "dry, elderly"],
+    ["margherita", "Margherita", "The boss's daughter", "a pizza-slice woman with melted cheese like wavy hair", "brash"],
+    ["shelly", "Shelly", "The fragile bride", "a smooth boiled-egg woman with a tiny crack", "tiny, hopeful"],
+    ["dolly", "Dolly", "Too sweet for this town", "a pink-glazed donut woman with sprinkles", "sweet, young"],
+  ], [
+    ["toby", "Toby", "The faithful husband", "a slice-of-toast man with heavy crust eyebrows", "deep"],
+    ["stilton", "Stilton", "The smelly old lord", "a wedge of blue-veined cheese, a man with a monocle", "haughty"],
+    ["tony", "Tony", "The boss", "a pepperoni-pizza-slice man", "gravelly"],
+    ["eggbert", "Eggbert", "The best friend", "a boiled-egg man in round glasses, a tiny crack on his head", "nervous"],
+    ["glazer", "Hollis", "The crooked policeman", "a chocolate-glazed ring-donut man with rainbow sprinkles", "guilty, low"],
+  ]],
 ];
 const actor = (world: SoapWorld, kind: string, sex: "f" | "m", [id, name, role, look, v]: Row, kid?: true): SoapActor =>
   ({ id, world, kind, sex, ...(kid ? { kid } : {}), name, role, look, voice: kid ? `a small ${sex === "f" ? "girl" : "boy"}'s voice` : `a ${v} ${sex === "f" ? "woman" : "man"}'s voice` });
 export const SOAP_CAST: readonly SoapActor[] = [
   ...CAST.flatMap(([kind, w, m]) => [...w.map((r) => actor("animals", kind, "f", r)), ...m.map((r) => actor("animals", kind, "m", r))]),
   ...KIDS.map(([sex, ...r]) => actor("animals", "Kids", sex, r, true)),
-  ...FOOD.map(([sex, ...r]) => actor("food", "Food", sex, r)),
+  ...FOOD.flatMap(([kind, w, m]) => [...w.map((r) => actor("food", kind, "f", r)), ...m.map((r) => actor("food", kind, "m", r))]),
 ];
 /** the shelves of the picker, in order */
 export const SOAP_KINDS: readonly string[] = [...CAST.map(([k]) => k), "Kids"];
+export const SOAP_FOODS: readonly string[] = FOOD.map(([k]) => k);
 /** (bump ART when a portrait changes: files under public/ are kept a year) */
 export const SOAP_ART = 2;
 export const soapImg = (a: string | Pick<SoapActor, "id" | "own">): string => (typeof a !== "string" && a.own ? a.own : `/soaps/${typeof a === "string" ? a : a.id}.jpg?v=${SOAP_ART}`);
