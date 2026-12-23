@@ -44,7 +44,7 @@ test("the writer's brief: the talk rule on every acted film, the old window kept
   assert.match(src, /\$\{freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
   assert.match(src, /!freeLines && GENRE_FILMS\.some/);
   const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, freeLines,/);
+  assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, \.\.\.\(ownPeople \? \{ ownPeople \} : \{\}\), freeLines,/);
 });
 
 /* ---- "its still kind of flat" + the client drawn as a black cut-out (2026-12-06) ---- */

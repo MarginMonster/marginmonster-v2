@@ -847,5 +847,5 @@ test("the cast revolves until the customer picks: one figure a turn, a dip of th
   const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
   assert.ok(start.includes('if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);') && start.indexOf("setStoryPick(hallIds)") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   assert.ok(ui.includes("const pickedStars = castDrawn ? [] : storyPick.map((id) => d.roster.find((r) => r.id === id)).filter("));
-  assert.ok(ui.includes("const filmCastJson = JSON.stringify(pickedCast.map((r) => (r === pickedMonster"));
+  assert.ok(ui.includes("ownPeople ? pickedCast.filter((r) => r === pickedMonster) : pickedCast).map((r) => (r === pickedMonster"));
 });
