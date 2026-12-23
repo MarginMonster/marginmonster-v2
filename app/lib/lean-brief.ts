@@ -35,10 +35,19 @@ const line = (lines: string[], starts: string): string => lines.find((l) => l.tr
  *       where it liked — a Wide of the creature "alone" showed the window they stood at empty, and the next shot had them
  *       "pulling toward the window" they were already at. Each take is filmed apart (lean-scenes.server.ts), so where people
  *       stand is carried from shot to shot by the words alone. */
+/** A COMEDY'S OWN FOUR (2026-12-23 — the owner, of "Joan Already Knows": "too robotic and not funny, the concept could have been funny,
+ *  but it was lost"; the words shown to him first, his answer: "Yes do it"). */
+export const COMEDY_RULES: readonly string[] = [
+  "MAKE IT FUNNY. One joke: set it up, then surprise us. Both people speak. The last line is the laugh, and nobody explains it. Lines are said out loud, never whispered unless the idea says so.",
+  "KEEP THE IDEA'S OWN EVENTS AND ENDING. The sketch only makes them funnier.",
+  "UNDER 20 SECONDS: opener, one beat, punchline. Nothing else.",
+  "TALK LIKE PEOPLE. They interrupt, tease, trail off and react to each other. Nobody describes what we can already see.",
+];
 const RULES_HEAD = "YOU ARE WRITING PROMPTS FOR AN AI VIDEO MODEL. Talk to it like a child: short, plain, literal. It films exactly the words of each shot and nothing else. Simple is better.";
 export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): string {
   const horror = String(o.genre || "horror") === "horror";
   const creature = o.creature ?? horror;
+  const comedy = /^(?:comedy|skit)$/.test(String(o.genre || ""));
   const rules = [
     "TELL THIS IDEA. The same people, the same events, in the same order. Add only what joins them.",
     "ONE SHOT, ONE THING. Each VISUAL is one prompt, 3 to 5 seconds: the framing first (\"Wide:\", \"Medium:\", \"Close on JAMAL's face:\"), then one subject doing one simple thing. Under 30 words.",
@@ -54,6 +63,7 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
     horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them — one big move we see happen (it grabs one of them; they run out the door). Never a pose: nobody just looms, stares or cowers. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
     ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
+    ...(comedy ? COMEDY_RULES : []),
   ];
   return [RULES_HEAD, ...rules.map((r, i) => `${i + 1}. ${r}`)].join("\n");
 }

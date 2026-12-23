@@ -31,3 +31,18 @@ test("the sketch room (the owner: 'a skit maker — there has to be a punchline'
   assert.ok(engine.includes('if (freeLines && tmpl.key === "comedy" && !series && SKETCH_ROOM_ON())'));
   assert.ok(engine.includes("topic = sketchBrief(topic.slice(0, IDEA_MAX), chosen);") && engine.includes("ideaMax = IDEA_MAX + SKETCH_MAX;"));
 });
+
+test("under 20 seconds: an opener, one beat, the punchline — and the idea's own events and ending are kept", () => {
+  const ask = pitchAsk({ idea: "she hands him bread as hard as a brick and asks if he likes it", cast: ["JOAN", "OMAR"], seconds: 12 });
+  assert.ok(ask.includes("ONE BEAT") && !ask.includes("THREE BEATS") && !ask.includes("THE BUTTON") && ask.includes("KEEP THE IDEA'S OWN EVENTS AND ENDING") && ask.includes("TALK LIKE PEOPLE"));
+  const raw = { pitches: [{ title: "T", game: "g", opener: "o", beats: ["a", "b", "c"], punchline: "p", button: "x" }] };
+  const [short] = takePitches(raw, 12), [long] = takePitches(raw, 30);
+  assert.deepEqual([short.beats, short.button, long.beats.length, long.button], [["a"], "", 3, "x"]);
+  const brief = sketchBrief("the idea", { pitch: short, sharpen: "" });
+  assert.ok(!/BUTTON|button/.test(brief) && brief.includes("events and ending stay") && !brief.includes("beat for beat"));
+  assert.ok(judgeAsk([short], "the idea").includes("changes how it ends"));
+});
+test("a comedy's writer has its four rules, and no other genre's page changed", async () => {
+  const { leanRulesFor, COMEDY_RULES } = await import("../app/lib/lean-brief.ts");
+  for (const r of COMEDY_RULES) { assert.ok(leanRulesFor({ genre: "comedy", creature: false }).includes(r)); for (const g of ["horror", "romance", "thriller", "testmovie"]) assert.ok(!leanRulesFor({ genre: g }).includes(r), g); }
+});

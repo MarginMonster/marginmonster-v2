@@ -885,8 +885,8 @@ export async function previewFilmTreatment(opts: {
     try {
       const { pitchAsk, PITCH_SCHEMA, takePitches, judgeAsk, JUDGE_SCHEMA, takeJudge, sketchBrief, SKETCH_MAX } = await import("./comedy-room");
       const castNames = picked.map((c) => c.name).filter(Boolean);
-      const pitched = takePitches(JSON.parse(await anthropicText(pitchAsk({ idea: topic, cast: castNames, seconds: Number(opts.targetSeconds) || undefined }), { model: "claude-opus-5", maxTokens: 3000, jsonSchema: { name: "sketch_pitches", schema: PITCH_SCHEMA as unknown as Record<string, unknown> } })));
-      const chosen = pitched.length ? takeJudge(pitched, JSON.parse(await anthropicText(judgeAsk(pitched), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "sketch_judge", schema: JUDGE_SCHEMA as unknown as Record<string, unknown> } }))) : null;
+      const pitched = takePitches(JSON.parse(await anthropicText(pitchAsk({ idea: topic, cast: castNames, seconds: Number(opts.targetSeconds) || undefined }), { model: "claude-opus-5", maxTokens: 3000, jsonSchema: { name: "sketch_pitches", schema: PITCH_SCHEMA as unknown as Record<string, unknown> } })), Number(opts.targetSeconds) || undefined);
+      const chosen = pitched.length ? takeJudge(pitched, JSON.parse(await anthropicText(judgeAsk(pitched, topic.slice(0, IDEA_MAX)), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "sketch_judge", schema: JUDGE_SCHEMA as unknown as Record<string, unknown> } }))) : null;
       if (chosen) {
         topic = sketchBrief(topic.slice(0, IDEA_MAX), chosen);
         ideaMax = IDEA_MAX + SKETCH_MAX;
