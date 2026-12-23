@@ -179,12 +179,34 @@ export async function leanFilm(o: LeanFilmIn, deps: LeanDeps = liveDeps): Promis
   let mode: ReturnType<typeof leanMode>;
   try { mode = leanMode(deps.env()); } catch { return null; }
   if (mode === "off") return null;
-  try { return await leanFilmRun(o, mode, deps); }
-  catch (e) {
-    deps.log(`[lean] not made lean — made today's way: ${why(e)}`);
-    try { await o.ckpt({ ckLean: JSON.stringify({ ...leanKeptOf(await deps.kept(o.jobId, "ckLean")), failed: why(e).slice(0, 200) }) }); } catch { /* the record is only a record */ }
-    return null;
-  }
+  const run = async (p: LeanFilmIn): Promise<string | null> => {
+    try { return await leanFilmRun(p, mode as "admin" | "on", deps); }
+    catch (e) {
+      deps.log(`[lean] not made lean — made today's way: ${why(e)}`);
+      try { await p.ckpt({ ckLean: JSON.stringify({ ...leanKeptOf(await deps.kept(p.jobId, "ckLean")), failed: why(e).slice(0, 200) }) }); } catch { /* the record is only a record */ }
+      return null;
+    }
+  };
+  // (WAN THAT WILL NOT MAKE IT HANDS OVER TO KLING 4 — 2026-12-23, before Wan became the default: a refused take sent the whole film to
+  //  today's shot-by-shot engine, an hour of it. The same film, the same places, on Kling 4 at the same size, at the price quoted. Once:
+  //  a job started again after that goes on with Kling. WAN_FALLBACK=off: today's engine, as before.)
+  const wan = leanEngineOf(o.chosen);
+  if (wan?.family !== "wan" || deps.env().WAN_FALLBACK === "off") return run(o);
+  const onKling = { ...o, chosen: wan.resolution === "1080p" ? "kling4" : "kling4720" };
+  const record = async () => leanKeptOf(await deps.kept(o.jobId, "ckLean").catch(() => ""));
+  const before = await record();
+  if (before.engine && leanEngineOf(before.engine)?.family !== "wan") return run(onKling);
+  // (a Wan take still in the air writes no more once Kling has the film: the record is Kling's)
+  let handedOver = false;
+  const made = await run({ ...o, ckpt: async (p) => { if (!handedOver) await o.ckpt(p); } });
+  if (made) return made;
+  const after = await record();
+  // (not a film for this path at all: nothing failed; or every take came back and only the joining did — it is joined again as it is)
+  if (!after.failed || (!!after.total && Object.values(after.calls).filter((x) => !!x.clip).length >= after.total)) return null;
+  deps.log(`[lean] ${wan.name} did not make it — the same film on Kling 4: ${after.failed.slice(0, 140)}`);
+  handedOver = true;
+  try { await o.ckpt({ ckLean: JSON.stringify({ engine: onKling.chosen, places: after.places, calls: {} }) }); } catch { return null; }
+  return run(onKling);
 }
 
 /** Why this film is not one for the lean path ("" — it is), before anything is read or asked. */

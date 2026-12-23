@@ -262,8 +262,8 @@ test("today's engine is timed as before, the lean engine as it films (review fit
   // (…and the fit reads seconds the way the engine that films the script does — the review, 12-19, head-writer-5)
   assert.ok(src.includes("const fit = takeFit(list, JSON.parse(raw3), { lean: !!leanFilm });"));
   const route = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
-  assert.ok(route.includes('const runEnvNow = /^kling4/.test(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };'));
-  assert.ok(route.includes("runSeconds: /^kling4/.test(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun"));
+  assert.ok(route.includes('const runEnvNow = madeLean(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };'));
+  assert.ok(route.includes("runSeconds: madeLean(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun"));
   assert.ok(route.includes("targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow"));
 });
 

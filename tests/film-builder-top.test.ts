@@ -474,7 +474,7 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   assert.ok(page.includes("[lo, hi] = storyMinutes(\"narrated\", n, { moves: opts.moves, per: opts.per });") && page.includes("[lo, hi] = opts.range || storyMinutes(\"acted\", n, { veo: opts.engine === \"veo\" });"));
   assert.ok(ui.includes("filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== \"still\", scenes, engine: dialogueEngine, ...(lenOneTake ? { range: [renderLo, renderHi] as [number, number] } : {}) })"));
   // (ONE TAKE, 12-20: a film made a take at a time says the slider own range: about seven minutes a take)
-  assert.ok(ui.includes("const lenOneTake = lenHeld && !!d.leanOneTake && /^kling4/.test(String(actedEngine));"));
+  assert.ok(ui.includes("const lenOneTake = lenHeld && !!d.leanOneTake && madeLean(String(actedEngine));"));
   // RUN: who sees it
   const about = (way: "acted" | "narrated", n: number, o?: { moves?: boolean; per?: number; veo?: boolean }) => { const [lo, hi] = storyMinutes(way, n, o); return (lo + hi) / 2; };
   assert.deepEqual(storyMinutes("acted", 4), renderMinutes("acted", 4));

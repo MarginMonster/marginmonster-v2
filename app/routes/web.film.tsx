@@ -198,7 +198,7 @@ const filmQuoteAsIs = filmQuote;
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
 import { storyToggleEngines } from "../lib/film-engine-costs";
 // (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
-import { priceEngineOfFilm } from "../lib/lean-fallback";
+import { priceEngineOfFilm, madeLean } from "../lib/lean-fallback";
 import { leanCustomAllowed, leanCustomMode, leanMode, oneTake, priceEnvOf } from "../lib/lean-scenes";
 import { ownFigureReady } from "../lib/take-elements";
 import { PLACE_WORDS_MAX, sungFilmMinutes } from "../lib/film-length";
@@ -935,7 +935,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const saidEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" && engineOfferedTo("veo", isAdminEmail(account.email)) ? "veo" : "kling3";
       const pickedEngine = engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get("filmEngine")) && engineOfferedTo(filmEngineOf(form.get("filmEngine")), isAdminEmail(account.email))
         ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
-      const leanEngine = freeLines && /^kling4/.test(String(priceEngineOfFilm({
+      const leanEngine = freeLines && madeLean(String(priceEngineOfFilm({
         dialogueEngine: saidEngine, ...(pickedEngine || {}),
         narrated: false, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing,
         cast: storyCast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, kind: c.kind, role: c.role })),
@@ -1609,7 +1609,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
       // (…the run timed as the engine that films it times it)
-      ...(!narrated && scriptRun ? { runSeconds: /^kling4/.test(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun } : {}),
+      ...(!narrated && scriptRun ? { runSeconds: madeLean(String(quoteEngine)) ? scriptRun : scriptRunToday || scriptRun } : {}),
       engine: quoteEngine,
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
@@ -3465,7 +3465,7 @@ export default function FilmStudio() {
   const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
   // (the run as the engine that films it times it — the whole-shot engine for a Kling 4 film, today's timing for any other: the
   //  review, 12-19, saw a Kling 3 film's price move with the new engine's 3-second floor)
-  const runEnvNow = /^kling4/.test(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };
+  const runEnvNow = madeLean(String(actedEngine)) ? d.leanPriceEnv : { ...d.leanPriceEnv, LEAN_WHOLE_SHOT: "off" };
   const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key, runEnvNow) : 0;
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   // (…and every other story's: the engine a told story moves on when nobody picks — Kling 4 — as the loader named it)
@@ -3498,7 +3498,7 @@ export default function FilmStudio() {
    *  (a telling's own: acted, or told at its rung and narrator's pace). FILM_PRICED=off: plan-config.ts's 0 — the rooms
    *  then show the estimate beside "free while we finish films", as before (film-rooms.ts → tellingRate). */
   const chargeFor = (o: { acted: boolean; still?: boolean; per?: number }) => (n: number, secs?: number): number =>
-    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && /^kling4/.test(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);
+    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine, ...(o.acted && Number(secs) > 0 && d.leanOneTake && madeLean(String(actedEngine)) ? { runSeconds: Number(secs) } : {}) }).tokens : estimateFilmTokens(n);
   const affordable = d.tokens >= cost;
   const productReady = !tmpl?.needsProduct || !!prodImage.trim();
   const canGo = d.hasPlan && d.canFilm && affordable && productReady && !generating;
@@ -4441,7 +4441,7 @@ export default function FilmStudio() {
   const lenSecs = (n: number) => (lenHeld ? heldSeconds(n, lenPer) : secondsFor(lenWay, n, lenPer));
   // (…made a take at a time — Kling 4, one take: about seven minutes a take, one after another, and three to finish: film-length.ts →
   //  oneTakeMinutes. "About 25 min to render" for a 0:20 film was the old engine's shot-by-shot sum.)
-  const lenOneTake = lenHeld && !!d.leanOneTake && /^kling4/.test(String(actedEngine));
+  const lenOneTake = lenHeld && !!d.leanOneTake && madeLean(String(actedEngine));
   const lenMinutes = (n: number): [number, number] => (lenOneTake ? oneTakeMinutes(lenSecs(n)) : storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" }));
   // what the film will cost: while films are free, the ESTIMATE film-length.ts makes (said beside "free while we
   // finish films" — the page's FREE badges stay); the day a price is set, that price (plan-config.ts →

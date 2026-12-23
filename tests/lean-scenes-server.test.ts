@@ -521,3 +521,20 @@ test("A FAILED FINISH IS TRIED AGAIN WITH ITS OWN TAKES (12-20, the disk was ful
   assert.equal(await leanFilm(film(), off.deps), null);
   assert.equal(off.asked.length, 0);
 });
+
+test("Wan that will not make a film hands it to Kling 4, once, with its places — and a restart goes on with Kling", async () => {
+  const s = stand({ admin: true }), f = film({ chosen: "wan30720" });
+  s.deps.kept = async (_j, key) => { const w = [...f.written].reverse().find((x) => key in x); return w ? String(w[key]) : undefined; };
+  const poll = s.deps.poll;
+  s.deps.poll = async (m, rid, ms) => { if (/wan/.test(m)) throw new Error("fal video " + rid + ": the input may contain a real person"); return poll(m, rid, ms); };
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.ok(s.asked.some((a) => /wan/.test(a.model)) && s.asked.some((a) => /kling/.test(a.model)));
+  assert.equal(s.asked.filter((a) => /kling/.test(a.model)).every((a) => a.body.resolution === "720p"), true, "the same size it was picked at");
+  assert.equal(s.finished.length, 1);
+  assert.equal(s.finished[0].engine.key, "kling4720");
+  assert.ok(s.logs.some((l) => /the same film on Kling 4/.test(l)));
+  assert.equal(lastLean(f).engine, "kling4720");
+  const wanAsked = s.asked.filter((a) => /wan/.test(a.model)).length;
+  await leanFilm(f, s.deps);
+  assert.equal(s.asked.filter((a) => /wan/.test(a.model)).length, wanAsked, "never Wan again");
+});

@@ -4,7 +4,7 @@
  * (FilmTreatment), so the pictures, the voice, the captions and the cut are the narrated engine's own. */
 import { anthropicText } from "./anthropic.server";
 import { toldBand, toldCaptionWords, toldWords } from "./told-length.ts";
-import { factsIn, tellFormat, type Fact, type Tell } from "./narrated-formats.ts";
+import { factsIn, tellFormat, type Fact, type Tell, tellQuick } from "./narrated-formats.ts";
 import type { FilmTreatment } from "./film-engine.server";
 
 const SCHEMA = { type: "object", properties: { title: { type: "string" }, musicMood: { type: "string" }, era: { type: "string" }, scenes: { type: "array", items: { type: "object", properties: { visual: { type: "string" }, caption: { type: "string" } }, required: ["visual", "caption"] } } }, required: ["title", "musicMood", "era", "scenes"] } as const;
@@ -12,7 +12,8 @@ const FIX = { type: "object", properties: { fixes: { type: "array", items: { typ
 const numbered = (facts: ReadonlyArray<Fact>): string => facts.map((f, i) => `${i + 1}. ${f.fact}`).join("\n");
 
 /** the seconds its WORDS are counted for: many short captions are read with a breath between each (77 words ran 37 s, not 28) */
-const wordSecs = (o: { secs?: number; still: boolean }): number | undefined => (o.secs ? o.secs * (o.still ? 0.84 : 0.94) : undefined);
+// (a QUICK format stops for breath at every cut: "The Dark Below", asked for 30 s, was 88 words and ran 38 — so fewer words, 2026-12-23)
+const wordSecs = (o: { secs?: number; still: boolean; tell?: Pick<Tell, "format"> }): number | undefined => (o.secs ? o.secs * (o.still ? 0.84 : tellQuick(o.tell) ? 0.78 : 0.94) : undefined);
 
 export function trueAsk(o: { tell: Tell; topic: string; scenes: number; secs?: number; still: boolean; langName: string }): string {
   const f = tellFormat(o.tell.format)!;

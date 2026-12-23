@@ -68,5 +68,11 @@ export function leanFallbackWhy(o: FilmEngineJob): string {
  *  film the lean path will not make. */
 export function priceEngineOfFilm(o: FilmEngineJob): PriceEngineKey | StoryEngineId {
   const e = priceEngineOfJob(o);
-  return (e === "kling4" || e === "kling4flash") && leanFallbackWhy(o) ? "kling3" : e;
+  // (every engine of the lean path, not Kling's alone: a cartoon with Wan picked is made on Kling 3, and was priced as Wan — 2026-12-23)
+  return madeLean(e) && leanFallbackWhy(o) ? "kling3" : e;
+}
+/** Is this one of the lean path's engines — a film written, timed and priced as ONE TAKE? (It was asked as "does its name start with
+ *  kling4": a film with Wan or Seedance picked before its script was written got the old engine's script — found 2026-12-23.) */
+export function madeLean(e: unknown): boolean {
+  return !!leanEngineOf(e);
 }

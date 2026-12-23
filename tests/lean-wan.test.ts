@@ -80,3 +80,11 @@ test("the thing a film keeps coming back to is one thing, with one picture, in e
   assert.ok(b.reference_image_urls.includes("https://x/m.jpg") && !b.reference_image_urls.includes("https://x/k.jpg"));
   assert.match(b.prompt, /is the baby monitor: whenever it is seen it is this very one/);
 });
+test("a film Wan cannot make is never priced as Wan, and every engine of this path gets this path's script", async () => {
+  const { priceEngineOfFilm, madeLean } = await import("../app/lib/lean-fallback.ts");
+  const base = { narrated: false, filmEngine: "wan30720", dialogueEngine: "kling3", lockVoices: false, leanMode: "on", admin: false, cast: [] } as never as Record<string, unknown>;
+  assert.equal(priceEngineOfFilm({ ...base, photoreal: false } as never), "kling3");
+  assert.equal(priceEngineOfFilm({ ...base, photoreal: true } as never), "wan30720");
+  for (const k of ["kling4", "kling4720", "seedance25", "wan30", "wan30720"]) assert.equal(madeLean(k), true, k);
+  for (const k of ["kling3", "veo", "", null]) assert.equal(madeLean(k), false, String(k));
+});
