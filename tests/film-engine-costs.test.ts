@@ -69,7 +69,7 @@ test("THE PRICE IS DERIVED: cost ÷ 0.70 ÷ the annual token, UP to the next hal
   }
   // what that comes to today
   assert.deepEqual(Object.fromEntries(PRICE_ENGINE_KEYS.map((k) => [k, engineRate(k)])), {
-    kling4: 10, kling4flash: 4.5, kling4720: 7, seedance25: 47, seedance25720: 19.5, wan30: 8.5, wan30720: 4.5, kling3: 13.5, veo: 44.5, seedance15: 9, pixverse6: 9.5, wan26f: 9, storymotion: 3.5, stills: 1.5,
+    kling4: 10, kling4flash: 4.5, kling4720: 7, seedance25: 47, seedance25720: 19.5, wan30: 9, wan30720: 5, kling3: 13.5, veo: 44.5, seedance15: 9, pixverse6: 9.5, wan26f: 9, storymotion: 3.5, stills: 1.5,
   });
   assert.equal(tokensPerSecondFor(0), 0);
   assert.equal(tokensPerSecondFor(0.0252), 1, "exactly a token is a token");
@@ -103,7 +103,7 @@ test("EVERY ENGINE × EVERY TELLING: what is charged × $0.036 × 0.70 is never 
   assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30, engine: "veo" }).rate, engineRate("kling4"));
   // the same four shots, engine by engine: the price moves with the engine
   const four = Object.fromEntries(ACTED.map((k) => [k, filmQuote({ way: "acted", scenes: 4, engine: k }).tokens]));
-  assert.deepEqual(four, { kling4: 230, kling4flash: 105, kling4720: 165, seedance25: 1085, seedance25720: 450, wan30: 200, wan30720: 105, kling3: 315, veo: 1025, seedance15: 210, pixverse6: 220, wan26f: 210 });
+  assert.deepEqual(four, { kling4: 230, kling4flash: 105, kling4720: 165, seedance25: 1085, seedance25720: 450, wan30: 210, wan30720: 115, kling3: 315, veo: 1025, seedance15: 210, pixverse6: 220, wan26f: 210 });
   assert.equal(rateFor("acted", "nonsense").engine, "kling4");
   assert.equal(tokensFor("acted", 23), 230);
 });

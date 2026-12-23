@@ -121,7 +121,7 @@ export type LeanDeps = {
   /** draw ONE figure INTO a picture — picture 1 the place, picture 2 the figure's own photo (image-generation.server.ts →
    *  renderFigureInto). The first sight and the creature outside go here: drawPlace's room path dropped the photo. `room` ""
    *  draws from the words and the figure's photo alone (picture 1 is then the figure) — the view at a window. */
-  drawInto?: (o: { room: string; figure: string; ask: string; aspect: FilmAspect }) => Promise<string | null>;
+  drawInto?: (o: { room: string; figure: string; ask: string; aspect: FilmAspect; plain?: boolean }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
   drawPortrait?: (look: string) => Promise<string | null>;
@@ -441,7 +441,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     await Promise.all([...wearing].map(async ([id, look]) => {
       const key = `dress:${id}:${look}`.slice(0, 200);
       if (!state.places[key]) {
-        const drawn = await deps.drawInto!({ room: filesFor(id).frontalImage, figure: "", ask: wanDressAsk(look), aspect: "1:1" }).catch(() => null);
+        const drawn = await deps.drawInto!({ room: filesFor(id).frontalImage, figure: "", ask: wanDressAsk(look), aspect: "1:1", plain: true }).catch(() => null);
         if (!drawn) { deps.log(`[lean] ${id} could not be drawn in the film's clothes — their portrait and the words`); return; }
         state.places[key] = drawn;
       }
@@ -999,7 +999,7 @@ export const liveDeps: LeanDeps = {
   },
   drawPortrait: async (look) => (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic"),
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
-  drawInto: async (p) => (await import("./image-generation.server")).renderFigureInto({ roomUrl: p.room, figureUrl: p.figure, ask: p.ask, aspect: p.aspect }),
+  drawInto: async (p) => (await import("./image-generation.server")).renderFigureInto({ roomUrl: p.room, figureUrl: p.figure, ask: p.ask, aspect: p.aspect, plain: p.plain }),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
     return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect, ...(p.room ? { roomRefUrl: p.room } : {}), ...(p.empty ? { emptyPlace: true } : {}) });

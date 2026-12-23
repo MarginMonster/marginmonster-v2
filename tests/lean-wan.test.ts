@@ -44,8 +44,8 @@ test("every take is a body Wan's schema takes: its own names for pictures and vo
 test("every cast member with a voice has the short sample Wan takes", () => {
   for (const id of ELEMENT_CAST_IDS) assert.ok(fs.statSync(path.join(root, "public", "cast-elements", id, "voice-short.mp3")).size > 5000, id);
 });
-test("operators only, until a whole film on it has been watched", () => {
-  for (const k of ["wan30", "wan30720"]) { assert.equal(engineOfferedTo(k, false), false); assert.equal(engineOfferedTo(k, true), true); }
+test("everyone's, since a whole film on it was watched", () => {
+  for (const k of ["wan30", "wan30720"]) { assert.equal(engineOfferedTo(k, false), true); assert.equal(engineOfferedTo(k, true), true); }
 });
 test("an idea that opens at night is filmed at night, though it speaks of the morning", () => {
   const people = [{ id: "omar", name: "OMAR", kind: "person" }, { id: "mei", name: "MEI", kind: "person" }] as never;

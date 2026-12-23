@@ -4884,7 +4884,7 @@ export async function renderSceneSeedChained(prompt: string, roomRefUrl: string,
  *  not asked to. renderSceneSeedChained, used for this before, sent the room ALONE (the figure's photo was dropped), cut the ask at
  *  440 characters ("small", "in shadow", "no glow" never arrived) and told the model to "reframe from a NEW camera angle" with "the
  *  SAME people": the creature was drawn from its name. Returns a /renders URL, or null. */
-export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; ask: string; aspect?: string }): Promise<string | null> {
+export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; ask: string; aspect?: string; /** a small change the everyday model makes as well (an actor's clothes): never the pro, at four times the price */ plain?: boolean }): Promise<string | null> {
   try {
     if (!process.env.REPLICATE_API_TOKEN || (!o.roomUrl && !o.figureUrl)) return null;
     const ar = CREATE_ASPECT_VALUES.includes(String(o.aspect || "")) ? String(o.aspect) : "9:16";
@@ -4898,7 +4898,7 @@ export async function renderFigureInto(o: { roomUrl: string; figureUrl: string; 
     //  them once; on the same frame nano-banana-pro put it small at the far end, the people and the camera untouched.
     //  nano-banana if pro does not come. LEAN_DRAW_PRO=off: nano-banana only, as before.)
     let url = "", by = "nano-banana";
-    if (process.env.LEAN_DRAW_PRO !== "off") {
+    if (!o.plain && process.env.LEAN_DRAW_PRO !== "off") {
       try { url = await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000); by = "nano-banana-pro"; }
       catch (e) { artLog("image-ad", `figure into a picture on nano-banana-pro did not come — ${e instanceof Error ? e.message.slice(0, 120) : e}; nano-banana instead`); }
     }
