@@ -54,12 +54,13 @@ const esc = (s: string): string => s.replace(/\\/g, "/").replace(/[{}]/g, "").re
 const inFilter = (p: string): string => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "");
 /** One beat's words as an .ass file (libass shapes every script the caption fonts have; drawtext does not) */
 export function beatAss(said: string, o: { mid: boolean; urdu?: boolean; foot?: string }): string {
-  const size = said.length > 58 ? 46 : said.length > 34 ? 52 : 58;
-  const style = (name: string, px: number, align: number, up: number): string => `Style: ${name},${o.urdu ? "Noto Nastaliq Urdu" : "Poppins"},${px},&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,${o.urdu ? 0 : -1},0,0,0,100,100,0,0,1,4,2,${align},56,56,${up},1`;
+  // (Poppins fills two thirds of its line: these are ~46, 50 and 56 px letters — the first one made, "The Wallet Under the Floor", was too small to read)
+  const size = said.length > 58 ? 68 : said.length > 34 ? 76 : 84;
+  const style = (name: string, px: number, align: number, up: number): string => `Style: ${name},${o.urdu ? "Noto Nastaliq Urdu" : "Poppins"},${px},&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,${o.urdu ? 0 : -1},0,0,0,100,100,0,0,1,4,2,${align},44,44,${up},1`;
   const say = (name: string, x: string): string => `Dialogue: 0,0:00:00.00,0:01:00.00,${name},,0,0,0,,${esc(x)}`;
   return ["[Script Info]", "ScriptType: v4.00+", `PlayResX: ${W}`, `PlayResY: ${H}`, "WrapStyle: 0", "", "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    style("T", size, o.mid ? 5 : 8, o.mid ? 0 : 150), style("F", 26, 2, 120), "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    style("T", size, o.mid ? 5 : 8, o.mid ? 0 : 120), style("F", 40, 2, 110), "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     say("T", said), ...(o.foot ? [say("F", o.foot)] : []), ""].join("\n");
 }
 

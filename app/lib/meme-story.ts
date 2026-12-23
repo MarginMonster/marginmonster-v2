@@ -108,9 +108,10 @@ export function memeAsk(o: { idea: string; real: boolean; a?: string | null; b?:
     `THE TWO CHARACTERS: ${picked.length === 2 ? `a = "${picked[0].id}" (${picked[0].who}); b = "${picked[1].id}" (${picked[1].who}). The maker chose them.` : `${picked.length ? `the maker chose "${picked[0].id}" (${picked[0].who}); choose the other one` : "choose the two who fit best"} from: ${all}.`} A child in the story is played by one of the children, and a child is only ever a child in it: a pupil, a son or daughter, a kid who is lost.`,
     [
       "HOW IT IS WRITTEN:",
-      "1. 7 to 12 beats. Each beat is one line on screen: under 9 words, plain, the way people text. No name tags, no quotation marks, no emoji, no hashtags.",
+      "1. 7 to 12 beats. Each beat is one line on screen: under 9 words, plain, the way people text. No name tags, no quotation marks, no emoji, no hashtags. Write normal sentences with their capitals, commas and question marks.",
       "2. The first line hooks at once. No introduction.",
       "3. who is \"a\" or \"b\" for a line somebody says, and \"\" for an action nobody says (\"she drove for 45 minutes\"). One to three actions in the whole story.",
+      "   THEY TALK TO EACH OTHER: one asks, the other answers, and each line answers the one before it. Nobody reports what they did alone (\"found a wallet\") as if to a diary: that is an action, or the news they tell the other person (\"I found your wallet.\"). Let the other one be surprised, doubt it, ask.",
       "4. face is how the one on screen feels at that line: calm, happy, sad, angry or shocked. Keep \"shocked\" for the twist.",
       "5. The twist comes near the end, and the last beat has who \"\": one plain sentence that lands it. Nobody explains it.",
       `6. places: one to ${MEME_PLACES_MAX} places, each one plain sentence describing an ordinary real place as a phone photograph with NOBODY in it (what it is, the time of day, the light). at is which place the beat is in, starting at 0.`,
