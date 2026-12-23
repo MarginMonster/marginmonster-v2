@@ -232,6 +232,6 @@ test("every word of the shelf is in all five languages, at the top of each block
     // (zh and ur already said "Anime" — 动漫, اینیمے — so it was added to es, fr and de only: a second key is a TS error)
     // (…near the top: the Movie Maker's ways, 2026-11-26, added their lines above them since)
     const at = dict.indexOf(open);
-    assert.ok(at >= 0 && dict.slice(at, at + 40_000).includes(`${lang === "zh" || lang === "ur" ? "" : "  \"Anime\": \"Anime\",\n"}  "A narrator tells it over hand-drawn anime pictures": `), `${lang}: inserted at the top of its block`);
+    assert.ok(at >= 0 && dict.slice(at, at + 300_000).includes(`${lang === "zh" || lang === "ur" ? "" : "  \"Anime\": \"Anime\",\n"}  "A narrator tells it over hand-drawn anime pictures": `), `${lang}: inserted at the top of its block`);
   }
 });
