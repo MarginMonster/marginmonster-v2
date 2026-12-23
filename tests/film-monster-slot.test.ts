@@ -205,7 +205,7 @@ test("RUN: one monster at most — a second tap un-picks, another replaces; neve
 
 test("RUN: the cast JSON carries `role: \"threat\"` for the monster — and only for it; told and acted alike", () => {
   const stmt = between(ui, "  const filmCastJson = ", ";\n  const toggleStoryPick");
-  const run = (pickedCast: unknown[], pickedMonster: unknown) => JSON.parse(new Function("pickedCast", "pickedMonster", "knownOf", "knownForClean", `${ts.transpileModule(stmt, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\nreturn filmCastJson;`)(pickedCast, pickedMonster, (id: string) => (id === "t2" ? ["TEST howls at night", "", "TEST claw marks"] : []), (l: string[]) => l.filter(Boolean)));
+  const run = (pickedCast: unknown[], pickedMonster: unknown) => JSON.parse(new Function("pickedCast", "pickedMonster", "knownOf", "knownForClean", `const treatment = null;\n${ts.transpileModule(stmt, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\nreturn filmCastJson;`)(pickedCast, pickedMonster, (id: string) => (id === "t2" ? ["TEST howls at night", "", "TEST claw marks"] : []), (l: string[]) => l.filter(Boolean)));
   const mara = { id: "t1", name: "Test Mara", img: "/avatars/amara_0.jpg", kind: "person", look: "a TEST woman", voiceId: "v-test-1" };
   const wolf = { id: "t2", name: "Test Wolf", img: "/avatars/howl_0.jpg", kind: "monster", look: "a TEST werewolf", voiceId: "char:test" };
   const sent = run([mara, wolf], wolf);
