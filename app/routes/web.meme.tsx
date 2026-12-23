@@ -138,7 +138,7 @@ export default function Meme() {
           <button type="button" className={real ? "" : "on"} aria-pressed={!real} onClick={() => setReal(false)}><b>{t("Use my idea")}</b><small>{t("You type it, we write it")}</small></button>
         </div>
         <label htmlFor="mp-idea">{real ? t("About what? Leave it blank and we'll surprise you.") : t("What happens?")}</label>
-        <textarea id="mp-idea" rows={2} maxLength={MEME_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={real ? t("e.g. a kind stranger") : t("e.g. he texts his boss by mistake")} />
+        <textarea id="mp-idea" rows={4} maxLength={MEME_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={real ? t("e.g. a kind stranger") : t("e.g. he texts his boss by mistake")} />
         <h2>{t("Who's in it")} <small>{cast.length ? cast.map((c) => memeActor(c)?.name).join(" + ") + (cast.length === 1 ? ` + ${t("one we pick")}` : "") : t("Tap two, or let us pick")}</small></h2>
         <div className="mp-cast">{MEME_CAST.map((c) => <button key={c.id} type="button" className={cast.includes(c.id) ? "on" : ""} aria-pressed={cast.includes(c.id)} onClick={() => pick(c.id)}><img src={memeImg(c.id, "calm")} alt="" loading="lazy" /><b>{c.name}</b></button>)}</div>
         <button type="button" className="mp-go" disabled={!ready} onClick={write}>{writing ? (real ? t("Looking for a good one…") : t("Writing your story")) : story ? t("Write another") : real ? t("Find my story") : t("Write my story")}<small>{t("Free to read first")}</small></button>

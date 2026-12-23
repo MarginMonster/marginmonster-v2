@@ -125,7 +125,7 @@ export default function Texts() {
         <b className="tx-h">{t("Which phone?")}</b>
         <div className="tx-looks" role="group" aria-label={t("Which phone?")}>{TEXT_LOOKS.map(([k, n]) => <button key={k} type="button" className={look === k ? "on" : ""} aria-pressed={look === k} onClick={() => { setLook(k); setJob(""); setVideo(""); }}><img src={`/texts/${k}.jpg?v=1`} alt="" width={240} height={330} /><span>{t(n)}</span></button>)}</div>
         <label htmlFor="tx-idea">{t("What happens? Leave it blank and we'll surprise you.")}</label>
-        <textarea id="tx-idea" rows={3} maxLength={TEXT_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("e.g. her landlord asks about a plumber he never sent")} />
+        <textarea id="tx-idea" rows={4} maxLength={TEXT_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("e.g. her landlord asks about a plumber he never sent")} />
         <button type="button" className={`tx-go${story ? " is-second" : ""}`} disabled={!d.canFilm || writing} onClick={() => { setErr(""); writer.submit({ intent: "write", idea, mood }, { method: "post" }); }}>{writing ? t("Writing the chat…") : story ? t("Write another") : t("Write my chat")}<small>{t("Free to read first")}</small></button>
         {!d.canFilm ? <p className="tx-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
         {said ? <p className="tx-err" role="alert">{said}</p> : null}

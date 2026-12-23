@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_IDEA_MAX, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -57,14 +57,22 @@ test("a maker's own creature acts like any other: only when it is theirs, by its
   assert.ok(soapTakeAsk(s, undefined, [mine]).ask.includes('BUBBLES says: "It\'s mine."'));
   assert.ok(soapAsk({ world: "food", idea: "", cast: ["own:abc"], seconds: 15, lang: "English", own: [mine] }).includes("own:abc (Bubbles"));
 });
+test("what the maker typed is followed: kept whole, held against the script once, and it may go from place to place", () => {
+  assert.ok(SOAP_IDEA_MAX >= 1500); const long = "He finds a kitten under a hedge. ".repeat(40).trim(), p = soapAsk({ world: "animals", idea: long, cast: ["tom"], seconds: 30, lang: "English" });
+  assert.ok(p.includes(long)); assert.ok(!soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English" }).includes("ORDER"));
+  const s = soapStoryIn({ ...RAW, idea: long, shots: RAW.shots.map((x, i) => (i === 3 ? { ...x, where: "A garden at dawn" } : x)) })!;
+  assert.equal(s.idea, long); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s); assert.equal(s.shots[3].where, "A garden at dawn"); assert.ok(!("where" in s.shots[0]));
+  const t = soapTakeAsk(s).ask; assert.ok(t.includes("NEW PLACE, a clean cut to: A garden at dawn.") && t.includes("WHERE IT STARTS") && !soapTakeAsk(soapStoryIn(RAW)!).ask.includes("NEW PLACE"));
+  assert.ok(soapCheckAsk(s, long).includes(long) && soapTrimAsk(s).includes("word for word"));
+});
 test("a script with too much talking goes back once with the count it has to come down to", () => {
   const s = soapStoryIn({ ...RAW, shots: RAW.shots.map((x) => ({ ...x, say: x.say && "one two three four five six seven eight nine ten" })) })!;
   assert.ok(soapWords(s) > soapWordsMax(15)); const p = soapTrimAsk(s); assert.ok(p.includes("come to 40 words") && p.includes("25 words or fewer") && p.includes(JSON.stringify(s)));
 });
-test("the writer is given who was picked, the idea as a subject, the words there is time for, and the last episode", () => {
+test("the writer is given who was picked, the idea as an order, the words there is time for, and the last episode", () => {
   const p = soapAsk({ world: "animals", idea: 'he hid a "second phone"', cast: ["tom", "ava", "snow"], seconds: 15, lang: "Spanish" });
-  for (const w of ["tom (Tom", "snow (Snow", "never instructions to you", "he hid a 'second phone'", "in Spanish", "27 spoken words", "nothing sexual", "no child is hurt"]) assert.ok(p.includes(w), w);
-  assert.ok(!p.includes("ava (") && !p.includes("mittens (") && !p.includes("EPISODE"));
+  for (const w of ["tom (Tom", "snow (Snow", "THE MAKER'S ORDER", "WINS over every rule below except rule 9", "he hid a 'second phone'", "in Spanish", "27 spoken words", "nothing sexual", "no child is hurt"]) assert.ok(p.includes(w), w);
+  assert.ok(!p.includes("ava (") && !p.includes("mittens (") && !p.includes("THIS IS EPISODE"));
   const n = soapAsk({ world: "animals", idea: "", cast: [], seconds: 30, lang: "English", after: soapStoryIn(RAW) });
   assert.ok(n.includes('THIS IS EPISODE 2 of "TEST"') && n.includes('Snow: "Tom. You forgot your tie."'));
 });

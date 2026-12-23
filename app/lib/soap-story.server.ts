@@ -11,7 +11,7 @@ import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -30,10 +30,17 @@ function somebody(world: SoapWorld): string[] {
 }
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
 export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; lang: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
-  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}) };
+  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea };
   const raw = jsonIn(await anthropicText(soapAsk({ ...o, pool: o.cast.length ? [] : somebody(o.world) }), { maxTokens: 3500 }));
   let story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
   if (!story) throw new Error("the episode came back unreadable");
+  // WHAT WAS ORDERED IS THERE? held against the maker's words once, and put right
+  if (o.idea.trim()) {
+    try {
+      const held = jsonIn(await anthropicText(soapCheckAsk(story, o.idea), { maxTokens: 3500 })), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
+      if (right) story = right;
+    } catch (e) { console.error("[soap] not held against the order:", e instanceof Error ? e.message.slice(0, 160) : e); }
+  }
   story = soapGoesOn(story, o.after);
   if (soapWords(story) > soapWordsMax(story.seconds)) {
     try {
