@@ -116,7 +116,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
       : await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
-  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id))), seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
+  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
   if (!made.ok) throw new Error(`[soap] ${made.error}`);
   let take = o.have?.take || "";
   if (!take) {

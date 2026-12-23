@@ -173,16 +173,21 @@ export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's 
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",
   ].join(" ") };
 }
+/** (Picture 1 has to be handed over as the FIRST reference as well as the first frame: fal numbers its references alone — 12-23, "start on
+ *  @Image1" started on Max, who comes in later, standing in the rain.) */
 /** THE TAKE: shot by shot with its seconds. Picture 1 is the opening picture; whoever is not in it comes from their own portrait after it. */
 export function soapTakeAsk(s: SoapStory, word: (n: number) => string = (n) => `@Image${n}`, own: Own = []): { ask: string; refs: string[] } {
   const times = soapTimes(s), all = soapCastOf(s, own), late = all.filter((a) => !s.shots[0].cast.includes(a.id));
   const nm = (a: SoapActor): string => a.name.toUpperCase();
+  // where each shot is, said again in every one after a cut (12-23: morning on the sofa, then the last shot was back in the rain)
+  let here = ""; const at = s.shots.map((x, i) => { if (x.where && i) { here = x.where.replace(/[.\s]+$/, ""); return ""; } return here; });
   return { refs: late.map((a) => a.id), ask: [
     `${STYLE[s.world][0].toUpperCase()}${STYLE[s.world].slice(1)}. Start exactly on ${word(1)}: the same place, light, characters and clothes.`,
     `WHO: ${all.map((a) => { const k = late.indexOf(a); return `${nm(a)} is ${a.look}, ${a.own ? "exactly as in their picture" : a.kid ? "a child" : a.sex === "f" ? "a grown woman" : "a grown man"}${dressed(s, a)}${k >= 0 ? `, the one in ${word(k + 2)}, not seen until their shot` : ""}, with ${a.voice}`; }).join(". ")}.`,
     CLOTHED,
-    s.shots.some((x) => x.where) ? `WHERE IT STARTS: ${s.place} The shots marked NEW PLACE cut to another place; stay there until the next one.` : `THE PLACE, all the way through: ${s.place}`,
-    ...s.shots.map((x, i) => `${times[i].from}-${times[i].to} s: ${x.where && i ? `NEW PLACE, a clean cut to: ${x.where.replace(/[.\s]+$/, "")}. ` : ""}${x.see.replace(/\s*$/, "")}${/[.!?]$/.test(x.see) ? "" : "."} ${x.by ? `${nm(soapActor(x.by, own)!)} says: "${x.say}"` : "Nobody speaks."}`),
+    s.shots.some((x) => x.where) ? `WHERE IT STARTS: ${s.place.replace(/[.\s]+$/, "")}. The shots marked NEW PLACE cut to another place: every shot after stays there until the next NEW PLACE, and it never goes back to an earlier one.` : `THE PLACE, all the way through: ${s.place}`,
+    "Heads and faces are always in view: nobody's head goes inside clothes or out of the picture.",
+    ...s.shots.map((x, i) => `${times[i].from}-${times[i].to} s: ${x.where && i ? `NEW PLACE, a clean cut to: ${x.where.replace(/[.\s]+$/, "")}. ` : at[i] ? `(still here: ${at[i]}) ` : ""}${x.see.replace(/\s*$/, "")}${/[.!?]$/.test(x.see) ? "" : "."} ${x.by ? `${nm(soapActor(x.by, own)!)} says: "${x.say}"` : "Nobody speaks."}`),
     "Real, serious soap-opera acting: big feelings, natural pace, their own mouths moving as they speak, everyone else listening and reacting. Low dramatic strings under it. Only the quoted lines are spoken, each once, by the one named. No text on screen.",
   ].join("\n") };
 }

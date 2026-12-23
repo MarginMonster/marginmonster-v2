@@ -62,6 +62,8 @@ test("what the maker typed is followed: kept whole, held against the script once
   assert.ok(p.includes(long)); assert.ok(!soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English" }).includes("ORDER"));
   const s = soapStoryIn({ ...RAW, idea: long, shots: RAW.shots.map((x, i) => (i === 3 ? { ...x, where: "A garden at dawn" } : x)) })!;
   assert.equal(s.idea, long); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s); assert.equal(s.shots[3].where, "A garden at dawn"); assert.ok(!("where" in s.shots[0]));
+  const after = soapTakeAsk({ ...s, shots: [...s.shots.slice(0, 4), { cast: ["mittens"], see: "Close on her.", by: "", say: "" }] }).ask; assert.ok(after.includes("(still here: A garden at dawn) Close on her."));
+  assert.ok(fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8").includes("refs: [`${base}${picture}`, ...t.refs"), "the opening picture is the take's @Image1");
   const t = soapTakeAsk(s).ask; assert.ok(t.includes("NEW PLACE, a clean cut to: A garden at dawn.") && t.includes("WHERE IT STARTS") && !soapTakeAsk(soapStoryIn(RAW)!).ask.includes("NEW PLACE"));
   assert.ok(soapCheckAsk(s, long).includes(long) && soapTrimAsk(s).includes("word for word"));
 });
@@ -93,7 +95,7 @@ test("everybody is dressed: jewellery is not clothes, and whoever comes in later
   assert.equal(soapWear(s, soapActor("mittens")!), "a blue wrap dress"); assert.equal(soapWear(s, snow), "the complete outfit of their reference picture, with a silver pendant"); assert.equal(soapWear(s, tom), "the complete outfit of their reference picture");
   assert.ok(soapDressAsk(s, snow).includes("fully clothed in the complete outfit"));
   for (const ask of [soapOpenAsk(s).ask, soapTakeAsk(s).ask]) assert.ok(ask.includes("fully clothed from neck to knee in every shot"));
-  assert.ok(soapWhoAsk([snow]).includes("exactly one character, a white long-haired Persian cat, and nobody else")); assert.ok(soapOpenAsk(s, [], true).ask.includes("Its people are NOT in the new picture"));
+  assert.ok(soapWhoAsk([snow]).includes("exactly one character, a white long-haired Persian cat with long platinum-blonde waves (human hair), and nobody else")); assert.ok(soapOpenAsk(s, [], true).ask.includes("Its people are NOT in the new picture"));
   for (const w of ["a charcoal three-piece suit", "scrubs", "a red plaid shirt and jeans"]) assert.equal(soapWear({ wear: { tom: w } }, tom), w);
 });
 test("the opening picture holds only who is in the first shot; whoever comes later is brought to the take by their own portrait", () => {

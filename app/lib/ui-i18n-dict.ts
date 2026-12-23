@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Cuts to": "Corta a",
   "Say it your way. We follow it.": "Dilo a tu manera. Lo seguimos.",
   "Pigs": "Cerdos",
   "Flirts with everyone": "Coquetea con todos",
@@ -4931,6 +4932,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Cuts to": "Coupe vers",
   "Say it your way. We follow it.": "Dites-le à votre façon. On suit.",
   "Pigs": "Cochons",
   "Flirts with everyone": "Flirte avec tout le monde",
@@ -9835,6 +9837,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Cuts to": "Schnitt zu",
   "Say it your way. We follow it.": "Sag es auf deine Art. Wir halten uns daran.",
   "Pigs": "Schweine",
   "Flirts with everyone": "Flirtet mit allen",
@@ -14748,6 +14751,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Cuts to": "切换到",
   "Say it your way. We follow it.": "用你的话说，我们照做。",
   "Pigs": "猪",
   "Flirts with everyone": "见谁都调情",
@@ -19713,6 +19717,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Cuts to": "اگلی جگہ",
   "Say it your way. We follow it.": "اپنے انداز میں بتائیں۔ ہم وہی کریں گے۔",
   "Pigs": "سؤر",
   "Flirts with everyone": "سب سے چھیڑ چھاڑ",
