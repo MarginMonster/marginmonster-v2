@@ -1593,7 +1593,7 @@ async function runJob(
         if (!told) throw new Error("[soap] no story on the job");
         const soapAssetId = await generateSoap({
           shopId, story: told, own, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
-          have: { picture: typeof payload.ckSoapPicture === "string" ? payload.ckSoapPicture : undefined, take: typeof payload.ckSoapTake === "string" ? payload.ckSoapTake : undefined },
+          have: { picture: typeof payload.ckSoapPicture === "string" ? payload.ckSoapPicture : undefined, take: typeof payload.ckSoapTake === "string" ? payload.ckSoapTake : undefined, dressed: payload.ckSoapDressed },
         });
         try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
         if (payload.prePaid) {

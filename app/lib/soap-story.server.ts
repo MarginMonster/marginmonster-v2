@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db.server";
-import { anthropicText } from "./anthropic.server";
+import { anthropicText, anthropicVision } from "./anthropic.server";
 import { mirrorRender } from "./object-storage.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { checkpointJob, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -11,7 +11,7 @@ import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -64,7 +64,20 @@ async function lastPicture(shopId: string, s: SoapStory, dir: string): Promise<s
   } catch { return ""; }
 }
 
-export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string } }): Promise<string> {
+/** ARE THEY ALL DRESSED? false only when it was looked at and one is not (a check that could not be made stops nobody) */
+async function clothed(urls: string[]): Promise<boolean> {
+  try {
+    const m = (await anthropicVision(SOAP_CLOTHED_ASK, urls, { maxTokens: 60, model: "claude-sonnet-4-6" })).match(/\{[\s\S]*?\}/);
+    return !m || (JSON.parse(m[0]) as { dressed?: boolean }).dressed !== false;
+  } catch (e) { console.error("[soap] not looked at:", e instanceof Error ? e.message.slice(0, 160) : e); return true; }
+}
+/** a picture drawn and looked at; one with somebody undressed is drawn again once, and never used */
+async function drawnDressed(draw: () => Promise<string>, base: string): Promise<string> {
+  for (let i = 0; i < 2; i++) { const u = await draw(); if (await clothed([`${base}${u}`])) return u; console.error(`[soap] somebody is undressed in ${u}: drawn again`); }
+  throw new Error("[soap] a character would not come out dressed");
+}
+
+export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string; dressed?: unknown } }): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""), dir = path.join(process.cwd(), "data", "renders");
   fs.mkdirSync(dir, { recursive: true });
   const own = o.own || [], face = (id: string): string => `${base}${soapImg(soapActor(id, own) || id)}`;
@@ -75,16 +88,26 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     const before = o.story.episode > 1 ? await lastPicture(o.shopId, o.story, dir) : "";
     const p = soapOpenAsk(o.story, own, !!before);
     const ask = { prompt: p.ask, image_input: [...p.refs.map(face), ...(before ? [`${base}${before}`] : [])], aspect_ratio: "9:16", output_format: "jpg" };
+    picture = await drawnDressed(async () => {
     let drawn: string;
     try { drawn = await repRun("google/nano-banana-pro", { ...ask, resolution: "1K" }, 240_000); }
     // (its filter now and then turns down an ordinary dressed character: asked of its sister once)
     catch (e) { console.error("[soap] opening picture asked again:", e instanceof Error ? e.message.slice(0, 160) : e); drawn = await repRun("google/nano-banana", ask); }
-    picture = await persistRemote(drawn, "jpg");
+    return persistRemote(drawn, "jpg");
+    }, base);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapPicture: picture });
   }
   // THE TAKE
   const t = soapTakeAsk(o.story, (n) => refWord("kling4", n), own);
-  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: t.refs.map(face), seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
+  // WHO COMES IN LATER, dressed for it (kept on the job as they are drawn)
+  const kept = (o.have?.dressed && typeof o.have.dressed === "object" ? o.have.dressed : {}) as Record<string, unknown>, worn: Record<string, string> = {};
+  if (!o.have?.take) for (const id of t.refs) {
+    const k = String(kept[id] || ""), a = soapActor(id, own)!;
+    worn[id] = /^\/renders\/[\w.-]+$/.test(k) && fs.existsSync(path.join(dir, path.basename(k))) ? k
+      : await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base);
+    if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
+  }
+  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id))), seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
   if (!made.ok) throw new Error(`[soap] ${made.error}`);
   let take = o.have?.take || "";
   if (!take) {
@@ -95,6 +118,15 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   try { clip = await liveDeps.fetchClip(await falVideoPoll(made.take.endpoint, take, 30 * 60_000), "soap"); }
   // (a take that FAILED is asked for anew when the job is tried again; one still being made is waited for)
   catch (e) { if (o.jobId && !/tim(e|ed) ?out|still/i.test(e instanceof Error ? e.message : "")) await checkpointJob(o.jobId, { ckSoapTake: "" }); throw e; }
+  // THE FINISHED TAKE IS LOOKED AT TOO: six moments of it. Somebody undressed in it: it is nobody's episode (the job fails, the tokens go back)
+  const looks: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const f = `${path.basename(clip).replace(/\.mp4$/i, "")}-look${i}.jpg`;
+    if ((await runFfmpeg(["-y", "-ss", (((i + 0.5) / 6) * o.story.seconds).toFixed(2), "-i", clip, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", path.join(dir, f)])).status === 0) looks.push(f);
+  }
+  const fine = !looks.length || (await clothed(looks.map((f) => `${base}/renders/${f}`)));
+  for (const f of looks) { try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* swept later */ } }
+  if (!fine) { if (o.jobId) await checkpointJob(o.jobId, { ckSoapTake: "", ckSoapPicture: "", ckSoapDressed: null }); throw new Error("[soap] somebody was filmed undressed"); }
   // ITS LINES, WHERE THEY WERE HEARD (not heard: where the script put them)
   let heard: WordT[] = [];
   try { heard = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(clip)}`, null), 4 * 60_000, "soap-words")); }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_KINDS, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_CAST, SOAP_KINDS, soapActor, soapDressAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -70,6 +70,13 @@ test("the next episode is the same moment: same room, same clothes, and the last
   assert.equal(two.place, one.place); assert.equal(two.wear.mittens, "a blue wrap dress"); assert.equal(two.wear.snow, "a black gown"); assert.equal(soapGoesOn(one, null), one);
   const p = soapOpenAsk(two, [], true); assert.deepEqual(p.refs, ["mittens", "tom"]); assert.ok(p.ask.includes("Reference picture 3 is THIS SAME ROOM") && !soapOpenAsk(two).ask.includes("SAME ROOM"));
   const n = soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English", after: one }); assert.ok(n.includes("Mittens, a blue wrap dress") && n.includes("the SAME clothes"));
+});
+test("everybody is dressed: jewellery is not clothes, and whoever comes in later is drawn in this episode's clothes first", () => {
+  const s = soapStoryIn({ ...RAW, wear: { mittens: "a blue wrap dress", snow: "a silver pendant" } })!, snow = soapActor("snow")!, tom = soapActor("tom")!;
+  assert.equal(soapWear(s, soapActor("mittens")!), "a blue wrap dress"); assert.equal(soapWear(s, snow), "the complete outfit of their reference picture, with a silver pendant"); assert.equal(soapWear(s, tom), "the complete outfit of their reference picture");
+  assert.ok(soapDressAsk(s, snow).includes("fully clothed in the complete outfit"));
+  for (const ask of [soapOpenAsk(s).ask, soapTakeAsk(s).ask]) assert.ok(ask.includes("fully clothed from neck to knee in every shot"));
+  for (const w of ["a charcoal three-piece suit", "scrubs", "a red plaid shirt and jeans"]) assert.equal(soapWear({ wear: { tom: w } }, tom), w);
 });
 test("the opening picture holds only who is in the first shot; whoever comes later is brought to the take by their own portrait", () => {
   const s = soapStoryIn(RAW)!, o = soapOpenAsk(s), t = soapTakeAsk(s);

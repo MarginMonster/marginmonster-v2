@@ -72,7 +72,7 @@ export function soapTimes(s: Pick<SoapStory, "shots" | "seconds">): Array<{ from
 
 /** WHAT ONE COSTS US: the script, the opening picture, the take by the second (Kling 4 at 720p and a cent, film-engine-costs.ts), the captions.
  *  Sold at our share, up to a five. */
-export const SOAP_COGS = { script: 0.05, picture: 0.15, second: 0.167, captions: 0.01 } as const;
+export const SOAP_COGS = { script: 0.05, picture: 0.24, second: 0.167, captions: 0.01 } as const;
 export const soapTokens = (s: SoapLength): number => Math.ceil((SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.captions + SOAP_COGS.second * s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
 
 export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray<string>; seconds: SoapLength; lang: string; /** the episode this one follows */ after?: SoapStory | null; own?: Own; /** nobody picked: these are offered (all of them are too many to read) */ pool?: ReadonlyArray<string> }): string {
@@ -96,7 +96,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
       "5. Halfway something turns: a knock, a face at the door, a name said out loud. The last shot is a cliffhanger seen on ONE face, or a last line that turns everything.",
       "6. see: the camera (medium shot, close on…), who does what, simply, and the face they make. One action a shot, easy to film: no fights, no falling, no fiddly hands. Somebody new comes in through a door we already know is there.",
       "7. cast: who is SEEN in that shot; nobody outside THE CAST is ever seen, not even a shape in a doorway. The first shot has two of them in it, face to face.",
-      "8. place: the one room and its light in one sentence, with the door if somebody comes in. wear: what each of them wears for THIS scene, one short phrase each; you dress them, whatever suits who they are tonight. Grown women glamorous, grown men strong, everybody fully dressed; a child wears children's clothes.",
+      "8. place: the one room and its light in one sentence, with the door if somebody comes in. wear: what EACH of them wears for THIS scene, everyone in the episode, one short phrase each that names the garments (a dress, a suit, a shirt and trousers), never only jewellery; you dress them, whatever suits who they are tonight. Grown women glamorous, grown men strong, everybody fully dressed; a child wears children's clothes.",
       "9. Feelings, never cruelty: nobody is beaten, killed or bleeding, no child is hurt or in danger, nothing sexual, no real people, no brands, no writing on anything.",
     ].join("\n"),
     `Write every "say" and the title in ${o.lang}. Everything else stays in English.`,
@@ -108,7 +108,21 @@ const STYLE: Record<SoapWorld, string> = {
   animals: "a prime-time television soap opera whose actors are ANIMAL-HEADED people: real natural animal heads, bodies that stand like people's, the same fur or hide on their necks, arms and hands (no human skin). Photoreal, true fur, wet lifelike eyes, cinematic light, shallow focus",
   food: "a glossy, high-end 3D animated soap opera whose actors are real-looking FOOD with big expressive faces, thin arms and legs, dressed like people. Cinematic light, shallow focus",
 };
-const dressed = (s: SoapStory, a: SoapActor): string => (s.wear[a.id] ? `, wearing ${s.wear[a.id].replace(/[.\s]+$/, "")}` : "");
+/** EVERYBODY IS DRESSED, ALWAYS (12-23, episode three: the writer gave Coco "a silver pendant" and nothing else, and she was filmed in her fur).
+ *  Clothes are garments: what they wear is used when it names one; else it is worn over the whole outfit of their own picture. */
+const GARMENT = /\b(dress|gown|suit|shirt|blouse|skirt|trousers|pants|jeans|jacket|coat|sweater|jumper|cardigan|uniform|robe|tuxedo|blazer|overalls|dungarees|apron|shorts|scrubs|hoodie|sweatshirt|vest|waistcoat|jumpsuit|kimono|sari|tunic|raincoat|turtleneck|pyjamas|pajamas)s?\b/i;
+export function soapWear(s: Pick<SoapStory, "wear">, a: SoapActor): string {
+  const w = (s.wear[a.id] || "").replace(/[.\s]+$/, "");
+  return GARMENT.test(w) ? w : `the complete outfit of their reference picture${w ? `, with ${w}` : ""}`;
+}
+const dressed = (s: SoapStory, a: SoapActor): string => `, fully clothed in ${soapWear(s, a)}`;
+const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them; fur or hide shows only on head, neck, arms and hands.";
+/** WHO COMES IN LATER, DRESSED FOR IT: their own picture in this episode's clothes — the take is shown that, never the cast photo (whose
+ *  clothes it copied: Ellie walked back into episode three in her green gown) */
+export const soapDressAsk = (s: SoapStory, a: SoapActor): string =>
+  `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Fur or hide shows only on head, neck, arms and hands. Full body, standing, alone, plain grey studio background. No writing.`;
+/** what the pictures and the finished take are looked at for */
+export const SOAP_CLOTHED_ASK = "These are pictures of cartoon-like or animal-headed characters who must all be DRESSED. Answer with JSON only: {\"dressed\": true|false}. false when any character's chest, torso or hips are bare fur, hide or skin with no garment over them (jewellery is not a garment); a low neckline, bare arms or bare paws are fine. If no character's torso can be seen, answer true.";
 /** THE SAME MOMENT GOES ON (12-23: Ellie left episode one in a gown and opened episode two in a suit): whoever was in the last one wears what
  *  they wore, in the room it stopped in */
 export const soapGoesOn = (s: SoapStory, after: SoapStory | null | undefined): SoapStory =>
@@ -123,6 +137,7 @@ export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's 
     `IN IT: ${who.map((a, i) => `${a.look} (exactly the face and colours of reference picture ${i + 1}), ${soapBuild(a)}${dressed(s, a)}`).join("; ")}. Their clothes are the ones said here, not the reference's.`,
     ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new.`] : []),
     `THE MOMENT, just before anybody speaks: ${first.see} Seen from the thighs up, faces clear, mouths closed.`,
+    CLOTHED,
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",
   ].join(" ") };
 }
@@ -133,6 +148,7 @@ export function soapTakeAsk(s: SoapStory, word: (n: number) => string = (n) => `
   return { refs: late.map((a) => a.id), ask: [
     `${STYLE[s.world][0].toUpperCase()}${STYLE[s.world].slice(1)}. Start exactly on ${word(1)}: the same place, light, characters and clothes.`,
     `WHO: ${all.map((a) => { const k = late.indexOf(a); return `${nm(a)} is ${a.look}, ${a.own ? "exactly as in their picture" : a.kid ? "a child" : a.sex === "f" ? "a grown woman" : "a grown man"}${dressed(s, a)}${k >= 0 ? `, the one in ${word(k + 2)}, not seen until their shot` : ""}, with ${a.voice}`; }).join(". ")}.`,
+    CLOTHED,
     `THE PLACE, all the way through: ${s.place}`,
     ...s.shots.map((x, i) => `${times[i].from}-${times[i].to} s: ${x.see.replace(/\s*$/, "")}${/[.!?]$/.test(x.see) ? "" : "."} ${x.by ? `${nm(soapActor(x.by, own)!)} says: "${x.say}"` : "Nobody speaks."}`),
     "Real, serious soap-opera acting: big feelings, natural pace, their own mouths moving as they speak, everyone else listening and reacting. Low dramatic strings under it. Only the quoted lines are spoken, each once, by the one named. No text on screen.",
