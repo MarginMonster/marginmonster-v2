@@ -27,3 +27,12 @@ test("the pair that stood in the room is sent as ours, and gives way to the idea
   assert.ok(page.includes('const storyCast = ownPeople ? castSent.filter((c) => c.role === "threat" || c.kind === "monster") : castSent;'), "the creature the maker chose stays");
   assert.ok(page.includes("ownPeople ? pickedCast.filter((r) => r === pickedMonster) : pickedCast"), "…and the pair is not sent with the film either");
 });
+import { seriesPageBrief } from "../app/lib/film-series.ts";
+test("a next episode brings the invented people back, by name, look and face, and lets new ones in", () => {
+  const brief = seriesPageBrief({ id: "a", title: "The Dark Road", episode: 2, recap: "ALI: Run!", characters: ["ALI, a boy of nine in a school shirt", "SARA, a girl of seven"] } as never);
+  assert.ok(brief.includes("EPISODE 2") && brief.includes("ALI, a boy of nine") && brief.includes("Anybody new the idea mentions joins them") && !/THE TWO WHO TALK/.test(brief));
+  const p = leanBriefFrom(long(OWN_PEOPLE).replace("THEME / what it's about:", "WHAT HAPPENS IN THIS EPISODE:"), { scenes: 6, genre: "horror", series: brief })!;
+  assert.ok(p.includes("SARA, a girl of seven") && p.includes("Two kids, Ali and Sara"));
+  assert.ok(leanBriefFrom(long(OWN_PEOPLE).split("\n").filter((l) => !l.startsWith("THEME")).join("\n"), { scenes: 6, genre: "horror", series: brief })!.includes("Decide what happens next"), "no idea typed: what happens next is the writer's");
+  const page = read("app/routes/web.film.tsx"); assert.ok(page.includes("const back = seriesHit?.figures;") && page.includes("back?.faces[f.id]"));
+});

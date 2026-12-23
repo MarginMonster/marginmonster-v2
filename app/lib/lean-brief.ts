@@ -339,7 +339,7 @@ export const pageGenreLine = (g: string): string => STAGING_WORDS.reduce((s, [fr
 export const OWN_PEOPLE = "THE CAST IS THE IDEA'S OWN PEOPLE — everybody it names or mentions, exactly as it says they are, with its names and ages. A child is a child, an old man is an old man. Nobody named: a simple first name each. Only as many as the idea needs, four at most: somebody who is alone in the idea is alone in the film. Return them as \"cast\", ONE entry each, starting with their one-word name (or THE FATHER, THE CLIENT) and then one fixed look: age, man, woman, boy or girl, where they are from when the idea or its language says it, face, hair, what they wear. In a spoken line people call each other as family and friends really do, never by a description.";
 /** …and with a cast that WAS picked, whoever else it needs */
 export const ALSO_PEOPLE = "They play the roles that FIT them. Anybody else the idea mentions or the story truly needs (a father, a sister, a child, a waiter, the client) is their OWN character: add them to \"cast\" after the chosen ones, up to four, called by the name or the role the idea gives in capitals (\"ALI\", \"THE FATHER\"), with one fixed look: age, man, woman, boy or girl, face, hair, clothes. They are in shots and speak like anybody else. A grown-up never plays a child. Nobody the idea does not need, and no pets it does not mention. In a spoken line people call each other as family and friends really do, never by a description.";
-export function leanBriefFrom(long: string, o: { scenes: number; /** the film's genre key (film-engine.server.ts → tmpl.key); none: horror */ genre?: string; /** the film is NOT the lean engine's (today's engine films it): it is asked for the beats and staging that engine reads — LEAN_BRIEF_FIELDS */ oldFields?: boolean }): string | null {
+export function leanBriefFrom(long: string, o: { scenes: number; /** the film's genre key (film-engine.server.ts → tmpl.key); none: horror */ genre?: string; /** the film is NOT the lean engine's (today's engine films it): it is asked for the beats and staging that engine reads — LEAN_BRIEF_FIELDS */ oldFields?: boolean; /** a next episode: what came before (film-series.ts → seriesPageBrief) */ series?: string }): string | null {
   if ((process.env.LEAN_BRIEF || "").trim().toLowerCase() === "off") return null;
   const lines = String(long || "").split("\n");
   const genre = pageGenreLine(line(lines, "Write a short "));
@@ -347,13 +347,13 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   //  END) and a comedy's chosen sketch (joined to the idea line by line) all reached the writer as the idea's FIRST line,
   //  ending in an unclosed quote — while the head writer was handed all of it and judged the script against words its writer
   //  never saw. Everything from the THEME line to the line that closes the quote is the idea.)
-  const themeAt = lines.findIndex((l) => l.trimStart().startsWith("THEME / what it's about:"));
+  const themeAt = lines.findIndex((l) => l.trimStart().startsWith("THEME / what it's about:") || (!!o.series && l.trimStart().startsWith("WHAT HAPPENS IN THIS EPISODE:")));
   const themeEnd = themeAt < 0 ? -1 : lines.findIndex((l, i) => i >= themeAt && l.includes('". Tell EXACTLY this'));
   const themeLast = themeAt < 0 ? -1 : themeEnd >= themeAt ? themeEnd : themeAt;
   // (…and the line the brief puts right after it when a starter was dealt — "The maker typed only "clown wedding" — the theme
   //  above was dealt to start from that…" — the review, 12-19: the words the maker typed reached no call at all)
   const dealt = themeLast >= 0 && /^(?:The maker typed only |The theme above was dealt )/.test(String(lines[themeLast + 1] || "").trimStart()) ? lines[themeLast + 1].trim() : "";
-  const theme = themeAt < 0 ? "" : `${lines.slice(themeAt, themeLast + 1).join("\n")}${dealt ? `\n${dealt}` : ""}`;
+  const theme = themeAt < 0 ? (o.series ? "Decide what happens next in this episode." : "") : `${lines.slice(themeAt, themeLast + 1).join("\n")}${dealt ? `\n${dealt}` : ""}`;
   // (the brief's own lines are read only OUTSIDE the idea — an idea line that begins "SAFETY:" is the maker's, never the rule)
   const rest = lines.map((l, i) => (themeAt >= 0 && i > themeAt && i <= themeLast ? "" : l));
   const cast = line(rest, "THE CAST IS ALREADY CHOSEN") || line(rest, "THE CAST IS THE IDEA'S OWN PEOPLE");
@@ -417,6 +417,7 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   return [
     `You are a film director and screenwriter who writes short ${GENRE_WORD[String(o.genre || "horror")] ?? ""}films people watch twice. You think in pictures and timing; your people act and talk exactly as real people would; you say less than you know. Be intelligent and creative with THE IDEA YOU ARE GIVEN, faithful to it, and find the one small true detail only this story has.`,
     genre,
+    o.series || "",
     theme,
     o.oldFields ? "" : ownCast,
     "",

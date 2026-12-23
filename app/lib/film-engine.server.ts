@@ -54,7 +54,7 @@ import { SENSE_RULES, sameCar, sameTime } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
 import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
-import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
+import { episodeTitle, seriesPageBrief, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
 import { LEAN_TREATMENT_SCHEMA, ALSO_PEOPLE, OWN_PEOPLE, leanBriefFrom, leanCaption, leanRulesNow, leanShotsKept } from "./lean-brief";
@@ -1548,8 +1548,8 @@ export async function previewFilmTreatment(opts: {
   const oldWay = !leanFilm || oldPasses;
   // (EVERY LANGUAGE — 12-23: the page was English's alone, so a member writing in Urdu had the brief of 47,000 characters, two people in every
   //  shot and nobody else, all this while. Its LANGUAGE line has always been on it. LEAN_BRIEF_LANGS=en: as before.)
-  const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))
-    ? leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay }) : null;
+  const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe)) && (!series || leanFilm)
+    ? leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay, ...(series ? { series: seriesPageBrief(series) } : {}) }) : null;
   if (leanPage) console.log(`[film] lean brief (${tmpl.key}): ${leanPage.length} chars (the long brief was ${promptLong.length})`);
   /** THE SCRIPT IS FILMED AS IT IS WRITTEN (12-19 — the owner: "keep fixing the the code that rewrites script after writer. please
    *  we need accurate stories that are actually good"). Between the writer and the film stood a dozen code passes and a

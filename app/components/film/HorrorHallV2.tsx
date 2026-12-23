@@ -447,7 +447,7 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, t }: { /** w
       {n && !looking ? (
         <p className="hv-step1">
           <b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b>
-          <span>{t("then write your idea and build the storyboard")}</span>
+          <span>{t("Or don't pick. Write your own characters and we'll create them from your idea.")}</span>
         </p>
       ) : null}
       {people.map((it, i) => {

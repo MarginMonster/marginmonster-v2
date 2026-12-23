@@ -985,7 +985,7 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   assert.equal(count(one, '<svg class="hv-add-fig"'), 2);
   assert.ok(one.includes('aria-label="Add cast"') && one.includes("--x:60%"), "the third place of three");
   // the step line: a <p>, never a button — the green step number, small caps, the dimmer second half
-  assert.ok(one.includes('<p class="hv-step1"') && one.includes("<b><i>Step 1</i> · Tap an avatar to change your cast</b><span>then write your idea and build the storyboard</span></p>"));
+  assert.ok(one.includes('<p class="hv-step1"') && one.includes("<b><i>Step 1</i> · Tap an avatar to change your cast</b><span>Or don&#x27;t pick. Write your own characters and we&#x27;ll create them from your idea.</span></p>"));
   assert.ok(!one.includes("hv-cast-bar") && !v2css.includes("hv-cast-bar"), "no bar, no pill, no chevron");
   assert.ok(v2css.includes(".fh.is-v2 .hv-step1{position:absolute;z-index:5;") && v2css.includes("pointer-events:none;") && v2css.includes(".fh.is-v2 .hv-step1 i{font-style:normal;color:#5BE39A;}"));
   // ON THE WALL AGAIN (the owner, of the r5 shot: "I like this placement… better"): top-left of the hall, under the way
@@ -999,7 +999,7 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   // ONE FOOT LINE (its height: THE LAPTOP REVIEW, 2026-12-12 — taller again)
   assert.equal(v2Mod.HALL_LINE.tall.b, 17);
   assert.ok(view.includes('...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))'), "every empty place, not only the first");
-  for (const w of ["Step 1", "Tap an avatar to change your cast", "then write your idea and build the storyboard", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens.", "Type of video", "Tap one", "Auto-cast", "Your cast · tap to change", "Shape", "Free right now", "Phone and CCTV style", "Quiet build, one shock", "Something is off", "Told in still photos"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of ["Step 1", "Tap an avatar to change your cast", "Or don't pick. Write your own characters and we'll create them from your idea.", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens.", "Type of video", "Tap one", "Auto-cast", "Your cast · tap to change", "Shape", "Free right now", "Phone and CCTV style", "Quiet build, one shock", "Something is off", "Told in still photos"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 
 test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling through premium examples\"); no empty fourth; no suggestion rows; \"Suggest a plot\"", () => {

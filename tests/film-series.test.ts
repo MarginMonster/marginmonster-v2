@@ -203,7 +203,7 @@ test("a series in a job payload is checked again; meta.cast keeps only who, whic
 
 test("the previous film is looked up ONLY among the signed-in shop's own films; a deleted one is an ordinary film", () => {
   const page = read("app", "routes", "web.film.tsx");
-  const fn = page.slice(page.indexOf("async function seriesBriefFor("), page.indexOf("async function seriesBriefFor(") + 2400);
+  const fn = page.slice(page.indexOf("async function seriesBriefFor("), page.indexOf("async function seriesBriefFor(") + 3600);
   assert.ok(fn.includes("const prev = await db.asset.findFirst({ where: { id, shopId, type: \"VIDEO_AD\" }, select: pick });"), "scoped by the shop");
   assert.ok(fn.includes("if (!prev) return null;"), "not found → no series");
   // a series never forks: an older episode named → the latest finished one of this shop's is continued
@@ -213,7 +213,7 @@ test("the previous film is looked up ONLY among the signed-in shop's own films; 
   assert.ok(fn.includes("const brief = seriesBriefOf(from, want);"));
   // (…and with it the last episode's OWN cast — the portraits its invented characters were drawn from —
   //  read from that same row, for a told story only: tests/story-cast.test.ts)
-  assert.ok(fn.includes("return brief ? { brief, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : \"\" } : null;"), "…and its places' sheets (tests/story-places.test.ts)");
+  assert.ok(fn.includes("return brief ? { brief, figures: kept, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : \"\" } : null;"), "…and its places' sheets (tests/story-places.test.ts)");
   assert.ok(page.includes("await seriesBriefFor(shop.id, seriesFrom, { template: tmpl.key, narrated })"));
   // only the id comes from the page; the series is read from the film itself
   assert.ok(page.includes("...(series && isStoryboard ? { seriesFrom: series.from } : {})"));

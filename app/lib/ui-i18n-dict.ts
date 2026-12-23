@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Or don't pick. Write your own characters and we'll create them from your idea.": "O no elijas a nadie. Escribe tus propios personajes y los crearemos a partir de tu idea.",
   "Step {n}": "Paso {n}",
   "Change {name}": "Cambiar a {name}",
   "Your soaps": "Tus telenovelas",
@@ -4940,6 +4941,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Or don't pick. Write your own characters and we'll create them from your idea.": "Ou ne choisissez personne. Écrivez vos propres personnages et nous les créerons d'après votre idée.",
   "Step {n}": "Étape {n}",
   "Change {name}": "Changer {name}",
   "Your soaps": "Vos feuilletons",
@@ -9853,6 +9855,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Or don't pick. Write your own characters and we'll create them from your idea.": "Oder wähle niemanden. Schreib deine eigenen Figuren, wir erschaffen sie aus deiner Idee.",
   "Step {n}": "Schritt {n}",
   "Change {name}": "{name} wechseln",
   "Your soaps": "Deine Soaps",
@@ -14775,6 +14778,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Or don't pick. Write your own characters and we'll create them from your idea.": "也可以不选。写下你自己的角色，我们会根据你的想法创造出来。",
   "Step {n}": "第 {n} 步",
   "Change {name}": "更换 {name}",
   "Your soaps": "你的肥皂剧",
@@ -19749,6 +19753,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Or don't pick. Write your own characters and we'll create them from your idea.": "یا کسی کو نہ چنیں۔ اپنے کردار خود لکھیں، ہم آپ کے آئیڈیا سے انہیں بنا دیں گے۔",
   "Step {n}": "مرحلہ {n}",
   "Change {name}": "{name} کو بدلیں",
   "Your soaps": "آپ کے ڈرامے",

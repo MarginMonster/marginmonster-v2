@@ -301,7 +301,7 @@ test("the next episode opens in the same place: the writer is told, the sheet is
   assert.deepEqual(recurringPlaces(ep2, [TOWER], ["the lighthouse"]), [], "somebody else's sheet is not this place's");
   // the episode starts with the last one's sheets in its token, and the pipeline knows them before it chooses
   const page = read("app", "routes", "web.film.tsx");
-  assert.ok(page.includes("return brief ? { brief, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : \"\" } : null;"));
+  assert.ok(page.includes("return brief ? { brief, figures: kept, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : \"\" } : null;"));
   const nar = read("app", "lib", "narrated-story.server.ts");
   const cards = nar.indexOf("const placeCards: StoryPlaceRef[] = placesStillIn(carried.places, placeList)");
   const wanted = nar.indexOf("recurringPlaces(scenes.map((s) => s?.visual || \"\"), placeList, placeCards.map((c) => c.name), mainPlace)");

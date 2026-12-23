@@ -253,8 +253,8 @@ test("film-engine.server.ts: a script written on the page for the lean engine sk
   //  route passes the price's own prediction, lean-fallback.ts → leanFallbackWhy)
   has(`const leanFilm = freeLines && opts.leanEngine !== false;`);
   has(`const pageRules = (): string => leanRulesNow(process.env, { genre: tmpl.key, creature: tmpl.key === "horror", before: oldWay });`);
-  has(`const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe && !series))`);
-  has(`leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay })`);
+  has(`const leanPage = oneCall && (langCode === "en" || (process.env.LEAN_BRIEF_LANGS || "").trim().toLowerCase() !== "en") && (tmpl.key === "horror" || (leanGenres !== "horror" && leanFilm && !oldPasses && !tmpl.childSafe)) && (!series || leanFilm)`);
+  has(`leanBriefFrom(promptLong, { scenes, genre: tmpl.key, oldFields: oldWay, ...(series ? { series: seriesPageBrief(series) } : {}) })`);
   // (LEAN_OLD_PASSES=on — the way back — gives back the older passes AND the page as it was before them: its old fields, its
   //  old rules. The review, 12-19: with only the passes back, they rewrote a script that had none of the fields they read.)
   has(`const oldPasses = (process.env.LEAN_OLD_PASSES || "").trim().toLowerCase() === "on" || (process.env.LEAN_BRIEF_FULL === "on" && tmpl.key === "horror");`);
