@@ -127,7 +127,7 @@ import { GENRE_HOUSE_CSS } from "../components/film/genre-house-css";
 import { HOUSE_PLATES, wingIdeas } from "../lib/dont-know";
 import { readHandoff } from "../lib/idea-route";
 import { TELL_FONTS } from "../components/film/TellCovers";
-import { TELL_ENGINES, TELL_HANDOFF_KEY, readTell, tellFormat, tellIn, type Tell } from "../lib/narrated-formats";
+import { TELL_ENGINES, TELL_HANDOFF_KEY, readTell, tellFormat, tellIn, type Tell, tellQuick } from "../lib/narrated-formats";
 import { storyHeroOf } from "../lib/film-series";
 import { posterOf } from "../lib/story-poster";
 import { storyIsStill } from "../lib/story-motion";
@@ -818,9 +818,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: the slider sends the seconds; they decide the scenes and each one's share)
   const toldSecs = narrated && Number(form.get("filmSeconds")) > 0 ? toldSecondsHeld(form.get("filmSeconds")) : 0;
   const toldStill = narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn());
-  const toldPer = toldSecs ? toldPerFor(toldSecs, toldScenesFor(toldSecs, toldStill)) : undefined;
+  // (its format comes with every ask — the script's, the pictures' and the render's: priced and timed as it was written)
+  const toldQuick = narrated && tellQuick(String(form.get("filmTellFormat") || ""));
+  const toldPer = toldSecs ? toldPerFor(toldSecs, toldScenesFor(toldSecs, toldStill, toldQuick)) : undefined;
   const gore = tmpl.key === "horror" && form.get("filmGore") === "1";
-  const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs, toldStill) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
+  const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs, toldStill, toldQuick) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
   // The cast the maker picked before the script was written (story formats).
   // (…never for an ANIME story, 2026-11-26: in v1 it draws its own cast, each a portrait in its style. A picked presenter
   //  is a PHOTO — drawn from in a drawn scene it is pasted in photoreal, or the cast check fails it three times a scene;
@@ -3914,7 +3916,7 @@ export default function FilmStudio() {
     switchHero(o.hero);
     setTell({ ...o.tell, idea: o.idea });
     setTopic(o.idea); setPictures(still ? "still" : "moving");
-    setScenes(toldScenesFor(o.secs, still)); setToldPick(o.secs);
+    setScenes(toldScenesFor(o.secs, still, tellQuick(o.tell))); setToldPick(o.secs);
     setFilmAspect(o.aspect); setCapPick(o.captions);
     if (characterVoice(o.narrator) || d.voices.some((v) => v.id === o!.narrator) || d.myVoices.some((v) => v.voiceId === o!.narrator)) setNarrPick(o.narrator);
     if (d.storyEngineChips.some((e) => e.id === o!.engine)) setStoryEngine(o.engine);
@@ -4378,7 +4380,7 @@ export default function FilmStudio() {
     if (noIdeaYet()) return;
     sentTopic.current = topic;
     treatmentFetcher.submit(
-      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, ...(narrated && tell ? { filmTell: JSON.stringify(tell) } : {}), filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, ...(narrated && tell ? { filmTell: JSON.stringify(tell), filmTellFormat: tell.format } : {}), filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -4386,7 +4388,7 @@ export default function FilmStudio() {
   const firePreviewScenes = (tr?: Treatment | null) => {
     const useTr = tr || treatment;
     sceneSeedsFetcher.submit(
-      { intent: "previewFilmScenes", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmAspect: tmpl?.lipSyncSinger ? mvAspect : filmAspect, ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(filmProps.length ? { filmProps: JSON.stringify(filmProps) } : {}), ...(customProps.length ? { filmCustomProps: JSON.stringify(customProps) } : {}), ...(artistPick ? { filmHeroUrl: artistPick } : {}), ...(castExtra.length ? { filmCastExtra: JSON.stringify(castExtra) } : {}), ...(useTr && castExtra.length ? { filmCastForScene: JSON.stringify(resolveCastMap(useTr.scenes)) } : {}), ...(Object.keys(outfits).length ? { filmOutfits: JSON.stringify(outfits) } : {}), ...(Object.keys(outfitImgs).length ? { filmOutfitImgs: JSON.stringify(outfitImgs) } : {}), ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), ...(artistGender ? { filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(useTr ? { approvedTreatment: JSON.stringify(useTr) } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmScenes", template, filmTopic: topic, filmPlace, ...(narrated && tell ? { filmTellFormat: tell.format } : {}), filmScenes: String(scenes), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmAspect: tmpl?.lipSyncSinger ? mvAspect : filmAspect, ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(filmProps.length ? { filmProps: JSON.stringify(filmProps) } : {}), ...(customProps.length ? { filmCustomProps: JSON.stringify(customProps) } : {}), ...(artistPick ? { filmHeroUrl: artistPick } : {}), ...(castExtra.length ? { filmCastExtra: JSON.stringify(castExtra) } : {}), ...(useTr && castExtra.length ? { filmCastForScene: JSON.stringify(resolveCastMap(useTr.scenes)) } : {}), ...(Object.keys(outfits).length ? { filmOutfits: JSON.stringify(outfits) } : {}), ...(Object.keys(outfitImgs).length ? { filmOutfitImgs: JSON.stringify(outfitImgs) } : {}), ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), ...(artistGender ? { filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(useTr ? { approvedTreatment: JSON.stringify(useTr) } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -4471,14 +4473,14 @@ export default function FilmStudio() {
   };
   const keepLen = () => { setLenDraft(null); setWipeArm(""); };
   /** the told slider: seconds in; the scenes follow */
-  const pickSecs = (secs: number) => { setToldPick(toldSecondsHeld(secs)); pickLen(toldScenesFor(secs, lenStill)); };
+  const pickSecs = (secs: number) => { setToldPick(toldSecondsHeld(secs)); pickLen(toldScenesFor(secs, lenStill, tellQuick(tell))); };
   const toldSlider = narrated ? {
     stops: toldSecondStops(),
     value: toldNow ?? secondsFor("narrated", scenes, NARRATOR_PACE[narratorId]),
     onChange: pickSecs,
     secondsOf: (x: number) => x,
-    tokensOf: (x: number) => filmQuote({ way: "narrated", still: lenStill, scenes: toldScenesFor(x, lenStill), per: toldPerFor(x, toldScenesFor(x, lenStill)), engine: actedEngine }).tokens,
-    minutesOf: (x: number): [number, number] => storyMinutes("narrated", toldScenesFor(x, lenStill), { moves: d.storyMotion && pictures !== "still", per: toldPerFor(x, toldScenesFor(x, lenStill)), veo: false }),
+    tokensOf: (x: number) => filmQuote({ way: "narrated", still: lenStill, scenes: toldScenesFor(x, lenStill, tellQuick(tell)), per: toldPerFor(x, toldScenesFor(x, lenStill, tellQuick(tell))), engine: actedEngine }).tokens,
+    minutesOf: (x: number): [number, number] => storyMinutes("narrated", toldScenesFor(x, lenStill, tellQuick(tell)), { moves: d.storyMotion && pictures !== "still", per: toldPerFor(x, toldScenesFor(x, lenStill, tellQuick(tell))), veo: false }),
     unit: "seconds" as const,
   } : null;
   /* LENGTH AND SHAPE, IN THE ROOM (film-rooms.ts → PHASE1_ROOMS; 2026-11-30 — "Do all five ideas"). The room's slider is
@@ -4496,7 +4498,7 @@ export default function FilmStudio() {
   const roomLenOn = roomSynced && !!roomTelling && !!tmpl;
   const roomLength = roomLenOn && roomTelling && narrated && toldSlider ? {
     ...toldSlider,
-    tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x, lenStill), per: toldPerFor(x, toldScenesFor(x, lenStill)) }, chargeFor(roomTelling))?.tokens ?? 0,
+    tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x, lenStill, tellQuick(tell)), per: toldPerFor(x, toldScenesFor(x, lenStill, tellQuick(tell))) }, chargeFor(roomTelling))?.tokens ?? 0,
     free: cost === 0,
     disabled: writing, // (12-17: "after hitting write scenes then going back… the control for the length" was locked — a new length arms, then writes again)
   } : roomLenOn && roomTelling ? {
@@ -7735,6 +7737,7 @@ export default function FilmStudio() {
           {narrated && seeds?.castRef && <input type="hidden" name="filmCastRef" value={seeds.castRef} />}
           {narrated && <input type="hidden" name="filmNarrator" value={narratorId} />}
           {/* (Drama's special, an operator's: who of the cast tells it — the action takes it only from an operator) */}
+          {narrated && tell && <input type="hidden" name="filmTellFormat" value={tell.format} />}
           {narrated && tellerFace && <input type="hidden" name="filmTeller" value={tellerFace.name} />}
           {narrated && langOn && <input type="hidden" name="filmLang" value={storyLang} />}
           {isStoryboard && <input type="hidden" name="filmCaptions" value={captions} />}

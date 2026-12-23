@@ -31,7 +31,7 @@ export const TELL_FORMATS: readonly TellFormat[] = [
   F({ key: "documentary", name: "Documentary", title: "Documentary", truth: true, hero: "shortstory", line: "The whale that came back", ask: "e.g. how humpback whales came back from the edge", ideas: ["How humpback whales came back", "The last lighthouse keepers", "Life at the bottom of the sea"], narrator: "char:nar-documentary",
     brief: "a short DOCUMENTARY: one true subject, told in order, with a clear beginning, a turn and where it stands today. Calm, exact and quietly moving; it lets a striking fact land without shouting" }),
   F({ key: "facts", name: "Facts", title: "Facts", truth: true, hero: "shortstory", line: "5 deep-sea facts you won't believe", ask: "e.g. facts about the deep sea", ideas: ["Facts about the deep sea", "Facts about your own body", "Facts about octopuses"], narrator: "char:nar-latenight",
-    brief: "a FACTS COMPILATION: separate, surprising true facts about one subject, one fact to a scene (a long one may take two), the most surprising kept for last. Each opens straight on the fact; quick and conversational" }),
+    brief: "a FACTS COMPILATION: separate, surprising true facts about one subject, one fact to a scene. The FIRST scene is the single most jaw-dropping fact, said in one short sentence. The second most surprising is kept for last. Each opens straight on the fact; quick and conversational" }),
   F({ key: "history", name: "History", title: "History", truth: true, hero: "shortstory", line: "One day in ancient Rome", ask: "e.g. one day in ancient Rome", ideas: ["One day in ancient Rome", "The night the Titanic sank", "How the pyramids were built"], narrator: "char:nar-storyteller",
     brief: "a piece of HISTORY brought to life: what happened, where and when, told as it unfolded, with the small true details of how people lived. Every picture is of ITS time — the clothes, tools, streets and light of that place and year, nothing modern" }),
   F({ key: "crime", name: "True Crime", title: "True Crime", truth: true, hero: "shortstory", line: "The case nobody solved", ask: "e.g. the painting that vanished from a museum overnight", ideas: ["The painting that vanished overnight", "A famous bank heist", "The ship found with nobody aboard"], narrator: "char:nar-campfire",
@@ -60,6 +60,8 @@ export type Fact = { fact: string; source: string; url: string };
 /** …and what a film of a format carries: on its script (FilmTreatment.tell), so a saved script, a finished film and its editor know it */
 export type Tell = { format: TellKey; idea?: string; facts?: Fact[]; /** the seconds asked for: the reading is fitted to them (narrated-core.ts → readingTempo) */ secs?: number };
 const line = (v: unknown, max: number): string => String(typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, max);
+/** the formats that cut fast (film-length.ts → QUICK_SECONDS_EACH) */
+export const tellQuick = (t: { format?: string } | string | null | undefined): boolean => ["facts", "countdown", "motivation"].includes(typeof t === "string" ? t : t?.format || "");
 export function factsIn(raw: unknown, max = 16): Fact[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((x) => ({ fact: line((x as Fact)?.fact, 340), source: line((x as Fact)?.source, 80), url: line((x as Fact)?.url, 500) }))

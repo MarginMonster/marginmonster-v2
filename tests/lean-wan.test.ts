@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEAN_ENGINES, WAN_PICTURES_MAX, WAN_VOICES_MAX, leanCalls, leanRequestBody, takesMakerVoice } from "../app/lib/lean-scenes.ts";
+import { LEAN_ENGINES, WAN_PICTURES_MAX, WAN_VOICES_MAX, leanCalls, leanRequestBody, recurringThings, takesMakerVoice } from "../app/lib/lean-scenes.ts";
 import { ELEMENT_CAST_IDS } from "../app/lib/take-elements.ts";
 import { engineOfferedTo } from "../app/lib/film-engine-costs.ts";
 
@@ -67,4 +67,16 @@ test("a voice the member made goes to Wan as the cast's do — the clone's, neve
   const sample = maker.slice(maker.indexOf("export async function makerVoiceSample"), maker.indexOf("export async function forgetMakerVoice"));
   assert.ok(sample.includes('"minimax/speech-02-hd", { text: SHORT_LINE, voice_id: voiceId }'), "spoken by the clone");
   assert.ok(maker.slice(maker.indexOf("export async function forgetMakerVoice")).includes("sampleKeyOf(voiceId)"));
+});
+test("the thing a film keeps coming back to is one thing, with one picture, in every take that speaks of it", () => {
+  const c = (...p: string[]) => ({ shots: p.map((plain) => ({ plain })) }) as never;
+  const film = [c("Close on the baby monitor on the kitchen table. Its small green lights flicker.", "Close on the monitor speaker on the table."), c("Wide: OMAR walks away into the hallway."), c("Close on the monitor's small screen on the kitchen table.")];
+  assert.deepEqual(recurringThings(film), ["baby monitor"]);
+  assert.deepEqual(recurringThings([c("Close on the old key on the table."), c("She runs.")]), [], "spoken of once: nothing to hold");
+  assert.deepEqual(recurringThings([c("Close on the hands on the counter."), c("Close on the hands, shaking.")]), [], "never a part of a person");
+  const e = LEAN_ENGINES.wan30720, k = leanCalls({ scenes: script.scenes, people: script.people, genre: "horror", targetSeconds: 60, maxSeconds: 30, chainMax: 30 })[0];
+  const head = "monitor"; k.shots[0] = { ...k.shots[0], plain: `Close on the baby ${head}.` } as never;
+  const b = leanRequestBody(k, { placeImage: "https://x/b.jpg", filesFor, voiceFor: () => "", things: [{ name: "baby monitor", image: "https://x/m.jpg" }, { name: "red kite", image: "https://x/k.jpg" }], aspect: "16:9", engine: e, guide: true, genre: "horror" }) as Record<string, any>;
+  assert.ok(b.reference_image_urls.includes("https://x/m.jpg") && !b.reference_image_urls.includes("https://x/k.jpg"));
+  assert.match(b.prompt, /is the baby monitor: whenever it is seen it is this very one/);
 });

@@ -1471,7 +1471,7 @@ export function voicesLocked(call: Pick<LeanCall, "elements" | "voiced">, voiceF
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
  *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
  *  three — 1080p, the frame. */
-export function leanRequestBody(call: LeanCall, o: { /** (Wan) a stock actor's own short voice sample, a link */ sampleFor?: (id: string) => string; /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
+export function leanRequestBody(call: LeanCall, o: { /** (Wan) the film's recurring things */ things?: ReadonlyArray<{ name: string; image: string }>; /** (Wan) a stock actor's own short voice sample, a link */ sampleFor?: (id: string) => string; /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
   if (engine.family === "seedance") return seedanceRequestBody(call, { ...o, engine });
   if (engine.family === "wan") return wanRequestBody(call, { ...o, engine });
@@ -2565,9 +2565,26 @@ export function seedanceRequestBody(call: LeanCall, o: { placeImage: string; sta
  * take's speakers have a sample or none does — one with and one without, and Wan lends the sample to both. */
 export const WAN_PICTURES_MAX = 10;
 export const WAN_VOICES_MAX = 3;
+/** THE THING A FILM KEEPS COMING BACK TO ("Static in the Kitchen", 2026-12-23: a small white baby monitor on the table was a television by
+ *  the last scene — each take is filmed on its own, and drew its own). What a shot goes CLOSE on, by its fullest name, when two takes or
+ *  more speak of it: never a person, a part of one, or a thing they wear. Two at most. */
+const NOT_A_THING = /^(?:hands?|face|eyes?|mouth|fingers?|feet|foot|lips|head|back|shoulders?|arms?|knuckles|door|doorway|window|hallway|corridor|stairs?|staircase|floor|wall|table|counter|sleeve|coat|jacket|dress|shoes?|man|woman|figure|creature|room|screen|speaker|light|lights)$/i;
+export function recurringThings(calls: ReadonlyArray<Pick<LeanCall, "shots">>): string[] {
+  const words = calls.map((c) => c.shots.map((s) => String(s.plain || s.prompt || "")).join(" ").toLowerCase());
+  const found = new Map<string, string>();
+  for (const w of words) for (const m of w.matchAll(/\bclose(?:-?up)? (?:shot )?(?:of|on) (?:the|a|an) ((?:[a-z][a-z-]*'?s? ){0,3}?[a-z][a-z-]*)(?:'s\b| (?:on|in|at|as|and|with|by|speaker|screen|lying|sitting|standing)\b|[.,;:])/g)) {
+    const name = m[1].replace(/\b(?:small|little|old|dark|open)\s+/g, "").replace(/'s$/, "").trim(), head = name.split(" ").pop() || "";
+    if (head.length < 3 || NOT_A_THING.test(head)) continue;
+    if (words.filter((x) => new RegExp(`\\b${head}\\b`).test(x)).length < 2) continue;
+    if (name.length > (found.get(head) || "").length) found.set(head, name);
+  }
+  return [...found.values()].slice(0, 2);
+}
+/** its one picture, taken from the room it stands in */
+export const thingAsk = (name: string): string => `A clear photograph of the ${name} in picture 1: the very same one, the same shape, size, colour and markings, standing where it stands, filling most of the picture, with a little of what is around it so its real size can be seen. Switched off or blank if it has a screen. Nobody in the picture. If it is not in picture 1, one ordinary ${name} that belongs in that room. A real photograph.`;
 /** The ask that puts an actor's portrait in the film's clothes. */
 export const wanDressAsk = (look: string): string => `Keep this photograph exactly: the same person, the same face, hair, skin, pose and framing, the same light and plain background. Change ONLY the clothes: they are now ${oneLine(look).replace(/[()]/g, "")}. Anything worn below the waist is out of the picture. A real photograph, no text.`;
-export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
+export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; /** the things the film keeps coming back to, each with its one picture */ things?: ReadonlyArray<{ name: string; image: string }>; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
   const pictures: string[] = [o.placeImage];
   const roles: string[] = [], tagOf = new Map<number, string>();
   const each = Math.max(1, Math.min(3, Math.floor((WAN_PICTURES_MAX - 1) / Math.max(1, call.elements.length))));
@@ -2589,6 +2606,12 @@ export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor
     const wear = p.creature ? "" : p.look ? ` In every shot, close or wide, ${p.name} is ${oneLine(p.look).replace(/[()]/g, "")}: the same clothes from the first second to the last.` : ` In every shot, close or wide, ${p.name} wears the same clothes as in Image 1.`;
     roles.push(`${p.creature ? `Image ${first} is ${p.name}` : f.dressed ? `Image ${first} is ${p.name}, in the clothes they wear all through` : `Image ${first} shows ${p.name}'s face and hair only: never the clothes in it`}${more.length ? `; ${more.join(" and ")} ${more.length > 1 ? "are more views" : "is another view"} of the same one` : ""}.${wear}${v >= 0 ? ` ${p.name} speaks every line in the voice timbre of Audio ${v + 1}.` : ""}`);
   });
+  const text = call.shots.map((s) => String(s.plain || s.prompt || "")).join(" ").toLowerCase();
+  for (const t of o.things || []) {
+    if (pictures.length >= WAN_PICTURES_MAX || !new RegExp(`\\b${t.name.split(" ").pop()}\\b`).test(text)) continue;
+    pictures.push(t.image);
+    roles.push(`Image ${pictures.length} is the ${t.name}: whenever it is seen it is this very one, the same size, shape and colour, never a bigger or another one.`);
+  }
   const words = guidePrompt(call, o.genre).replace(/^WHO: .*? (Nobody else is seen\.)/, "$1").replace(/@Element(\d+)/g, (m, n) => (tagOf.has(Number(n)) ? call.elements[Number(n) - 1].name : m)).replace(/@Image1\b/g, "Image 1");
   const opening = "Image 1 is the opening picture: the take begins exactly on it — the same room, the same people in the same places, the same light — and goes on from it.";
   return {

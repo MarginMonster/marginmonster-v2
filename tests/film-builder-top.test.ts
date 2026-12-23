@@ -390,7 +390,7 @@ test("the action holds a story to the slider's own numbers (filmShots); the Musi
   const act = page.slice(page.indexOf("export const action = async"), page.indexOf("export default function FilmStudio"));
   assert.ok(act.includes("const { FILM_TEMPLATES, filmTemplate, previewFilmTreatment, canNarrate, filmShots } = await import(\"../lib/film-engine.server\");"));
   assert.ok(act.includes("const storyLength = !!tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung;"));
-  assert.ok(act.includes("const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs, toldStill) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));"));
+  assert.ok(act.includes("const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs, toldStill, toldQuick) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));"));
   // the sung formats' own: a Music Video's length in seconds
   assert.ok(act.includes("const maxScenes = tmpl.lipSyncSinger ? Math.min(tmpl.maxScenes, Math.floor(MV_MAX_SECONDS / filmSceneSeconds)) : tmpl.maxScenes;"));
   // all three places a length comes in go through it (the write, the storyboard, the film) — and the length of a

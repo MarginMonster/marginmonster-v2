@@ -16,7 +16,7 @@ import { normalizeContentLang } from "../lib/content-lang";
 import { NARRATOR_VOICES, characterVoiceSample } from "../lib/character-voices";
 import { CAPTION_STYLES, type CaptionStyle } from "../lib/narrated-core";
 import { filmPricedFrom, filmQuote, toldPerFor, toldScenesFor, toldSecondStops } from "../lib/film-length";
-import { STORY_MOODS, TELL_ENGINES, TELL_FORMATS, TELL_HANDOFF_KEY, factsIn, packTell, tellFormat, type Fact } from "../lib/narrated-formats";
+import { STORY_MOODS, TELL_ENGINES, TELL_FORMATS, TELL_HANDOFF_KEY, factsIn, packTell, tellFormat, type Fact, tellQuick } from "../lib/narrated-formats";
 import { TELL_COVER_CSS, TELL_FONTS, TellCover } from "../components/film/TellCovers";
 import { LangChips } from "../components/LangChips";
 import { useT } from "../lib/ui-lang";
@@ -82,7 +82,7 @@ export default function Narrated() {
   const engine = full ? TELL_ENGINES.full : TELL_ENGINES.hd;
   const rate = filmQuote({ way: "narrated", still, scenes: 6, ...(still ? {} : { engine }) }).rate;
   const secs = STOPS[at];
-  const scenes = toldScenesFor(secs, still);
+  const scenes = toldScenesFor(secs, still, tellQuick(f?.key));
   const tokens = filmQuote({ way: "narrated", still, scenes, per: toldPerFor(secs, scenes), ...(still ? {} : { engine }) }).tokens;
   const narrator = voice || f?.narrator || "char:nar-documentary";
   const topic = idea.replace(/\s+/g, " ").trim();

@@ -29,3 +29,16 @@ test("the writer's words follow the seconds", () => {
   assert.equal(toldBand(3).want, 26, "no seconds: the usual band");
   assert.match(toldCaptionWords(1, 12), /12 seconds/);
 });
+
+test("the quick formats cut about every five seconds, for the same seconds asked", () => {
+  assert.equal(toldScenesFor(30, false, true), 6);
+  assert.equal(toldScenesFor(30), 3);
+  for (const s of [8, 30, 60, 300]) { const n = toldScenesFor(s, false, true); assert.equal(secondsFor("narrated", n, toldPerFor(s, n)), s, `${s}s`); }
+});
+test("the format goes with every ask, so a quick video is charged for the seconds it was written for", async () => {
+  const fs = await import("node:fs"), path = await import("node:path");
+  const ui = fs.readFileSync(path.join(import.meta.dirname, "..", "app", "routes", "web.film.tsx"), "utf8");
+  assert.ok(ui.includes('tellQuick(String(form.get("filmTellFormat") || ""))'));
+  assert.equal(ui.split("filmTellFormat: tell.format").length - 1, 2, "the script and the pictures");
+  assert.ok(ui.includes('<input type="hidden" name="filmTellFormat" value={tell.format} />'), "and the render");
+});

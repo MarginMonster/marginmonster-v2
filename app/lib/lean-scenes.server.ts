@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, takesMakerVoice } from "./lean-scenes.ts";
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
@@ -459,6 +459,20 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     }));
     if (Object.keys(dressed).length) { deps.log(`[lean] in the film's clothes for Wan: ${Object.keys(dressed).join(", ")}`); await save(); }
   }
+  // (…AND THE FILM'S OWN THINGS, one picture each — lean-scenes.ts → recurringThings. WAN_THINGS=off: none.)
+  const things: Array<{ name: string; image: string }> = [];
+  if (engine.family === "wan" && deps.drawInto && process.env.WAN_THINGS !== "off") {
+    for (const name of recurringThings(calls)) {
+      const key = `thing:${name}`, head = name.split(" ").pop() || name;
+      const at = calls.find((c) => pictures[c.placeKey] && c.shots.some((s) => new RegExp(`\\b${head}\\b`, "i").test(String(s.plain || s.prompt || ""))));
+      if (!state.places[key] && at) {
+        const drawn = await deps.drawInto({ room: absOf(base, pictures[at.placeKey]), figure: "", ask: thingAsk(name), aspect: "1:1", plain: true }).catch(() => null);
+        if (drawn) { state.places[key] = drawn; await save(); }
+      }
+      if (state.places[key]) things.push({ name, image: absOf(base, state.places[key]) });
+    }
+    if (things.length) deps.log(`[lean] the same thing in every take: ${things.map((t) => t.name).join(", ")}`);
+  }
   const takeFilesFor = (id: string) => (dressed[id] ? { frontalImage: absOf(base, dressed[id]), referenceImages: [], dressed: true } : filesFor(id));
 
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
@@ -695,7 +709,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (fit.applied.length) { c.shots[0].plain = fit.text; deps.log(`[lean] scene ${c.scene + 1} — its first shot fitted to the frame it starts on: ${fit.applied.map((x) => `"${x.from}" → "${x.to}"`).join("; ").slice(0, 400)}`); }
         else deps.log(`[lean] scene ${c.scene + 1} — its first shot ${changes === null ? "could not be checked against" : "already fits"} the frame it starts on`);
       }
-      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor: takeFilesFor, voiceFor: (id) => voices[id] || "", sampleFor: (id) => samples[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
+      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor: takeFilesFor, things, voiceFor: (id) => voices[id] || "", sampleFor: (id) => samples[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
       for (const sh of c.shots) if (sh.cut?.length) deps.log(`[lean] scene ${c.scene + 1} shot ${sh.index + 1} — the creature's first sight is filmed alone; written for this shot and NOT in this take: "${sh.cut.join(" ").slice(0, 300)}"`);

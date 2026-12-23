@@ -569,7 +569,10 @@ export const toldSecondsHeld = (s: unknown): number => Math.max(TOLD_MIN_SECONDS
 /** (PICTURES ARE PUNCHY — the owner, 2026-12-17: "1 pic every 4 seconds keep it punchy": a told story of still pictures gets one
  *  picture about every four seconds; a moving one keeps one scene up to 15 s, then about one every ten.) */
 export const STILL_SECONDS_EACH = 4;
-export const toldScenesFor = (secs: number, still = false): number => { const s = toldSecondsHeld(secs); return still ? Math.max(1, Math.round(s / STILL_SECONDS_EACH)) : s <= 15 ? 1 : Math.max(2, Math.round(s / 10)); };
+/** QUICK FORMATS (Facts, Top 5, Motivation) cut about every five seconds, not ten — "Facts about the deep sea", 2026-12-23: three pictures
+ *  in thirty seconds; the owner: "Yes do that". The price is by the second, so it does not move. */
+export const QUICK_SECONDS_EACH = 5;
+export const toldScenesFor = (secs: number, still = false, quick = false): number => { const s = toldSecondsHeld(secs); return still ? Math.max(1, Math.round(s / STILL_SECONDS_EACH)) : quick ? Math.max(2, Math.round(s / QUICK_SECONDS_EACH)) : s <= 15 ? 1 : Math.max(2, Math.round(s / 10)); };
 export const toldPerFor = (secs: number, scenes = toldScenesFor(secs)): number => {
   const s = toldSecondsHeld(secs);
   return scenes === 1 ? (s * SHOT_SECONDS.narrated) / ONE_SCENE_SECONDS : s / scenes;
