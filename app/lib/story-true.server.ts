@@ -51,6 +51,11 @@ export function mended<S extends { caption?: string }>(scenes: S[], raw: unknown
 /** a picture's words with the film's time said in them (PURE) — each picture is drawn on its own, so each is told */
 export const inItsTime = (visual: string, era: string): string => (visual && era ? `${visual.replace(/[.\s]+$/, "")}. The time and place, exactly: ${era}. Everything in the picture belongs to that time.` : visual);
 
+/** A PICTURE WITH NOBODY IN ITS WORDS SAYS SO (PURE) — "The Dark Below", 2026-12-23: told only of a trench wall and of the light fading far
+ *  above, the picture model put a crew behind a porthole in one and scuba divers a thousand meters down in the other. */
+const SOMEBODY = /\b(?:people|person|man|men|woman|women|child|children|boy|girl|crowd|crew|divers?|workers?|sailors?|soldiers?|scientists?|doctors?|nurses?|farmers?|fishermen|pilots?|kings?|queens?|family|families|mother|father|hands?|fingers?|face|figures?|silhouettes?|builders?|merchants?|passengers?|keepers?|hikers?|runners?|players?|dancers?|astronauts?|explorers?|villagers?|guards?|police|detectives?|officers?|someone|somebody|human|humans|body|skin|eyes?|heart|brain|his|her|their)\b/i;
+export const nobodyUnless = (visual: string): string => (visual && !SOMEBODY.test(visual) ? `${visual.replace(/[.\s]+$/, "")}. Nobody in the picture: no people at all.` : visual);
+
 export async function writeTrueStory(o: { tell: Tell; topic: string; scenes: number; secs?: number; still: boolean; langName: string }): Promise<FilmTreatment> {
   const facts = factsIn(o.tell.facts);
   const model = o.scenes <= 14 ? process.env.STORY_WRITER_MODEL || "claude-opus-5" : "claude-sonnet-5";
@@ -58,7 +63,7 @@ export async function writeTrueStory(o: { tell: Tell; topic: string; scenes: num
   const write = async (extra: string) => {
     const t = JSON.parse(await anthropicText(ask + extra, { model, maxTokens: 900 + o.scenes * 230, jsonSchema: { name: "true_story", schema: SCHEMA as unknown as Record<string, unknown> } })) as { title?: string; musicMood?: string; era?: string; scenes?: Array<{ visual?: string; caption?: string }> };
     const era = String(t.era || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "").slice(0, 320);
-    const scenes = (Array.isArray(t.scenes) ? t.scenes : []).map((s) => ({ visual: inItsTime(String(s?.visual || "").trim(), era), caption: String(s?.caption || "").replace(/\s+/g, " ").trim() })).filter((s) => s.visual && s.caption).slice(0, o.scenes);
+    const scenes = (Array.isArray(t.scenes) ? t.scenes : []).map((s) => ({ visual: inItsTime(nobodyUnless(String(s?.visual || "").trim()), era), caption: String(s?.caption || "").replace(/\s+/g, " ").trim() })).filter((s) => s.visual && s.caption).slice(0, o.scenes);
     return { title: String(t.title || "").trim(), musicMood: String(t.musicMood || "").trim(), scenes };
   };
   let t = await write("");

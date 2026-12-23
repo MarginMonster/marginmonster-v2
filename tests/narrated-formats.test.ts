@@ -72,7 +72,7 @@ test("a true script is written from its facts and read against them; one that ca
 
 test("a film of another time says its time in EVERY picture, and the button names the format", () => {
   const w = fs.readFileSync("app/lib/story-true.server.ts", "utf8"), film = fs.readFileSync("app/routes/web.film.tsx", "utf8");
-  assert.ok(w.includes('visual: inItsTime(String(s?.visual || "").trim(), era)'));
+  assert.ok(w.includes('visual: inItsTime(nobodyUnless(String(s?.visual || "").trim()), era)'));
   assert.ok(w.includes("Everything in the picture belongs to that time."));
   assert.ok(film.includes('const heroTitle = tellName || hero?.name'));
 });
@@ -90,4 +90,12 @@ test("a thin white frame is cut off; a sky or a wall that touches one side is no
   assert.equal(readingTempo(32, 30, 0.8), 1.096);
   assert.equal(readingTempo(60, 30, 0.8), 1.16);
   assert.equal(readingTempo(60, 0, 0.8), 1, "nothing asked: as it was read");
+});
+test("a picture with nobody in its words says so, and one with somebody is left alone", () => {
+  // (read out of the file: it imports the server's own modules)
+  const src = fs.readFileSync("app/lib/story-true.server.ts", "utf8");
+  const re = new RegExp(/const SOMEBODY = \/(.+)\/i;/.exec(src)![1], "i");
+  for (const v of ["Wide underwater photograph of a dark trench wall", "Close-up of a red deep-sea shrimp in black water", "A pale snailfish on grey seafloor"]) assert.ok(!re.test(v), v);
+  for (const v of ["A baker hands a loaf across a stall, people passing", "Close on an old man's hands on a rope", "A runner alone on a wet road", "A human heart beating"]) assert.ok(re.test(v), v);
+  assert.ok(src.includes("inItsTime(nobodyUnless("));
 });
