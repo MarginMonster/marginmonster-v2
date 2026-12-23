@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SOAP_CAST, SOAP_KINDS, soapActor, soapDressAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { SOAP_CAST, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -76,6 +76,7 @@ test("everybody is dressed: jewellery is not clothes, and whoever comes in later
   assert.equal(soapWear(s, soapActor("mittens")!), "a blue wrap dress"); assert.equal(soapWear(s, snow), "the complete outfit of their reference picture, with a silver pendant"); assert.equal(soapWear(s, tom), "the complete outfit of their reference picture");
   assert.ok(soapDressAsk(s, snow).includes("fully clothed in the complete outfit"));
   for (const ask of [soapOpenAsk(s).ask, soapTakeAsk(s).ask]) assert.ok(ask.includes("fully clothed from neck to knee in every shot"));
+  assert.ok(soapWhoAsk([snow]).includes("exactly one character, a white long-haired Persian cat, and nobody else")); assert.ok(soapOpenAsk(s, [], true).ask.includes("Its people are NOT in the new picture"));
   for (const w of ["a charcoal three-piece suit", "scrubs", "a red plaid shirt and jeans"]) assert.equal(soapWear({ wear: { tom: w } }, tom), w);
 });
 test("the opening picture holds only who is in the first shot; whoever comes later is brought to the take by their own portrait", () => {

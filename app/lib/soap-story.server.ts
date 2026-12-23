@@ -11,7 +11,7 @@ import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -65,16 +65,17 @@ async function lastPicture(shopId: string, s: SoapStory, dir: string): Promise<s
 }
 
 /** ARE THEY ALL DRESSED? false only when it was looked at and one is not (a check that could not be made stops nobody) */
-async function clothed(urls: string[]): Promise<boolean> {
+async function clothed(urls: string[], more = ""): Promise<boolean> {
   try {
-    const m = (await anthropicVision(SOAP_CLOTHED_ASK, urls, { maxTokens: 60, model: "claude-sonnet-4-6" })).match(/\{[\s\S]*?\}/);
-    return !m || (JSON.parse(m[0]) as { dressed?: boolean }).dressed !== false;
+    const m = (await anthropicVision(SOAP_CLOTHED_ASK + more, urls, { maxTokens: 80, model: "claude-sonnet-4-6" })).match(/\{[\s\S]*?\}/);
+    const j = m ? (JSON.parse(m[0]) as { dressed?: boolean; right?: boolean }) : {};
+    return j.dressed !== false && j.right !== false;
   } catch (e) { console.error("[soap] not looked at:", e instanceof Error ? e.message.slice(0, 160) : e); return true; }
 }
-/** a picture drawn and looked at; one with somebody undressed is drawn again once, and never used */
-async function drawnDressed(draw: () => Promise<string>, base: string): Promise<string> {
-  for (let i = 0; i < 2; i++) { const u = await draw(); if (await clothed([`${base}${u}`])) return u; console.error(`[soap] somebody is undressed in ${u}: drawn again`); }
-  throw new Error("[soap] a character would not come out dressed");
+/** a picture drawn and looked at; one with somebody undressed, or with the wrong character in it, is drawn again, and never used */
+async function drawnDressed(draw: (attempt: number) => Promise<string>, base: string, who: Own): Promise<string> {
+  for (let i = 0; i < 3; i++) { const u = await draw(i); if (await clothed([`${base}${u}`], soapWhoAsk(who))) return u; console.error(`[soap] undressed or the wrong character in ${u}: drawn again`); }
+  throw new Error("[soap] a character would not come out right");
 }
 
 export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string; dressed?: unknown } }): Promise<string> {
@@ -86,15 +87,16 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   let picture = o.have?.picture || "";
   if (!/^\/renders\/[\w.-]+$/.test(picture) || !fs.existsSync(path.join(dir, path.basename(picture)))) {
     const before = o.story.episode > 1 ? await lastPicture(o.shopId, o.story, dir) : "";
-    const p = soapOpenAsk(o.story, own, !!before);
-    const ask = { prompt: p.ask, image_input: [...p.refs.map(face), ...(before ? [`${base}${before}`] : [])], aspect_ratio: "9:16", output_format: "jpg" };
-    picture = await drawnDressed(async () => {
+    picture = await drawnDressed(async (attempt) => {
+    // (the last try goes without the last episode's picture: the room in words, and the right people)
+    const room = attempt < 2 ? before : "", p = soapOpenAsk(o.story, own, !!room);
+    const ask = { prompt: p.ask, image_input: [...p.refs.map(face), ...(room ? [`${base}${room}`] : [])], aspect_ratio: "9:16", output_format: "jpg" };
     let drawn: string;
     try { drawn = await repRun("google/nano-banana-pro", { ...ask, resolution: "1K" }, 240_000); }
     // (its filter now and then turns down an ordinary dressed character: asked of its sister once)
     catch (e) { console.error("[soap] opening picture asked again:", e instanceof Error ? e.message.slice(0, 160) : e); drawn = await repRun("google/nano-banana", ask); }
     return persistRemote(drawn, "jpg");
-    }, base);
+    }, base, o.story.shots[0].cast.map((id) => soapActor(id, own)!).filter(Boolean));
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapPicture: picture });
   }
   // THE TAKE
@@ -104,7 +106,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   if (!o.have?.take) for (const id of t.refs) {
     const k = String(kept[id] || ""), a = soapActor(id, own)!;
     worn[id] = /^\/renders\/[\w.-]+$/.test(k) && fs.existsSync(path.join(dir, path.basename(k))) ? k
-      : await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base);
+      : await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
   const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id))), seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });

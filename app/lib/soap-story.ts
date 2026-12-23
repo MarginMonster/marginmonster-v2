@@ -121,6 +121,8 @@ const CLOTHED = "Every character is fully clothed from neck to knee in every sho
  *  clothes it copied: Ellie walked back into episode three in her green gown) */
 export const soapDressAsk = (s: SoapStory, a: SoapActor): string =>
   `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Fur or hide shows only on head, neck, arms and hands. Full body, standing, alone, plain grey studio background. No writing.`;
+/** …and is it THEM? (12-23, episode three again: Coco's opening shot was drawn as Ellie, off the last episode's picture, and Ellie said her line) */
+export const soapWhoAsk = (who: ReadonlyArray<SoapActor>): string => ` Add "right": true|false to the same JSON. right: the picture shows exactly ${who.length === 1 ? "one character" : `${who.length} characters`}, ${who.map((a) => a.look).join(" and ")}, and nobody else.`;
 /** what the pictures and the finished take are looked at for */
 export const SOAP_CLOTHED_ASK = "These are pictures of cartoon-like or animal-headed characters who must all be DRESSED. Answer with JSON only: {\"dressed\": true|false}. false when any character's chest, torso or hips are bare fur, hide or skin with no garment over them (jewellery is not a garment); a low neckline, bare arms or bare paws are fine. If no character's torso can be seen, answer true.";
 /** THE SAME MOMENT GOES ON (12-23: Ellie left episode one in a gown and opened episode two in a suit): whoever was in the last one wears what
@@ -135,7 +137,7 @@ export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's 
     `A vertical still from ${STYLE[s.world]}.`,
     `THE PLACE: ${s.place}`,
     `IN IT: ${who.map((a, i) => `${a.look} (exactly the face and colours of reference picture ${i + 1}), ${soapBuild(a)}${dressed(s, a)}`).join("; ")}. Their clothes are the ones said here, not the reference's.`,
-    ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new.`] : []),
+    ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new. Its people are NOT in the new picture unless they are named above under IN IT.`] : []),
     `THE MOMENT, just before anybody speaks: ${first.see} Seen from the thighs up, faces clear, mouths closed.`,
     CLOTHED,
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",
