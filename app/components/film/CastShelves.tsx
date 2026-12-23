@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { MEME_CAST, memeImg } from "../../lib/meme-story";
 import { stockSpin } from "../../lib/presenter-kits";
-import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapImg, type SoapActor } from "../../lib/soap-cast";
+import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapImg, soapTraits, type SoapActor } from "../../lib/soap-cast";
 import { useModalA11y } from "../../lib/use-modal-a11y";
 import { SPIN_STAGE_CSS, SpinStage } from "../SpinStage";
 
@@ -24,7 +24,7 @@ function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClose: () =
           <button type="button" className="sc-s is-r" onClick={() => onStep(1)} aria-label={t("Next")}>›</button>
         </div>
         <div className="sc-t">
-          <h3>{star.name}</h3><p>{t(star.role)}</p>
+          <h3>{star.name}</h3><p>{soapTraits(star, t)}</p>
           <a className="sc-go" href={`/web/soaps?with=${star.id}`}>{t("Put them in a soap")}</a>
         </div>
       </div>
@@ -41,7 +41,7 @@ export function SoapCastShelf({ t }: { t: T }) {
       <style dangerouslySetInnerHTML={{ __html: SPIN_STAGE_CSS + CSS }} />
       <h2>{t("Soap cast")}</h2><p>{t("They act in Soaps, dressed for the scene. Tap one to meet them.")}</p>
       <nav aria-label={t("Which one?")}>{[...SOAP_KINDS, ...SOAP_FOODS].map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</nav>
-      <div>{shelf.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b><small>{t(c.role)}</small></button>)}
+      <div>{shelf.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b><small>{soapTraits(c, t)}</small></button>)}
         <a className="mcs-new" href="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><small>{t("Any animal you can describe")}</small></a></div>
       {at >= 0 ? <StarCard star={shelf[at]} onClose={() => setOpen("")} onStep={(by) => setOpen(shelf[(at + by + shelf.length) % shelf.length].id)} t={t} /> : null}
     </section>

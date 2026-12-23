@@ -9,7 +9,7 @@ import { capabilitiesFor } from "../lib/capabilities.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { normalizeContentLang } from "../lib/content-lang";
-import { SOAP_CAST, SOAP_CAST_MAX, SOAP_FOODS, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapStoryIn, soapTokens, soapWords, soapWordsMax, soapWorld, type SoapLength, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
+import { SOAP_CAST, SOAP_CAST_MAX, SOAP_FOODS, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapStoryIn, soapTokens, soapTraits, soapWords, soapWordsMax, soapWorld, type SoapLength, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
 import { useT } from "../lib/ui-lang";
 
 export const meta: MetaFunction = () => [{ title: "Soaps · EasyMode" }];
@@ -131,7 +131,7 @@ export default function Soaps() {
           <b className="so-h">{t("Who's in it?")}<small>{t("Pick up to 3, or leave it to us.")}</small></b>
           {cast.length ? <div className="so-picked">{cast.map((id) => soapActor(id, d.own)).map((a) => a ? <button key={a.id} type="button" onClick={() => setCast((c) => c.filter((x) => x !== a.id))} aria-label={t("Remove {name}", { name: a.name })}><img src={soapImg(a)} alt="" /><span>{a.name}</span><i aria-hidden="true">×</i></button> : null)}</div> : null}
           {<div className="so-kinds" role="group" aria-label={world === "food" ? t("Which food?") : t("Which animal?")}>{(world === "food" ? SOAP_FOODS : [...SOAP_KINDS, "Yours"]).map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</div>}
-          <div className="so-cast">{shelf.map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} disabled={!on && cast.length >= SOAP_CAST_MAX} onClick={() => setCast((c) => (on ? c.filter((x) => x !== a.id) : [...c, a.id]))}><img src={soapImg(a)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{t(a.role)}</span></button>; })}
+          <div className="so-cast">{shelf.map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} disabled={!on && cast.length >= SOAP_CAST_MAX} onClick={() => setCast((c) => (on ? c.filter((x) => x !== a.id) : [...c, a.id]))}><img src={soapImg(a)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{soapTraits(a, t)}</span></button>; })}
             {world === "animals" ? <Link className="so-new" to="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><span>{t("Any animal you can describe")}</span></Link> : null}</div>
           <label htmlFor="so-idea">{t("What's the scandal?")}</label>
           <textarea id="so-idea" rows={2} maxLength={SOAP_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Leave it blank and we'll surprise you.")} />
