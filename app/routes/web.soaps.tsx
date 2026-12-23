@@ -18,7 +18,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   // (?with=… — tapped on the cast page)
   const own = await (await import("../lib/soap-story.server")).ownSoapActors(shop.id);
-  return json({ own, first: soapActor(new URL(request.url).searchParams.get("with"), own)?.id || "", canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
+  return json({ own, food: new URL(request.url).searchParams.get("world") === "food", first: soapActor(new URL(request.url).searchParams.get("with"), own)?.id || "", canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
 };
 
 /** the languages both the acting and the lettering have (any other shop's are written in English) */
@@ -74,8 +74,8 @@ type Answer = { story?: SoapStory; job?: string; error?: string };
 export default function Soaps() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
-  const [world, setWorld] = useState<SoapWorld>(soapActor(d.first, d.own)?.world || "animals");
-  const [kind, setKind] = useState<string>(soapActor(d.first, d.own)?.kind || SOAP_KINDS[0]);
+  const [world, setWorld] = useState<SoapWorld>(soapActor(d.first, d.own)?.world || (d.food ? "food" : "animals"));
+  const [kind, setKind] = useState<string>(soapActor(d.first, d.own)?.kind || (d.food ? SOAP_FOODS[0] : SOAP_KINDS[0]));
   const [cast, setCast] = useState<string[]>(d.first ? [d.first] : []);
   const [secs, setSecs] = useState<SoapLength>(15);
   const [idea, setIdea] = useState("");

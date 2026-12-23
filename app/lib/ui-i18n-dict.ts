@@ -9,6 +9,18 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Animal Soaps": "Telenovelas de animales",
+  "Animal Soap": "Telenovela de animales",
+  "Betrayal, secrets and revenge, played by cats, lions and wolves.": "Traición, secretos y venganza, interpretados por gatos, leones y lobos.",
+  "Fruit Soaps": "Telenovelas de frutas",
+  "Fruit Soap": "Telenovela de frutas",
+  "The pit isn't yours.": "El hueso no es tuyo.",
+  "A cheating lime, a scheming strawberry and one very angry tomato.": "Una lima infiel, una fresa intrigante y un tomate muy enfadado.",
+  "They act in Soaps, dressed for the scene. Tap one to meet them.": "Actúan en las telenovelas, vestidos para la escena. Toca uno para conocerlo.",
+  "Put them in a soap": "Ponlo en una telenovela",
+  "Which one?": "¿Cuál?",
+  "2D cast": "Reparto 2D",
+  "Drawn flat, five faces each, for Meme Stories. Tap one to put them in a story.": "Dibujados en plano, cinco caras cada uno, para Historias de memes. Toca uno para ponerlo en una historia.",
   "Previous template": "Plantilla anterior",
   "Next template": "Plantilla siguiente",
   "Soap": "Telenovela",
@@ -4870,6 +4882,18 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Animal Soaps": "Feuilletons d'animaux",
+  "Animal Soap": "Feuilleton d'animaux",
+  "Betrayal, secrets and revenge, played by cats, lions and wolves.": "Trahisons, secrets et vengeance, joués par des chats, des lions et des loups.",
+  "Fruit Soaps": "Feuilletons de fruits",
+  "Fruit Soap": "Feuilleton de fruits",
+  "The pit isn't yours.": "Le noyau n'est pas de toi.",
+  "A cheating lime, a scheming strawberry and one very angry tomato.": "Un citron vert infidèle, une fraise intrigante et une tomate très en colère.",
+  "They act in Soaps, dressed for the scene. Tap one to meet them.": "Ils jouent dans les feuilletons, habillés pour la scène. Touchez-en un pour le découvrir.",
+  "Put them in a soap": "Le mettre dans un feuilleton",
+  "Which one?": "Lequel ?",
+  "2D cast": "Distribution 2D",
+  "Drawn flat, five faces each, for Meme Stories. Tap one to put them in a story.": "Dessinés à plat, cinq visages chacun, pour les Histoires mèmes. Touchez-en un pour le mettre dans une histoire.",
   "Previous template": "Modèle précédent",
   "Next template": "Modèle suivant",
   "Soap": "Feuilleton",
@@ -9713,6 +9737,18 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Animal Soaps": "Tier-Seifenopern",
+  "Animal Soap": "Tier-Seifenoper",
+  "Betrayal, secrets and revenge, played by cats, lions and wolves.": "Verrat, Geheimnisse und Rache, gespielt von Katzen, Löwen und Wölfen.",
+  "Fruit Soaps": "Obst-Seifenopern",
+  "Fruit Soap": "Obst-Seifenoper",
+  "The pit isn't yours.": "Der Kern ist nicht von dir.",
+  "A cheating lime, a scheming strawberry and one very angry tomato.": "Eine untreue Limette, eine intrigante Erdbeere und eine sehr wütende Tomate.",
+  "They act in Soaps, dressed for the scene. Tap one to meet them.": "Sie spielen in Seifenopern, passend zur Szene gekleidet. Tippe einen an, um ihn kennenzulernen.",
+  "Put them in a soap": "In eine Seifenoper setzen",
+  "Which one?": "Welcher?",
+  "2D cast": "2D-Ensemble",
+  "Drawn flat, five faces each, for Meme Stories. Tap one to put them in a story.": "Flach gezeichnet, je fünf Gesichter, für Meme-Storys. Tippe einen an für eine Geschichte.",
   "Previous template": "Vorherige Vorlage",
   "Next template": "Nächste Vorlage",
   "Soap": "Seifenoper",
@@ -14565,6 +14601,18 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Animal Soaps": "动物肥皂剧",
+  "Animal Soap": "动物肥皂剧",
+  "Betrayal, secrets and revenge, played by cats, lions and wolves.": "背叛、秘密与复仇，由猫、狮子和狼出演。",
+  "Fruit Soaps": "水果肥皂剧",
+  "Fruit Soap": "水果肥皂剧",
+  "The pit isn't yours.": "这颗核不是你的。",
+  "A cheating lime, a scheming strawberry and one very angry tomato.": "出轨的青柠、心机草莓和一颗暴怒的番茄。",
+  "They act in Soaps, dressed for the scene. Tap one to meet them.": "他们出演肥皂剧，服装随场景而定。点一个认识一下。",
+  "Put them in a soap": "让他们出演肥皂剧",
+  "Which one?": "哪一个？",
+  "2D cast": "2D 演员",
+  "Drawn flat, five faces each, for Meme Stories. Tap one to put them in a story.": "平面绘制，每人五种表情，用于表情包故事。点一个加入故事。",
   "Previous template": "上一个模板",
   "Next template": "下一个模板",
   "Soap": "肥皂剧",
@@ -19469,6 +19517,18 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Animal Soaps": "جانوروں کے سوپ",
+  "Animal Soap": "جانوروں کا سوپ",
+  "Betrayal, secrets and revenge, played by cats, lions and wolves.": "دھوکا، راز اور انتقام، بلیوں، شیروں اور بھیڑیوں کی اداکاری میں۔",
+  "Fruit Soaps": "پھلوں کے سوپ",
+  "Fruit Soap": "پھلوں کا سوپ",
+  "The pit isn't yours.": "یہ گٹھلی تمہاری نہیں۔",
+  "A cheating lime, a scheming strawberry and one very angry tomato.": "بے وفا لیموں، سازشی اسٹرابیری اور ایک بہت غصے والا ٹماٹر۔",
+  "They act in Soaps, dressed for the scene. Tap one to meet them.": "یہ سوپ ڈراموں میں کام کرتے ہیں، منظر کے مطابق لباس میں۔ ملنے کے لیے کسی کو دبائیں۔",
+  "Put them in a soap": "انہیں سوپ میں ڈالیں",
+  "Which one?": "کون سا؟",
+  "2D cast": "2D کاسٹ",
+  "Drawn flat, five faces each, for Meme Stories. Tap one to put them in a story.": "چپٹے خاکے، ہر ایک کے پانچ چہرے، میم کہانیوں کے لیے۔ کسی کو کہانی میں ڈالنے کے لیے دبائیں۔",
   "Previous template": "پچھلا ٹیمپلیٹ",
   "Next template": "اگلا ٹیمپلیٹ",
   "Soap": "سوپ ڈراما",

@@ -22,7 +22,7 @@ import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
 import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
-import { MemeCastShelf, SoapCastShelf } from "../components/film/MemeStage";
+import { MemeCastShelf, SoapCastShelf } from "../components/film/CastShelves";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 

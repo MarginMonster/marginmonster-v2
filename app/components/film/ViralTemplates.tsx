@@ -6,11 +6,13 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { memeImg } from "../../lib/meme-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-const V = 1;
+const V = 2;
 const art = (f: string): string => `/viral/${f}?v=${V}`;
 type Item = { key: string; /** its picture and its loop, in public/viral */ media: string; to: string; name: string; /** on the card, after "Let's create a" */ one: string; tag: string; line: string; cast: ReadonlyArray<readonly [src: string, height: number]>; busts?: true };
 export const VIRAL: readonly Item[] = [
-  { key: "soaps", media: "cats", to: "/web/soaps", name: "Soaps", one: "Soap", tag: "They act. They cry. Next episode.", line: "Betrayal, secrets and revenge, played by cats, lions or toast.", cast: [[art("mittens.webp"), 0.95], [art("tom.webp"), 0.98], [art("snow.webp"), 0.96], [art("oscar.webp"), 0.95]] },
+  { key: "soaps", media: "cats", to: "/web/soaps", name: "Animal Soaps", one: "Animal Soap", tag: "They act. They cry. Next episode.", line: "Betrayal, secrets and revenge, played by cats, lions and wolves.", cast: [[art("mittens.webp"), 0.95], [art("tom.webp"), 0.98], [art("snow.webp"), 0.96], [art("oscar.webp"), 0.95]] },
+  // (the owner, 12-23: "Fruit soaps needs to be an additional section")
+  { key: "fruit", media: "fruit", to: "/web/soaps?world=food", name: "Fruit Soaps", one: "Fruit Soap", tag: "The pit isn't yours.", line: "A cheating lime, a scheming strawberry and one very angry tomato.", cast: [[art("scarlett.webp"), 0.95], [art("lorenzo.webp"), 0.9], [art("roma.webp"), 0.95], [art("romeo.webp"), 1]] },
   { key: "memes", media: "memes2", to: "/web/meme", name: "Meme Stories", one: "Meme Story", tag: "True story. Straight faces.", line: "Real stories, told by memes. Add a song and post it.", busts: true, cast: [[memeImg("stacy", "calm"), 1], [memeImg("raven", "calm"), 1], [memeImg("nia", "calm"), 1], [memeImg("chad", "calm"), 1]] },
   { key: "texts", media: "texts", to: "/web/texts", name: "Text Stories", one: "Text Story", tag: "Nobody can stop reading.", line: "A story told in messages. It types itself out, with sound.", cast: [["/kits/mei/o0.webp?v=1", 0.95], ["/kits/omar/o0.webp?v=1", 1]] },
   { key: "sticks", media: "sticks", to: "/web/stick", name: "Stick Figures", one: "Stick Figure", tag: "Smart facts, dumb drawings.", line: "Ask a question. We look it up, draw it badly and tell it well.", cast: [[art("stick.webp"), 0.96]] },
@@ -64,7 +66,7 @@ export function ViralTemplates({ t }: { t: T }) {
               style={{ transform: `translateX(${o * W}px) scale(${o === 0 ? 1 : 0.78})`, zIndex: 10 - a, opacity: a > 1 ? 0 : 1, pointerEvents: a > 1 ? "none" : "auto" }}
               onClick={() => { if (swiped.current) { swiped.current = false; return; } if (o === 0) window.location.assign(it.to); else go(i); }}>
               <img src={art(`${it.media}.jpg`)} alt="" loading="lazy" draggable={false} />
-              {ready && !calm && o === 0 ? <video src={art(`${it.media}.mp4`)} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+              {ready && !calm && o === 0 ? <video src={art(`${it.media}.mp4`)} autoPlay muted loop playsInline aria-hidden="true" onTimeUpdate={(e) => { if (e.currentTarget.currentTime > 0) e.currentTarget.classList.add("is-live"); }} /> : null}
               <b><small>{t("Let's create a")}</small>{t(it.one)}<em>{t(it.tag)}</em></b>
             </button>
           );
@@ -96,6 +98,8 @@ const CSS = `
 .vt-flow>button.is-on:not(.vt-ar){filter:none;box-shadow:0 30px 50px -26px rgba(60,40,10,.6),0 0 0 2.5px #E7C879,0 0 40px -6px rgba(231,200,121,.65)}
 .vt button:focus-visible,.vt-go:focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
 .vt-flow img,.vt-flow video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+/* (a phone saving its battery lays a grey play button on a clip it will not play: the clip is not shown until it runs) */
+.vt-flow video{opacity:0}.vt-flow video.is-live{opacity:1}
 .vt-flow>button:not(.vt-ar)::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.15) 55%,transparent 80%),linear-gradient(0deg,rgba(0,0,0,.6),transparent 55%)}
 .vt-flow b{position:absolute;z-index:2;left:22px;right:16px;bottom:20px;font:900 38px/1 Poppins,sans-serif;letter-spacing:-.02em;text-transform:uppercase;color:#fff;text-align:left;text-shadow:0 2px 14px rgba(0,0,0,.5)}
 .vt-flow b small{display:block;margin-bottom:6px;font:800 11px Inter,sans-serif;letter-spacing:.16em;color:#F3D98C}.vt-flow b em{display:block;margin-top:8px;font:normal 600 13.5px/1.3 Inter,sans-serif;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.9)}

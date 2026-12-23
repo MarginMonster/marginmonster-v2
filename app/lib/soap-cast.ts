@@ -219,7 +219,7 @@ export const SOAP_CAST: readonly SoapActor[] = [
 export const SOAP_KINDS: readonly string[] = [...CAST.map(([k]) => k), "Kids"];
 export const SOAP_FOODS: readonly string[] = FOOD.map(([k]) => k);
 /** (bump ART when a portrait changes: files under public/ are kept a year) */
-export const SOAP_ART = 2;
+export const SOAP_ART = 3;
 export const soapImg = (a: string | Pick<SoapActor, "id" | "own">): string => (typeof a !== "string" && a.own ? a.own : `/soaps/${typeof a === "string" ? a : a.id}.jpg?v=${SOAP_ART}`);
 
 /** A MAKER'S OWN CREATURE, as a soap actor: what it is comes from the words it was made with, its picture from their account */
