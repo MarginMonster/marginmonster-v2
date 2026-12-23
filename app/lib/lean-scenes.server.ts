@@ -52,7 +52,7 @@ export type LeanFilmIn = {
   section?: string;
   topic?: string;
   template: { key: string; name: string; sceneHint?: string };
-  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number; /** the extra people's faces drawn at Start */ faces?: Record<string, string>; /** …or the stock actor picked at Start to play each (stockForLook) */ figureStock?: Record<string, string> };
+  treatment: { /** the idea's own monster (own-people.server.ts), in its cast by this name */ ownThing?: { name: string; look: string }; title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number; /** the extra people's faces drawn at Start */ faces?: Record<string, string>; /** …or the stock actor picked at Start to play each (stockForLook) */ figureStock?: Record<string, string> };
   /** the film's cast as the engine settled it (castActors), each with ownVoice: a voice the maker chose */
   cast: ReadonlyArray<NonNullable<LeanCastIn> & { voiceId?: string | null; look?: string | null }>;
   /** the cast as the maker posted it — billed on the poster */
@@ -126,7 +126,7 @@ export type LeanDeps = {
   drawInto?: (o: { room: string; figure: string; ask: string; aspect: FilmAspect; plain?: boolean }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
-  drawPortrait?: (look: string) => Promise<string | null>;
+  drawPortrait?: (look: string, what?: "creature" | "animal") => Promise<string | null>;
   /** LEAN_CUSTOM: the portraits of the shop's own avatars with a turnaround ready (own-elements.server.ts → ownFigureFaces) */
   ownFigures?: (shopId: string) => Promise<string[]>;
   /** …and one's element set, built from that turnaround at first use (→ ownElementSet); null: it cannot be */
@@ -279,7 +279,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   //  one of the writer's people, cast below like any other. "Fluent Through Omar", 2026-12-07: the faceless CLIENT stood in the
   //  cast, so the client was never handed to Kling, and Kling made up a man in a navy suit.)
   const castPeople = cast.people.filter((p) => !!p.id);
-  const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key);
+  const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key, castPeople.some((p) => p.creature) ? null : o.treatment.ownThing?.name);
   // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook; the owner: "make the client thing work
   //  being told the first time": four angles hold where one drawn portrait did not. Picked at Start (treatment.figureStock,
   //  shown on the storyboard) or here; never one of the film's own cast, never twice.)
@@ -287,12 +287,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const roster = deps.stockRoster ? await deps.stockRoster().catch(() => []) : [];
   const taken = castPeople.map((p) => p.id);
   for (const f of figures) {
+    if (f.other) { delete playedBy[f.id]; continue; }
     if (!playedBy[f.id] && roster.length) playedBy[f.id] = stockForLook(f.look, [...taken, ...Object.values(playedBy)], roster);
     if (playedBy[f.id]) deps.log(`[lean] ${f.name}: played by our ${playedBy[f.id]} (the writer's words: "${f.look.slice(0, 70)}")`);
   }
   for (const f of figures) {
     if (playedBy[f.id] || faces[f.id] || !deps.drawPortrait) continue;
-    const url = await deps.drawPortrait(f.look).catch((e) => { deps.log(`[lean] ${f.name}: the face could not be drawn (${why(e)})`); return null; });
+    const url = await deps.drawPortrait(f.look, f.other ? (f.creature ? "creature" : "animal") : undefined).catch((e) => { deps.log(`[lean] ${f.name}: the face could not be drawn (${why(e)})`); return null; });
     if (url) { faces[f.id] = url; deps.log(`[lean] ${f.name}: a face drawn from the writer's words — "${f.look.slice(0, 80)}"`); }
     else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
   }
@@ -322,7 +323,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
       // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
       ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wholeOutfit(wearOf(f.look), f.look)].filter(Boolean).join(", ") }
-      : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) })),
+      : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look), ...(f.creature ? { creature: true } : {}) })),
   ];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
   // (HOW EACH CALL IS SENT — lean-scenes.ts → leanPromptMode: Kling's own structure unless LEAN_PROMPT=shots. Only
@@ -1044,7 +1045,7 @@ export const liveDeps: LeanDeps = {
     const m = /Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(probe.stderr);
     return m ? [Number(m[1]), Number(m[2])] : [0, 0];
   },
-  drawPortrait: async (look) => (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic"),
+  drawPortrait: async (look, what) => (what ? (await import("./film-dialogue.server")).renderOtherPortrait(look, what) : (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic")),
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
   drawInto: async (p) => (await import("./image-generation.server")).renderFigureInto({ roomUrl: p.room, figureUrl: p.figure, ask: p.ask, aspect: p.aspect, plain: p.plain }),
   drawPlace: async (p) => {

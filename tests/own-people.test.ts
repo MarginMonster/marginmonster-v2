@@ -24,8 +24,8 @@ test("the pair that stood in the room is sent as ours, and gives way to the idea
   const page = read("app/routes/web.film.tsx");
   assert.ok(page.includes('castOurs.current = hallPicks.length && !(hallSaved && !hallHeld) ? "" : (hallPicks.length ? hallPicks : hallIds).join(",");'), "a pick is never ours");
   assert.ok(page.includes('{ intent: "previewFilmTreatment", ...oursSent(),') && page.includes('{ intent: "previewFilmScenes", ...oursSent(),'), "acted and told");
-  assert.ok(page.includes('const storyCast = ownPeople ? castSent.filter((c) => c.role === "threat" || c.kind === "monster") : castSent;'), "the creature the maker chose stays");
-  assert.ok(page.includes("ownPeople ? pickedCast.filter((r) => r === pickedMonster) : pickedCast"), "…and the pair is not sent with the film either");
+  assert.ok(page.includes("const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople));"), "a creature gives way only to one the idea describes");
+  assert.ok(page.includes("?.ownThing : !(treatment as { ownPeople?: boolean } | null)?.ownPeople))"), "…and neither is sent with the film either");
 });
 import { seriesPageBrief } from "../app/lib/film-series.ts";
 test("a next episode brings the invented people back, by name, look and face, and lets new ones in", () => {
@@ -47,3 +47,17 @@ test("ours stay when the idea names them; every language is written on the page"
   assert.ok(read("app/routes/web.film.tsx").includes("const ownPeople = !saidOurs && ownPeopleSaid;"));
   assert.ok(read("app/lib/film-engine.server.ts").includes('const freeLines = !!opts.freeLines && (talkEnglish || '));
 });
+
+import { thingIn } from "../app/lib/lean-scenes.ts";
+test("a monster the idea describes is made as described (the owner, 12-23: \"monster could be described also. cast will be specifically for locking a look\")", () => {
+  assert.deepEqual(thingIn({ name: "ghost", look: "a glowing white floating girl in a long pale dress" }), { name: "THE GHOST", look: "a glowing white floating girl in a long pale dress" });
+  assert.equal(thingIn({ name: "THE THING", look: "" }), null); assert.equal(thingIn(null), null); assert.equal(thingIn({ name: "THE", look: "a long pale shape there" }), null);
+  const cast = ["Ali — a 9-year-old boy, short black hair", "THE GHOST — a glowing white floating girl in a long pale dress"];
+  const f = leanFiguresOf(cast, [], "horror", "THE GHOST"); assert.deepEqual(f.map((x) => [x.name, !!x.creature]), [["Ali", false], ["THE GHOST", true]]);
+  assert.equal(leanFiguresOf(cast, [], "horror").length, 1, "nobody's own: it is not in the cast");
+  assert.deepEqual(leanFiguresOf(["HARE — a boastful brown hare, long ears", "MONA, a woman of thirty with a cat on her sweater"], [], "drama").map((x) => !!x.other), [true, false], "an animal is drawn as one; a woman stays a woman");
+  const p = leanBriefFrom(long(OWN_PEOPLE).replace("LANGUAGE:", "THE THREAT — the idea's own: THE GHOST — a glowing white girl. It is drawn once, from these words.\nLANGUAGE:"), { scenes: 6, genre: "horror" })!;
+  assert.ok(p.includes("the idea's own: THE GHOST"));
+  const page = read("app/routes/web.film.tsx"); assert.ok(page.includes('storyMonster && !anomalyChosen.current ? { filmMonsterOurs: "1" }'), "one that was tapped is locked");
+});
+test("every language is told to think in its own", () => { const s = read("app/lib/film-engine.server.ts"); assert.ok(s.includes("Every spoken line is THOUGHT in that language") && !/talkEnglish && storyFormat|talkEnglish && tmpl\.dialogue/.test(s)); });

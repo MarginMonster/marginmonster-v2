@@ -64,7 +64,7 @@ test("the storyboard shows it above Generate, for an acted film only", () => {
 
 test("Start draws the writer's extra people's faces for a lean film, and the storyboard shows them in the check", () => {
   const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  assert.ok(page.includes("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key);"));
+  assert.ok(page.includes("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key, ownThing?.name);"));
   assert.ok(page.includes("if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };"));
   assert.ok(page.includes("const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id;"));
   assert.ok(page.includes("<img src={tr.faces![f.id]} alt=\"\" width={48} height={48}"));
@@ -86,7 +86,7 @@ test("a speaker the cast does not name is cast at Start, so one of our actors pl
   const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
   const at = page.indexOf("const uncast = [...new Set((treatment.scenes || []).flatMap((s) => turnsOf(s.caption).map((t) => t.speaker)).filter(Boolean))].filter((sp) => !known.has(head(sp)));");
   assert.ok(at > 0);
-  assert.ok(at < page.indexOf("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key);"), "before the figures are cast");
+  assert.ok(at < page.indexOf("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key, ownThing?.name);"), "before the figures are cast");
   assert.ok(page.includes("cast: [...treatment.cast, ...uncast.slice(0, 2).map((sp) => `${sp}, an adult the story mentions`)]"));
 });
 

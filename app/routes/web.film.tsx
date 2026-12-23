@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, thingIn, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -632,7 +632,7 @@ function parseStoryCast(raw: string | null): StoryCastIn[] {
  *  page sends only that film's id; everything else — the series, the episode number, the recap — is read
  *  here from the film's own row, and ONLY from this shop's own films. A film that has been deleted (or is
  *  another shop's, or another format's) means no series: an ordinary new film. */
-async function seriesBriefFor(shopId: string, fromId: string, want: { template: string; narrated: boolean }): Promise<{ brief: SeriesBrief; /** the last episode's own cast, as a token (story-picture.ts) — "" when it kept none */ ownCast: string; /** the faces of whoever its writer invented (treatment.faces, figureStock), by figureId */ figures: { faces: Record<string, string>; figureStock: Record<string, string> } } | null> {
+async function seriesBriefFor(shopId: string, fromId: string, want: { template: string; narrated: boolean }): Promise<{ brief: SeriesBrief; /** the last episode's own cast, as a token (story-picture.ts) — "" when it kept none */ ownCast: string; /** the faces of whoever its writer invented (treatment.faces, figureStock), by figureId */ figures: { faces: Record<string, string>; figureStock: Record<string, string>; /** the idea's own monster, as it was made */ ownThing: { name: string; look: string } | null } } | null> {
   const id = (fromId || "").trim().slice(0, 64);
   if (!id) return null;
   const pick = { id: true, title: true, metaJson: true, bodyJson: true } as const;
@@ -653,7 +653,7 @@ async function seriesBriefFor(shopId: string, fromId: string, want: { template: 
   } catch { /* continue from the film that was named */ }
   const brief = seriesBriefOf(from, want);
   // (THE SAME FACES — 12-23: Ali and Sara were invented for episode one; they are the same two children in episode two)
-  const kept = (() => { try { const tr = (JSON.parse(from.bodyJson || "{}") as { treatment?: { faces?: unknown; figureStock?: unknown } }).treatment || {}; const of = (v: unknown): Record<string, string> => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k, x]) => /^fig-/.test(k) && typeof x === "string" && !!x).slice(0, 12)) as Record<string, string> : {}); return { faces: of(tr.faces), figureStock: of(tr.figureStock) }; } catch { return { faces: {}, figureStock: {} }; } })();
+  const kept = (() => { try { const tr = (JSON.parse(from.bodyJson || "{}") as { treatment?: { faces?: unknown; figureStock?: unknown; ownThing?: unknown } }).treatment || {}; const of = (v: unknown): Record<string, string> => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k, x]) => /^fig-/.test(k) && typeof x === "string" && !!x).slice(0, 12)) as Record<string, string> : {}); return { faces: of(tr.faces), figureStock: of(tr.figureStock), ownThing: thingIn(tr.ownThing) }; } catch { return { faces: {}, figureStock: {}, ownThing: null }; } })();
   return brief ? { brief, figures: kept, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : "" } : null;
 }
 
@@ -834,11 +834,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // NOBODY WAS PICKED (the pair is the room's own) AND THE IDEA SAYS WHO IS IN IT: its own people are the cast, never our pair in their place
   // (own-people.server.ts — the owner, 2026-12-23). A creature the maker chose stays. Asked for a script only; the script carries it on.
   // (a NEXT EPISODE nobody of ours is in: its people are the series' own, and whoever the idea adds)
-  const ownPeopleSaid = form.get("seriesFrom") ? !castSent.some((c) => c.role !== "threat" && c.kind !== "monster") && intent === "previewFilmTreatment" : form.get("filmCastOurs") === "1" && (intent === "previewFilmTreatment" || intent === "previewFilmScenes") && !form.get("approvedTreatment") && !!topicSaid
-    ? await (await import("../lib/own-people.server")).ideaBringsPeople(topicSaid) : false;
+  const scriptAsked = (intent === "previewFilmTreatment" || intent === "previewFilmScenes") && !form.get("approvedTreatment");
+  const isThing = (c: { role?: string; kind?: string }) => c.role === "threat" || c.kind === "monster";
+  // (THE CAST IS FOR LOCKING A LOOK — the owner, 12-23: a monster the idea describes is made as described, unless one of ours was picked for it)
+  const thingOurs = form.get("filmMonsterOurs") === "1" || !castSent.some(isThing);
+  const brings = scriptAsked && !!topicSaid && !form.get("seriesFrom") && (form.get("filmCastOurs") === "1" || !castSent.some((c) => !isThing(c)) || (thingOurs && !!tmpl.dialogue && !tmpl.lipSyncSinger))
+    ? await (await import("../lib/own-people.server")).ideaBrings(topicSaid) : { people: false, thing: null };
+  const ownPeopleSaid = form.get("seriesFrom") ? !castSent.some((c) => !isThing(c)) && intent === "previewFilmTreatment"
+    : brings.people && (form.get("filmCastOurs") === "1" || !castSent.some((c) => !isThing(c)));
   const saidOurs = castSent.some((c) => c.name.trim().length > 1 && new RegExp(`(^|[^\\p{L}])${c.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "iu").test(topicSaid)); // (the idea names one of ours: they are in it)
   const ownPeople = !saidOurs && ownPeopleSaid;
-  const storyCast = ownPeople ? castSent.filter((c) => c.role === "threat" || c.kind === "monster") : castSent;
+  const thingSaid = thingOurs && !castSent.some((c) => isThing(c) && c.name.trim().length > 1 && topicSaid.toLowerCase().includes(c.name.trim().toLowerCase())) ? brings.thing : null;
+  const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople));
   // DRAMA'S SPECIAL (film-houses.ts — "In their own words"): who of the cast tells it as "I". Taken only from an operator,
   // only for a narrated film, and only as a name in the cast THIS request sends (storyCast — a narrated film's cast is the
   // picked cast; the `cast` field is an acted storyboard's), in that cast's own spelling. It goes to EVERY write of the
@@ -863,6 +870,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ? await seriesBriefFor(shop.id, seriesFrom, { template: tmpl.key, narrated })
     : null;
   const series = seriesHit?.brief || null;
+  const ownThing = !narrated && tmpl.dialogue && !tmpl.lipSyncSinger ? thingSaid || (storyCast.some(isThing) ? null : seriesHit?.figures.ownThing) || null : null;
   // THE STORY'S OWN CAST as it comes in: what the page hands back (the storyboard's own portraits), else the
   // last episode's. Read through the token's own check — only portraits on our own renders disk survive it.
   const castRefIn = (name: string): string => { const t = readCastToken(((form.get(name) as string) || "").trim().slice(0, 4000)); return castToken(t.refs, t.places); };
@@ -970,7 +978,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         }
         return json({ treatment: await writeTrueStory({ tell: { format: tell.format, idea: topic, facts }, topic, scenes, ...(toldSecs ? { secs: toldSecs } : {}), still: toldStill, langName: CONTENT_LANGS[normalizeContentLang(writeLang)] || "English" }) });
       }
-      const args = { shopId: shop.id, template: tmpl.key, topic, ...(ownPeople ? { ownPeople } : {}), freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      const args = { shopId: shop.id, template: tmpl.key, topic, ...(ownThing ? { ownThing } : {}), ...(ownPeople ? { ownPeople } : {}), freeLines, ...(freeLines ? { leanEngine } : {}), ...(freeLines && storyLength ? { targetSeconds: Math.min(heldTo, Math.round(scenes * OLD_SHOT_SECONDS)) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       if (tf?.brief) (args as { tellBrief?: string }).tellBrief = tf.brief;
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
@@ -998,7 +1006,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const known = new Set([...treatment.cast.map((e) => head(String(e))), ...storyCast.map((c) => head(c.name))]);
         const uncast = [...new Set((treatment.scenes || []).flatMap((s) => turnsOf(s.caption).map((t) => t.speaker)).filter(Boolean))].filter((sp) => !known.has(head(sp)));
         if (uncast.length) treatment = { ...treatment, cast: [...treatment.cast, ...uncast.slice(0, 2).map((sp) => `${sp}, an adult the story mentions`)] };
-        const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: "chosen" })), tmpl.key);
+        // (…and the idea's own monster stands last in the cast, to be drawn once)
+        if (ownThing) treatment = { ...treatment, ownThing, cast: [...(treatment.cast || []).filter((e) => head(String(e)) !== head(ownThing.name)), `${ownThing.name} — ${ownThing.look}`] };
+        const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: "chosen" })), tmpl.key, ownThing?.name);
         if (figs.length) {
           // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook: four angles hold where one drawn
           //  portrait did not; the owner: "make the client thing work being told the first time". Nobody fits: drawn, as before.)
@@ -1009,18 +1019,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           const figureStock: Record<string, string> = {};
           const back = seriesHit?.figures;
           for (const f of figs) if (back?.figureStock[f.id] && roster.some((x) => x.id === back.figureStock[f.id])) figureStock[f.id] = back.figureStock[f.id];
-          for (const f of figs) { if (figureStock[f.id] || back?.faces[f.id]) continue; const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id; }
+          for (const f of figs) { if (f.other || figureStock[f.id] || back?.faces[f.id]) continue; const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id; }
           // (EVERY ROLE IS CAST — the owner, 2026-12-07: "if the writer writes a scene… with a designated character it actually
           //  require select or choose someone from cast for the role (That way reference photos + voices would be there)". A role
           //  whose words name no man or woman still gets one of our actors — the maker sees who above Generate and can change
           //  it. Only a child is drawn: we have no child actors.)
           for (const f of figs) {
-            if (figureStock[f.id] || back?.faces[f.id] || childLook(f.look)) continue;
+            if (f.other || figureStock[f.id] || back?.faces[f.id] || childLook(f.look)) continue;
             const free = roster.find((r) => ![...taken, ...Object.values(figureStock)].includes(r.id));
             if (free) figureStock[f.id] = free.id;
           }
-          const { renderActorPortrait } = await import("../lib/film-dialogue.server");
-          const drawn = await Promise.all(figs.map((f) => (figureStock[f.id] ? Promise.resolve(`/cast-elements/${figureStock[f.id]}/front.jpg`) : back?.faces[f.id] && /^\/renders\/[\w.-]+$/.test(back.faces[f.id]) ? Promise.resolve(back.faces[f.id]) : renderActorPortrait(f.look, "realistic").catch(() => null))));
+          const { renderActorPortrait, renderOtherPortrait } = await import("../lib/film-dialogue.server");
+          const drawn = await Promise.all(figs.map((f) => (figureStock[f.id] ? Promise.resolve(`/cast-elements/${figureStock[f.id]}/front.jpg`) : back?.faces[f.id] && /^\/renders\/[\w.-]+$/.test(back.faces[f.id]) ? Promise.resolve(back.faces[f.id]) : f.other ? renderOtherPortrait(f.look, f.creature ? "creature" : "animal") : renderActorPortrait(f.look, "realistic").catch(() => null))));
           const faces: Record<string, string> = {};
           figs.forEach((f, i) => { if (drawn[i]) faces[f.id] = drawn[i] as string; });
           if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };
@@ -3148,7 +3158,7 @@ export default function FilmStudio() {
   }, [pickedMonster?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const knownOf = (id: string): string[] => d.customKnown?.[id] || knownEdits[id] || [];
   // (a script cast with the idea's own people: the pair that stood in the room is not in the film)
-  const filmCastJson = JSON.stringify(((treatment as { ownPeople?: boolean } | null)?.ownPeople ? pickedCast.filter((r) => r === pickedMonster) : pickedCast).map((r) => (r === pickedMonster
+  const filmCastJson = JSON.stringify(pickedCast.filter((r) => (r === pickedMonster ? !(treatment as { ownThing?: unknown } | null)?.ownThing : !(treatment as { ownPeople?: boolean } | null)?.ownPeople)).map((r) => (r === pickedMonster
     ? { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: null, role: "threat", ...(knownForClean(knownOf(r.id)).length ? { knownFor: knownForClean(knownOf(r.id)) } : {}) }
     : { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: r.voiceId })));
   const toggleStoryPick = (id: string) => setStoryPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= maxPick ? p : [...p, id]));
@@ -3210,7 +3220,7 @@ export default function FilmStudio() {
     if (threatFetcher.data?.threatUrl) setThreatFace({ name: asked.name, entry: asked.entry, url: threatFetcher.data.threatUrl });
     else setThreatErr(asked.name); // (one calm line; the row stays as it was, and the film draws it when it is made)
   }, [threatFetcher.state, threatFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const thing = filmThing({ on: monsterOn, picked: pickedMonster ? { name: pickedMonster.name, img: pickedMonster.img, look: pickedMonster.look } : null, script: storyThing, face: threatFace && storyThing && threatFace.entry === storyThing.entry ? threatFace : null });
+  const thing = filmThing({ on: monsterOn, picked: pickedMonster && !(treatment as { ownThing?: unknown } | null)?.ownThing ? { name: pickedMonster.name, img: pickedMonster.img, look: pickedMonster.look } : null, script: storyThing, face: threatFace && storyThing && threatFace.entry === storyThing.entry ? threatFace : null });
   // …and as the acted film is sent, once its script is on the page (with none, the picks are its cast and the
   // monster keeps its role there — the action → pickedAsCast)
   const thingPost = treatment && !narrated ? thingCastEntry(thing) : null;
@@ -4264,7 +4274,8 @@ export default function FilmStudio() {
   };
   /** the pair WE stood in the room, when the maker picked nobody (own-people.server.ts); changed since: it is a pick */
   const castOurs = useRef("");
-  const oursSent = (): Record<string, string> => (castOurs.current && castOurs.current === storyPick.join(",") ? { filmCastOurs: "1" } : {});
+  const oursSent = (): Record<string, string> => ({ ...(storyMonster && !anomalyChosen.current ? { filmMonsterOurs: "1" } : {}), ...castSentOurs() });
+  const castSentOurs = () => (castOurs.current && castOurs.current === storyPick.join(",") ? { filmCastOurs: "1" } : {}) as Record<string, string>;
   const startRoom = () => {
     if (shortPicked) {
       setShortOpen(true);
@@ -7822,7 +7833,7 @@ export default function FilmStudio() {
             const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number; faces?: Record<string, string> };
             const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds, genre: tmpl?.key, env: runEnvNow });
             // (the writer's extra people, with the faces drawn for them at Start — who will be in it, before a token is spent)
-            const extras = leanFiguresOf(tr.cast, pickedStars.map((r) => ({ name: r.name, id: "chosen" })), template).filter((f) => tr.faces?.[f.id]);
+            const extras = leanFiguresOf(tr.cast, pickedStars.map((r) => ({ name: r.name, id: "chosen" })), template, (tr as { ownThing?: { name?: string } }).ownThing?.name).filter((f) => tr.faces?.[f.id]);
             return items.length ? (
               <ul className="fs-check" aria-label={t("Script check")} style={{ listStyle: "none", margin: "0 0 10px", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line, #d9e2dc)", display: "grid", gap: 4, fontSize: 13.5 }}>
                 {items.map((it, k) => (

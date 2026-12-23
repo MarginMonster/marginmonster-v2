@@ -335,13 +335,23 @@ export function shortLook(look: string): string {
   const at = Math.max(cut.lastIndexOf(","), cut.lastIndexOf(" and "), cut.lastIndexOf(" with "));
   return (at > 30 ? cut.slice(0, at) : cut.slice(0, cut.lastIndexOf(" "))).trim();
 }
+/** THE IDEA'S OWN MONSTER, as it comes from anywhere (own-people.server.ts, a kept script, the last episode): safe, or none */
+export function thingIn(v: unknown): { name: string; look: string } | null {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, look = oneLine(String(o.look ?? "")).replace(/["“”<>]/g, "").slice(0, 240);
+  const name = oneLine(String(o.name ?? "")).replace(/[^\p{L}\s'-]/gu, "").toUpperCase().trim().split(" ").slice(0, 3).join(" ").slice(0, 30);
+  return name.replace(/^THE\s*/, "") && look.length >= 8 ? { name: /^THE /.test(name) ? name : `THE ${name}`, look } : null;
+}
+/** somebody in the cast who is no person: an animal, a dragon, a robot — drawn as what they are, never played by an actor */
+const ANIMAL = /\b(?:dog|puppy|cat|kitten|horse|pony|donkey|cow|goat|sheep|lamb|pig|bird|parrot|crow|owl|eagle|duck|hen|rooster|wolf|fox|bear|lion|lioness|tiger|leopard|monkey|ape|gorilla|elephant|giraffe|zebra|deer|hare|rabbit|bunny|tortoise|turtle|mouse|rat|squirrel|snake|lizard|crocodile|frog|fish|shark|whale|dolphin|camel|dragon|unicorn|dinosaur|robot|alien|fairy|goblin|troll|creature|monster|ghost|spirit|demon)\b/i;
+const HUMAN = /\b(?:man|woman|boy|girl|child|kid|baby|toddler|teen(?:ager)?|lady|guy|person|mother|father|son|daughter)\b/i;
 const NOT_A_PERSON = /\b(?:dog|puppy|cat|kitten|horse|bird|parrot|wolf|bear|fox|snake|creature|monster|ghost|demon|spirit|thing|shape|shadow|robot|alien|animal|beast|doll|statue)s?\b/i;
 export const figureId = (name: string): string => `fig-${nameToken(name).replace(/[^a-z0-9-]/gi, "").toLowerCase() || "x"}`;
-export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, genre?: string | null): Array<{ name: string; look: string; id: string }> {
+export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, genre?: string | null, /** the idea's own monster, by name: in the cast to be drawn once, and the film's creature */ ownThing?: string | null): Array<{ name: string; look: string; id: string; /** not a person: drawn as what it is */ other?: true; /** …and it is the film's creature */ creature?: true }> {
   if (!Array.isArray(cast)) return [];
   const horror = String(genre || "") === "horror";
   const taken = new Set(people.map((p) => nameToken(p.name)).filter(Boolean));
-  const out: Array<{ name: string; look: string; id: string }> = [];
+  const out: Array<{ name: string; look: string; id: string; other?: true; creature?: true }> = [];
+  const own = nameToken(String(ownThing || ""));
   for (const e of cast) {
     const x = (e && typeof e === "object" ? e : null) as Record<string, unknown> | null;
     const s = typeof e === "string" ? e : x ? `${String(x.name ?? "")}, ${String(x.desc ?? x.look ?? "")}` : "";
@@ -351,7 +361,11 @@ export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, 
     const name = oneLine(s.slice(0, at)).replace(/["“”]/g, "");
     const look = oneLine(s.slice(at)).replace(/^[\s—–,:(-]+/, "").replace(/["“”]/g, "").slice(0, 300);
     const tok = nameToken(name);
-    if (!tok || taken.has(tok) || look.length < 8 || NOT_A_PERSON.test(`${name} ${look}`) || (horror && THREAT_SAID.test(`${name} ${look}`))) continue;
+    if (tok && own && tok === own && look.length >= 8 && !taken.has(tok)) { taken.add(tok); out.push({ name, look, id: figureId(name), other: true, creature: true }); continue; }
+    // (12-23: his hare and tortoise, the boy's baby dragon: nobody's face was kept for them, and each shot drew another)
+    const kind = `${name} ${look.split(",")[0]}`;
+    if (tok && !taken.has(tok) && look.length >= 8 && !horror && ANIMAL.test(kind) && !HUMAN.test(kind) && !/\b(?:ghost|spirit|demon|monster|creature)\b/i.test(kind)) { taken.add(tok); out.push({ name, look, id: figureId(name), other: true }); if (out.length >= FIGURES_MAX) break; continue; }
+    if (!tok || taken.has(tok) || look.length < 8 || (NOT_A_PERSON.test(`${name} ${look}`) && !(HUMAN.test(kind) && !/\b(?:creature|monster|ghost|demon|spirit|thing|shape|shadow|robot|alien|beast|doll|statue)s?\b/i.test(`${name} ${look}`))) || (horror && THREAT_SAID.test(`${name} ${look}`))) continue;
     taken.add(tok);
     out.push({ name, look, id: figureId(name) });
     if (out.length >= FIGURES_MAX) break;

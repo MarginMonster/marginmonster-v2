@@ -1131,6 +1131,15 @@ export async function renderActorPortrait(description: string, style?: "cartoon"
   return keepClothed({ url, ref: (u) => (u.startsWith("http") ? u : `${base}${u}`), edit: (u, bare) => clothedEditOn(u, bare, "9:16"), log: (l) => console.log(`[cast] the actor's portrait: ${l}`) });
 }
 
+/** …AND SOMEBODY WHO IS NO PERSON: the idea's own monster, or an animal who is one of its characters (own-people.server.ts) — whole, alone, once:
+ *  every shot they are in is made from this one picture. */
+export async function renderOtherPortrait(look: string, what: "creature" | "animal"): Promise<string | null> {
+  const desc = (look || "").trim().slice(0, 300);
+  return renderCreativeSeed(what === "creature"
+    ? `Photoreal film still, full body, head to feet in frame: ${desc}. Alone, facing the camera, plain dark grey background, soft light so every detail is seen. Real and frightening like a live-action horror film, never a cartoon. No blood, no wounds. No text.`
+    : `Photoreal, full body in frame: ${desc}. Alone, turned a little to the camera, plain light grey background, soft light, real fur, skin and eyes, never a cartoon. No people. No text.`, "9:16", 700);
+}
+
 /** The cast members whose name appears in a scene (speaker always counts). Used to
  *  condition each shot's seed frame on the right locked faces. */
 function actorsInScene(cast: Array<{ name: string; faceUrl?: string | null; voiceId?: string | null }>, scene: { visual?: string; caption?: string }): Array<{ name: string; faceUrl?: string | null; voiceId?: string | null }> {

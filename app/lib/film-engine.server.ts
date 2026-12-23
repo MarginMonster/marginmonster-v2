@@ -512,6 +512,7 @@ export interface FilmTreatment {
   faces?: Record<string, string>;
   /** …or the stock actor picked to PLAY each of them (by figureId — lean-scenes.ts → stockForLook) */
   figureStock?: Record<string, string>;
+  ownThing?: { name: string; look: string };
   /** its people are the idea's own, none of them picked: the pair that stood in the room is not in it */
   ownPeople?: boolean;
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
@@ -759,6 +760,8 @@ export async function previewFilmTreatment(opts: {
   /** …and WHO TELLS IT: the name of the one of the chosen cast whose own voice narrates. The story is then
    *  theirs, told as "I" — a told story only, and only for somebody who is in `cast`. */
   teller?: string;
+  /** the monster the idea describes, when the maker locked none of ours */
+  ownThing?: { name: string; look: string } | null;
   /** nobody was picked and the idea says who is in it: the story is cast with its own people (own-people.server.ts) */
   ownPeople?: boolean;
   /** A JOB THAT IS WRITING SAYS SO (2026-11-25, films up to five minutes): called when a long film's plan, and each
@@ -900,7 +903,7 @@ export async function previewFilmTreatment(opts: {
       }
     } catch (e) { console.error(`[film] sketch room skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }
-  const langLine = langCode === "en" ? "" : `\nLANGUAGE: write every caption — the words that are spoken, narrated or sung — and the title in ${langName}. Keep every name exactly as given. Each "visual" and the musicMood stay in English: they are instructions for the picture and the music, never shown or said.`;
+  const langLine = langCode === "en" ? "" : `\nLANGUAGE: write every caption — the words that are spoken, narrated or sung — and the title in ${langName}. Every spoken line is THOUGHT in that language, the way people at home really say it today: its own everyday words, short forms, endearments and exclamations, never an English line translated, never bookish. Keep every name exactly as given. Each "visual" and the musicMood stay in English: they are instructions for the picture and the music, never shown or said.`;
   /** the same, for an ask that is about the words alone (a re-fit of the lyrics) */
   const langWordsLine = langCode === "en" ? "" : ` The words stay in ${langName}.`;
   // FRESH EVERY TIME (story-variety.ts) — a STORY format is dealt its names, its kind of opening and, where
@@ -1012,7 +1015,9 @@ export async function previewFilmTreatment(opts: {
   const grammarPeople = acted && grammar.pairs ? castChosen.filter((c) => c.kind !== "monster").map((c) => c.name) : [];
   const threatBrief = actedThreat
     ? `\nTHE THREAT — chosen by the maker: ${picked.filter((c) => threatNames.includes(c.name)).map((c) => `${c.name}${c.desc ? ` — ${c.desc}` : ""}`).join("; ")}.${chosenThreat(threatNames, true)}`
-    : "";
+    : opts.ownThing && acted
+      ? `\nTHE THREAT — the idea's own: ${opts.ownThing.name} — ${opts.ownThing.look}. It is drawn once, from these words. Every VISUAL it is in calls it ${opts.ownThing.name}, and says nothing else of how it looks. What it does comes from the idea.`
+      : "";
   // ROUND 13 — ACTED_CAST_PLAIN (acted-grammar.ts → castPlain): an ACTED horror film's writer is handed a stock actor's look without
   // the ad persona's smile — JAMAL's "with a big joyful laugh" made him the joker of every nurse script (8 of his 33 lines tagged to
   // smile). Only these words: never the portrait, never another genre or a told story. ACTED_CAST_PLAIN=off: as before.
@@ -1224,9 +1229,9 @@ export async function previewFilmTreatment(opts: {
       `• WHERE — the LOCATION this beat happens in, as a short vivid label (e.g. "${whereEx}"). EVERY shot has one, and while the place stays the same it is the SAME words, letter for letter — other words are read as another place. A WHERE is a REAL place as people really keep it, named by its ordinary, specific clutter (a family basement: mismatched plastic holiday bins, an old bike, the water heater, a laundry rack) — never a tidy film set of identical boxes. (12-17: "the basement is obviously ai")${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : ""}\n` +
       // (THE SEATING — natural-lines.ts → STAGING_FIELD, on the lean engine only: the owner, "the seating may help")
       (freeLines ? `${STAGING_FIELD}\n` : "") +
-      `• TONE — HOW this exact line is delivered: a short emotional direction for the voice (e.g. "coldly, with quiet menace", "voice rising in anger", "quietly, barely holding it together"). It must MATCH the words so the read is never flat or monotone.${talkEnglish ? ` ${NO_FLAT_TONE}` : ""}\n` +
+      `• TONE — HOW this exact line is delivered: a short emotional direction for the voice (e.g. "coldly, with quiet menace", "voice rising in anger", "quietly, barely holding it together"). It must MATCH the words so the read is never flat or monotone.${` ${NO_FLAT_TONE}`}\n` +
       // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts: the owner, 2026-12-06, "robot language… no slang… perfect English sentences")
-      (talkEnglish ? `${talkLikePeople({ child: !!tmpl.childSafe })}\n` : "") +
+      `${talkLikePeople({ child: !!tmpl.childSafe })}\n` +
       // (natural-lines.ts — the owner, 2026-12-06: the client "wouldn't run in like his best friend and grab him"; and "it never
       //  actually makes it to the 'funny' part": the payoff, said to the part that ends the film, never to horror's)
       `${BEHAVE_BY_RELATIONSHIP}\n` +
@@ -1305,7 +1310,7 @@ export async function previewFilmTreatment(opts: {
   const prompt =
     // (WHO THE WRITER IS — natural-lines.ts → DIRECTOR_GENIUS: "writer needs to believe its an artistic director genius", the
     //  owner, 2026-12-06; every English story film, acted or told — never a song or an ad)
-    (talkEnglish && storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}\n` : "") +
+    (storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}\n` : "") +
     `Write ${brief}.\n` +
     // NEXT EPISODE: the series, the recap (fenced, quoted) and the rules of a next episode (film-series.ts)
     (series ? seriesWriterBrief(series) : "") +
@@ -1904,7 +1909,7 @@ export async function previewFilmTreatment(opts: {
   //  (2026-12-06), was still written "flat, pointed, a little exasperated" and "flat, trying not to laugh". The word goes from
   //  every TONE of an English acted film the moment the script is back — the storyboard never shows it, and either engine
   //  hears "pointed, a little exasperated".)
-  if (talkEnglish && tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));
+  if (tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));
   // (THE SIXTH FILM'S NAMES — ACTED_NAME_FORMS: how namesOnce holds them — acted-grammar.ts → namesHeld: a long name is never an
   //  address, a nickname is never said, and a long name said again is "she"/"he" by the gender the page sent; off: {} — as before)
   //  (…and "she"/"he" only in a film whose lines are ENGLISH: in Spanish "Valentina no contesta…" became "She no contesta…" — with

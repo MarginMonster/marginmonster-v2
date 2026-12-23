@@ -262,7 +262,7 @@ test("film-engine.server.ts: a script written on the page for the lean engine sk
   has(`const asWritten = !!leanPage && leanFilm && !oldPasses;`);
   const route = fs.readFileSync(path.join(root, "app/routes/web.film.tsx"), "utf8");
   assert.ok(route.includes("const leanEngine = freeLines && madeLean(String(priceEngineOfFilm({"), "the route predicts the engine the price is made with — from the cast, the engine picked and the voices locked that it sends");
-  assert.ok(route.includes("topic, ...(ownPeople ? { ownPeople } : {}), freeLines, ...(freeLines ? { leanEngine } : {}), "), "…and tells the writer");
+  assert.ok(route.includes("topic, ...(ownThing ? { ownThing } : {}), ...(ownPeople ? { ownPeople } : {}), freeLines, ...(freeLines ? { leanEngine } : {}), "), "…and tells the writer");
   // the answer's shape, the ending, the captions
   has(`asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA`);
   has(`const shotsKept = asWritten ? leanShotsKept(shotsBack, scenes) : { shots: shotsBack.slice(0, scenes), dropped: 0 };`);

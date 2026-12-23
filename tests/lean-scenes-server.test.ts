@@ -303,7 +303,7 @@ test("leanFiguresOf: the writer's extra PEOPLE after the cast — never the make
   const people = [{ name: "Mei", id: "mei" }, { name: "Omar", id: "omar" }];
   const cast = ["MEI, a gentle woman", "OMAR, a warm man", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit", "BISCUIT, a scruffy terrier dog", "THE BOSS, a woman in her fifties, grey bob, navy blazer", "THE INTERN, a lanky man of twenty"];
   const f = leanFiguresOf(cast, people, "comedy");
-  assert.deepEqual(f.map((x) => x.name), ["THE CLIENT", "THE BOSS", "THE INTERN"], "people only, at most FIGURES_MAX, in order");
+  assert.deepEqual(f.map((x) => x.name), ["THE CLIENT", "BISCUIT", "THE BOSS", "THE INTERN"], "at most FIGURES_MAX, in order; the dog is drawn as a dog");
   assert.equal(FIGURES_MAX, 4);
   assert.equal(f[0].look, "a silver-haired man in his sixties in a charcoal suit");
   assert.equal(f[0].id, figureId("THE CLIENT"));
@@ -440,7 +440,7 @@ test("a writer-cast person a stock actor fits is PLAYED by them: their four elem
 test("a speaking third person with no face of their own is the writer's person, played by our actor (\"Fluent Through Omar\")", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("const castPeople = cast.people.filter((p) => !!p.id);"));
-  assert.ok(src.includes("const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key);"));
+  assert.ok(src.includes("const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key, "));
   const L = await import("../app/lib/lean-scenes.ts");
   const calls = L.leanCalls({ scenes: [{ caption: "THE CLIENT: Buongiorno.", visual: "THE CLIENT sits down across from Omar.", where: "an office" }], people: [{ name: "OMAR", id: "omar" }, { name: "THE CLIENT", id: "keiko", look: "wearing a burgundy jacket" }], targetSeconds: 5, genre: "comedy", topic: "x" });
   const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");

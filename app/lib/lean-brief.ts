@@ -370,6 +370,8 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   if (!genre || !theme || !cast || !safety || !secs || !(o.scenes > 0)) return null;
   // (the creature's own line, up to where the long brief turns to the old two-in-every-shot staging of it)
   const threatAll = line(rest, "THE THREAT — chosen by the maker");
+  // (the idea's own, described in it: own-people.server.ts)
+  const threatOwn = line(rest, "THE THREAT — the idea's own:");
   // (…"THE CHOSEN CREATURES (" with two — the review, 12-19: only the one-creature form was cut)
   const cut = threatAll.search(/ THE CHOSEN CREATURES? \(/);
   const threatLong = cut > 0 ? threatAll.slice(0, cut).trim() : threatAll;
@@ -422,16 +424,16 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
     o.oldFields ? "" : ownCast,
     "",
     castLine,
-    threat,
+    threat || threatOwn,
     genders,
     world ? `${world}.` : "",
     lang,
     "",
     `Write it as ${o.scenes} consecutive SHOTS, about ${secs} seconds in all.`,
     "",
-    leanRulesNow(process.env, { genre: o.genre, creature: horror || !!threat, before: !!o.oldFields }),
+    leanRulesNow(process.env, { genre: o.genre, creature: horror || !!threat || !!threatOwn, before: !!o.oldFields }),
     "",
-    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : leanFieldsFor({ creature: horror || !!threat, more: !horror }),
+    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : leanFieldsFor({ creature: horror || !!threat || !!threatOwn, more: !horror }),
     title ? `THE TITLE — ${title.replace(/^THE TITLE — /, "")}` : "",
     "",
     safety,

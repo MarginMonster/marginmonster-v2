@@ -40,11 +40,11 @@ test("the writer's brief: the talk rule on every acted film, the old window kept
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   // ENGLISH ONLY — the owner can't spot-check the other languages: any other is written exactly as before
   assert.match(src, /const talkEnglish = langCode === "en";\r?\n  [\s\S]{0,420}const freeLines = !!opts\.freeLines && \(talkEnglish \|\| /);
-  assert.match(src, /\(talkEnglish \? `\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}\\n` : ""\)/);
+  assert.match(src, /`\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}\\n`/);
   assert.match(src, /\$\{freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
   assert.match(src, /!freeLines && GENRE_FILMS\.some/);
   const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
-  assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, \.\.\.\(ownPeople \? \{ ownPeople \} : \{\}\), freeLines,/);
+  assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, \.\.\.\(ownThing \? \{ ownThing \} : \{\}\), \.\.\.\(ownPeople \? \{ ownPeople \} : \{\}\), freeLines,/);
 });
 
 /* ---- "its still kind of flat" + the client drawn as a black cut-out (2026-12-06) ---- */
@@ -63,7 +63,7 @@ test("a TONE never asks for a flat read — the writer is told, and the lean eng
   assert.equal(unflat("deflated, a flatmate's sigh"), "deflated, a flatmate's sigh", "only the word itself");
   assert.equal(shotFeeling({ feel: "alarmed, bracing", tone: "quiet, flat with dread" }).tone, "quiet, with dread");
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
-  assert.match(src, /never flat or monotone\.\$\{talkEnglish \? ` \$\{NO_FLAT_TONE\}` : ""\}/);
+  assert.match(src, /never flat or monotone\.\$\{` \$\{NO_FLAT_TONE\}`\}/);
 });
 
 test("anyone seen is a real person — never a silhouette — outside horror", () => {
@@ -85,7 +85,7 @@ test("anyone seen is a real person — never a silhouette — outside horror", (
 
 test("…and in code: every TONE of an English acted film loses 'flat' the moment the script is back (the writer kept writing it)", () => {
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
-  const at = src.indexOf("if (talkEnglish && tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));");
+  const at = src.indexOf("if (tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));");
   assert.ok(at > 0 && at > src.indexOf("let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);"));
   // the two TONEs "Fluent Till Monday" came back with
   assert.equal(unflat("flat, pointed, a little exasperated"), "pointed, a little exasperated");
@@ -163,7 +163,7 @@ test("the writer believes it is a genius artistic director — faithful to the i
   assert.match(DIRECTOR_GENIUS, /faithful to it, never swapping it for another/);
   assert.match(DIRECTOR_GENIUS, /comes full circle inside the time you are given/);
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
-  const at = src.indexOf("(talkEnglish && storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}");
+  const at = src.indexOf("(storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}");
   assert.ok(at > 0 && at < src.indexOf("`Write ${brief}.\\n` +"), "before 'Write …'");
 });
 
