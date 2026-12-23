@@ -1580,6 +1580,27 @@ async function runJob(
         }
         break;
       }
+      // A MEME STORY (2026-12-23, meme-story.ts): our drawings, up to three pictures of places, ffmpeg — no video model.
+      if (payload.contentType === "meme") {
+        if (!shop?.activePlan) throw new Error("Shop missing active plan");
+        {
+          const { assertCapability } = await import("./capabilities.server");
+          assertCapability(shop.activePlan, "creatorvideo");
+        }
+        const { memeStoryIn } = await import("./meme-story");
+        const story = memeStoryIn(payload.memeStory);
+        if (!story) throw new Error("[meme] no story on the job");
+        const memeAssetId = await (await import("./meme-story.server")).generateMeme({
+          shopId, story, lang: typeof payload.memeLang === "string" ? payload.memeLang : "en", section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
+          places: Array.isArray(payload.ckMemePlaces) ? (payload.ckMemePlaces as string[]) : undefined,
+        });
+        try { await checkCreationAchievements(shopId); } catch { /* non-fatal */ }
+        if (payload.prePaid) {
+          try { await maybeTickQuestline(payload, shopId, true, memeAssetId); }
+          catch (e) { console.error("[job] meme accounting failed (non-fatal):", e); }
+        }
+        break;
+      }
       // FOUND FOOTAGE (2026-11-24) — ONE TAKE, from the found-footage builder (routes/web.found-footage.tsx):
       // a scare caught on a phone, a camcorder, no overlay or a body cam (take.server.ts), or on a house's own
       // camera (house-take.server.ts — the shop's house is kept on its takes). A render-lane job like a film's:

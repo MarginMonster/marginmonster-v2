@@ -8,6 +8,7 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { db } from "../db.server";
 import { Ico } from "../lib/icons";
 import { Familiar } from "../components/Familiar";
+import { MEME_CSS, MemeBanner } from "../components/film/MemeStage";
 import { useT } from "../lib/ui-lang";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import {
@@ -627,6 +628,9 @@ export default function WebDashboard() {
           </div>
         </div>
       </section>
+      {/* MEME STORIES on the app's own first page (the owner, 2026-12-23: "a viral styling also and needs focus on the apps main pages") */}
+      <style dangerouslySetInnerHTML={{ __html: MEME_CSS }} />
+      <MemeBanner onOpen={() => navigate("/web/meme")} t={t} />
       {/* One trial per account. This line promised a "free 7-day trial" to everybody without a plan —
           including an account whose trial is spent, on the page whose plan cards tell that same account
           "billed today · your free trial is already used". Without a trial left it just points at the plans. */}

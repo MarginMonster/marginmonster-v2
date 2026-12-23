@@ -6400,6 +6400,7 @@ export default function FilmStudio() {
           // three Only-on-EasyMode rooms, and Quick clips (the page's own Short, where it is offered)
           <FilmPremiere rooms={rooms} ring={ringDoor} framed={theme === "dark"} stillOf={stillOf} onOpen={openRoom}
             dontKnow={d.dontKnow ? { onOpen: () => navigate("/web/ideas") } : null}
+            onMeme={() => navigate("/web/meme")}
             tell={{ rate: filmQuoteAsIs({ way: "narrated", still: !d.storyMotion, scenes: 6, ...(d.storyMotion ? { engine: TELL_ENGINES.hd } : {}) }).rate, onPick: (k) => navigate(`/web/narrated?f=${k}`), onAll: () => navigate("/web/narrated") }}
             shorts={d.quickClips ? {
               busy: shortFetcher.state !== "idle", ok: !!shortFetcher.data?.ok, error: shortFetcher.data?.error || null, jobId: shortFetcher.data?.shortJob || null,

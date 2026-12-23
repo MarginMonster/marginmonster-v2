@@ -36,6 +36,7 @@ function HelpurrPet() {
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 import { TELL_COVER_CSS, TellRail } from "./TellCovers";
+import { MEME_CSS, MemeBanner } from "./MemeStage";
 import { QUICK_ROOM, SHORT_ROOMS, SHORT_SECONDS } from "../../lib/film-shorts";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
@@ -90,7 +91,9 @@ const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key |
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
-export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, tell, t }: {
+export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, tell, onMeme, t }: {
+  /** Meme Stories (2026-12-23): opens their maker */
+  onMeme?: (() => void) | null;
   rooms: ReadonlyArray<Room>;
   /** the app runs dark: the lobby stands on a cream panel of its own */
   framed?: boolean;
@@ -402,6 +405,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         {clips ? <span className="fp-or" aria-hidden="true">{t("or")}</span> : null}
         {clips}
       </div>
+
+      {/* MEME STORIES first (the owner, 2026-12-23: "a viral styling also and needs focus on the apps main pages") */}
+      {onMeme ? <><style dangerouslySetInnerHTML={{ __html: MEME_CSS }} /><MemeBanner onOpen={onMeme} t={t} /></> : null}
 
       {/* NARRATED: its own path (web.narrated.tsx), a section of its own the whole page wide — inside the hub's card it was cut off beside the
           Quick clip (the owner, 2026-12-22: "Narrated cuts off on desktop, needs to flow under the quick clips also") */}
