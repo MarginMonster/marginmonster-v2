@@ -8,10 +8,13 @@ import { mirrorRender } from "./object-storage.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { checkpointJob, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { createWhisperx, wordsFromWhisperx, type WordT } from "./faceless-video.server";
+import { captionFilm } from "./film-captions.server";
+import { CONTENT_LANGS } from "./content-lang";
+import type { CaptionStyle } from "./narrated-core";
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCaptions, soapCastOf, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -31,9 +34,9 @@ function somebody(world: SoapWorld): string[] {
 /** THE WRITER: the thinking one the films have (12-23: soaps were written by our smallest model, and it did not follow what people typed) */
 const told = (ask: string, think: "low" | "medium"): Promise<string> => anthropicText(ask, { maxTokens: 6000, think, jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
-export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; lang: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
-  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea };
-  const ask = soapAsk({ ...o, pool: o.cast.length ? [] : somebody(o.world) });
+export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; /** by code */ lang: string; captions?: CaptionStyle; place?: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
+  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea, lang: o.after?.lang || o.lang, captions: o.after?.captions || o.captions || "bold" };
+  const ask = soapAsk({ ...o, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world) });
   let story: SoapStory | null = null;
   for (let i = 0; i < 2 && !story; i++) {
     const said = await told(ask, "medium"), raw = jsonIn(said);
@@ -42,9 +45,10 @@ export async function writeSoap(o: { world: SoapWorld; idea: string; cast: strin
   }
   if (!story) throw new Error("the episode came back unreadable");
   // WHAT WAS ORDERED IS THERE? held against the maker's words once, and put right
-  if (o.idea.trim()) {
+  const order = [o.idea.trim(), o.place?.trim() && !o.after ? `(It happens here: ${o.place.trim()})` : ""].filter(Boolean).join(" ");
+  if (order) {
     try {
-      const held = jsonIn(await told(soapCheckAsk(story, o.idea), "low")), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
+      const held = jsonIn(await told(soapCheckAsk(story, order, o.cast.map((id) => soapActor(id, own)).filter((a): a is NonNullable<typeof a> => !!a)), "low")), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
       if (right) story = right;
     } catch (e) { console.error("[soap] not held against the order:", e instanceof Error ? e.message.slice(0, 160) : e); }
   }
@@ -59,23 +63,14 @@ export async function writeSoap(o: { world: SoapWorld; idea: string; cast: strin
 }
 
 const W = 720, H = 1280;
-const inFilter = (p: string): string => p.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "");
-const T = (s: number): string => `0:00:${s.toFixed(2).padStart(5, "0")}`;
-export function soapAss(caps: ReadonlyArray<{ text: string; from: number; to: number }>): string {
-  return ["[Script Info]", "ScriptType: v4.00+", `PlayResX: ${W}`, `PlayResY: ${H}`, "WrapStyle: 0", "", "[V4+ Styles]",
-    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: T,Poppins,72,&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,-1,0,0,0,100,100,0,0,1,4,3,2,46,46,190,1", "", "[Events]",
-    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    ...caps.filter((c) => c.to - c.from > 0.1).map((c) => `Dialogue: 0,${T(c.from)},${T(c.to)},T,,0,0,0,,${c.text.replace(/[{}\\]/g, "")}`), ""].join("\n");
-}
 
 /** the opening picture of the episode before this one, when it was made here and is still on the disk */
-async function lastPicture(shopId: string, s: SoapStory, dir: string): Promise<string> {
+async function lastEpisode(shopId: string, s: SoapStory, dir: string): Promise<{ picture: string; extras: NonNullable<SoapStory["extras"]> }> {
   try {
     const rows = await db.asset.findMany({ where: { shopId, type: "VIDEO_AD", title: `Soap — ${s.title}${s.episode > 2 ? ` · ${s.episode - 1}` : ""}` }, orderBy: { createdAt: "desc" }, take: 1, select: { metaJson: true } });
-    const v = String((JSON.parse(rows[0]?.metaJson || "{}") as { soap?: { picture?: unknown } }).soap?.picture || "");
-    return /^\/renders\/[\w.-]+$/.test(v) && fs.existsSync(path.join(dir, path.basename(v))) ? v : "";
-  } catch { return ""; }
+    const m = (JSON.parse(rows[0]?.metaJson || "{}") as { soap?: { picture?: unknown; extras?: NonNullable<SoapStory["extras"]> } }).soap, v = String(m?.picture || "");
+    return { picture: /^\/renders\/[\w.-]+$/.test(v) && fs.existsSync(path.join(dir, path.basename(v))) ? v : "", extras: Array.isArray(m?.extras) ? m.extras : [] };
+  } catch { return { picture: "", extras: [] }; }
 }
 
 /** ARE THEY ALL DRESSED? false only when it was looked at and one is not (a check that could not be made stops nobody) */
@@ -95,12 +90,21 @@ async function drawnDressed(draw: (attempt: number) => Promise<string>, base: st
 export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string; dressed?: unknown } }): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""), dir = path.join(process.cwd(), "data", "renders");
   fs.mkdirSync(dir, { recursive: true });
-  const own = o.own || [], face = (id: string): string => `${base}${soapImg(soapActor(id, own) || id)}`;
-  if (soapCastOf(o.story, own).some((a) => a.own && !fs.existsSync(path.join(dir, path.basename(a.own))))) throw new Error("[soap] a character's picture is gone");
+  const worn: Record<string, string> = {}, kept = (o.have?.dressed && typeof o.have.dressed === "object" ? o.have.dressed : {}) as Record<string, unknown>;
+  const onDisk = (v: unknown): string => { const k = String(v || ""); return /^\/renders\/[\w.-]+$/.test(k) && fs.existsSync(path.join(dir, path.basename(k))) ? k : ""; };
+  const own = soapFolk(o.story, o.own || []), last = o.story.episode > 1 ? await lastEpisode(o.shopId, o.story, dir) : null;
+  const face = (id: string): string => `${base}${worn[id] || soapImg(soapActor(id, own) || id)}`;
+  if (soapCastOf(o.story, own).some((a) => a.own && !a.made && !fs.existsSync(path.join(dir, path.basename(a.own))))) throw new Error("[soap] a character's picture is gone");
+  // WHO WAS INVENTED FOR IT, drawn first, in this episode's clothes: the same person as last time when they were in the last one
+  if (!o.have?.take) for (const x of o.story.extras || []) {
+    const a = soapActor(x.id, own)!, was = last?.extras.find((y) => y.id === x.id && y.look === x.look)?.pic, family = x.like && x.like !== x.id ? soapActor(x.like, own) : null;
+    worn[x.id] = onDisk(kept[x.id]) || onDisk(x.pic) || onDisk(was) || (await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapMakeAsk(o.story, a, !!family && !!(worn[family.id] || !family.made)), ...(family && (worn[family.id] || !family.made) ? { image_input: [face(family.id)] } : {}), aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]));
+    if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
+  }
   // THE OPENING PICTURE
   let picture = o.have?.picture || "";
   if (!/^\/renders\/[\w.-]+$/.test(picture) || !fs.existsSync(path.join(dir, path.basename(picture)))) {
-    const before = o.story.episode > 1 ? await lastPicture(o.shopId, o.story, dir) : "";
+    const before = last?.picture || "";
     picture = await drawnDressed(async (attempt) => {
     // (the last try goes without the last episode's picture: the room in words, and the right people)
     const room = attempt < 2 ? before : "", p = soapOpenAsk(o.story, own, !!room);
@@ -116,11 +120,10 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   // THE TAKE
   const t = soapTakeAsk(o.story, (n) => refWord("kling4", n), own);
   // WHO COMES IN LATER, dressed for it (kept on the job as they are drawn)
-  const kept = (o.have?.dressed && typeof o.have.dressed === "object" ? o.have.dressed : {}) as Record<string, unknown>, worn: Record<string, string> = {};
   if (!o.have?.take) for (const id of t.refs) {
-    const k = String(kept[id] || ""), a = soapActor(id, own)!;
-    worn[id] = /^\/renders\/[\w.-]+$/.test(k) && fs.existsSync(path.join(dir, path.basename(k))) ? k
-      : await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
+    if (worn[id]) continue;
+    const a = soapActor(id, own)!;
+    worn[id] = onDisk(kept[id]) || await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
   const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
@@ -143,22 +146,22 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   const fine = !looks.length || (await clothed(looks.map((f) => `${base}/renders/${f}`)));
   for (const f of looks) { try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* swept later */ } }
   if (!fine) { if (o.jobId) await checkpointJob(o.jobId, { ckSoapTake: "", ckSoapPicture: "", ckSoapDressed: null }); throw new Error("[soap] somebody was filmed undressed"); }
-  // ITS LINES, WHERE THEY WERE HEARD (not heard: where the script put them)
-  let heard: WordT[] = [];
-  try { heard = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(clip)}`, null), 4 * 60_000, "soap-words")); }
-  catch (e) { console.error("[soap] not listened to:", e instanceof Error ? e.message.slice(0, 160) : e); }
-  const id = `soap-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`, out = `${id}.mp4`, ass = path.join(dir, `${id}.ass`);
-  try {
-    fs.writeFileSync(ass, soapAss(soapCaptions(o.story, heard)));
-    const r = await runFfmpeg(["-y", "-i", clip, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},ass=filename='${inFilter(ass)}':fontsdir='${inFilter(path.join(process.cwd(), "public", "fonts"))}',format=yuv420p`,
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.join(dir, out)]);
-    if (r.status !== 0) throw new Error(`[soap] the captions would not go on: ${String(r.stderr || "").slice(-300)}`);
-  } finally { try { fs.rmSync(ass, { force: true }); } catch { /* swept later */ } }
+  const id = `soap-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`, out = `${id}.mp4`, style = o.story.captions || "bold", lang = o.story.lang || "en";
+  const r = await runFfmpeg(["-y", "-i", clip, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},format=yuv420p`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", path.join(dir, out)]);
+  if (r.status !== 0) throw new Error(`[soap] the episode would not be put together: ${String(r.stderr || "").slice(-300)}`);
+  // ITS LINES, WHERE THEY WERE HEARD (not heard: where the script put them), by the rooms' own caption maker, in the style that was picked
+  if (style !== "off") {
+    let heard: WordT[] = [];
+    try { heard = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(clip)}`, lang), 4 * 60_000, "soap-words")); }
+    catch (e) { console.error("[soap] not listened to:", e instanceof Error ? e.message.slice(0, 160) : e); }
+    await captionFilm({ filmPath: path.join(dir, out), lines: o.story.shots.map((x) => (x.by ? x.say : "")), clipDurs: soapRan(o.story, heard), style, lang, jobId: o.jobId });
+  }
   try { await mirrorRender(out, fs.readFileSync(path.join(dir, out))); } catch { /* the disk copy is what is used */ }
   const asset = await db.asset.create({ data: {
     shopId: o.shopId, type: "VIDEO_AD", status: "PENDING", title: `Soap — ${o.story.title}${o.story.episode > 1 ? ` · ${o.story.episode}` : ""}`,
     bodyJson: JSON.stringify({ style: "SOAP", videoUrl: `/renders/${out}`, prompt: o.story.shots.filter((s) => s.by).map((s) => s.say).join(" / ").slice(0, 900) }),
-    metaJson: JSON.stringify({ kind: "soap", section: o.section || "creator", aspect: "9:16", seconds: o.story.seconds, ...(o.jobId ? { jobId: o.jobId } : {}), soap: { ...o.story, picture, clip: `/renders/${path.basename(clip)}` } }),
+    metaJson: JSON.stringify({ kind: "soap", section: o.section || "creator", aspect: "9:16", seconds: o.story.seconds, ...(o.jobId ? { jobId: o.jobId } : {}), soap: { ...o.story, ...(o.story.extras ? { extras: o.story.extras.map((x) => ({ ...x, ...(worn[x.id] ? { pic: worn[x.id] } : {}) })) } : {}), picture, clip: `/renders/${path.basename(clip)}` } }),
   } });
   return asset.id;
 }

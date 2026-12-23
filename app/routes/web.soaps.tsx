@@ -8,8 +8,9 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
-import { normalizeContentLang } from "../lib/content-lang";
-import { SOAP_CAST, SOAP_CAST_MAX, SOAP_FOODS, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapStoryIn, soapTokens, soapTraits, soapWords, soapWordsMax, soapWorld, type SoapLength, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
+import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../lib/content-lang";
+import { CAPTION_STYLES, captionStyleOf, type CaptionStyle } from "../lib/narrated-core";
+import { SOAP_CAST, SOAP_FOODS, SOAP_PICK_MAX, SOAP_PLACES, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapStoryIn, soapTokens, soapTraits, soapFolk, soapWords, soapWordsMax, soapWorld, type SoapActor, type SoapExtra, type SoapLength, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
 import { useT } from "../lib/ui-lang";
 
 export const meta: MetaFunction = () => [{ title: "Soaps · EasyMode" }];
@@ -18,11 +19,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   // (?with=… — tapped on the cast page)
   const own = await (await import("../lib/soap-story.server")).ownSoapActors(shop.id);
-  return json({ own, food: new URL(request.url).searchParams.get("world") === "food", first: soapActor(new URL(request.url).searchParams.get("with"), own)?.id || "", canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
+  // THEIRS SO FAR, each one a tap from its next episode
+  const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", title: { startsWith: "Soap — " } }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, bodyJson: true, metaJson: true } });
+  const made = rows.flatMap((r) => { try { const m = (JSON.parse(r.metaJson || "{}") as { soap?: Record<string, unknown> }).soap, story = soapStoryIn(m, own), video = String((JSON.parse(r.bodyJson || "{}") as { videoUrl?: unknown }).videoUrl || ""); return story && video ? [{ id: r.id, story, video, picture: String(m?.picture || "") }] : []; } catch { return []; } });
+  return json({ made, lang: normalizeContentLang(shop.contentLang), own, food: new URL(request.url).searchParams.get("world") === "food", first: soapActor(new URL(request.url).searchParams.get("with"), own)?.id || "", canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
 };
 
-/** the languages both the acting and the lettering have (any other shop's are written in English) */
-const LANGS: Record<string, string> = { en: "English", es: "Spanish", fr: "French", de: "German", hi: "Hindi" };
 /** writing is free to the member and costs us: so many an account a day (counted in this process; an operator's have no end) */
 const WRITES = new Map<string, { day: string; n: number }>();
 const WRITES_A_DAY = 40;
@@ -41,8 +43,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     WRITES.set(shop.id, { day, n: n + 1 });
     const { writeSoap } = await import("../lib/soap-story.server");
     const after = form.get("after") ? soapStoryIn(form.get("after"), own) : null;
-    const cast = String(form.get("cast") || "").split(",").filter((id) => soapActor(id, own)).slice(0, SOAP_CAST_MAX);
-    try { return json({ story: await writeSoap({ world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: LANGS[normalizeContentLang(shop.contentLang)] || "English", after, own }) }); }
+    const cast = String(form.get("cast") || "").split(",").filter((id) => soapActor(id, own)).slice(0, SOAP_PICK_MAX);
+    try { return json({ story: await writeSoap({ world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), after, own }) }); }
     catch (e) {
       console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
       return json({ error: tr(lang, "The story didn't come through. Try again.") });
@@ -71,14 +73,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 type Answer = { story?: SoapStory; job?: string; error?: string };
 
+/** a face: their picture — or, for somebody invented who has not been drawn yet, their letter */
+const Face = ({ a }: { a: SoapActor }) => (a.made && !a.own ? <i className="so-letter" aria-hidden="true">{[...a.name][0]}</i> : <i className="so-face" aria-hidden="true" style={{ backgroundImage: `url(${soapImg(a)})` }} />);
+/** who stands on the stage when the room opens */
+const OPENING: Record<SoapWorld, string[]> = { animals: ["pearl", "max"], food: ["scarlett", "marzano"] };
+const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=1`);
+
 export default function Soaps() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
-  const [world, setWorld] = useState<SoapWorld>(soapActor(d.first, d.own)?.world || (d.food ? "food" : "animals"));
-  const [kind, setKind] = useState<string>(soapActor(d.first, d.own)?.kind || (d.food ? SOAP_FOODS[0] : SOAP_KINDS[0]));
-  const [cast, setCast] = useState<string[]>(d.first ? [d.first] : []);
+  const came = soapActor(d.first, d.own), opens: SoapWorld = came?.world || (d.food ? "food" : "animals");
+  const [world, setWorld] = useState<SoapWorld>(opens);
+  const [kind, setKind] = useState<string>(came?.kind || (opens === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]));
+  const [cast, setCast] = useState<string[]>(came ? [came.id] : OPENING[opens]);
+  const [slot, setSlot] = useState<number | null>(null);
   const [secs, setSecs] = useState<SoapLength>(15);
   const [idea, setIdea] = useState("");
+  const [lang, setLang] = useState(d.lang);
+  const [captions, setCaptions] = useState<CaptionStyle>("bold");
+  const [place, setPlace] = useState("");
+  const [placeOwn, setPlaceOwn] = useState<string | null>(null);
   const [story, setStory] = useState<SoapStory | null>(null);
   const [job, setJob] = useState("");
   const [video, setVideo] = useState("");
@@ -86,13 +100,13 @@ export default function Soaps() {
   const writer = useFetcher<Answer>();
   const maker = useFetcher<Answer>();
   const writing = writer.state !== "idle", sending = maker.state !== "idle";
-  const script = useRef<HTMLElement>(null);
-
+  const script = useRef<HTMLElement>(null), tray = useRef<HTMLDivElement>(null);
+  const show = () => window.setTimeout(() => script.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   useEffect(() => {
     const s = writer.data?.story;
     if (!s) return;
     setStory(s); setJob(""); setVideo(""); setErr("");
-    window.setTimeout(() => script.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    show();
   }, [writer.data]);
   useEffect(() => { if (maker.data?.job) { setJob(maker.data.job); setErr(""); } }, [maker.data]);
   useEffect(() => {
@@ -113,46 +127,80 @@ export default function Soaps() {
   // (an edit is another video: what was made stays in the Archive, and the button is back)
   const edit = (f: (s: SoapStory) => SoapStory) => { setStory((s) => (s ? f(s) : s)); setJob(""); setVideo(""); };
   const shot = (i: number, p: Partial<SoapShot>) => edit((s) => ({ ...s, shots: s.shots.map((x, k) => (k === i ? { ...x, ...p } : x)) }));
-  const write = (after?: SoapStory) => { setErr(""); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
+  const extra = (i: number, p: Partial<SoapExtra>) => edit((s) => ({ ...s, extras: s.extras?.map((x, k) => { if (k !== i) return x; const { pic: _was, ...rest } = x; return { ...rest, ...p }; }) }));
+  const write = (after?: SoapStory) => { setErr(""); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
   const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
-  const inIt = story ? soapCastOf(story, d.own) : [];
+  const inIt = story ? soapCastOf(story, soapFolk(story, d.own)) : [];
   const shelf = kind === "Yours" ? d.own : SOAP_CAST.filter((a) => a.world === world && a.kind === kind);
   const over = story ? soapWords(story) - soapWordsMax(story.seconds) : 0;
   const ready = !!story && over <= 0 && !!story.place.trim() && story.shots.every((s) => s.see.trim() && (!s.by || s.say.trim())) && story.shots.some((s) => s.by);
+  const stars = cast.map((id) => soapActor(id, d.own)).filter((a): a is SoapActor => !!a);
+  const open = (i: number) => { setSlot((s) => (s === i ? null : i)); if (stars[i]) setKind(stars[i].kind); window.setTimeout(() => tray.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60); };
+  // (a tap in the tray: into the place that was tapped; somebody already on the stage trades places)
+  const put = (id: string) => { setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };
+  const go = (w: SoapWorld) => { if (w === world) return; setWorld(w); setCast(OPENING[w]); setSlot(null); setIdea(""); setKind(w === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]); };
+  const missing = placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : "";
+  const picked = [captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)!.label), placeOwn !== null ? t("Your setting") : place ? t(SOAP_PLACES.find((p) => p.key === place)!.label) : "", CONTENT_LANG_NATIVE[lang], t("Vertical"), t("{n} seconds", { n: secs })].filter(Boolean).join(" · ");
 
   return (
     <div className="so">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <section className="so-top">
+      <section className="so-room">
+        <div className="so-left">
+          <div className={`so-stage is-${world}`} style={{ backgroundImage: `url(/soaps/room/stage-${world}.webp?v=1)` }}>
+            <Link to="/web/film" className="so-back">‹ {t("Movies")}</Link>
+            <div className="so-worlds" role="group" aria-label={t("Who plays it?")}>{([["animals", t("Animals")], ["food", t("Fruit")]] as [SoapWorld, string][]).map(([k, n]) => <button key={k} type="button" className={world === k ? "on" : ""} aria-pressed={world === k} onClick={() => go(k)}>{n}</button>)}</div>
+            <h1>{t(world === "food" ? "Fruit Soaps" : "Animal Soaps")}</h1>
+            <p className="so-step1"><b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b><span>{t("Anyone else your story mentions is added for you.")}</span></p>
+            <div className="so-line" role="group" aria-label={t("Who's in it?")} style={{ ["--n" as string]: Math.min(SOAP_PICK_MAX, stars.length + 1) }}>
+              {stars.map((a, i) => <button key={a.id} type="button" className={`${a.kid ? "is-kid" : ""}${a.own ? " is-own" : ""}${slot === i ? " on" : ""}`} aria-label={`${a.name}, ${t("Tap to change")}`} onClick={() => open(i)}><img src={stand(a)} alt="" /><span>{a.name}</span></button>)}
+              {stars.length < SOAP_PICK_MAX ? <button type="button" className={`is-add${slot === stars.length ? " on" : ""}`} onClick={() => open(stars.length)}><em aria-hidden="true">+</em><span>{t("Add cast")}</span></button> : null}
+            </div>
+          </div>
+          {slot !== null ? <div className="so-tray" ref={tray}>
+            <div className="so-tray-h"><b>{stars[slot] ? t("Change {name}", { name: stars[slot].name }) : t("Add cast")}</b>{stars[slot] ? <button type="button" onClick={() => { setCast((c) => c.filter((_, k) => k !== slot)); setSlot(null); }}>{t("Remove")}</button> : null}<button type="button" className="is-x" onClick={() => setSlot(null)} aria-label={t("Close")}>×</button></div>
+            <div className="so-kinds" role="group" aria-label={world === "food" ? t("Which food?") : t("Which animal?")}>{(world === "food" ? SOAP_FOODS : [...SOAP_KINDS, "Yours"]).map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</div>
+            <div className="so-cast">{shelf.map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => put(a.id)}><img src={soapImg(a)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{soapTraits(a, t)}</span></button>; })}
+              {world === "animals" ? <Link className="so-new" to="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><span>{t("Any animal you can describe")}</span></Link> : null}</div>
+          </div> : null}
+        </div>
         <div className="so-form">
-          <Link to="/web/film" className="so-back">‹ {t("Movie Maker")}</Link>
-          <h1>{t("Soaps")}</h1><p className="so-lead">{t("Betrayal, secrets and revenge, played by cats, lions or toast.")}</p>
-          <div className="so-worlds" role="group" aria-label={t("Who plays it?")}>{([["animals", t("Animals")], ["food", t("Food")]] as [SoapWorld, string][]).map(([k, n]) => <button key={k} type="button" className={world === k ? "on" : ""} aria-pressed={world === k} onClick={() => { if (k !== world) { setWorld(k); setCast([]); setIdea(""); setKind(k === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]); } }}>{n}</button>)}</div>
-          <b className="so-h">{t("Who's in it?")}<small>{t("Pick up to 3, or leave it to us.")}</small></b>
-          {cast.length ? <div className="so-picked">{cast.map((id) => soapActor(id, d.own)).map((a) => a ? <button key={a.id} type="button" onClick={() => setCast((c) => c.filter((x) => x !== a.id))} aria-label={t("Remove {name}", { name: a.name })}><img src={soapImg(a)} alt="" /><span>{a.name}</span><i aria-hidden="true">×</i></button> : null)}</div> : null}
-          {<div className="so-kinds" role="group" aria-label={world === "food" ? t("Which food?") : t("Which animal?")}>{(world === "food" ? SOAP_FOODS : [...SOAP_KINDS, "Yours"]).map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</div>}
-          <div className="so-cast">{shelf.map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} disabled={!on && cast.length >= SOAP_CAST_MAX} onClick={() => setCast((c) => (on ? c.filter((x) => x !== a.id) : [...c, a.id]))}><img src={soapImg(a)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{soapTraits(a, t)}</span></button>; })}
-            {world === "animals" ? <Link className="so-new" to="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><span>{t("Any animal you can describe")}</span></Link> : null}</div>
-          <label htmlFor="so-idea">{t("What happens?")}<small>{t("Say it your way. We follow it.")}</small></label>
-          <textarea id="so-idea" rows={4} maxLength={SOAP_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Leave it blank and we'll surprise you.")} />
+          <h2 className="so-lab"><i>{t("Step {n}", { n: "02" })}</i> · <label htmlFor="so-idea">{t("What happens?")}</label></h2>
+          <textarea id="so-idea" rows={4} maxLength={SOAP_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Say it your way. We follow it.")} dir="auto" />
           <div className="so-ideas">{SOAP_IDEAS[world].map((x) => <button key={x} type="button" onClick={() => setIdea(t(x))}>{t(x)}</button>)}</div>
-          <b className="so-h">{t("How long?")}</b>
-          <div className="so-worlds is-len" role="group" aria-label={t("How long?")}>{SOAP_LENGTHS.map((n) => <button key={n} type="button" className={secs === n ? "on" : ""} aria-pressed={secs === n} onClick={() => setSecs(n)}>{t("{n} seconds", { n })}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(n) })}</small></button>)}</div>
-          <button type="button" className="so-go" disabled={!d.canFilm || writing} onClick={() => write()}>{writing ? t("Stirring up trouble…") : story ? t("Write another") : t("Write my episode")}<small>{t("Free to read first")}</small></button>
+          <b className="so-h">{t("What language should it speak?")}</b>
+          <div className="so-langs" role="group" aria-label={t("What language should it speak?")}>{Object.entries(CONTENT_LANG_NATIVE).map(([k, n]) => <button key={k} type="button" lang={k} className={lang === k ? "on" : ""} aria-pressed={lang === k} onClick={() => setLang(k)}>{n}</button>)}</div>
+
+          <h2 className="so-lab"><i>{t("Step {n}", { n: "03" })}</i> · {t("Captions")}</h2>
+          <div className="so-caps" role="group" aria-label={t("Captions")}>{CAPTION_STYLES.map((c) => <button key={c.key} type="button" className={captions === c.key ? "on" : ""} aria-pressed={captions === c.key} onClick={() => setCaptions(c.key)}><span aria-hidden="true" style={{ backgroundImage: `url(/film-samples/cap-${c.key}.jpg)` }} /><b>{t(c.label)}</b></button>)}</div>
+
+          <h2 className="so-lab"><i>{t("Step {n}", { n: "04" })}</i> · {t("Where")}</h2>
+          <div className="so-where" role="group" aria-label={t("Where")}>
+            <button type="button" className={!place && placeOwn === null ? "on" : ""} aria-pressed={!place && placeOwn === null} onClick={() => { setPlace(""); setPlaceOwn(null); }}><span aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
+            <button type="button" className={placeOwn !== null ? "on" : ""} aria-pressed={placeOwn !== null} onClick={() => { setPlace(""); setPlaceOwn((o) => o ?? ""); }}><span className="is-own" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
+            {SOAP_PLACES.map((p) => <button key={p.key} type="button" className={place === p.key ? "on" : ""} aria-pressed={place === p.key} onClick={() => { setPlaceOwn(null); setPlace(p.key); }}><span aria-hidden="true" style={{ backgroundImage: `url(/soaps/room/${p.key}.webp?v=1)` }} /><b>{t(p.label)}</b></button>)}
+          </div>
+          {placeOwn !== null ? <textarea className="so-place-own" rows={2} maxLength={240} value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} dir="auto" /> : null}
+
+          <h2 className="so-lab"><i>{t("Step {n}", { n: "05" })}</i> · {t("How long?")}</h2>
+          <div className="so-len" role="group" aria-label={t("How long?")}>{SOAP_LENGTHS.map((n) => <button key={n} type="button" className={secs === n ? "on" : ""} aria-pressed={secs === n} onClick={() => setSecs(n)}><b>0:{n}</b><small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(n) })}</small></button>)}</div>
+
+          <div className={`so-recap${missing ? " is-missing" : ""}`}><span aria-hidden="true">{stars.length ? stars.map((a) => <Face key={a.id} a={a} />) : <i>?</i>}</span><p>{idea.trim() ? <q>{idea.trim()}</q> : null}{picked}{missing ? <strong role="status">{t("Still needed:")} {missing}</strong> : null}</p></div>
+          <button type="button" className="so-go" disabled={!d.canFilm || writing || !!missing} onClick={() => write()}>{writing ? t("Stirring up trouble…") : <>▶ {t("Start")}</>}<small>{t("Free script first — review before you spend")}</small></button>
           {!d.canFilm ? <p className="so-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
           {said ? <p className="so-err" role="alert">{said}</p> : null}
         </div>
-        <video className="so-demo" src="/soaps/demo.mp4?v=1" poster="/soaps/demo.jpg?v=1" autoPlay muted loop playsInline controls aria-label={t("An example")} />
       </section>
       {story ? (
         <section className="so-script" ref={script}>
           <h2>{story.title}</h2><p className="so-ep">{t("Episode {n}", { n: story.episode })} · {t("{n} seconds", { n: story.seconds })}</p>
           <label className="so-place"><span>{t("Where it happens")}</span><textarea rows={2} value={story.place} maxLength={SOAP_PLACE_MAX} onChange={(e) => edit((s) => ({ ...s, place: e.target.value }))} /></label>
+          {story.extras?.length ? <div className="so-new-in"><b>{t("New in this story")}</b>{story.extras.map((x, i) => <label key={x.id}><span>{x.name}</span><textarea rows={2} maxLength={200} value={x.look} onChange={(e) => extra(i, { look: e.target.value })} /></label>)}</div> : null}
           <div className={video ? "so-two" : ""}>
             <ol>{story.shots.map((s, i) => (
               <li key={i}><i aria-hidden="true">{i + 1}</i><div>
                 {s.where !== undefined ? <label className="so-cut"><span>{t("Cuts to")}</span><textarea rows={1} value={s.where} maxLength={SOAP_PLACE_MAX} onChange={(e) => shot(i, { where: e.target.value })} /></label> : null}
-                <div className="so-in" role="group" aria-label={t("Who speaks?")}>{inIt.map((a) => { const on = s.by === a.id; return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => shot(i, on ? { by: "", say: "" } : { by: a.id, cast: s.cast.includes(a.id) ? s.cast : [...s.cast, a.id] })}><img src={soapImg(a)} alt="" /><span>{a.name}</span></button>; })}</div>
+                <div className="so-in" role="group" aria-label={t("Who speaks?")}>{inIt.map((a) => { const on = s.by === a.id; return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => shot(i, on ? { by: "", say: "" } : { by: a.id, cast: s.cast.includes(a.id) ? s.cast : [...s.cast, a.id] })}><Face a={a} /><span>{a.name}</span></button>; })}</div>
                 {s.by ? <textarea rows={2} value={s.say} maxLength={SOAP_SAY_MAX} dir="auto" aria-label={t("Line {n}", { n: i + 1 })} onChange={(e) => shot(i, { say: e.target.value })} /> : <p className="so-quiet">{t("Nobody speaks. Tap a face to give them a line.")}</p>}
                 <label><span>{t("What we see")}</span><textarea rows={3} value={s.see} maxLength={SOAP_SEE_MAX} onChange={(e) => shot(i, { see: e.target.value })} /></label></div>
                 <button type="button" className="so-x" disabled={story.shots.length <= SOAP_SHOTS_MIN} onClick={() => edit((x) => ({ ...x, shots: x.shots.filter((_, k) => k !== i) }))} aria-label={t("Remove this shot")}>×</button></li>))}</ol>
@@ -164,25 +212,44 @@ export default function Soaps() {
               : <button type="button" className="so-go" disabled={sending || !ready || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" })}>{sending ? t("Sending…") : t("Make my episode")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(story.seconds) })}</small></button>}
         </section>
       ) : null}
+      {d.made.length || !story ? <section className="so-made"><h2>{d.made.length ? t("Your soaps") : t("An example")}{d.made.length ? <Link to="/web/archive">{t("See all in Archive")} ›</Link> : null}</h2>
+        <div>{d.made.length ? d.made.map((m) => <button key={m.id} type="button" onClick={() => { const s = m.story as SoapStory; setWorld(s.world); setStory(s); setJob(""); setErr(""); setVideo(m.video); if (s.lang) setLang(s.lang); show(); }}>{m.picture ? <img src={m.picture} alt="" loading="lazy" /> : null}<b>{m.story.title}</b><span>{t("Episode {n}", { n: m.story.episode })}</span></button>) : <video src="/soaps/demo.mp4?v=1" poster="/soaps/demo.jpg?v=1" autoPlay muted loop playsInline aria-label={t("An example")} />}</div></section> : null}
     </div>
   );
 }
 
 const CSS = `
-.so{max-width:1080px;margin:0 auto;display:grid;gap:18px;color:#14201A}.so>*{min-width:0}.so button{font-family:inherit;cursor:pointer}
+.so{max-width:1180px;margin:0 auto;display:grid;gap:18px;color:#14201A}.so>*{min-width:0}.so button{font-family:inherit;cursor:pointer}
 .so :is(button,textarea,a):focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
-.so-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,310px);gap:28px;align-items:start;padding:24px;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 1px #D7DCCB,0 24px 40px -28px rgba(60,40,10,.45)}.so-form{min-width:0}
-.so-back{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:99px;background:#EAF4EC;color:#0A5F38;font:700 13.5px Inter,sans-serif;text-decoration:none}
-.so h1{margin:14px 0 0;font:800 clamp(34px,5vw,56px)/1.03 Poppins,sans-serif;letter-spacing:-.03em}.so-lead{margin:6px 0 0;font:500 15.5px/1.45 Inter,sans-serif;color:#4A554E}
-.so-worlds{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:16px;padding:4px;border-radius:16px;background:#E8EDE5}.so-worlds button{min-height:46px;border:0;border-radius:13px;background:none;color:#14201A;font:700 15.5px Poppins,sans-serif}.so-worlds .on{background:#0C7A46;color:#fff}.so-worlds.is-len{margin-top:0}.so-worlds small{display:block;font:600 12.5px Inter,sans-serif;color:#4A554E}.so-worlds .on small{color:#D9F0E2}
-.so-form>label small{margin-inline-start:8px;font:500 13px Inter,sans-serif;color:#5A655E}.so-form>label,.so-h{display:block;margin:18px 0 8px;font:700 14.5px Poppins,sans-serif}.so-h small{margin-inline-start:8px;font:500 13px Inter,sans-serif;color:#5A655E}.so textarea{display:block;width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #AFBBB3;border-radius:14px;background:#fff;font:500 16px/1.45 Inter,sans-serif;color:#14201A;resize:vertical}
-.so-cast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.so-cast button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;padding:0 0 9px;border:0;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB;color:#14201A;text-align:center}.so-cast .on{box-shadow:0 0 0 3px #0C7A46;background:#F1F9F3}.so-cast button:disabled{opacity:.45;cursor:default}
+.so-room{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:26px;align-items:start}.so-form,.so-left{min-width:0}.so-left{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.so-left>*{min-width:0}
+.so-stage{position:relative;overflow:hidden;aspect-ratio:1/1.02;border-radius:28px;background:#2a1c10 center/cover no-repeat;box-shadow:0 0 0 1px rgba(20,32,26,.35),0 26px 44px -26px rgba(60,40,10,.7);isolation:isolate}
+.so-stage::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(18,10,4,.66) 0,rgba(18,10,4,.18) 38%,rgba(18,10,4,0) 60%,rgba(18,10,4,.55) 100%)}
+.so-back{position:absolute;z-index:3;top:14px;inset-inline-start:14px;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border-radius:99px;background:rgba(18,10,4,.62);color:#fff;font:700 14px Inter,sans-serif;text-decoration:none}.so-back:hover{color:#fff;background:rgba(18,10,4,.82)}
+.so-worlds{position:absolute;z-index:3;top:14px;inset-inline-end:14px;display:flex;gap:3px;padding:3px;border-radius:99px;background:rgba(18,10,4,.62)}.so-worlds button{min-height:44px;padding:0 15px;border:0;border-radius:99px;background:none;color:#fff;font:700 14px Inter,sans-serif}.so-worlds .on{background:#FFF6E2;color:#14201A}
+.so-stage h1{position:absolute;z-index:2;top:70px;inset-inline:18px;margin:0;font:800 clamp(34px,5.4vw,58px)/1 Poppins,sans-serif;letter-spacing:-.035em;color:#FFE9B8;text-shadow:0 3px 18px rgba(0,0,0,.6)}
+.so-step1{position:absolute;z-index:2;top:calc(80px + clamp(34px,5.4vw,58px));inset-inline-start:18px;max-width:min(76%,330px);margin:0;padding:10px 13px;border-radius:14px;background:rgba(18,10,4,.6);color:#fff}.so-step1 b{display:block;font:700 13px/1.35 Inter,sans-serif}.so-step1 i{font-style:normal;color:#FFD36E}.so-step1 span{display:block;margin-top:2px;font:500 13px/1.35 Inter,sans-serif;color:#F3E6CF}
+.so-line{position:absolute;inset:auto 8px 10px;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:end;justify-items:center;height:62%}
+.so-line button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;min-width:0;height:100%;padding:0;border:0;background:none}
+.so-line button>img{display:block;height:0;min-height:0;flex:1 1 0;width:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 9px 7px rgba(0,0,0,.5));transition:transform .25s}.so-line button:hover>img,.so-line .on>img{transform:scale(1.04);transform-origin:50% 100%}.so-line .is-kid{height:64%}
+.so-line .is-own>img{flex:0 1 auto;height:auto;max-width:92%;max-height:74%;border-radius:16px;object-fit:cover}
+.so-line span{flex:none;max-width:98%;margin-top:7px;padding:6px 12px;border-radius:99px;overflow:hidden;background:rgba(18,10,4,.78);color:#fff;font:700 13px/1.2 Poppins,sans-serif;text-overflow:ellipsis;white-space:nowrap}.so-line .on span{background:#FFD36E;color:#14201A}
+.so-line em{display:grid;place-items:center;width:58px;height:58px;margin-bottom:22px;border:2.5px dashed #FFE9B8;border-radius:50%;background:rgba(18,10,4,.45);color:#FFE9B8;font:normal 500 32px/1 Poppins,sans-serif}
+.so-tray{padding:16px;border-radius:24px;background:#FEFDF9;box-shadow:0 0 0 1px #D7DCCB,0 24px 40px -28px rgba(60,40,10,.45);scroll-margin:12px}.so-tray-h{display:flex;align-items:center;gap:8px;margin-bottom:11px}.so-tray-h b{flex:1;font:800 17px Poppins,sans-serif}.so-tray-h button{min-height:44px;padding:0 15px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:700 13.5px Inter,sans-serif}.so-tray-h .is-x{width:44px;padding:0;font-size:22px}
+.so-lab{margin:26px 0 10px;font:800 16px Poppins,sans-serif;color:#14201A}.so-lab:first-child{margin-top:2px}.so-lab i{font-style:normal;color:#0A6A3D}.so-h{display:block;margin:15px 0 8px;font:700 14.5px Poppins,sans-serif}
+.so textarea{display:block;width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #AFBBB3;border-radius:14px;background:#fff;font:500 16px/1.45 Inter,sans-serif;color:#14201A;resize:vertical}
+.so-langs{display:flex;flex-wrap:wrap;gap:7px}.so-langs button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1.5px #D0D8CD;color:#14201A;font:600 14.5px Inter,sans-serif}.so-langs .on{background:#0C7A46;box-shadow:none;color:#fff}
+.so-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.so-caps button,.so-where button{min-width:0;padding:4px 4px 9px;border:0;border-radius:15px;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB;color:#14201A}.so-caps span,.so-where span{display:block;aspect-ratio:4/3;border-radius:11px;background:#1b2520 center/cover no-repeat}.so-caps b,.so-where b{display:block;margin-top:7px;font:700 13px/1.25 Poppins,sans-serif}.so-caps .on,.so-where .on{background:#EAF6EE;box-shadow:0 0 0 3px #0C7A46;color:#0A5F38}
+.so-where{display:flex;gap:9px;margin:0 -4px;padding:4px 4px 10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}.so-where button{flex:0 0 124px;scroll-snap-align:start}.so-where span{display:grid;place-items:center;color:#9fe0b8;font:800 26px Poppins,sans-serif}.so-where .is-own{background:#0C7A46;color:#fff}.so-place-own{margin-top:4px}
+.so-len{display:grid;grid-template-columns:1fr 1fr;gap:9px}.so-len button{min-height:66px;padding:9px;border:0;border-radius:16px;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB;color:#14201A}.so-len b{display:block;font:800 22px/1.1 Poppins,sans-serif}.so-len small{font:600 13px Inter,sans-serif;color:#4A554E}.so-len .on{background:#EAF6EE;box-shadow:0 0 0 3px #0C7A46}.so-len .on b{color:#0A5F38}
+.so-recap{display:flex;align-items:center;gap:12px;margin-top:22px;padding:12px 14px;border-radius:18px;background:#FEFDF9;box-shadow:0 0 0 1.5px #0C7A46}.so-recap.is-missing{background:#FFF8E3;box-shadow:0 0 0 1.5px #C99A2E}.so-recap>span{display:flex;flex:none;padding-inline-start:10px}.so-recap i{display:grid;place-items:center;width:40px;height:40px;margin-inline-start:-10px;border-radius:50%;object-fit:cover;object-position:50% 6%;background:#14201A;box-shadow:0 0 0 2px #fff;color:#fff;font:normal 700 17px Poppins,sans-serif}.so-recap .so-face{width:44px;height:44px}.so-recap p{min-width:0;margin:0;font:600 13.5px/1.45 Inter,sans-serif}.so-recap q{display:-webkit-box;margin-bottom:2px;overflow:hidden;font-weight:500;color:#4A554E;-webkit-line-clamp:2;-webkit-box-orient:vertical}.so-recap strong{display:block;margin-top:2px;color:#7D5C12}
+.so-made{min-width:0}.so-made h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 0 11px;font:800 20px Poppins,sans-serif}.so-made h2 a{font:700 14px Inter,sans-serif;color:#0A5F38}.so-made>div{display:flex;gap:11px;margin:0 -4px;padding:4px 4px 12px;overflow-x:auto}.so-made button{position:relative;flex:0 0 158px;aspect-ratio:9/14;padding:0;border:0;border-radius:20px;overflow:hidden;background:#14201A;color:#fff;text-align:start}.so-made button::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(8,14,10,.88))}.so-made img{display:block;width:100%;height:100%;object-fit:cover}.so-made b,.so-made button span{position:absolute;z-index:1;inset-inline:12px;bottom:30px;font:700 14.5px/1.25 Poppins,sans-serif}.so-made button span{bottom:11px;font:600 12.5px Inter,sans-serif;color:#DDE7DF}.so-made video{width:200px;aspect-ratio:9/16;border-radius:20px;object-fit:cover;background:#000}
+.so .so-face{display:block;flex:none;width:38px;height:38px;border-radius:50%;background:#D9D4CC 50% 5%/235% auto no-repeat}
+.so-letter{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#7D5C12;color:#fff;font:normal 800 17px Poppins,sans-serif}.so-new-in{display:grid;gap:8px;margin-top:14px;padding:13px;border-radius:18px;background:#FFF8E3}.so-new-in>b{font:700 14.5px Poppins,sans-serif;color:#5E450D}.so-new-in label{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;font:700 14px Poppins,sans-serif}.so-new-in textarea{font-size:15px}
+.so-cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.so-cast button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;padding:0 0 9px;border:0;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px #D7DCCB;color:#14201A;text-align:center}.so-cast .on{box-shadow:0 0 0 3px #0C7A46;background:#F1F9F3}.so-cast button:disabled{opacity:.45;cursor:default}
 .so-cast img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}.so-cast b{display:block;margin-top:7px;padding:0 4px;font:700 13.5px/1.2 Poppins,sans-serif}.so-cast span{display:block;margin-top:2px;padding:0 5px;font:500 12px/1.25 Inter,sans-serif;color:#5A655E}
 .so-kinds{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}.so-kinds button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:600 13.5px Inter,sans-serif}.so-kinds .on{background:#0C7A46;color:#fff}
-.so-picked{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}.so-picked button{display:flex;align-items:center;gap:8px;min-height:44px;padding:3px 13px 3px 3px;border:0;border-radius:99px;background:#0C7A46;color:#fff;font:700 14px Poppins,sans-serif}.so-picked img{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 6%;background:#fff}.so-picked i{font:normal 700 18px/1 Inter,sans-serif}
 .so-new{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:150px;padding:10px 6px;border:2px dashed #8FB39C;border-radius:16px;background:#F4FAF5;color:#0A5F38;text-align:center;text-decoration:none}.so-new:hover{color:#0A5F38;background:#EAF4EC}.so-new i{font:normal 400 38px/1 Poppins,sans-serif}
 .so-ideas{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.so-ideas button{min-height:38px;padding:6px 13px;border:0;border-radius:19px;background:#EAF4EC;color:#0A5F38;font:600 13px/1.25 Inter,sans-serif;text-align:start}
-.so-demo{position:sticky;top:12px;display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:24px;background:#000;box-shadow:0 0 0 6px #14201A,0 26px 40px -26px rgba(20,32,26,.8)}
 .so-go{display:block;box-sizing:border-box;width:100%;min-height:64px;margin-top:18px;padding:12px;border:0;border-radius:18px;background:#0C7A46;color:#fff;text-align:center;text-decoration:none;font:800 18px Poppins,sans-serif!important;box-shadow:0 14px 22px -14px rgba(12,122,70,.9)}.so-go:hover{color:#fff;background:#0A6A3D}.so-go small{display:block;margin-top:2px;font:600 13px Inter,sans-serif;color:#D9F0E2}.so-go:disabled{background:#6E8578;box-shadow:none;cursor:default}
 .so-go.is-2{background:#fff;color:#0A5F38;box-shadow:0 0 0 2px #0C7A46}.so-go.is-2 small{color:#4A554E}.so-done{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .so-err{margin:12px 0 0;padding:11px 14px;border-radius:13px;background:#FDECEA;color:#8E1F17;font:600 13.5px Inter,sans-serif}
@@ -194,7 +261,8 @@ const CSS = `
 .so-in{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}.so-in button{display:flex;align-items:center;gap:7px;min-height:44px;padding:3px 13px 3px 3px;border:0;border-radius:99px;background:#EDEFEA;color:#4A554E;font:700 13.5px Poppins,sans-serif}.so-in .on{background:#0C7A46;color:#fff}.so-in img{display:block;width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 6%;background:#fff}.so-script li .so-cut{margin:0 0 9px}.so-quiet{margin:0;padding:11px 13px;border-radius:14px;background:#F3F5F0;font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
 .so-place{display:block;margin-top:14px}.so-place span{display:block;margin-bottom:5px;font:600 12.5px Inter,sans-serif;color:#7D5C12}
 .so-wait{display:flex;align-items:center;gap:11px;margin:16px 0 0;padding:16px;border-radius:16px;background:#FFF8E3;font:700 14.5px/1.4 Inter,sans-serif;color:#5E450D}.so-wait i{flex:none;width:22px;height:22px;border-radius:50%;border:3px solid #EAD9A5;border-top-color:#C99A2E;animation:so-r .9s linear infinite}@keyframes so-r{to{transform:rotate(1turn)}}
-@media(max-width:760px){.so-top{grid-template-columns:minmax(0,1fr);padding:18px 16px}.so-demo{position:static;order:-1;width:min(210px,62%);margin:0 auto}.so-script{padding:18px 14px}.so-two{grid-template-columns:minmax(0,1fr)}.so-two>video{position:static;order:-1;width:min(260px,80%);margin:14px auto 0}
-.so-kinds{flex-wrap:nowrap;overflow:auto hidden;margin:0 -16px 11px;padding:0 16px 4px}.so-cast{grid-template-columns:repeat(3,minmax(0,1fr))}.so-cast img{aspect-ratio:3/4;object-position:50% 0}}
+@media(max-width:900px){.so-room{grid-template-columns:minmax(0,1fr);gap:18px}.so-stage{aspect-ratio:1/1.3}.so-line{height:56%}.so-form>.so-ideas{flex-wrap:nowrap;margin-inline:-14px;padding:0 14px 4px;overflow-x:auto;scrollbar-width:none}.so-form>.so-ideas button{flex:none}}
+@media(max-width:760px){.so-new-in label{grid-template-columns:minmax(0,1fr);gap:4px}.so-script{padding:18px 14px}.so-two{grid-template-columns:minmax(0,1fr)}.so-two>video{position:static;order:-1;width:min(260px,80%);margin:14px auto 0}
+.so-kinds{flex-wrap:nowrap;overflow:auto hidden;margin:0 -16px 11px;padding:0 16px 6px}.so-cast{grid-template-columns:repeat(3,minmax(0,1fr))}.so-cast img{aspect-ratio:3/4;object-position:50% 0}}
 @media(prefers-reduced-motion:reduce){.so *{animation:none!important}}
 `;

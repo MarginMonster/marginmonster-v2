@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { elsewhere, SOAP_IDEA_MAX, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -12,12 +12,13 @@ const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at
   { cast: ["mittens", "tom"], see: "The door opens.", by: "snow", say: "Tom. You forgot your tie." },
   { cast: ["mittens"], see: "Close on her eyes.", by: "", say: "" },
 ] };
-test("an episode is made safe: only this world's cast, three at most, a speaker is seen, quotes are ours to add", () => {
+test("an episode is made safe: only this world's cast, eight at most, a speaker is seen, quotes are ours to add", () => {
   const s = soapStoryIn(RAW)!;
   assert.deepEqual(soapStoryIn(JSON.stringify(s)), s);
   assert.equal(s.shots[0].say, "Whose fur is this, Tom?"); assert.deepEqual(s.shots[3].cast, ["mittens", "tom", "snow"]); assert.ok(!("ava" in s.wear));
   const crowd = soapStoryIn({ ...RAW, shots: [...RAW.shots.slice(0, 4), { cast: ["leo", "ava", "mittens"], see: "Leo walks in.", by: "leo", say: "Hello." }] })!;
-  assert.deepEqual(crowd.shots[4], { cast: ["mittens"], see: "Leo walks in.", by: "", say: "" });
+  assert.deepEqual(crowd.shots[4], { cast: ["leo", "mittens"], see: "Leo walks in.", by: "leo", say: "Hello." });
+  const full = soapStoryIn({ ...RAW, shots: [{ ...RAW.shots[0], cast: SOAP_CAST.filter((a) => a.world === "animals").slice(0, 12).map((a) => a.id) }, ...RAW.shots.slice(1)] })!; assert.equal(soapCastOf(full).length, SOAP_CAST_MAX);
   assert.equal(soapStoryIn({ ...RAW, world: "food" }), null); assert.equal(soapStoryIn({ ...RAW, place: "" }), null); assert.equal(soapStoryIn("not json"), null);
   assert.equal(soapStoryIn({ ...RAW, shots: RAW.shots.map((x) => ({ ...x, say: "" })) }), null, "somebody has to speak");
 });
@@ -103,4 +104,24 @@ test("the opening picture holds only who is in the first shot; whoever comes lat
   assert.deepEqual(o.refs, ["mittens", "tom"]); assert.ok(o.ask.includes("reference picture 2") && !o.ask.includes("Persian") && o.ask.includes("a blue wrap dress") && !/\b(Tom|Mittens)\b/.test(o.ask.replace(/THE MOMENT.*/, "")));
   assert.deepEqual(t.refs, ["snow"]); assert.ok(t.ask.includes("Start exactly on @Image1") && t.ask.includes("the one in @Image2"));
   assert.ok(t.ask.includes('SNOW says: "Tom. You forgot your tie."') && t.ask.includes("Nobody speaks.") && t.ask.includes("0-"));
+});
+
+test("whoever the story mentions is in it: a father is invented, drawn, speaks as himself, and is the same man next time", () => {
+  const dad = { id: "new1", name: "Frank", sex: "m", kid: false, look: "an old grey-muzzled tabby cat in glasses", voice: "a gruff old man's voice", like: "mittens" };
+  const raw = { ...RAW, extras: [dad, { ...dad, id: "new2", name: "Nobody" }, { ...dad, id: "leo" }], wear: { ...RAW.wear, new1: "a brown cardigan and trousers" }, shots: RAW.shots.map((x, i) => (i === 3 ? { cast: ["mittens", "new1"], see: "Frank steps in.", by: "new1", say: "Is this him?" } : x)) };
+  const s = soapStoryIn(raw)!; assert.deepEqual(s.extras!.map((x) => x.id), ["new1"], "only who is really in it, and no id of ours"); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s);
+  const frank = soapCastOf(s).find((a) => a.id === "new1")!; assert.ok(frank.made && !frank.own);
+  const t = soapTakeAsk(s); assert.deepEqual(t.refs, ["new1"]); assert.ok(t.ask.includes('FRANK says: "Is this him?"') && t.ask.includes("FRANK is an old grey-muzzled tabby cat") && t.ask.includes("a brown cardigan"));
+  const m = soapMakeAsk(s, frank, true); assert.ok(m.includes("FAMILY of the character in reference picture 1") && m.includes("DIFFERENT person") && m.includes("a brown cardigan and trousers") && !/bust|curvy/.test(m)); assert.ok(!soapMakeAsk(s, frank, false).includes("reference picture"));
+  const next = soapGoesOn(soapStoryIn({ ...raw, episode: 2, extras: [{ ...dad, look: "a young cat" }] })!, s); assert.equal(next.extras![0].look, dad.look);
+  assert.ok(soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English", after: s }).includes("new1 (Frank"));
+  const p = soapAsk({ world: "animals", idea: "Her father walks in", cast: ["mittens"], seconds: 15, lang: "English" }); assert.ok(p.includes("YOU ARE NOT LIMITED TO THE CAST") && p.includes("is INVENTED by you") && !p.includes("played by whoever"));
+  assert.ok(!soapStoryIn({ ...raw, extras: [{ ...dad, pic: "https://x.com/a.jpg" }] })!.extras![0].pic, "a picture is one of ours or none");
+});
+test("the language, the captions and the place that were picked go where they are used", () => {
+  const s = soapStoryIn({ ...RAW, lang: "ur", captions: "highlight" })!; assert.equal(s.lang, "ur"); assert.equal(s.captions, "highlight"); assert.ok(soapTakeAsk(s).ask.includes("They speak Urdu")); assert.ok(!soapTakeAsk(soapStoryIn({ ...RAW, lang: "en" })!).ask.includes("They speak"));
+  assert.ok(!("lang" in soapStoryIn({ ...RAW, lang: "xx" })!));
+  const p = soapAsk({ world: "food", idea: "", cast: [], seconds: 15, lang: "English", place: SOAP_PLACES[2].say }); assert.ok(p.includes(`THE PLACE THE MAKER CHOSE: ${SOAP_PLACES[2].say}`));
+  for (const x of SOAP_PLACES) assert.ok(fs.existsSync(new URL(`../public/soaps/room/${x.key}.webp`, import.meta.url)), x.key);
+  const ran = soapRan(s, []); assert.equal(ran.length, s.shots.length); assert.ok(ran.every((x) => x > 0) && Math.abs(ran.reduce((a, b) => a + b, 0) - 15) < 0.5, String(ran));
 });

@@ -9,6 +9,14 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Step {n}": "Paso {n}",
+  "Change {name}": "Cambiar a {name}",
+  "Your soaps": "Tus telenovelas",
+  "New in this story": "Nuevos en esta historia",
+  "Mansion": "Mansión",
+  "Courtroom": "Tribunal",
+  "Pool villa": "Villa con piscina",
+  "Anyone else your story mentions is added for you.": "Quien más mencione tu historia se añade solo.",
   "Cuts to": "Corta a",
   "Say it your way. We follow it.": "Dilo a tu manera. Lo seguimos.",
   "Pigs": "Cerdos",
@@ -4932,6 +4940,14 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Step {n}": "Étape {n}",
+  "Change {name}": "Changer {name}",
+  "Your soaps": "Vos feuilletons",
+  "New in this story": "Nouveaux dans cette histoire",
+  "Mansion": "Manoir",
+  "Courtroom": "Tribunal",
+  "Pool villa": "Villa avec piscine",
+  "Anyone else your story mentions is added for you.": "Toute autre personne de votre histoire est ajoutée pour vous.",
   "Cuts to": "Coupe vers",
   "Say it your way. We follow it.": "Dites-le à votre façon. On suit.",
   "Pigs": "Cochons",
@@ -9837,6 +9853,14 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Step {n}": "Schritt {n}",
+  "Change {name}": "{name} wechseln",
+  "Your soaps": "Deine Soaps",
+  "New in this story": "Neu in dieser Geschichte",
+  "Mansion": "Villa",
+  "Courtroom": "Gerichtssaal",
+  "Pool villa": "Poolvilla",
+  "Anyone else your story mentions is added for you.": "Wer sonst in deiner Geschichte vorkommt, kommt von selbst dazu.",
   "Cuts to": "Schnitt zu",
   "Say it your way. We follow it.": "Sag es auf deine Art. Wir halten uns daran.",
   "Pigs": "Schweine",
@@ -14751,6 +14775,14 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Step {n}": "第 {n} 步",
+  "Change {name}": "更换 {name}",
+  "Your soaps": "你的肥皂剧",
+  "New in this story": "本集新角色",
+  "Mansion": "豪宅",
+  "Courtroom": "法庭",
+  "Pool villa": "泳池别墅",
+  "Anyone else your story mentions is added for you.": "故事里提到的其他人会自动加入。",
   "Cuts to": "切换到",
   "Say it your way. We follow it.": "用你的话说，我们照做。",
   "Pigs": "猪",
@@ -19717,6 +19749,14 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Step {n}": "مرحلہ {n}",
+  "Change {name}": "{name} کو بدلیں",
+  "Your soaps": "آپ کے ڈرامے",
+  "New in this story": "اس کہانی میں نئے",
+  "Mansion": "حویلی",
+  "Courtroom": "عدالت",
+  "Pool villa": "پول والا بنگلہ",
+  "Anyone else your story mentions is added for you.": "کہانی میں جس اور کا ذکر ہو، وہ خود شامل ہو جاتا ہے۔",
   "Cuts to": "اگلی جگہ",
   "Say it your way. We follow it.": "اپنے انداز میں بتائیں۔ ہم وہی کریں گے۔",
   "Pigs": "سؤر",

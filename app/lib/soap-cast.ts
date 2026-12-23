@@ -5,7 +5,8 @@
 export type SoapWorld = "animals" | "food";
 export type SoapActor = {
   id: string; world: SoapWorld; /** the shelf they stand on in the picker */ kind: string; sex: "f" | "m"; kid?: true;
-  name: string; /** WHO THEY ARE, never a job (the owner, 12-23: "They shouldn't be given jobs, just character descriptions") */ traits: readonly string[]; look: string; voice: string; /** a maker's own creature: its picture, off their account */ own?: string };
+  name: string; /** WHO THEY ARE, never a job (the owner, 12-23: "They shouldn't be given jobs, just character descriptions") */ traits: readonly string[]; look: string; voice: string; /** a maker's own creature: its picture, off their account */ own?: string;
+  /** INVENTED for this story (soap-story.ts → SoapExtra): nobody on the shelf, drawn when it is filmed */ made?: true };
 
 type Row = [id: string, name: string, trait: string, other: string, look: string, voice: string];
 const CAST: Array<[kind: string, women: Row[], men: Row[]]> = [
