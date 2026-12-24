@@ -11,7 +11,7 @@
  *
  * LEAN_BRIEF=off: the long brief, as before. */
 
-import { FILM_CRAFT } from "./film-craft.ts";
+import { FILM_CRAFT, genreCraft } from "./film-craft.ts";
 import { shownIn } from "./lean-scenes.ts";
 
 const line = (lines: string[], starts: string): string => lines.find((l) => l.trimStart().startsWith(starts)) || "";
@@ -448,7 +448,7 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
     "",
     leanRulesNow(process.env, { genre: o.genre, creature: horror || !!threat || !!threatOwn, before: !!o.oldFields }),
     "",
-    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : `${FILM_CRAFT}\n\n${leanFieldsFor({ creature: horror || !!threat || !!threatOwn, more: !horror })}`,
+    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : `${FILM_CRAFT}${genreCraft(o.genre) ? `\n${genreCraft(o.genre)}` : ""}\n\n${leanFieldsFor({ creature: horror || !!threat || !!threatOwn, more: !horror })}`,
     title ? `THE TITLE — ${title.replace(/^THE TITLE — /, "")}` : "",
     "",
     safety,

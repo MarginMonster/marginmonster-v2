@@ -53,3 +53,11 @@ test("the writer is told the length the customer picked, and never more shots th
     assert.ok(b.includes(`at most ${n} consecutive SHOTS, ${secs} seconds in all and never over`), `${secs}`);
   }
 });
+
+test("the writer is given its own genre's paragraph and no other's (12-24)", async () => {
+  const { GENRE_CRAFT, genreCraft } = await import("../app/lib/film-craft.ts"); const { leanBriefFrom: brief } = await import("../app/lib/lean-brief.ts");
+  assert.equal(genreCraft("shortfilm"), GENRE_CRAFT.drama); assert.equal(genreCraft("cooking"), "");
+  for (const [k, v] of Object.entries(GENRE_CRAFT)) { assert.ok(v.length < 460, k + v.length); assert.doesNotMatch(v, /\b(?:must|always)\b|\d+ ?(?:s|sec)/i, k + ": knowledge, no rule, no seconds"); }
+  const b = String(brief(["x", "Write a short ROMANCE: two people.", "THEME / what it's about: \"a train\". Tell EXACTLY this.", "THE CAST IS ALREADY CHOSEN — write the story for exactly these characters: OMAR — a man. Use these exact names in every scene and never rename them.", "SAFETY: keep it general.", "THE LENGTH IS 30 SECONDS"].join("\n"), { scenes: 9, genre: "romance" }));
+  assert.ok(b.includes(GENRE_CRAFT.romance) && !b.includes(GENRE_CRAFT.action));
+});
