@@ -1686,6 +1686,14 @@ export function eyelineNotes(texts: ReadonlyArray<string>, env: Env = process.en
     return e ? `${s.slice(0, e.index + 1)} ${note}${s.slice(e.index + 1)}` : `${s.replace(/\s+$/, "")}. ${note}`;
   });
 }
+/** THE SAME STREET IN EVERY SHOT (the owner, 12-23, on Ali and Sara: "It kept changing entirely"): outdoors "keep the ROOM as in the picture" said
+ *  nothing, and every cut made up its own road: a lit street with houses, then dirt, then a black road with no lamps, then a stall. Said for a take of
+ *  several shots whose place is outside. LEAN_SAME_STREET=off: as before. */
+export function sameOutside(call: Pick<LeanCall, "where" | "shots">): string {
+  const label = oneLine(call.where).split(/[,:—]/)[0].trim();
+  if (process.env.LEAN_SAME_STREET === "off" || call.shots.length < 2 || !(outdoorPlace(call.where) || outdoorPlace(label) || /\b(?:street|road|lane|alley|bazaar|market|path|highway|park|forest|woods|field|beach|graveyard|cemetery)\b/i.test(label))) return "";
+  return "It is this ONE place in every shot, from every side: the same ground, the same buildings, trees and lamps as in the picture, just as close and just as brightly lit. Behind a face, behind the creature and down the road we still see them.";
+}
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1725,7 +1733,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} ${full ? others.trim() : "Nobody else is seen."}`,
-      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. Keep the room exactly as in the picture.${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
+      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. ${sameOutside(call) || "Keep the room exactly as in the picture."}${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),

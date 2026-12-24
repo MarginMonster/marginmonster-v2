@@ -60,3 +60,9 @@ test("the plain form (12-19, the owner: \"talking to the video models like a chi
   assert.ok(lines[lines.length - 1].endsWith("No music. No text on screen."));
   assert.ok(lines.length <= 4 + call.shots.length);
 });
+
+test("a take outdoors is told it is one place in every shot; a room is not (the owner, 12-23: the street kept changing)", async () => {
+  const { sameOutside } = await import("../app/lib/lean-scenes.ts"), two = [{}, {}] as never;
+  for (const where of ["A quiet street in Lahore, Pakistan: bare trees, lamps", "Bazaar at night: fruit stalls", "Village road at night"]) assert.ok(sameOutside({ where, shots: two }).includes("ONE place in every shot"), where);
+  assert.equal(sameOutside({ where: "Bedroom: an old bed", shots: two }), ""); assert.equal(sameOutside({ where: "A street: lamps", shots: [{}] as never }), "");
+});

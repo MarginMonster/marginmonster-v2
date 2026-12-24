@@ -249,6 +249,8 @@ export function soapTakeAsk(s: SoapStory, word: (n: number) => string = (n) => `
     CLOTHED,
     s.shots.some((x) => x.where) ? `WHERE IT STARTS: ${s.place.replace(/[.\s]+$/, "")}. The shots marked NEW PLACE cut to another place: every shot after stays there until the next NEW PLACE, and it never goes back to an earlier one.` : `THE PLACE, all the way through: ${s.place}`,
     "Heads and faces are always in view: nobody's head goes inside clothes or out of the picture.",
+    // (12-23: a flamingo's engagement party was full of ordinary human guests)
+    `Anybody else seen in the background (guests, waiters, passers-by) is ${s.world === "food" ? "a food-headed character" : "an animal-headed character"} like them, dressed for the place, small and out of focus. There are no humans in this world.`,
     ...s.shots.map((x, i) => `${times[i].from}-${times[i].to} s: ${x.where && i ? `NEW PLACE, a clean cut to: ${x.where.replace(/[.\s]+$/, "")}. ` : at[i] ? `(still here: ${at[i]}) ` : ""}${x.see.replace(/\s*$/, "")}${/[.!?]$/.test(x.see) ? "" : "."} ${x.by ? `${nm(soapActor(x.by, own)!)} says: "${x.say}"` : "Nobody speaks."}`),
     `Real, serious soap-opera acting: big feelings, big entrances, hair flips, slow turns and long hard stares, natural pace, their own mouths moving as they speak, everyone else listening and reacting. Low dramatic strings under it.${SPOKEN[s.lang || ""] ? ` They speak ${SPOKEN[s.lang!]}, like people who grew up with it.` : ""} Only the quoted lines are spoken, each once, by the one named. No text on screen.`,
   ].join("\n") };

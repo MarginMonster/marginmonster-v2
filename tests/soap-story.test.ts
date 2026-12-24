@@ -156,3 +156,7 @@ test("who a drawn character is, is held loosely; that they are dressed is not (t
   const s = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8");
   assert.ok(s.includes("if (j.dressed && (j.right || near)) return u;") && s.includes("if (near) return near;") && s.includes("if (j.dressed) near = u;"));
 });
+
+test("the guests are of the same world as the cast (12-23)", () => {
+  const s = soapStoryIn(RAW)!; assert.ok(soapTakeAsk(s).ask.includes("There are no humans in this world")); assert.ok(soapTakeAsk(s).ask.includes(s.world === "food" ? "food-headed" : "animal-headed"));
+});
