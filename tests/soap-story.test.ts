@@ -236,3 +236,7 @@ test("characters are unlimited (12-24)", () => {
   const api = fs.readFileSync(new URL("../app/routes/api.character.tsx", import.meta.url), "utf8"), soaps = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8");
   assert.ok(!/MAX_CUSTOM_PRESENTERS|delete one to create another/.test(api)); assert.ok(!/customAvatar\.findMany\([^\n]*take:/.test(soaps));
 });
+
+test("voices are unlimited too, and stay with admins until they have a price (12-24)", () => {
+  const v = fs.readFileSync(new URL("../app/lib/voice-clone.server.ts", import.meta.url), "utf8"); assert.ok(!/MAX_VOICE_CLONES|remove one to add another/.test(v) && /return isAdminEmail\(account\.email\);/.test(v));
+});

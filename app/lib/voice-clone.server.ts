@@ -36,8 +36,8 @@ export function canCloneVoice(account: { email?: string | null }, shop: { active
   return isAdminEmail(account.email);
 }
 
-/** A shop may keep this many cloned voices (each one is a real $3 provider charge). */
-export const MAX_VOICE_CLONES = 5;
+// (no limit on how many voices are kept — the owner, 12-24. ⚠ Each one still costs us $3 at the provider and nothing is charged for it:
+//  canCloneVoice keeps it to admins until it has a price.)
 /** MiniMax needs 10 s; ask for a little more so a breath at either end doesn't sink it. */
 export const MIN_SAMPLE_SECONDS = 12;
 const MAX_SAMPLE_SECONDS = 180;
@@ -167,12 +167,8 @@ export async function startVoiceClone(opts: {
 }): Promise<{ id: string; seconds: number }> {
   if (!opts.consent) throw new Error("Confirm it's your voice (or that you have permission) first.");
   if (!opts.base) throw new Error("Voice cloning isn't available right now.");
-  const [ready, running] = await Promise.all([
-    db.voiceClone.count({ where: { shopId: opts.shopId, status: "ready" } }),
-    db.voiceClone.count({ where: { shopId: opts.shopId, status: "cloning", createdAt: { gte: new Date(Date.now() - STALE_MS) } } }),
-  ]);
+  const running = await db.voiceClone.count({ where: { shopId: opts.shopId, status: "cloning", createdAt: { gte: new Date(Date.now() - STALE_MS) } } });
   if (running > 0) throw new Error("Your last voice is still being made — give it a minute.");
-  if (ready >= MAX_VOICE_CLONES) throw new Error(`You already have ${MAX_VOICE_CLONES} voices — remove one to add another.`);
 
   const sample = await prepareSample(opts.audio);
   try { await mirrorRender(sample.name, fs.readFileSync(path.join(RENDERS(), sample.name))); } catch { /* non-fatal */ }
