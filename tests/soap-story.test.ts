@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
-import { spokenWords } from "../app/lib/narrated-core.ts";
+import { cardsOffCuts, spokenWords } from "../app/lib/narrated-core.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -206,4 +206,9 @@ test("Wan films a soap unless an admin asks for Kling (12-24)", () => { const s 
 test("no word is said for four seconds (12-24)", () => {
   const w = spokenWords([{ word: "Póntelo.", start: 10.636, end: 13.28 }, { word: "上", start: 8.775, end: 12.677 }, { word: "perro.", start: 5.8, end: 6.1 }]);
   assert.ok(w[0].end < 12 && w[1].end < 9.6 && w[2].end === 6.1 && w[0].start === 10.636);
+});
+
+test("a caption does not sit over the next shot (12-24)", () => {
+  const w = (text: string, t0: number, t1: number) => ({ text, t0, t1 }), c = cardsOffCuts([{ text: "DE CHIEN", t0: 2.6, t1: 4.4, words: [w("DE", 2.6, 2.8), w(" CHIEN", 2.8, 4.4)] }, { text: "OUI", t0: 6.4, t1: 6.9 }], [3.5, 6.5]);
+  assert.ok(Math.abs(c[0].t1 - 3.48) < 1e-9 && c[0].words![1].t1 < 3.5); assert.equal(c[1].t1, 6.9);
 });

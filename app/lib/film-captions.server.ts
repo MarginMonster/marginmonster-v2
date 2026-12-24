@@ -19,7 +19,7 @@ import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { mirrorRender } from "./object-storage.server";
 import { LISTEN_AUDIO, heardTooLittle, lyricWordTimes } from "./lyric-sync";
 import { captionGraph } from "./caption-burn.server";
-import { boldCards, captionFilters, scriptWordTimes, spokenWords, subtitleCards, subtitleChars, trimToSound, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { boldCards, captionFilters, scriptWordTimes, spokenWords, cardsOffCuts, subtitleCards, subtitleChars, trimToSound, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 
@@ -74,7 +74,9 @@ export async function captionFilm(o: {
     let said = windows;
     try { said = trimToSound(windows, (await runFfmpeg(["-i", o.filmPath, "-vn", "-af", "silencedetect=noise=-30dB:d=0.6", "-f", "null", "-"])).stderr); } catch { /* the whole shot */ }
     const timed = scriptWordTimes(lines, words, said, { minHeard: 0.6, lead: 0.25, tail: 0.3 });
-    const cards: Card[] = o.style === "bold" || o.style === "highlight" ? boldCards(timed, o.lang) : subtitleCards(lines, windows, subtitleChars(W, H), timed);
+    let cuts: number[] = [];
+    try { cuts = [...(await runFfmpeg(["-i", o.filmPath, "-vf", "scale=320:-2,select='gt(scene,0.2)',showinfo", "-an", "-f", "null", "-"])).stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])); } catch { /* the words' own times */ }
+    const cards: Card[] = cardsOffCuts(o.style === "bold" || o.style === "highlight" ? boldCards(timed, o.lang) : subtitleCards(lines, windows, subtitleChars(W, H), timed), cuts);
     // 3) burn them in; the sound is not touched
     const drawn = await burnCards(o.filmPath, tmp, cards, o.style, lines.join(" "), W, H, total);
     await beat();

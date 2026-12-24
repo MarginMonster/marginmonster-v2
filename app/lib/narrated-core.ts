@@ -659,6 +659,16 @@ export function scriptWordTimes(lines: string[], words: WordT[], windows: Window
   return speech && speech.length ? stillBeingSaid(out, speech[0]) : out;
 }
 
+/** A CAPTION GOES WITH THE PICTURE ITS WORDS WERE SAID IN (12-24: "DE CHIEN" was still up on the husband's face). A film made in one take
+ *  has cuts only its picture knows: a card whose last word had time to be said before a cut ends on it. A word that starts right at the
+ *  cut goes on over it. */
+export const cardsOffCuts = (cards: Card[], cuts: ReadonlyArray<number>, said = 0.35): Card[] => cards.map((c) => {
+  const last = c.words?.length ? c.words[c.words.length - 1].t0 : c.t0, cut = cuts.find((x) => x > c.t0 + said && x > last + said && x < c.t1 - 0.02);
+  if (!cut) return c;
+  const t1 = cut - 0.02;
+  return { ...c, t1, ...(c.words ? { words: c.words.map((w) => ({ ...w, t1: Math.min(w.t1, t1) })) } : {}) };
+});
+
 /** NOBODY SAYS ONE WORD FOR FOUR SECONDS (12-24). With music under a scene the listener runs the last word before a quiet stretch on to
  *  the next voice ("Póntelo" 2.6 s, "上" 3.9 s), and its caption sat over the cut and the next character. A spoken word keeps its start
  *  and ends when it could have been said, slowly. Speech only: a sung note is held (hearSong does not use this). */
