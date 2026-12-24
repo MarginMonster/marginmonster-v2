@@ -28,7 +28,7 @@ test("the lean brief keeps the maker's own lines word for word and drops the old
   assert.ok(!/WHAT THIS IS|KNOWN FOR/.test(lean));
   assert.ok(lean.includes("CAST GENDERS — honour these EXACTLY"));
   assert.ok(lean.includes("This is FICTIONAL horror for an entertainment video. CHILDREN STAY CHILDREN."));
-  assert.ok(lean.includes("18 consecutive SHOTS, about 64 seconds"));
+  assert.ok(lean.includes("at most 18 consecutive SHOTS, 64 seconds"));
   assert.ok(!lean.includes("ALWAYS THE SAME TWO"));
   assert.ok(!lean.includes("NOT one of the two who talk"));
   assert.ok(lean.includes(LEAN_BRIEF_RULES_SHORT));
@@ -43,4 +43,13 @@ test("the rules are one page, and a brief it cannot read falls back to the long 
   process.env.LEAN_BRIEF = "off";
   assert.equal(leanBriefFrom(LONG, { scenes: 18 }), null);
   delete process.env.LEAN_BRIEF;
+});
+
+test("the writer is told the length the customer picked, and never more shots than fit it (12-24: \"the writer needs to optimize itself so nothing gets cut\")", async () => {
+  const { leanShotCount, OLD_SHOT_SECONDS } = await import("../app/lib/lean-scenes.ts"); const { leanBriefFrom: brief } = await import("../app/lib/lean-brief.ts");
+  for (const secs of [12, 17, 23, 30, 60]) {
+    const n = leanShotCount(secs / OLD_SHOT_SECONDS);
+    const b = String(brief(["x", "Write a short COMEDY SKETCH: two people.", "THEME / what it's about: \"a man returns a toaster\". Tell EXACTLY this.", "THE CAST IS ALREADY CHOSEN — write the story for exactly these characters: OMAR — a man. Use these exact names in every scene and never rename them.", "SAFETY: keep it general.", `THE LENGTH IS ${secs} SECONDS`].join("\n"), { scenes: n, genre: "comedy" }));
+    assert.ok(b.includes(`at most ${n} consecutive SHOTS, ${secs} seconds in all and never over`), `${secs}`);
+  }
 });
