@@ -158,7 +158,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
     `YOU ARE NOT LIMITED TO THE CAST. Anybody the story needs who is not in it, you INVENT under "extras": a father, a sister, a boss, a waiter, a judge, a crowd of guests as one or two faces. Up to ${SOAP_CAST_MAX} characters in the whole episode. Each: id "new1", "new2"… ; name; sex; kid (true for a child); look: ${o.world === "food" ? "which food they are" : "which animal they are"}, their age, colours, hair and build in one phrase, always ${o.world === "food" ? "a food with a face" : "an animal-headed person"}, never a human. ANY kind the order names is right, on our books or not (a penguin, a flamingo, a crocodile, a mango): it is that kind, exactly; voice: one phrase; like: the id of the one whose FAMILY they are, or "". Family is the same ${o.world === "food" ? "food" : "species"} (a dog's father is a dog like her, older), and still plainly somebody else. Nobody needed: "extras" is an empty list. Never invent just to fill the room.`,
     ...(line(o.place, SOAP_PLACE_MAX) ? [`THE PLACE THE MAKER CHOSE: ${line(o.place, SOAP_PLACE_MAX)}. It happens there, from the first shot, unless their order itself goes somewhere else.`] : []),
     o.after
-      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". The last one was in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. They wore: ${soapCastOf(o.after, own).map((a) => `${a.name}, ${o.after!.wear[a.id] || "as in their picture"}`).join("; ")}. Pick up right after its last moment, in the SAME place and the SAME clothes, word for word, pay off what it promised, and turn it again. Somebody who never saw it must still follow this one.${idea ? `\n${soapOrder(idea)}` : ""}`
+      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". It started in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. They wore: ${soapCastOf(o.after, own).map((a) => `${a.name}, ${o.after!.wear[a.id] || "as in their picture"}`).join("; ")}. It STOPPED in: ${soapStopped(o.after).place} Pick up right after its last moment, in THAT place, where it stopped, and the SAME clothes, word for word, pay off what it promised, and turn it again. Somebody who never saw it must still follow this one.${idea ? `\n${soapOrder(idea)}` : ""}`
       : idea ? soapOrder(idea) : "Invent it: a betrayal, a secret, somebody who should not be here, a bill that comes due. Make it specific.",
     [
       idea ? "HOW IT IS WRITTEN (where the maker's order says nothing else):" : "HOW IT IS WRITTEN:",
@@ -220,10 +220,18 @@ export const soapDressAsk = (s: SoapStory, a: SoapActor): string =>
 export const soapWhoAsk = (who: ReadonlyArray<SoapActor>): string => ` Add "right": true|false to the same JSON. right: the picture shows exactly ${who.length === 1 ? "one character" : `${who.length} characters`}, ${who.map((a) => a.look).join(" and ")}, and nobody else. They are animal-headed or food-headed people on human bodies, and that is right; false only for a wrong KIND, a wrong number of characters, or colours plainly not the ones said. A slightly different shade, hairstyle, age or build is still true.`;
 /** what the pictures and the finished take are looked at for */
 export const SOAP_CLOTHED_ASK = "These are pictures of cartoon-like or animal-headed characters who must all be DRESSED. Answer with JSON only: {\"dressed\": true|false}. false when any character's chest, torso or hips are bare fur, hide or skin with no garment over them (jewellery is not a garment); a low neckline, bare arms or bare paws are fine. If no character's torso can be seen, answer true.";
+/** WHERE AN EPISODE STOPPED (12-24: "Honeymoon for Two" ended out in the parking lot, and the next one would have opened back at the dinner table):
+ *  the last place it went to, and a second of the film that shows it. `at` is null when it never left the room it opened in. */
+export const soapStopped = (s: SoapStory): { place: string; at: number | null } => {
+  let k = -1; s.shots.forEach((x, i) => { if (i && x.where) k = i; });
+  if (k < 0) return { place: s.place, at: null };
+  const times = soapTimes(s), next = times[k + 1];
+  return { place: s.shots[k].where!, at: next ? (next.from + next.to) / 2 : times[k].to - (times[k].to - times[k].from) * 0.15 };
+};
 /** THE SAME MOMENT GOES ON (12-23: Ellie left episode one in a gown and opened episode two in a suit): whoever was in the last one wears what
  *  they wore, in the room it stopped in */
 export const soapGoesOn = (s: SoapStory, after: SoapStory | null | undefined): SoapStory =>
-  after ? { ...s, place: after.place, ...(s.extras ? { extras: s.extras.map((x) => after.extras?.find((y) => y.id === x.id && y.name === x.name) || x) } : {}), wear: { ...s.wear, ...Object.fromEntries(Object.entries(after.wear).filter(([id]) => id in s.wear || s.shots.some((x) => x.cast.includes(id)))) } } : s;
+  after ? { ...s, place: soapStopped(after).place, ...(s.extras ? { extras: s.extras.map((x) => after.extras?.find((y) => y.id === x.id && y.name === x.name) || x) } : {}), wear: { ...s.wear, ...Object.fromEntries(Object.entries(after.wear).filter(([id]) => id in s.wear || s.shots.some((x) => x.cast.includes(id)))) } } : s;
 
 /** THE OPENING PICTURE: the first shot, still, a breath before anybody speaks. Its references are the portraits of who is in it, in this order. */
 export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's opening picture is handed over too, after the portraits */ before = false): { ask: string; refs: string[] } {
@@ -232,7 +240,7 @@ export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's 
     `${s.shape === "16:9" ? "A wide, widescreen" : s.shape === "1:1" ? "A square" : "A vertical"} still from ${STYLE[s.world]}.`,
     `THE PLACE: ${s.place}`,
     `IN IT: ${who.map((a, i) => `${a.look} (exactly the face and colours of reference picture ${i + 1}), ${soapBuild(a)}${dressed(s, a)}`).join("; ")}. Their clothes are the ones said here, not the reference's.`,
-    ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new. Its people are NOT in the new picture unless they are named above under IN IT.`] : []),
+    ...(before ? [`Reference picture ${who.length + 1} is THIS SAME PLACE a moment earlier: keep the place, what stands in it, its light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new. Its people are NOT in the new picture unless they are named above under IN IT.`] : []),
     `THE MOMENT, just before anybody speaks: ${first.see} Seen from the thighs up, faces clear, mouths closed.`,
     CLOTHED,
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",

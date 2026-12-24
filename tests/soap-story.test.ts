@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStopped, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { cardsOffCuts, spokenWords } from "../app/lib/narrated-core.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
@@ -89,7 +89,7 @@ test("the writer is given who was picked, the idea as an order, the words there 
 test("the next episode is the same moment: same room, same clothes, and the last picture shows the room", () => {
   const one = soapStoryIn(RAW)!, two = soapGoesOn(soapStoryIn({ ...RAW, episode: 2, place: "Another room.", wear: { mittens: "a suit", tom: "a hat", snow: "a coat" } })!, one);
   assert.equal(two.place, one.place); assert.equal(two.wear.mittens, "a blue wrap dress"); assert.equal(two.wear.snow, "a black gown"); assert.equal(soapGoesOn(one, null), one);
-  const p = soapOpenAsk(two, [], true); assert.deepEqual(p.refs, ["mittens", "tom"]); assert.ok(p.ask.includes("Reference picture 3 is THIS SAME ROOM") && !soapOpenAsk(two).ask.includes("SAME ROOM"));
+  const p = soapOpenAsk(two, [], true); assert.deepEqual(p.refs, ["mittens", "tom"]); assert.ok(p.ask.includes("Reference picture 3 is THIS SAME PLACE") && !soapOpenAsk(two).ask.includes("SAME PLACE"));
   const n = soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English", after: one }); assert.ok(n.includes("Mittens, a blue wrap dress") && n.includes("the SAME clothes"));
 });
 test("everybody is dressed: jewellery is not clothes, and whoever comes in later is drawn in this episode's clothes first", () => {
@@ -211,4 +211,11 @@ test("no word is said for four seconds (12-24)", () => {
 test("a caption does not sit over the next shot (12-24)", () => {
   const w = (text: string, t0: number, t1: number) => ({ text, t0, t1 }), c = cardsOffCuts([{ text: "DE CHIEN", t0: 2.6, t1: 4.4, words: [w("DE", 2.6, 2.8), w(" CHIEN", 2.8, 4.4)] }, { text: "OUI", t0: 6.4, t1: 6.9 }], [3.5, 6.5]);
   assert.ok(Math.abs(c[0].t1 - 3.48) < 1e-9 && c[0].words![1].t1 < 3.5); assert.equal(c[1].t1, 6.9);
+});
+
+test("the next episode opens where the last one STOPPED (12-24)", () => {
+  const one = soapStoryIn(RAW)!; assert.deepEqual(soapStopped(one), { place: one.place, at: null });
+  const moved = { ...one, shots: one.shots.map((x, i) => (i === 1 ? { ...x, where: "The parking lot at night." } : x)) }, st = soapStopped(moved);
+  assert.equal(st.place, "The parking lot at night."); assert.ok(st.at! > soapTimes(moved)[1].from && st.at! < moved.seconds);
+  assert.equal(soapGoesOn(soapStoryIn({ ...RAW, episode: 2 })!, moved).place, "The parking lot at night.");
 });

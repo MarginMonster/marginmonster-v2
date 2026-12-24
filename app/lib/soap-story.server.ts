@@ -15,7 +15,7 @@ import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
 import { spokenWords } from "./narrated-core";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapEngineOf, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { soapStopped, SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapEngineOf, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -68,6 +68,12 @@ async function lastEpisode(shopId: string, s: SoapStory, dir: string): Promise<{
   try {
     const rows = await db.asset.findMany({ where: { shopId, type: "VIDEO_AD", title: `Soap — ${s.title}${s.episode > 2 ? ` · ${s.episode - 1}` : ""}` }, orderBy: { createdAt: "desc" }, take: 1, select: { metaJson: true } });
     const m = (JSON.parse(rows[0]?.metaJson || "{}") as { soap?: { picture?: unknown; extras?: NonNullable<SoapStory["extras"]> } }).soap, v = String(m?.picture || "");
+    // (it stopped somewhere else than it opened: that place, off the film itself)
+    const was = m && soapStoryIn(m), stop = was ? soapStopped(was) : null, clip = path.basename(String((m as { clip?: unknown })?.clip || ""));
+    if (stop?.at != null) {
+      const f = `${clip.replace(/\.mp4$/i, "")}-stopped.jpg`, there = /^[\w.-]+\.mp4$/.test(clip) && fs.existsSync(path.join(dir, clip)) && (await runFfmpeg(["-y", "-ss", stop.at.toFixed(2), "-i", path.join(dir, clip), "-frames:v", "1", "-q:v", "3", path.join(dir, f)])).status === 0;
+      return { picture: there ? `/renders/${f}` : "", extras: Array.isArray(m?.extras) ? m.extras : [] };
+    }
     return { picture: /^\/renders\/[\w.-]+$/.test(v) && fs.existsSync(path.join(dir, path.basename(v))) ? v : "", extras: Array.isArray(m?.extras) ? m.extras : [] };
   } catch { return { picture: "", extras: [] }; }
 }
