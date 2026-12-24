@@ -659,6 +659,14 @@ export function scriptWordTimes(lines: string[], words: WordT[], windows: Window
   return speech && speech.length ? stillBeingSaid(out, speech[0]) : out;
 }
 
+/** NOBODY SAYS ONE WORD FOR FOUR SECONDS (12-24). With music under a scene the listener runs the last word before a quiet stretch on to
+ *  the next voice ("Póntelo" 2.6 s, "上" 3.9 s), and its caption sat over the cut and the next character. A spoken word keeps its start
+ *  and ends when it could have been said, slowly. Speech only: a sung note is held (hearSong does not use this). */
+export const spokenWords = (words: WordT[]): WordT[] => words.map((w) => {
+  const n = [...w.word.replace(/[^\p{L}\p{M}\p{N}]/gu, "")].length, most = WIDE.test(w.word) ? 0.3 + 0.35 * n : Math.min(1.4, 0.5 + 0.1 * n);
+  return w.end - w.start > most ? { ...w, end: w.start + most } : w;
+});
+
 /** A WORD IS STILL BEING SAID WHILE THE VOICE GOES ON SOUNDING. The listener ends a whispered or
  *  drawn-out word early: on a re-telling of the same story (2026-11-23) it gave "welcome" 0.4 s, then
  *  nothing for over half a second while the whisper went straight on, then "home" — so the caption went

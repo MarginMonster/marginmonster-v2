@@ -14,7 +14,8 @@ import type { CaptionStyle } from "./narrated-core";
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { spokenWords } from "./narrated-core";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapEngineOf, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -125,7 +126,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapPicture: picture });
   }
   // THE TAKE
-  const engine = o.story.engine || "kling4", t = soapTakeAsk(o.story, (n) => refWord(engine, n), own);
+  const engine = soapEngineOf(o.story), t = soapTakeAsk(o.story, (n) => refWord(engine, n), own);
   // WHO COMES IN LATER, dressed for it (kept on the job as they are drawn)
   if (!o.have?.take) for (const id of t.refs) {
     if (worn[id]) continue;
@@ -162,7 +163,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   // ITS LINES, WHERE THEY WERE HEARD (not heard: where the script put them), by the rooms' own caption maker, in the style that was picked
   if (style !== "off") {
     let heard: WordT[] = [];
-    try { heard = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(clip)}`, lang), 4 * 60_000, "soap-words")); }
+    try { heard = spokenWords(wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(clip)}`, lang), 4 * 60_000, "soap-words"))); }
     catch (e) { console.error("[soap] not listened to:", e instanceof Error ? e.message.slice(0, 160) : e); }
     await captionFilm({ filmPath: path.join(dir, out), lines: o.story.shots.map((x) => (x.by ? x.say : "")), clipDurs: soapRan(o.story, heard), style, lang, jobId: o.jobId });
   }

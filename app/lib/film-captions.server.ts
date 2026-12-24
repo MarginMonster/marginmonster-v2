@@ -19,7 +19,7 @@ import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { mirrorRender } from "./object-storage.server";
 import { LISTEN_AUDIO, heardTooLittle, lyricWordTimes } from "./lyric-sync";
 import { captionGraph } from "./caption-burn.server";
-import { boldCards, captionFilters, scriptWordTimes, subtitleCards, subtitleChars, trimToSound, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { boldCards, captionFilters, scriptWordTimes, spokenWords, subtitleCards, subtitleChars, trimToSound, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 
@@ -56,7 +56,7 @@ export async function captionFilm(o: {
         const ex = await runFfmpeg(["-y", "-i", o.filmPath, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", audio]);
         if (ex.status === 0 && fs.existsSync(audio)) {
           try { await mirrorRender(path.basename(audio), fs.readFileSync(audio)); } catch { /* the disk copy is served */ }
-          words = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(audio)}`, o.lang || "en"), Math.max(10_000, Math.min(5 * 60_000, o.listenMs ?? 5 * 60_000)), "film-captions"));
+          words = spokenWords(wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(audio)}`, o.lang || "en"), Math.max(10_000, Math.min(5 * 60_000, o.listenMs ?? 5 * 60_000)), "film-captions")));
         }
       } catch (e) { console.error(`[captions] could not listen to the film — timing the lines by shot length: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
       await beat();

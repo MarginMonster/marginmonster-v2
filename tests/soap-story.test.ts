@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { spokenWords } from "../app/lib/narrated-core.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -34,7 +35,7 @@ test("captions sit where the lines were heard, misheard words and all; unheard, 
   const plan = soapTimes(s); assert.ok(soapCaptions(s, []).every((x) => plan.some((p) => x.from >= p.from && x.to <= p.to)));
 });
 test("sold at our share at both lengths; every face is in the repository, and a soap star is never named as a look", () => {
-  for (const n of SOAP_LENGTHS) { const cost = SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.captions + SOAP_COGS.second * n; assert.ok(soapTokens(n) % 5 === 0 && 1 - cost / (soapTokens(n) * TOKEN_VALUE_ANNUAL) >= 0.3, String(soapTokens(n))); }
+  for (const n of SOAP_LENGTHS) { const cost = SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.dressed + SOAP_COGS.captions + SOAP_COGS.second * n; assert.ok(soapTokens(n) % 5 === 0 && 1 - cost / (soapTokens(n) * TOKEN_VALUE_ANNUAL) >= 0.3, String(soapTokens(n))); }
   for (const a of SOAP_CAST) { assert.ok(fs.statSync(new URL(`../public/soaps/${a.id}.jpg`, import.meta.url)).size > 5000, a.id); assert.ok(!new RegExp(`\\b${a.name}\\b`).test(a.look), a.name); }
   for (const f of ["demo.mp4", "demo.jpg"]) assert.ok(fs.existsSync(new URL(`../public/soaps/${f}`, import.meta.url)), f);
   assert.equal(new Set(SOAP_CAST.map((a) => a.id)).size, SOAP_CAST.length);
@@ -198,5 +199,11 @@ test("a soap can be filmed on Wan, as written, by an admin; everybody else's is 
 
 test("no human legs, no human guests (12-24)", () => {
   const s = soapStoryIn(RAW)!, t = soapTakeAsk(s).ask;
-  assert.ok(t.includes("ONLY the characters named here") && !/waiters, passers-by/.test(t) && /bare legs and feet too/.test(t) && !/only on head, neck, arms and hands/.test(t));
+  assert.ok(t.includes("ONLY the characters named here") && !/waiters, passers-by/.test(t) && /Any leg or arm the clothes leave bare/.test(t) && /wear shoes/.test(t) && !/only on head, neck, arms and hands/.test(t));
+});
+
+test("Wan films a soap unless an admin asks for Kling (12-24)", () => { const s = soapStoryIn(RAW)!; assert.equal(soapEngineOf(s), "wan30"); assert.equal(soapEngineOf({ ...s, engine: "kling4" }), "kling4"); });
+test("no word is said for four seconds (12-24)", () => {
+  const w = spokenWords([{ word: "Póntelo.", start: 10.636, end: 13.28 }, { word: "上", start: 8.775, end: 12.677 }, { word: "perro.", start: 5.8, end: 6.1 }]);
+  assert.ok(w[0].end < 12 && w[1].end < 9.6 && w[2].end === 6.1 && w[0].start === 10.636);
 });

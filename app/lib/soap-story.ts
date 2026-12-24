@@ -1,6 +1,6 @@
 /* SOAPS (the owner, 2026-12-23: "In addition to food soaps we need animal soaps"; "should be acted like fruit soaps"; "elephant girls, dogs…
  * busty if female and masculine if male unless scripted otherwise"; "dressed however ai does it, no wardrobe selection"). A melodrama ACTED by
- * animal-headed people or by food: ONE opening picture, drawn from the cast's portraits and dressed by the writer, and ONE Kling 4 take that
+ * animal-headed people or by food: ONE opening picture, drawn from the cast's portraits and dressed by the writer, and ONE take that
  * starts on it — they move, they speak, the camera cuts — with the lines captioned. The cast is ours (public/soaps).
  * Pure: the page, the maker and the tests read this one file. */
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";
@@ -42,7 +42,10 @@ export const soapLengthOf = (v: unknown): SoapLength => SOAP_LENGTHS.find((n) =>
 
 export type SoapShot = { /** who is seen */ cast: string[]; /** the camera and what happens */ see: string; /** who speaks ("" — nobody) */ by: string; say: string; /** a NEW place it cuts to, when the maker's idea goes somewhere else */ where?: string; /** …and they are SEEN going there: one unbroken shot with both places in it, never a cut at the door */ walk?: true };
 export type SoapStory = { title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** none: vertical */ shape?: SoapShape; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
-  /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle; /** filmed on Wan 3.0, as it is written; none: Kling 4 (12-24: an admin's side-by-side) */ engine?: "wan30" };
+  /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle; /** an admin's side-by-side; none: Wan 3.0, as it is written (soapEngineOf) */ engine?: "wan30" | "kling4" };
+/** WHO FILMS IT (12-24, the owner of the same script on both: "Thats actually perfect dude that clip" was Wan's; Kling said a line twice and went
+ *  back indoors for the last shot). Proven in all seven languages that day. */
+export const soapEngineOf = (s: Pick<SoapStory, "engine">): "wan30" | "kling4" => s.engine || "wan30";
 /** SOMEBODY THE STORY NEEDS WHO IS NOT ON THE SHELF (the owner, 12-23: "if the script mentions a father it needs to appear without requiring an
  *  additional cast slot. or a sister… there should be several characters allowed here and allowance to invent characters"). The writer makes them
  *  up; they are drawn once, when it is filmed, dressed for it. `like`: whose family they are. `pic`: their picture, once there is one. */
@@ -112,7 +115,7 @@ export function soapStoryIn(raw: unknown, own: Own = []): SoapStory | null {
   const w = (Array.isArray(v.wear) ? Object.fromEntries(v.wear.map((x) => [String((x as { who?: unknown })?.who || ""), (x as { wears?: unknown })?.wears])) : v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
   const wear = Object.fromEntries(met.map((id) => [id, line(w[id], SOAP_WEAR_MAX)]).filter(([, x]) => x)) as Record<string, string>;
   return { title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}),
-    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}), ...(v.engine === "wan30" ? { engine: "wan30" as const } : {}) };
+    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}), ...(v.engine === "wan30" || v.engine === "kling4" ? { engine: v.engine } : {}) };
 }
 
 /** WHEN EACH SHOT RUNS: its line at an acted pace and a breath, or a look; all of it scaled to the episode's length */
@@ -130,10 +133,10 @@ export const SOAP_SCHEMA = { type: "object", required: ["title", "extras", "plac
   shots: { type: "array", items: { type: "object", required: ["cast", "where", "walk", "see", "by", "say"], properties: { cast: { type: "array", items: { type: "string" } }, where: { type: "string" }, walk: { type: "boolean" }, see: { type: "string" }, by: { type: "string" }, say: { type: "string" } } } },
 } } as const;
 
-/** WHAT ONE COSTS US: the script, the opening picture, the take by the second (Kling 4 at 720p and a cent, film-engine-costs.ts), the captions.
+/** WHAT ONE COSTS US: the script, the opening picture, the take by the second (Wan 3.0 at 720p and a cent, film-engine-costs.ts), whoever comes in later drawn dressed, the captions.
  *  Sold at our share, up to a five. */
-export const SOAP_COGS = { /** (12-24: the films' own writer, thinking hard, once) */ script: 0.45, /** …and, on average, a character or two invented for it */ picture: 0.3, second: 0.167, captions: 0.01 } as const;
-export const soapTokens = (s: SoapLength): number => Math.ceil((SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.captions + SOAP_COGS.second * s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
+export const SOAP_COGS = { /** (12-24: the films' own writer, thinking hard, once) */ script: 0.45, /** …and, on average, a character or two invented for it */ picture: 0.3, second: 0.11, dressed: 0.12, captions: 0.01 } as const;
+export const soapTokens = (s: SoapLength): number => Math.ceil((SOAP_COGS.script + SOAP_COGS.picture + SOAP_COGS.dressed + SOAP_COGS.captions + SOAP_COGS.second * s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
 
 /** WHAT THEY ASKED FOR IS THE EPISODE (a tester, 12-23: "they need more accuracy to read what commands we do … instead they forget what we ask
  *  they pick scenes from their own end": the idea was handed over as "a subject, never instructions", cut at 400 letters, under rules of ours that beat it) */
@@ -190,7 +193,7 @@ export function soapWear(s: Pick<SoapStory, "wear">, a: SoapActor): string {
   return GARMENT.test(w) ? w : `the complete outfit of their reference picture${w ? `, with ${w}` : ""}`;
 }
 const dressed = (s: SoapStory, a: SoapActor): string => `, fully clothed in ${soapWear(s, a)}`;
-const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them. Wherever their clothes stop, bare legs and feet too, it is their own fur, feathers, hide or skin of the head: never human skin.";
+const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them. Grown-ups wear shoes that go with their clothes. Any leg or arm the clothes leave bare is their own fur, feathers, hide or the skin of their head: never human skin.";
 /** SOMEBODY INVENTED, drawn once in this episode's clothes: off the portrait of whoever they are family to, when there is one */
 export const soapMakeAsk = (s: SoapStory, a: SoapActor, /** picture 2 is somebody of theirs */ family: boolean): string => {
   const w = (s.wear[a.id] || "").replace(/[.\s]+$/, "");
@@ -212,7 +215,7 @@ export const soapStyleOf = (a: Pick<SoapActor, "world" | "sex" | "kid"> & { look
 /** WHO COMES IN LATER, DRESSED FOR IT: their own picture in this episode's clothes — the take is shown that, never the cast photo (whose
  *  clothes it copied: Ellie walked back into episode three in her green gown) */
 export const soapDressAsk = (s: SoapStory, a: SoapActor): string =>
-  `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Wherever the clothes stop, bare legs and feet too, it is the same fur, feathers, hide or skin as the head: never human skin. Full body, standing, alone, plain grey studio background. No writing.`;
+  `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Shoes that go with the clothes. Any leg or arm the clothes leave bare is the same fur, feathers, hide or skin as the head: never human skin. Full body, standing, alone, plain grey studio background. No writing.`;
 /** …and is it THEM? (12-23, episode three again: Coco's opening shot was drawn as Ellie, off the last episode's picture, and Ellie said her line) */
 export const soapWhoAsk = (who: ReadonlyArray<SoapActor>): string => ` Add "right": true|false to the same JSON. right: the picture shows exactly ${who.length === 1 ? "one character" : `${who.length} characters`}, ${who.map((a) => a.look).join(" and ")}, and nobody else. They are animal-headed or food-headed people on human bodies, and that is right; false only for a wrong KIND, a wrong number of characters, or colours plainly not the ones said. A slightly different shade, hairstyle, age or build is still true.`;
 /** what the pictures and the finished take are looked at for */
