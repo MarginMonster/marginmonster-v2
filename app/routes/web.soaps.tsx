@@ -63,6 +63,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   const story = soapStoryIn(form.get("story"), own);
   if (!story) return json({ error: tr(lang, "Every shot needs something to see.") }, { status: 400 });
+  if (!admin) delete story.engine;
   const making = await db.job.count({ where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"contentType":"soap"' } } });
   if (making >= 3) return json({ error: tr(lang, "Three are already being made. Wait for one to land in your Archive.") });
   const { refundTokens, spendTokens } = await import("../lib/tokens.server");

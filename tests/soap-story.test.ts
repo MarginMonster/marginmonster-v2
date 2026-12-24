@@ -189,3 +189,9 @@ test("what the writer wrote for a shot arrives whole (12-24: cut at 260 letters,
   const base = soapStoryIn(RAW)!, long = "One unbroken shot, the camera travelling left to right with her. " + "She walks past the table and the window, out of the door and into the rain. ".repeat(6).trim();
   const s = soapStoryIn({ ...base, shots: base.shots.map((x, i) => (i ? x : { ...x, see: long })) })!; assert.equal(s.shots[0].see, long); assert.ok(soapTakeAsk(s).ask.includes(long));
 });
+
+test("a soap can be filmed on Wan, as written, by an admin; everybody else's is Kling's (12-24)", () => {
+  assert.equal(soapStoryIn({ ...soapStoryIn(RAW)!, engine: "wan30" })!.engine, "wan30"); assert.equal(soapStoryIn({ ...soapStoryIn(RAW)!, engine: "sora" })!.engine, undefined);
+  const src = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8"), page = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes('if (engine === "wan30") made.take.input.enable_prompt_expansion = false;') && page.includes("if (!admin) delete story.engine;"));
+});

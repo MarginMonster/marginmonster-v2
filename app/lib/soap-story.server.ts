@@ -125,7 +125,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapPicture: picture });
   }
   // THE TAKE
-  const t = soapTakeAsk(o.story, (n) => refWord("kling4", n), own);
+  const engine = o.story.engine || "kling4", t = soapTakeAsk(o.story, (n) => refWord(engine, n), own);
   // WHO COMES IN LATER, dressed for it (kept on the job as they are drawn)
   if (!o.have?.take) for (const id of t.refs) {
     if (worn[id]) continue;
@@ -133,8 +133,10 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     worn[id] = onDisk(kept[id]) || await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
-  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: shape, resolution: "720p" });
+  const made = refTake({ engine, prompt: t.ask, start: engine === "kling4" ? `${base}${picture}` : "", refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: shape, resolution: "720p" });
   if (!made.ok) throw new Error(`[soap] ${made.error}`);
+  // (Wan films our words, never its own rewriting of them — lean-scenes.ts → wanAsWritten)
+  if (engine === "wan30") made.take.input.enable_prompt_expansion = false;
   let take = o.have?.take || "";
   if (!take) {
     take = await liveDeps.submit(made.take.endpoint, made.take.input);

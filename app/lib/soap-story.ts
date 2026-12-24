@@ -42,7 +42,7 @@ export const soapLengthOf = (v: unknown): SoapLength => SOAP_LENGTHS.find((n) =>
 
 export type SoapShot = { /** who is seen */ cast: string[]; /** the camera and what happens */ see: string; /** who speaks ("" — nobody) */ by: string; say: string; /** a NEW place it cuts to, when the maker's idea goes somewhere else */ where?: string; /** …and they are SEEN going there: one unbroken shot with both places in it, never a cut at the door */ walk?: true };
 export type SoapStory = { title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** none: vertical */ shape?: SoapShape; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
-  /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle };
+  /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle; /** filmed on Wan 3.0, as it is written; none: Kling 4 (12-24: an admin's side-by-side) */ engine?: "wan30" };
 /** SOMEBODY THE STORY NEEDS WHO IS NOT ON THE SHELF (the owner, 12-23: "if the script mentions a father it needs to appear without requiring an
  *  additional cast slot. or a sister… there should be several characters allowed here and allowance to invent characters"). The writer makes them
  *  up; they are drawn once, when it is filmed, dressed for it. `like`: whose family they are. `pic`: their picture, once there is one. */
@@ -112,7 +112,7 @@ export function soapStoryIn(raw: unknown, own: Own = []): SoapStory | null {
   const w = (Array.isArray(v.wear) ? Object.fromEntries(v.wear.map((x) => [String((x as { who?: unknown })?.who || ""), (x as { wears?: unknown })?.wears])) : v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
   const wear = Object.fromEntries(met.map((id) => [id, line(w[id], SOAP_WEAR_MAX)]).filter(([, x]) => x)) as Record<string, string>;
   return { title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}),
-    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}) };
+    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}), ...(v.engine === "wan30" ? { engine: "wan30" as const } : {}) };
 }
 
 /** WHEN EACH SHOT RUNS: its line at an acted pace and a breath, or a look; all of it scaled to the episode's length */
