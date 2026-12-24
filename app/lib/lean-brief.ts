@@ -61,11 +61,13 @@ export function leanRulesFor(o: { genre?: string; creature?: boolean } = {}): st
     `EVERYONE STAYS WHERE THEY ARE until a shot shows them move. Each VISUAL says where each person in it is and which way they face (at the sink, facing the back door). A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see ("JAMAL's POV:") or close on one thing. Someone by the door is still by the door in the next shot; to be on the bed, a shot shows them sit down there.`,
     "WRITE WHAT WE SEE, never what does not happen. A lock that holds: \"The chain is latched across the door. JAMAL yanks at it; it holds.\" Never \"will not\" or \"can't\".",
     "A WARNING IS ANSWERED. After \"behind you\" or \"look out\", the next shot is that person turning, seeing it and reacting.",
-    ...(creature ? ["WHICH SIDE IT IS ON: behind the people or ahead of them, said in every shot they share, and changed only in a shot that shows it. In a chase they run toward the camera and it is behind them, farther from us. The first time they meet it, one shot shows them stop, turn and stare straight at it; the next shows them turn away and run. Nobody runs TOWARD it: if it is ahead, we see them stop, turn and run the other way."] : []),
+    // (no fixed camera and no fixed side — the owner, 12-23: "THATS A RESTRICTION FOR ALL OTHER FILM TYPES")
+    "THE ANGLES ARE YOURS. The camera model has no map: it only knows what a shot says. So whenever people move, the shot says what they are going toward and what is behind them.",
     ...(creature ? ["FEAR IS AN ACTION. In every shot with the creature, each person does one scared thing: backs into the wall, grabs the other, drops what they hold, runs. Nobody stands calm near it, nobody walks past it."] : []),
     horror ? "THE LAST SHOT ENDS IT: they get away, or it gets them — one big move we see happen (it grabs one of them; they run out the door). Never a pose: nobody just looms, stares or cowers. Never stop in the middle." : "THE LAST SHOT ENDS IT: the story's turn lands there, and we see it. Never stop in the middle.",
     ...(creature ? ["WHEN THE CREATURE IS FIRST SEEN STANDING OR HIDING, that shot is the creature alone, and it says where: behind what, beside what. The person who sees it gets the next shot."] : []),
     ...(comedy ? COMEDY_RULES : []),
+    "READ IT BACK BEFORE YOU ANSWER, as if you were standing on the set. Would a stranger follow it? From each camera, is everything where it was? Does anybody run at what they are running from, or turn up in a place they have not reached? Mend only the shot that breaks, in whatever way suits this film.",
   ];
   return [RULES_HEAD, ...rules.map((r, i) => `${i + 1}. ${r}`)].join("\n");
 }
@@ -160,6 +162,10 @@ export const leanFieldsFor = (o: { creature?: boolean; /** outside horror: the o
   "    \"visual\": what the camera films (rule 2) · \"where\": the place (rule 4)",
   "    \"caption\": \"NAME: what they say\" — one speaker — or \"\" for a silent shot · \"tone\": how the line is said, two to five words (never \"flat\")",
   "    \"secs\": on a silent shot only: 2, 3 or 4",
+  // THE WRITER TALKS TO THE ENGINE ITSELF (the owner, 12-23: "WRITER NEEDS A BRAIN AND THE ABILITY TO INTELLIGENTLY PROMPT WHATS REQUIRED FOR DIFFERENT AND
+  //  SPECIFIC SCENES TO BE SENT TO THE ENGINE AND SEEN CORRECTLY IDENTIFYING PROBLEMS BEFORE OCCURING")
+  "· \"risks\": THINK FIRST. Picture this exact film being made by a video model that has no map, no memory and no common sense: it cannot count, it takes every word literally, and it fills in whatever you did not say. Name the two to five ways THIS film would come out wrong, one short line each. Then write the shots and the film so that none of them can happen.",
+  "· \"film\": THE PROMPT THE VIDEO MODEL IS SENT, word for word, written by you last. The whole film told once, in order, in plain sentences: the same people, events and places as your shots, by the same NAMES, and every spoken line exactly as in its caption, in double quotes, with who says it and how. YOU decide what this film needs spelled out, because of your risks: where the camera is when it matters, what is in front of people and what is behind them, how one place leads into the next or that it is a jump, what the light does, how a move, a touch or a joke is done. Say what this scene needs and leave out what it does not. No shot numbers, no seconds, no rules, nothing about what must not happen. Under 2,200 characters.",
 ].join("\n");
 /** …and the answer's shape: only those fields exist, so nothing else can be filled in (film-engine.server.ts → the lean page). */
 export const LEAN_TREATMENT_SCHEMA = {
@@ -169,6 +175,7 @@ export const LEAN_TREATMENT_SCHEMA = {
     musicMood: { type: "string" },
     cast: { type: "array", items: { type: "string" } },
     figure: { type: "string" },
+    risks: { type: "array", items: { type: "string" } },
     scenes: {
       type: "array",
       items: {
@@ -177,8 +184,9 @@ export const LEAN_TREATMENT_SCHEMA = {
         required: ["visual", "where", "caption"],
       },
     },
+    film: { type: "string" },
   },
-  required: ["scenes", "musicMood", "title", "cast"],
+  required: ["risks", "scenes", "film", "musicMood", "title", "cast"],
 } as const;
 
 /** WHO THE WRITER IS, by the genre it writes ("short comedy films", "short films"). */

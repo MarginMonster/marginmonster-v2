@@ -1276,6 +1276,13 @@ export async function generateTestMovie(opts: {
   //  would not draw — that character is drawn new, as one the writer brought in; its voice still comes)
   const carriedCast = (carry?.cast || []).map((c) => (c.faceUrl && c.faceUrl.startsWith("/renders/") && !fs.existsSync(path.join(RENDERS(), path.basename(c.faceUrl))) ? { ...c, faceUrl: null } : c));
   const castActors = castWithCarry((opts.cast || []).filter((c) => c && c.name && c.name.trim()), carriedCast, { labels: treatment.scenes.map((s) => (wordless(s.caption) ? "" : splitExchange(s.caption || "").find((t) => t.speaker)?.speaker || "")), castLines: treatment.cast });
+  // THE BOARD IS DRAWN WITH THE STORY'S OWN PEOPLE (the owner, 12-23: "THE FUCKING SCENE SEEDS BEING SHOWN TO THE CUSTOMER ARE NOT BEING USED IN THE
+  // FUILMS"): somebody the story invented has a portrait since Start (treatment.faces); the board drew a stranger of its own instead, so the film could not
+  // open on its pictures. The seed job only — a film casts them itself.
+  if (opts.seedsOnly && treatment.faces) {
+    const { figureId } = await import("./lean-scenes");
+    for (const c of castActors as Array<{ name: string; faceUrl?: string | null; drawnFor?: boolean }>) { const own = c.faceUrl ? "" : String(treatment.faces[figureId(c.name)] || ""); if (/^\/(?:renders|cast-elements)\/[\w./-]+$/.test(own)) { c.faceUrl = own; c.drawnFor = true; } }
+  }
   // AN ACTOR OF OURS KEEPS ONE VOICE (2026-11-28 — the owner, of a Thriller with OMAR and MEI: "We need to make sure actor
   // voices carry over"). A chosen face with no voice of its own was voiced by the video model, anew in every shot. Each is
   // given ONE catalog voice of their gender for the whole film — never the other's — and its shots are re-voiced with it,
@@ -1345,7 +1352,7 @@ export async function generateTestMovie(opts: {
   // on "keep", nobody is asked anything: each wears what their picture wears.
   const wornBy: Record<string, string> = {};
   {
-    const dressable = dressFor ? castActors.filter((c) => !!c.faceUrl && !isCreature(c) && c.role !== "threat" && !!nameKey(c.name)) : [];
+    const dressable = dressFor ? castActors.filter((c) => !!c.faceUrl && !(c as { drawnFor?: boolean }).drawnFor && !isCreature(c) && c.role !== "threat" && !!nameKey(c.name)) : [];
     for (const c of dressable) { const w = castLooks[`@worn:${nameKey(c.name)}`]; if (w) wornBy[nameKey(c.name)] = w; }
     if (dressable.length && !Object.keys(wornBy).length && !resume.ckCastLooks) {
       const today = !tmpl.ownWorld;

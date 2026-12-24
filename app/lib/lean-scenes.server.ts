@@ -37,7 +37,7 @@ import {
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
   PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, openingAsk, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, lookWithWear, oneTake, runsAtUs, startsOn, wholeShots } from "./lean-scenes.ts";
+import { filmTold, applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, lookWithWear, oneTake, runsAtUs, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -342,6 +342,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // (THE ROOM'S SOUND IS ASKED FOR NOW — lean-ambience.server.ts → warmAmbience: the bed has the whole render to be made)
   try { deps.warmSound?.(calls, deps.log); } catch { /* never fatal */ }
   if (!calls.length) return null;
+  // (THE WRITER'S OWN PROMPT — lean-scenes.ts → filmTold: a film that is one take is sent the words its writer wrote for the engine)
+  if (calls.length === 1 && calls[0].whole) { const told = filmTold(o.treatment as Parameters<typeof filmTold>[0]); if (told) { calls[0].story = told; deps.log(`[lean] the writer's own prompt is sent (${told.length} characters)`); } else deps.log("[lean] no prompt of the writer's for this script as it stands — its shots are told in order"); }
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
   const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, total: calls.length, ...(Object.keys(faces).length ? { faces } : {}) };
   const save = async (): Promise<void> => { try { await o.ckpt({ ckLean: JSON.stringify(state), ckBeat: Date.now() }); } catch { /* a beat that fails is skipped */ } };
@@ -352,7 +354,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // (THE BOARD NEVER HAD THE FACES OF PEOPLE THE STORY INVENTED — 12-23, Ali and Sara: it drew two children of its own, in other clothes on the road
   //  than in the market, and the film, opening on those pictures, wore whatever each showed. A place with such a person in it takes the board's ROOM,
   //  emptied, and its first frame is drawn with their own portraits (drawOpening). LEAN_BOARD_STRANGERS=on: opens on the board, as before.)
-  const strangers = (k: string): boolean => process.env.LEAN_BOARD_STRANGERS !== "on" && !!deps.drawOpening && calls.some((x) => x.placeKey === k && x.elements.some((p) => !p.creature && figures.some((f) => f.id === p.id || playedBy[f.id] === p.id)));
+  const strangers = (k: string): boolean => process.env.LEAN_BOARD_STRANGERS !== "on" && !!deps.drawOpening && calls.some((x) => x.placeKey === k && x.elements.some((p) => !p.creature && figures.some((f) => (f.id === p.id || playedBy[f.id] === p.id) && !(o.treatment.faces || {})[f.id])));
+  // (the storyboard's picture of a place, unless its words changed since it was drawn)
+  const boardOf = (k: string): string => { const p = prints[k]; if (p && p.words !== placePrint(scenes, k, { topic: o.topic, solo: !!p.solo })) return ""; return typeof masters[k]?.url === "string" ? (masters[k].url as string) : typeof solos[k]?.url === "string" ? (solos[k].url as string) : ""; };
+  if (calls.length === 1 && calls[0].whole) {
+    const c = calls[0]; c.onBoard = !!boardOf(c.placeKey) && !strangers(c.placeKey);
+    const seen = new Set([c.placeKey]);
+    c.boards = c.shots.flatMap((s) => { const k = s.newPlaceKey || ""; if (!k || seen.has(k)) return []; seen.add(k); const url = boardOf(k); return url ? [{ place: s.newPlace || "", image: absOf(deps.base(), url) }] : []; });
+    deps.log(`[lean] the storyboard's pictures are filmed: ${c.onBoard ? "it opens on the first" : "NOT the first (none that is this script's)"}, ${c.boards.length} more place(s)`);
+  }
   for (const c of calls) {
     const k = c.placeKey;
     if (pictures[k]) continue;

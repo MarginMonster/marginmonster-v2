@@ -574,6 +574,8 @@ export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "
 export type LeanShot = {
   /** the film is somewhere ELSE from this shot on (one take that goes from place to place): that place's words */
   newPlace?: string;
+  /** …and its key (film-seeds.ts → placeKeyOf) */
+  newPlaceKey?: string;
   /** the shot's index in the script */
   index: number;
   kind: "spoken" | "silent" | "insert";
@@ -599,6 +601,12 @@ export type LeanShot = {
 export type LeanCall = {
   /** the whole film is this one take */
   whole?: boolean;
+  /** …and the writer's own prompt for it (filmTold) */
+  story?: string;
+  /** the storyboard's picture of each place it goes on to, in order — what the maker was shown is what is filmed */
+  boards?: Array<{ place: string; image: string }>;
+  /** its place picture IS the storyboard's */
+  onBoard?: boolean;
   /** the place's key (film-seeds.ts → placeKeyOf) — its picture is the call's first frame */
   placeKey: string;
   /** set by the run (lean-scenes.server.ts) when this take really starts on the AT-WINDOW picture of its creature outside */
@@ -1466,7 +1474,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         secs.push(REACTION_SECONDS);
       }
     }
-    leanShots.forEach((s, k) => { const was = k ? leanShots[k - 1].index : s.index; if (keys[s.index] !== keys[was]) s.newPlace = placeSaid(wheres[s.index]); });
+    leanShots.forEach((s, k) => { const was = k ? leanShots[k - 1].index : s.index; if (keys[s.index] !== keys[was]) { s.newPlace = placeSaid(wheres[s.index]); s.newPlaceKey = keys[s.index]; } });
     const seconds = secs.reduce((a, b) => a + b, 0);
     const light = lightOf.get(d.placeKey);
     return { ...(wholeInOne && drafts.length === 1 ? { whole: true } : {}), placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
@@ -1528,7 +1536,7 @@ export function leanRequestBody(call: LeanCall, o: { /** (Wan) the film's recurr
         ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
         : { prompt: flashPrompt(call) }),
     duration: call.seconds,
-    image_urls: [o.placeImage],
+    image_urls: [o.placeImage, ...(call.boards || []).map((b) => b.image)].slice(0, 6),
     ...(o.startImage ? { start_image_url: o.startImage } : {}),
     ...(elements.length ? { elements } : {}),
     resolution: engine.resolution,
@@ -1720,6 +1728,16 @@ const isOutside = (where: string): boolean => {
 };
 const ONCE_SAID = /\s*(?:There is only ONE @Element\d+ in the picture\.|@Element\d+ is really there in this place, in its light[^.]*\.)/g;
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
+  if (call.whole && call.story && process.env.LEAN_WRITER_PROMPT !== "off") {
+    const tagged = call.elements.map((p, i) => ({ t: `@Element${i + 1}`, p })).sort((a, b) => b.p.name.length - a.p.name.length);
+    let story = call.story;
+    for (const { t, p } of tagged) for (const n of [...new Set([p.full, p.name].filter(Boolean) as string[])].sort((a, b) => b.length - a.length)) story = story.split(/("[^"]*")/).map((x, k) => (k % 2 ? x : x.replace(new RegExp(`(?<![\\p{L}@])(?:the\\s+)?${escapeRe(n)}(?![\\p{L}])`, "giu"), t))).join("");
+    return [
+      call.elements.map((p, i) => `@Element${i + 1} is ${p.full || p.name}${p.creature ? ", a creature" : p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).join(" "),
+      `@Image1 is where it starts: ${placeSaid(call.where)}.${(call.boards || []).map((b, i) => ` @Image${i + 2} is ${b.place.split(",")[0].trim()} when they get there: the same people, never more of them.`).join("")}`, story,
+      "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen.",
+    ].join("\n");
+  }
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
   //  JAMAL as a second cast member. The model obeyed the louder half: he walked out under the lamp, six rounds running.)
@@ -2736,6 +2754,17 @@ export function recurringThings(calls: ReadonlyArray<Pick<LeanCall, "shots">>): 
 export const thingAsk = (name: string): string => `A clear photograph of the ${name} in picture 1: the very same one, the same shape, size, colour and markings, standing where it stands, filling most of the picture, with a little of what is around it so its real size can be seen. Switched off or blank if it has a screen. Nobody in the picture. If it is not in picture 1, one ordinary ${name} that belongs in that room. A real photograph.`;
 /** The ask that puts an actor's portrait in the film's clothes. */
 export const wanDressAsk = (look: string): string => `Keep this photograph exactly: the same person, the same face, hair, skin, pose and framing, the same light and plain background. Change ONLY the clothes: they are now ${oneLine(look).replace(/[()]/g, "")}. Anything worn below the waist is out of the picture. A real photograph, no text.`;
+/** what a script says, for knowing whether it is still the one its film text was written for */
+export const scriptPrint = (scenes: ReadonlyArray<{ visual?: string; caption?: string }>): string => { let h = 5381; for (const c of scenes.map((s) => `${oneLine(String(s?.visual || ""))}|${oneLine(String(s?.caption || ""))}`).join("\n")) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+/** THE WRITER'S OWN PROMPT, kept only when it says every line of the script; null: the shots are told in order instead */
+export function filmIn(v: unknown, scenes: ReadonlyArray<{ visual?: string; caption?: string }>): { text: string; of: string } | null {
+  const text = String(typeof v === "string" ? v : "").replace(/[ \t]+/g, " ").trim(), plain = (x: string): string => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (text.length < 120 || text.length > 3600 || /@(?:Element|Image)/.test(text)) return null;
+  const all = ` ${plain(text)} `;
+  return scenes.every((s) => turnsOf(s?.caption).every((t) => all.includes(` ${plain(t.line)} `))) ? { text, of: scriptPrint(scenes) } : null;
+}
+/** …and it is still this script's (a shot or a line changed since: null, and the shots are told in order) */
+export const filmTold = (t: { film?: unknown; scenes?: ReadonlyArray<{ visual?: string; caption?: string }> } | null | undefined): string => { const f = t?.film as { text?: unknown; of?: unknown } | undefined; return f && typeof f.text === "string" && f.of === scriptPrint(t?.scenes || []) ? f.text : ""; };
 /** THE STORY, TOLD PLAINLY (the owner, 12-23, of Wan given one paragraph and four lines: "that wan looks pretty good … the rest pretty fire"): what
  *  happens, in order, in ordinary sentences with the lines where they are said. No clock, no camera list, no rules shot by shot. */
 export function plainStory(call: Pick<LeanCall, "shots" | "elements" | "where">): string {
@@ -2750,6 +2779,8 @@ export function plainStory(call: Pick<LeanCall, "shots" | "elements" | "where">)
 /** one take that is the whole film, on Wan: who is in which picture, the story, nothing else (WAN_STORY=off: the long form, as before) */
 function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): Record<string, unknown> | null {
   const pictures: string[] = [], roles: string[] = [];
+  // (WHAT THE MAKER WAS SHOWN IS WHAT IS FILMED — 12-23: the storyboard's picture opens it, and each later place is the storyboard's too)
+  if (call.onBoard && o.placeImage) { pictures.push(o.placeImage); roles.push("The film opens on Image 1, exactly as it is: the same place, light, people and clothes."); }
   const speakers = call.elements.filter((p) => call.voiced.includes(p.name)), samples = speakers.map((p) => String(o.sampleFor?.(p.id) || ""));
   const heard = speakers.length > 0 && speakers.length <= WAN_VOICES_MAX && samples.every(Boolean);
   for (const p of call.elements) {
@@ -2758,9 +2789,10 @@ function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): 
     const who = p.full || p.name, v = heard ? speakers.indexOf(p) : -1, look = p.look ? oneLine(p.look).replace(/[()]/g, "").replace(/[.\s]+$/, "") : "";
     roles.push(`${who} is ${p.creature ? "the creature" : "the person"} in Image ${pictures.length}${look && !p.creature ? `: ${look}, all through` : ""}.${v >= 0 ? ` ${who} speaks in the voice of Audio ${v + 1}.` : ""}`);
   }
+  for (const b of call.boards || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(b.image); roles.push(`When they get to ${b.place.split(",")[0].trim()}, it looks as in Image ${pictures.length}: the same place, and the same people, never more of them.`); }
   for (const t of o.things || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(t.image); roles.push(`The ${t.name} is the one in Image ${pictures.length}.`); }
   return {
-    prompt: [roles.join(" "), plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
+    prompt: [roles.join(" "), call.story || plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
     reference_image_urls: pictures, ...(heard ? { reference_audio_urls: samples } : {}),
     duration: Math.max(2, Math.min(30, Math.round(call.seconds))), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true,
   };

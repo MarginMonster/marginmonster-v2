@@ -92,7 +92,6 @@ function leanHeadAsk(o: { idea: string; genre: string; cast: ReadonlyArray<strin
     `EVERY LINE SOUNDS LIKE A REAL PERSON: fix any line that reads like a script. ${talkLikePeople({ child: /kid|child/i.test(o.genre) })} No line is said twice in the film.`,
     ...(comedy ? ["IT IS FUNNY: the situation is clear from a joke, not an explanation; each beat goes worse in a more specific, surprising way; the last line lands the punchline and nobody explains it."] : []),
     ...(o.creature ? [
-      "THE CREATURE STAYS ON ITS SIDE: go shot by shot and say where it is from the people, behind them or ahead of them. It changes sides only in a shot that shows it move or shows them turn. In a chase it is behind them, farther from the camera, in every shot. Nobody runs toward it. Fix any shot where it has jumped.",
       "THE CREATURE IS BUILT UP, NEVER JUST THERE: before it is first seen, a shot shows a sign of it (a sound, something that moved). If no shot does, the sign takes the place of a shot that only repeats or pauses — never of an event the idea names — and the number of shots stays the same.",
       "NOBODY TALKS TO THE CREATURE: a line said AT it (get away, move, please, what do you want) becomes a gasp, a real curse, a scream, a name shouted for help, or silence. The same for the movie lines nobody says in real fear (No no no, Oh no, Nope, Huh, Hello?, This can't be happening): a real curse, a scream, or silence.",
     ] : []),

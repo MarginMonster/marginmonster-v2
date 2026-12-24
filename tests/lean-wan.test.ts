@@ -100,3 +100,26 @@ test("a whole film in one take on Wan is told as a plain story, with the cast's 
     assert.ok(b.prompt.includes("GREY is the creature in Image") && b.prompt.includes('"How far is it?"') && b.prompt.includes("Now they are here: crowded bazaar") && b.prompt.length < 1300, b.prompt);
   } finally { if (was === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = was; }
 });
+
+test("the writer's own prompt is what the engine is sent, while it is still this script's (the owner, 12-23)", async () => {
+  const { filmIn, filmTold, guidePrompt } = await import("../app/lib/lean-scenes.ts"); const was = process.env.LEAN_ONE_TAKE; delete process.env.LEAN_ONE_TAKE;
+  try {
+    const scenes = [{ visual: "Wide: OMAR waits.", caption: "OMAR: Where is she?", where: "Cafe: small tables", secs: 4 }, { visual: "Medium: MEI walks in.", caption: "MEI: Sorry. Traffic.", where: "Cafe: small tables", secs: 4 }];
+    const text = 'OMAR sits alone at a small cafe table by the window, facing the door. He mutters: "Where is she?" The door opens in front of him and MEI hurries in, out of breath, and drops into the chair across from him: "Sorry. Traffic."';
+    const film = filmIn(text, scenes)!; assert.ok(film); assert.equal(filmIn(text.replace("Traffic", "Rain"), scenes), null, "every line is in it");
+    assert.equal(filmTold({ film, scenes }), text); assert.equal(filmTold({ film, scenes: [{ ...scenes[0], caption: "OMAR: Hello?" }, scenes[1]] }), "", "a changed line: not its words");
+    const people = [{ id: "omar", name: "OMAR", look: "a man" }, { id: "mei", name: "MEI", look: "a woman" }] as never[], c = leanCalls({ scenes, people, genre: "drama", targetSeconds: 8, maxSeconds: 30 } as never)[0]; c.story = text;
+    const b = leanRequestBody(c, { placeImage: "https://x/b.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine: LEAN_ENGINES.wan30720, guide: true, genre: "drama" }) as Record<string, any>; assert.ok(b.prompt.includes(text));
+    const k = guidePrompt(c, "drama"); assert.ok(/@Element\d sits alone/.test(k) && k.includes('"Where is she?"') && !/SHOTS:/.test(k), k);
+  } finally { if (was === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = was; }
+});
+
+test("the storyboard's pictures are what is filmed: it opens on the first, and each later place is the board's (the owner, 12-23)", async () => {
+  const { guidePrompt } = await import("../app/lib/lean-scenes.ts"); const was = process.env.LEAN_ONE_TAKE; delete process.env.LEAN_ONE_TAKE;
+  try {
+    const people = [{ id: "omar", name: "OMAR", look: "a man" }] as never[], c = leanCalls({ scenes: [{ visual: "Wide: OMAR walks.", caption: "", where: "Road: dark road", secs: 4 }, { visual: "Wide: OMAR stops at a stall.", caption: "", where: "Market: food stalls, lanterns", secs: 4 }], people, genre: "drama", targetSeconds: 8, maxSeconds: 30 } as never)[0];
+    assert.ok(c.shots[1].newPlaceKey && !c.shots[0].newPlaceKey); c.onBoard = true; c.boards = [{ place: c.shots[1].newPlace!, image: "https://x/market.jpg" }];
+    for (const key of ["wan30720", "kling4"] as const) { const b = leanRequestBody(c, { placeImage: "https://x/road.jpg", startImage: "https://x/road.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine: LEAN_ENGINES[key], guide: true, genre: "drama" }) as Record<string, any>; const pics = b.reference_image_urls || b.image_urls; assert.equal(pics[0], "https://x/road.jpg", key); assert.ok(pics.includes("https://x/market.jpg"), key); if (key === "wan30720") assert.ok(/opens on Image 1/.test(b.prompt) && /food stalls, it looks as in Image 3/.test(b.prompt), b.prompt); }
+    const srv = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8"); assert.ok(srv.includes("opts.seedsOnly && treatment.faces"));
+  } finally { if (was === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = was; }
+});

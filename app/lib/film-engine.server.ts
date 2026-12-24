@@ -481,6 +481,10 @@ export interface FilmScene {
   move?: string;
 }
 export interface FilmTreatment {
+  /** the writer's own prompt for the video model, and the print of the script it was written for (lean-scenes.ts → filmTold) */
+  film?: { text: string; of: string };
+  /** what the writer saw could go wrong in this film */
+  risks?: string[];
   title?: string; scenes: FilmScene[]; musicMood: string; cast?: string[];
   /** NARRATED's own format (narrated-formats.ts, 2026-12-22), and the looked-up facts a true one was written from */
   tell?: import("./narrated-formats").Tell;
@@ -2730,7 +2734,11 @@ export async function previewFilmTreatment(opts: {
   if (asWritten) { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>, process.env, { byName: true }); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name (before the head writer) — ${r.merged.join("; ")}`); } placesSettled = new Set((list as Array<{ where?: string }>).map((s) => String(s.where || "").trim()).filter(Boolean)); }
   let headNote: { problems: string[]; changed: number } | undefined;
   if (freeLines && list.length) {
-    try {
+    // ONE WRITER (the owner, 12-23: "WHY THE FUCK IS THERE TWO WRITERS … THATS FUCKED US TIME AND TIMEM AGAIN"): a script written on the page is filmed as its
+    // writer left it — no head writer, no cold read, no beat check. It reads itself back before it answers (lean-brief.ts). ONE_WRITER=off: as before.
+    const oneWriter = asWritten && (process.env.ONE_WRITER || "").trim().toLowerCase() !== "off";
+    if (oneWriter) console.log("[film] one writer: the script is filmed as written");
+    else try {
       const { headWriterAsk, takeHeadWriter, HEAD_WRITER_SCHEMA } = await import("./head-writer");
       // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
@@ -2825,7 +2833,11 @@ export async function previewFilmTreatment(opts: {
   // (THE UNNAMED CREATURE, NAMED — head-writer.ts → nameTheUnnamed: round 10's Lullaby was only "a pale shape" and never drawn)
   if (acted) { try { const { nameTheUnnamed } = await import("./head-writer"); const names = asWritten ? (threatNames.length === 1 ? threatNames : []) : [...(cast || []).map(String), ...picked.map((p) => p.name)]; const before = list.map((s) => String((s as { visual?: string }).visual || "")).join("|"); const named = names.length ? nameTheUnnamed(list as Array<{ visual?: string }>, names, process.env, { lean: asWritten }) : (list as Array<{ visual?: string }>); if (named.map((s) => String(s.visual || "")).join("|") !== before) { list = named as typeof list; console.log("[film] named the unnamed — a cast member the script only called a shape/figure now has their name in those shots"); } } catch { /* as written */ } }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  // (the writer's own words to the engine, and what it saw coming — lean-brief.ts → "film", "risks"; kept while the script is the one they were written for)
+  const saidRisks = asWritten && Array.isArray((parsed as { risks?: unknown }).risks) ? ((parsed as { risks: unknown[] }).risks).map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 240)).filter(Boolean).slice(0, 6) : [];
+  const toldFilm = asWritten ? (await import("./lean-scenes")).filmIn((parsed as { film?: unknown }).film, list as Array<{ visual?: string; caption?: string }>) : null;
+  if (asWritten) console.log(`[film] the writer saw coming: ${saidRisks.join(" | ").slice(0, 700) || "nothing"}; its own prompt ${toldFilm ? `kept (${toldFilm.text.length} characters)` : "NOT kept: it left out a line, or is the wrong length"}`);
+  return { title: outTitle, scenes: list, ...(toldFilm ? { film: toldFilm } : {}), ...(saidRisks.length ? { risks: saidRisks } : {}), ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------

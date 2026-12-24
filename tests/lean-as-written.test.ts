@@ -31,7 +31,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
   assert.equal(horror, LEAN_BRIEF_RULES_SHORT);
   // (UPDATED 2026-12-20: rules 10 and 11 — WRITE WHAT WE SEE, A WARNING IS ANSWERED — and rule 9's example, from the Room Nine
   //  rerun; the owner: "Do what you think is right". Every genre has them; the creature's two and the ending are 12–14.)
-  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
   assert.match(horror, /FEAR IS AN ACTION/);
   assert.match(horror, /WHEN THE CREATURE IS FIRST SEEN/);
   assert.match(horror, /Most shots have no line\./);
@@ -39,14 +39,14 @@ test("the rules are the film's own: a creature's two only where there is a creat
   for (const genre of ["comedy", "thriller", "action", "romance", "scifi", "fantasy", "mystery", "testmovie", "moral"]) {
     const r = leanRulesFor({ genre });
     // (UPDATED 2026-12-23: a comedy has four of its own after them — the owner: "Yes do it")
-    assert.deepEqual(numbers(r), Array.from({ length: genre === "comedy" ? 17 : 13 }, (_, i) => i + 1), genre);
+    assert.deepEqual(numbers(r), Array.from({ length: genre === "comedy" ? 19 : 15 }, (_, i) => i + 1), genre);
     assert.doesNotMatch(r, /CREATURE|creature|FEAR IS AN ACTION|Most shots have no line|it gets them/, genre);
     assert.match(r, /THE LAST SHOT ENDS IT: the story's turn lands there, and we see it\./, genre);
     // (the rules every genre shares, word for word with horror's)
     for (const n of [1, 2, 4, 5, 7, 8, 10, 11, 12]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
     // (12-19: rules 8 and 9 — where a thing is, where everyone stays — took the page from ~2,000 to ~2,300 characters)
     // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
-    assert.ok(r.length < (genre === "comedy" ? 3400 : 2850), `${genre}: ${r.length} chars`);
+    assert.ok(r.length < (genre === "comedy" ? 3900 : 3400), `${genre}: ${r.length} chars`);
   }
   assert.ok(horror.length < 4100, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
   assert.match(horror, /one big move we see happen \(it grabs one of them; they run out the door\)\. Never a pose: nobody just looms, stares or cowers\./);
@@ -101,7 +101,7 @@ test("any acted genre is briefed on the page: the maker's own lines word for wor
   assert.ok(lean.includes(leanFieldsFor({ creature: false, more: true })), "outside horror the fields let in the one more person a story turns on");
   assert.doesNotMatch(lean, /ALWAYS THE SAME TWO|both are in every shot|THE THREAT|FEAR IS AN ACTION|This is FICTIONAL/);
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — added ~340 characters)
-  assert.ok(lean.length < 6400, String(lean.length)); // (12-23: whoever the idea mentions is in it, ~350 characters) // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(lean.length < 8200, String(lean.length)); // (12-23: whoever the idea mentions is in it, ~350 characters) // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   // (a long brief that cannot be read safely is used whole: no page)
   assert.equal(leanBriefFrom(LONG_COMEDY.replace(/^SAFETY:.*$/m, ""), { scenes: 7, genre: "comedy" }), null);
   // (A HORROR FILM TODAY'S ENGINE FILMS — a creature in a customer's cast — IS LEFT AS IT WAS: the rules as they stood before
@@ -284,4 +284,10 @@ test("film-engine.server.ts: a script written on the page for the lean engine sk
   has(`roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>, process.env, { byName: asWritten, fixed: placesSettled }).scenes, process.env, asWritten && threatNames.length > 1 ? headCast.filter((c) => !threatNames.some((t) => nameTok(String(c)) === nameTok(t))) : headCast, { lean: asWritten })`);
   has(`fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked, lean: !!leanFilm })`);
   has(`const names = asWritten ? (threatNames.length === 1 ? threatNames : []) : [...(cast || []).map(String), ...picked.map((p) => p.name)];`);
+});
+
+test("one writer: a script written on the page goes to the camera as its writer left it (the owner, 12-23)", () => {
+  const src = fs.readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const oneWriter = asWritten &&") && src.includes("else try {\n      const { headWriterAsk"));
+  assert.match(leanRulesFor({ genre: "drama" }), /READ IT BACK BEFORE YOU ANSWER/); assert.doesNotMatch(leanRulesFor({ genre: "horror", creature: true }), /run toward the camera and it is behind/);
 });
