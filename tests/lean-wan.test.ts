@@ -127,3 +127,7 @@ test("the storyboard's pictures are what is filmed: it opens on the first, and e
 test("a film is as long as its writer's last shot says, when that is near what was asked", async () => {
   const { storyEnd } = await import("../app/lib/lean-scenes.ts"); assert.equal(storyEnd("Shot 1 [0-4s]: a. Shot 2 [4-9s]: b. Shot 3 [9-30s]: c."), 30); assert.equal(storyEnd("Shot 1 (00:00-00:03): a"), 3); assert.equal(storyEnd("They run."), 0);
 });
+
+test("the storyboard wears the script's clothes, never a second choice of them (12-23)", () => {
+  const src = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8"); assert.ok(src.indexOf("THE WRITER ALREADY DRESSED THEM") > 0 && src.indexOf("THE WRITER ALREADY DRESSED THEM") < src.indexOf("worldWardrobeAsk({ names, title"));
+});

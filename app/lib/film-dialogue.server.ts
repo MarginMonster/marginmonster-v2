@@ -1354,6 +1354,12 @@ export async function generateTestMovie(opts: {
   {
     const dressable = dressFor ? castActors.filter((c) => !!c.faceUrl && !(c as { drawnFor?: boolean }).drawnFor && !isCreature(c) && c.role !== "threat" && !!nameKey(c.name)) : [];
     for (const c of dressable) { const w = castLooks[`@worn:${nameKey(c.name)}`]; if (w) wornBy[nameKey(c.name)] = w; }
+    // THE WRITER ALREADY DRESSED THEM (12-23: the script said a tan jacket and a yellow raincoat, a second AI call chose a navy blazer and a white sweater,
+    // and the storyboard, the film and its prompt each wore something else). What the script says they wear is what they wear, everywhere.
+    if (!resume.ckCastLooks) for (const c of dressable) {
+      const k = nameKey(c.name), said = String((treatment.cast || []).find((x) => nameKey(String(x).split(/[,:—–(]/)[0]) === k) || "").match(/\b(?:wearing|dressed in)\s+([^.;]{6,220})/i);
+      if (said && !wornBy[k]) { wornBy[k] = said[1].replace(/\s+/g, " ").trim(); castLooks[`@worn:${k}`] = wornBy[k]; console.log(`[testmovie] ${c.name.trim()} wears what the script says: ${wornBy[k]}`); }
+    }
     if (dressable.length && !Object.keys(wornBy).length && !resume.ckCastLooks) {
       const today = !tmpl.ownWorld;
       let worn: Record<string, string> = {};
