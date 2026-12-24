@@ -3937,10 +3937,12 @@ export async function generateTestMovie(opts: {
     const { filmTold } = await import("./lean-scenes");
     const story = (process.env.BOARD_SHOT || "").trim().toLowerCase() === "off" || drawn || cartoon ? "" : filmTold(treatment as Parameters<typeof filmTold>[0]) || "";
     const boardShotOf = async (at: number, k: string): Promise<string | null> => {
-      const visual = String(treatment.scenes[at]?.visual || "").trim();
-      if (!story || !visual) return null;
-      const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf } = await import("./board-shot");
-      const said = visual.toLowerCase(), map = mapOf(story);
+      const short = String(treatment.scenes[at]?.visual || "").trim();
+      if (!story || !short) return null;
+      const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn } = await import("./board-shot");
+      // (the shot as the writer told the camera, when the prompt has one shot for each of the script's — the short line said only "the KEEPER steps behind")
+      const count = treatment.scenes.length, visual = (shotIn(story, count) && !shotIn(story, count + 1) && shotIn(story, at + 1)) || short;
+      const said = `${visual} ${short}`.toLowerCase(), map = mapOf(story);
       const here = castActors.filter((c) => c.faceUrl && said.includes(c.name.trim().toLowerCase())).slice(0, 5);
       const before = locOrder[0] !== k ? abs(masters[locOrder[0]]?.url) : undefined;
       const refs = [...here.map((c) => abs(c.faceUrl)!), ...(before ? [before] : [])];
