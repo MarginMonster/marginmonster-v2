@@ -64,5 +64,21 @@ test("the plain form (12-19, the owner: \"talking to the video models like a chi
 test("a take outdoors is told it is one place in every shot; a room is not (the owner, 12-23: the street kept changing)", async () => {
   const { sameOutside } = await import("../app/lib/lean-scenes.ts"), two = [{}, {}] as never;
   for (const where of ["A quiet street in Lahore, Pakistan: bare trees, lamps", "Bazaar at night: fruit stalls", "Village road at night"]) assert.ok(sameOutside({ where, shots: two }).includes("ONE place in every shot"), where);
-  assert.equal(sameOutside({ where: "Bedroom: an old bed", shots: two }), ""); assert.equal(sameOutside({ where: "A street: lamps", shots: [{}] as never }), "");
+  assert.equal(sameOutside({ where: "Bedroom: an old bed", shots: two }), ""); assert.equal(sameOutside({ where: "A street: lamps", shots: [{}] as never }), "Keep the place exactly as in the picture.");
+});
+
+test("Ali and Sara, 12-23: they run at us while it comes after them; her own feet are hers; their portraits open the film", async () => {
+  const fs = await import("node:fs"), { sideNotes, runsAtUs, leanCalls, guidePrompt } = await import("../app/lib/lean-scenes.ts");
+  const people = [{ id: "a", name: "ALI", look: "a boy" }, { id: "s", name: "SARA", look: "a girl" }, { id: "g", name: "GHOST", creature: true }] as never[];
+  const el = { elements: people } as never;
+  const t = sideNotes(el, ["Wide: @Element1 and @Element2 sprint toward the camera, screaming. @Element3 rushes toward the camera behind them."])[0];
+  assert.ok(t.includes("@Element2 sprint toward the camera") && t.includes("@Element3 rushes after them"), t);
+  assert.ok(runsAtUs({ elements: people, shots: [{ plain: "Wide: @Element1 and @Element2 sprint toward the camera." }] } as never));
+  assert.ok(!runsAtUs({ elements: people, shots: [{ plain: "Wide: @Element3 rushes toward the camera." }] } as never)); assert.ok(!runsAtUs({ elements: people, shots: [{ plain: "@Element1 and @Element2 walk toward the camera." }] } as never));
+  const where = "Road: dark narrow road at the edge of a town, dry trees";
+  const calls = leanCalls({ genre: "horror", people, targetSeconds: 12, scenes: [{ visual: "Wide: ALI and SARA run toward the camera, THE GHOST behind them.", where, secs: 4 }, { visual: "Close on SARA's sandals pounding the road, the glow of GHOST on the ground.", where, secs: 4 }, { visual: "Medium: ALI runs toward the camera. SARA runs beside him.", where, secs: 4 }] } as never);
+  const g = calls.map((c) => guidePrompt(c, "horror")).join("\n");
+  assert.ok(!g.includes("Only @Element3 is in this shot") && g.includes("dry trees") && !g.includes("this room behind"), g);
+  const srv = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
+  assert.ok(srv.includes("!strangers(c.placeKey)") && srv.includes("!strangers(k)") && srv.includes("prev >= 0 && runsAtUs(c)"));
 });

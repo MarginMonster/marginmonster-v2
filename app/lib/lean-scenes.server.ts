@@ -37,7 +37,7 @@ import {
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
   PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, openingAsk, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
+import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, runsAtUs, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -349,6 +349,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const pictures: Record<string, string> = {};
   // (ONE TAKE OPENS ON THE BOARD'S PICTURE — 12-20: the picture the maker approved, per place, unless its words changed since)
   const boardPics: Record<string, string> = {};
+  // (THE BOARD NEVER HAD THE FACES OF PEOPLE THE STORY INVENTED — 12-23, Ali and Sara: it drew two children of its own, in other clothes on the road
+  //  than in the market, and the film, opening on those pictures, wore whatever each showed. A place with such a person in it takes the board's ROOM,
+  //  emptied, and its first frame is drawn with their own portraits (drawOpening). LEAN_BOARD_STRANGERS=on: opens on the board, as before.)
+  const strangers = (k: string): boolean => process.env.LEAN_BOARD_STRANGERS !== "on" && !!deps.drawOpening && calls.some((x) => x.placeKey === k && x.elements.some((p) => !p.creature && figures.some((f) => f.id === p.id || playedBy[f.id] === p.id)));
   for (const c of calls) {
     const k = c.placeKey;
     if (pictures[k]) continue;
@@ -367,7 +371,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (state.places[keptKey]) { pictures[k] = state.places[keptKey]; continue; }
     // (NO EMPTY ROOM DRAWN FOR NOTHING — 12-20: a one-take film's only call in a place opens on the board's own picture, which
     //  is its place picture too — the empty room was drawn and never used. Not when that call starts on something else.)
-    if (emptyPlace && boardPics[k] && oneTake() && process.env.LEAN_BOARD_START !== "off" && calls.filter((x) => x.placeKey === k).length === 1 && !calls.find((x) => x.placeKey === k)?.there) {
+    if (emptyPlace && boardPics[k] && !strangers(k) && oneTake() && process.env.LEAN_BOARD_START !== "off" && calls.filter((x) => x.placeKey === k).length === 1 && !calls.find((x) => x.placeKey === k)?.there) {
       pictures[k] = boardPics[k];
       deps.log(`[lean] "${k.slice(0, 40)}" — no empty room drawn: the film opens on the board's own picture`);
       continue;
@@ -529,18 +533,30 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // (…and only when that frame shows the people this take's first shot shows — lean-scenes.ts → startsOn)
       // (THE PEOPLE WHO ARE THERE STAY THERE — lean-scenes.ts → peopleThere: the creature's take starts on their own frame)
       const there = c.there && process.env.LEAN_KEEP_THERE !== "off" && (deps.frameAt || deps.lastFrame) ? c.there : null;
-      const prev = there ? -1 : startsOn(calls, i);
+      let prev = there ? -1 : startsOn(calls, i);
       const back = prev >= 0 && continuedFrom(calls, i) !== prev ? prev : -1;
       if (!there && prev < 0 && (continuedFrom(calls, i) >= 0 || returnedFrom(calls, i) >= 0)) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} — no first frame carried: the frame filmed before it in "${c.placeKey.slice(0, 40)}" does not show who its first shot shows`);
       // ONE TAKE OPENS ON THE BOARD'S PICTURE (12-20 — "Pump Seven, Midnight": the empty room drawn for the film had the car away
       //  from the pump with its door open, and the film kept it; the board's own picture had everything right). The first take
       //  in a place starts on the picture the maker approved, and it is the take's @Image1 too (LEAN_START_IS_PLACE, below).
       //  LEAN_BOARD_START=off: the empty room, as before.
-      if (!start && !there && prev < 0 && oneTake() && process.env.LEAN_BOARD_START !== "off" && boardPics[c.placeKey] && calls.findIndex((x) => x.placeKey === c.placeKey) === i) {
+      if (!start && !there && prev < 0 && oneTake() && process.env.LEAN_BOARD_START !== "off" && boardPics[c.placeKey] && !strangers(c.placeKey) && calls.findIndex((x) => x.placeKey === c.placeKey) === i) {
         start = absOf(base, boardPics[c.placeKey]);
         deps.log(`[lean] scene ${c.scene + 1} opens on the board's own picture — the one the maker approved — and it is the take's place picture too`);
       }
       const lockedSight = String(c.shots[0]?.prompt || "").includes("Static locked camera, wide, nobody else in the frame");
+      const openOn = async (): Promise<string> => {
+        const op = openingAsk(c, String(scenes[c.shots[0]?.index]?.visual || ""));
+        const refs = op ? op.who.map((w) => takeFilesFor(w.id)?.frontalImage || "") : [];
+        if (!op || !refs.every(Boolean) || !deps.drawOpening || !pictures[c.placeKey]) return "";
+        const d = await deps.drawOpening({ place: absOf(base, pictures[c.placeKey]), refs, ask: op.ask, who: op.who, aspect: aspects[c.placeKey] || o.aspect }).catch((e) => { deps.log(`[lean] scene ${c.scene + 1} — its first frame could not be drawn: ${why(e)}`); return null; });
+        if (d) { c.ownPicture = true; deps.log(`[lean] scene ${c.scene + 1} opens on its own first frame, with ${op.who.map((w) => w.name).join(", ")} already in it`); return absOf(base, d); }
+        deps.log(`[lean] scene ${c.scene + 1} — no first frame that was right: as before`);
+        return "";
+      };
+      // (THEY RUN AT US FROM THE FIRST FRAME — 12-23: carried from a frame of their backs, two children told to run toward the camera ran off, stopped
+      //  and doubled back. Such a take is a new camera: a clean cut to its own first frame. Not drawn: the frame before, as before.)
+      if (!start && prev >= 0 && runsAtUs(c)) { const d = await openOn(); if (d) { start = d; prev = -1; } }
       if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
@@ -704,13 +720,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       }
       // EVERYBODY IS ALREADY IN IT (12-23 — lean-scenes.ts → openingAsk): a take that goes on from no frame opens on its own first frame, drawn — never on the empty place
       if (!start && !carried && !c.ownPicture && !c.staying?.length && deps.drawOpening && pictures[c.placeKey]) {
-        const op = openingAsk(c, String(scenes[c.shots[0]?.index]?.visual || ""));
-        const refs = op ? op.who.map((w) => takeFilesFor(w.id)?.frontalImage || "") : [];
-        if (op && refs.every(Boolean)) {
-          const d = await deps.drawOpening({ place: absOf(base, pictures[c.placeKey]), refs, ask: op.ask, who: op.who, aspect: aspects[c.placeKey] || o.aspect }).catch((e) => { deps.log(`[lean] scene ${c.scene + 1} — its first frame could not be drawn: ${why(e)}`); return null; });
-          if (d) { start = absOf(base, d); c.ownPicture = true; deps.log(`[lean] scene ${c.scene + 1} opens on its own first frame, with ${op.who.map((w) => w.name).join(", ")} already in it`); }
-          else deps.log(`[lean] scene ${c.scene + 1} — no first frame that was right: the empty place, as before`);
-        }
+        start = await openOn();
       }
       let placeImg = pictures[c.placeKey];
       // (…never a frame carried from a take that already ended in the dark: darkened twice it is black — ONE MINUTE IN TAKES, 12-20)

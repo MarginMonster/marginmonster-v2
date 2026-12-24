@@ -1380,7 +1380,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         const byPronoun = !closeOnOne && shown.length === 1 && otherByPronoun(written);
         const thingByWord = absent.some((p) => p.creature) && /\b(?:the\s+(?:creature|thing|figure|shape|monster|intruder|stranger|woman|man|girl|boy|child)|(?:from|at|toward|towards|past|behind|beside|with|near|on|to)\s+it)\b/i.test(written.replace(/"[^"]*"/g, " "));
         const tags = shown.map((p) => tag(p.name));
-        const presence = lockedShot || !elements.length || !absent.length ? ""
+        // (12-23: "Close on SARA's sandals … the glow of THE GHOST": she is in it, by her feet, and was told "Only the ghost is in this shot")
+        const byTheirs = absent.some((p) => !p.creature && new RegExp(`\\b${escapeRe(nameToken(p.name))}['’]s\\b`, "i").test(written.replace(/"[^"]*"/g, " ")));
+        const presence = lockedShot || !elements.length || !absent.length || byTheirs ? ""
           : !shown.length ? (unnamedSomeone(written) || thingByWord || /\b(?:nobody|no one|no people|no person)\b/i.test(written) ? "" : " Nobody is in this shot.")
           : byPronoun || thingByWord ? ""
           : ` Only ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]} are` : `${tags[0]} is`} in this shot.`;
@@ -1388,7 +1390,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         // (THE CREATURE IS IN THE PLACE, NOT ITS PHOTO — 12-20, "Wrong Floor, Doors Closing": "Wide: THE BENT WOMAN alone at the
         //  far end of the dark hallway" came out as her reference photo, the same grey studio wall and pose: the hallway was in
         //  no picture the take had. Every creature portrait stands on a plain studio wall. LEAN_THING_IN_PLACE=off: as before.)
-        const inPlace = process.env.LEAN_THING_IN_PLACE !== "off" && !lockedShot && shownThing && shown.every((p) => p.creature)
+        const inPlace = process.env.LEAN_THING_IN_PLACE !== "off" && !lockedShot && !byTheirs && shownThing && shown.every((p) => p.creature)
           // (…IN THE DARK WHEN THE WORDS SAY SO — 12-20, "Room Nine, Thin Walls": "MOURNING MARY alone, standing in the dark
           //  bathroom doorway" after the door swung open "into total darkness", and Kling 4 lit her in a warm, tiled bathroom —
           //  "in its light" was read as light. LEAN_THING_DARK=off: as before.)
@@ -1409,7 +1411,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
             //  portrait on a plain grey backdrop, nothing of the motel behind her; the room is named behind it — "this room", never
             //  "@Image1", which in a take that goes on from a frame shows the people too. LEAN_THING_ROOM_BEHIND=off: as before.)
             : process.env.LEAN_THING_ROOM_BEHIND !== "off"
-              ? ` ${tag(shownThing.name)} is really there in this place, in its light, with this room behind ${tag(shownThing.name)} — never a plain studio wall like in its photos.`
+              ? ` ${tag(shownThing.name)} is really there in this place, in its light, with this ${outdoorPlace(String(s.where || "")) ? "same place" : "room"} behind ${tag(shownThing.name)} — never a plain studio wall like in its photos.`
               : ` ${tag(shownThing.name)} is really there in this place, in its light, never in front of a plain studio wall like in its photos.`) : "";
         // (THEY TURN TO SEE IT — 12-20, "Level Five, Row Ten": "MOURNING MARY suddenly stands right behind them … MEI screams"
         //  said nothing of anyone looking at her, so the scream went to the lens with her behind them. A shot that shows the
@@ -1690,10 +1692,14 @@ export function eyelineNotes(texts: ReadonlyArray<string>, env: Env = process.en
  *  nothing, and every cut made up its own road: a lit street with houses, then dirt, then a black road with no lamps, then a stall. Said for a take of
  *  several shots whose place is outside. LEAN_SAME_STREET=off: as before. */
 export function sameOutside(call: Pick<LeanCall, "where" | "shots">): string {
-  const label = oneLine(call.where).split(/[,:—]/)[0].trim();
-  if (process.env.LEAN_SAME_STREET === "off" || call.shots.length < 2 || !(outdoorPlace(call.where) || outdoorPlace(label) || /\b(?:street|road|lane|alley|bazaar|market|path|highway|park|forest|woods|field|beach|graveyard|cemetery)\b/i.test(label))) return "";
+  if (!isOutside(call.where)) return "";
+  if (call.shots.length < 2) return "Keep the place exactly as in the picture.";
   return "It is this ONE place in every shot, from every side: the same ground, the same buildings, trees and lamps as in the picture, just as close and just as brightly lit. Behind a face, behind the creature and down the road we still see them.";
 }
+const isOutside = (where: string): boolean => {
+  const label = oneLine(where).split(/[,:—]/)[0].trim();
+  return process.env.LEAN_SAME_STREET !== "off" && (outdoorPlace(where) || outdoorPlace(label) || /\b(?:street|road|lane|alley|bazaar|market|path|highway|park|forest|woods|field|beach|graveyard|cemetery)\b/i.test(label));
+};
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1733,7 +1739,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} ${full ? others.trim() : "Nobody else is seen."}`,
-      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. ${sameOutside(call) || "Keep the room exactly as in the picture."}${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
+      `WHERE: @Image1 is ${sameOutside(call) ? oneLine(call.where).replace(/^[^:]{1,40}:\s*/, "").replace(/[.\s]+$/, "") : label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. ${sameOutside(call) || "Keep the room exactly as in the picture."}${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
@@ -2492,6 +2498,14 @@ export const placeHint = (where: unknown): string => (homeRoom(where) ? PLACE_RE
  *  LEAN_SIDES=off: as before. */
 const IT_BEHIND = /\bbehind (?:them|him|her|us|both|the (?:two|kids|children|boys|girls|couple|pair)|@Element\d+)|\b(?:chas(?:es?|ing)|pursu(?:es?|ing)|gaining|after them|after (?:him|her)|on their heels|follow(?:s|ing))\b|\b(?:run|runs|running|sprint(?:s|ing)?|flee(?:s|ing)?|race(?:s|d)?|racing|bolt(?:s|ing)?) (?:\w+ ){0,3}(?:away|ahead|from|off)\b|\bover (?:their|his|her) shoulders?\b/i;
 const IT_AHEAD = /\b(?:in front of|ahead of|before) (?:them|him|her|both|@Element\d+)|\bblock(?:s|ing)? (?:their|his|her|the) (?:way|path|door|exit)|\b(?:their|his|her) path\b|\b(?:turns?|turning|spins?|whirls?)(?: \w+){0,3} (?:and |to )?(?:sees?|faces?|facing|finds?)\b|\bfac(?:e|es|ing) (?:it|@Element\d+)|\b(?:back|backs|backing) (?:up|away)\b|\bface to face\b/i;
+/** (IT comes after them, never at us; THEY still run toward the camera — 12-23: "ALI and SARA sprint toward the camera" was sent as "sprint after them".)
+ *  Sentence by sentence: only one whose first name is the creature's is turned. */
+const itAfterThem = (t: string, tag: string): string => t.split(/(?<=[.!?])\s+/).map((x) => ((x.match(/@Element\d+/) || [])[0] === tag ? x.replace(/\b(?:towards?|at) (?:the (?:lens|camera)|us|the viewer)\b/gi, "after them") : x)).join(" ");
+/** does a take's first shot show people running toward the camera? (its first frame is then their faces, never the backs the take before ended on) */
+export const runsAtUs = (call: Pick<LeanCall, "elements" | "shots">): boolean => {
+  const s = call.shots[0], t = s ? String(s.plain !== undefined ? s.plain : s.prompt || "") : "";
+  return t.split(/(?<=[.!?])\s+/).some((x) => { const m = (x.match(/@Element(\d+)/) || [])[1], p = m ? call.elements[Number(m) - 1] : null; return !!p && !p.creature && /\b(?:run|runs|running|sprint\w*|flee\w*|rac(?:e|es|ing)|bolt\w*|dash\w*|burst\w*)\b[^.]*\btowards? (?:the (?:camera|lens)|us)\b/i.test(x); });
+};
 export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray<string>, env: Env = process.env): string[] {
   if (env.LEAN_SIDES === "off") return [...texts];
   const tag = (i: number): string => `@Element${i + 1}`, has = (t: string, i: number): boolean => new RegExp(`${tag(i)}(?!\\d)`).test(t) || t.toLowerCase().includes(call.elements[i].name.toLowerCase());
@@ -2516,7 +2530,7 @@ export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray
     if (!side || !has(t, it) || !seen.length || /Static locked camera/.test(t)) return t;
     const who = seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(", ")} and ${seen[seen.length - 1]}`, T = tag(it), is = seen.length === 1 ? "is" : "are";
     return side === "behind"
-      ? `${t.replace(/\b(?:towards?|at) (?:the (?:lens|camera)|us|the viewer)\b/gi, "after them").replace(/\s*$/, "")} ${T} stays BEHIND ${who} the whole shot: ${who} ${is} nearer to the camera and ${seen.length === 1 ? "moves" : "move"} away from it, toward the camera. It never passes them, never comes level with them, never is in front of them.`
+      ? `${itAfterThem(t, T).replace(/\s*$/, "")} ${T} stays BEHIND ${who} the whole shot: ${who} ${is} nearer to the camera and ${seen.length === 1 ? "moves" : "move"} away from it, toward the camera. It never passes them, never comes level with them, never is in front of them.`
       : `${t.replace(/\s*$/, "")} ${T} is IN FRONT of ${who}, who ${seen.length === 1 ? "faces" : "face"} it and only ${seen.length === 1 ? "moves" : "move"} away from it, never toward it.`;
   });
 }

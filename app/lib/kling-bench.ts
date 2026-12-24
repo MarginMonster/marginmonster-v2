@@ -21,8 +21,10 @@ export const BENCH_KLING4_ENDPOINTS: readonly string[] = [
  *  voice.mp3 for an actor whose sample was read flat (2026-12-06, the owner: "its still kind of flat" — OMAR's sample spans
  *  4 semitones, and a Kling clone copies the reading it was made from). */
 export const BENCH_VOICE_ENDPOINTS: readonly string[] = ["fal-ai/minimax/speech-02-hd"];
+/** …and WAN FROM WORDS ALONE (the owner, 12-23: "send just mehroz prompt to wan and see what happens without our guards") */
+export const BENCH_WAN_ENDPOINTS: readonly string[] = ["alibaba/wan-3.0/text-to-video"];
 /** Is this one of the bench's endpoints? */
-export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint) || BENCH_VOICE_ENDPOINTS.includes(endpoint);
+export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint) || BENCH_VOICE_ENDPOINTS.includes(endpoint) || BENCH_WAN_ENDPOINTS.includes(endpoint);
 
 /** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
 export const BENCH_MAX_SUBMITS = 40;
