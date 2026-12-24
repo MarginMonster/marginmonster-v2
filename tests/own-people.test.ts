@@ -110,3 +110,6 @@ test("somebody alone in the idea is alone in the film, and has a storyboard (the
   assert.ok(page.includes("onlyCast: soloName") && page.includes("const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars.filter("));
   assert.ok(film.includes("if (opts.seedsOnly && !isTwoHander && story) {") && film.indexOf("const boardShotOf = async") < film.indexOf("if (opts.seedsOnly && !isTwoHander && story) {"));
 });
+test("with the idea's own people, the room's pair is not named to the writer anywhere (12-24: \"Omar and Mei\" came back as Daniel and Joan T)", () => {
+  const page = read("app/routes/web.film.tsx"); assert.equal(page.split("castGenders: ownPeople ? undefined : parseCastGenders(").length - 1, 2, "acted and told");
+});
