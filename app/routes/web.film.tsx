@@ -839,13 +839,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (THE CAST IS FOR LOCKING A LOOK — the owner, 12-23: a monster the idea describes is made as described, unless one of ours was picked for it)
   const thingOurs = form.get("filmMonsterOurs") === "1" || !castSent.some(isThing);
   const brings = scriptAsked && !!topicSaid && !form.get("seriesFrom") && (form.get("filmCastOurs") === "1" || !castSent.some((c) => !isThing(c)) || (thingOurs && !!tmpl.dialogue && !tmpl.lipSyncSinger))
-    ? await (await import("../lib/own-people.server")).ideaBrings(topicSaid) : { people: false, thing: null };
+    ? await (await import("../lib/own-people.server")).ideaBrings(topicSaid) : { people: false, alone: false, thing: null };
   const ownPeopleSaid = form.get("seriesFrom") ? !castSent.some((c) => !isThing(c)) && intent === "previewFilmTreatment"
     : brings.people && (form.get("filmCastOurs") === "1" || !castSent.some((c) => !isThing(c)));
   const saidOurs = castSent.some((c) => c.name.trim().length > 1 && new RegExp(`(^|[^\\p{L}])${c.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "iu").test(topicSaid)); // (the idea names one of ours: they are in it)
   const ownPeople = !saidOurs && ownPeopleSaid;
   const thingSaid = thingOurs && !castSent.some((c) => isThing(c) && c.name.trim().length > 1 && topicSaid.toLowerCase().includes(c.name.trim().toLowerCase())) ? brings.thing : null;
-  const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople));
+  // (SOMEBODY ALONE IS ALONE — the owner, 12-24: "the auto cast feature now prevent stories ment for someone to be alone": the pair standing in the room gives way to
+  //  ONE of them, whoever the idea names, else each in turn. Nobody the maker picked is ever left out.)
+  const oursPeople = castSent.filter((c) => !isThing(c));
+  const soloName = !ownPeople && brings.alone && form.get("filmCastOurs") === "1" && oursPeople.length > 1
+    ? (oursPeople.find((c) => new RegExp(`(^|[^\\p{L}])${c.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "iu").test(topicSaid)) || oursPeople[topicSaid.length % oursPeople.length]).name : "";
+  const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople)).filter((c) => !soloName || isThing(c) || c.name === soloName);
   // DRAMA'S SPECIAL (film-houses.ts — "In their own words"): who of the cast tells it as "I". Taken only from an operator,
   // only for a narrated film, and only as a name in the cast THIS request sends (storyCast — a narrated film's cast is the
   // picked cast; the `cast` field is an acted storyboard's), in that cast's own spelling. It goes to EVERY write of the
@@ -1038,6 +1043,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         }
       }
       if (ownPeople && treatment) treatment = { ...treatment, ownPeople: true };
+      if (soloName && treatment) treatment = { ...treatment, onlyCast: soloName } as typeof treatment;
       return json({ treatment: tell && treatment ? { ...treatment, tell: { format: tell.format, ...(toldSecs ? { secs: toldSecs } : {}) } } : treatment });
     } catch (e) {
       return json({ error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably)."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
@@ -3133,7 +3139,9 @@ export default function FilmStudio() {
   const pickedStars = castDrawn ? [] : storyPick.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is (typeof d.roster)[number] => !!r);
   const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;
   /** WHO IS REALLY IN THE SCRIPT: the idea's own people and monster in place of the pair (and the creature) that only stood in the room */
-  const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars;
+  /** the one of the room's pair who is in it, when the idea is about somebody alone */
+  const onlyCast = String((treatment as { onlyCast?: string } | null)?.onlyCast || "").toLowerCase();
+  const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars.filter((r) => !onlyCast || r.name.toLowerCase() === onlyCast);
   const filmMonster = (treatment as { ownThing?: unknown } | null)?.ownThing ? null : pickedMonster;
   const ownFaces = (() => { const tr = treatment as unknown as { cast?: string[]; faces?: Record<string, string>; ownThing?: { name?: string } } | null; return tr?.faces ? leanFiguresOf(tr.cast, filmStars.map((x) => ({ name: x.name, id: "chosen" })), template, tr.ownThing?.name).filter((x) => tr.faces?.[x.id]).map((x) => ({ name: x.name, img: tr.faces![x.id] })) : []; })();
   const inFilm = [...filmStars.map((x) => ({ name: x.name, img: x.img })), ...(filmMonster ? [{ name: filmMonster.name, img: filmMonster.img }] : []), ...ownFaces];
@@ -3164,7 +3172,7 @@ export default function FilmStudio() {
   }, [pickedMonster?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const knownOf = (id: string): string[] => d.customKnown?.[id] || knownEdits[id] || [];
   // (a script cast with the idea's own people: the pair that stood in the room is not in the film)
-  const filmCastJson = JSON.stringify(pickedCast.filter((r) => (r === pickedMonster ? !(treatment as { ownThing?: unknown } | null)?.ownThing : !(treatment as { ownPeople?: boolean } | null)?.ownPeople)).map((r) => (r === pickedMonster
+  const filmCastJson = JSON.stringify(pickedCast.filter((r) => !onlyCast || r === pickedMonster || r.name.toLowerCase() === onlyCast).filter((r) => (r === pickedMonster ? !(treatment as { ownThing?: unknown } | null)?.ownThing : !(treatment as { ownPeople?: boolean } | null)?.ownPeople)).map((r) => (r === pickedMonster
     ? { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: null, role: "threat", ...(knownForClean(knownOf(r.id)).length ? { knownFor: knownForClean(knownOf(r.id)) } : {}) }
     : { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: r.voiceId })));
   const toggleStoryPick = (id: string) => setStoryPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= maxPick ? p : [...p, id]));

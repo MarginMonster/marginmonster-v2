@@ -88,7 +88,7 @@ test("Drama's teller: the narrator becomes their voice, and the name is taken fr
   assert.ok(ui.includes("{narrated && tellerFace && <input type=\"hidden\" name=\"filmTeller\" value={tellerFace.name} />}"));
   assert.equal(count(ui, "...(narrated ? { filmMode: \"narrated\" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}),"), 2, "writeTreatment and firePreviewScenes");
   for (const intent of ["previewFilmTreatment", "previewFilmScenes"]) {
-    const sub = between(ui, `{ intent: "${intent}", ...oursSent(), template,`, "{ method: \"post\" }");
+    const sub = between(ui, `{ intent: "${intent}", ...oursSent(), ${intent === "previewFilmTreatment" ? "...(!narrated && outfitOn ? { filmOutfitMode: outfitNow } : {}), " : ""}template,`, "{ method: \"post\" }");
     assert.ok(sub.includes("filmTeller: tellerFace.name"), intent);
   }
   const row = between(ui, "  const tellerRow = ", "  const startRoom = () => {");

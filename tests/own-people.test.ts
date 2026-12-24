@@ -24,7 +24,7 @@ test("the pair that stood in the room is sent as ours, and gives way to the idea
   const page = read("app/routes/web.film.tsx");
   assert.ok(page.includes('castOurs.current = hallPicks.length && !(hallSaved && !hallHeld) ? "" : (hallPicks.length ? hallPicks : hallIds).join(",");'), "a pick is never ours");
   assert.ok(page.includes('{ intent: "previewFilmTreatment", ...oursSent(),') && page.includes('{ intent: "previewFilmScenes", ...oursSent(),'), "acted and told");
-  assert.ok(page.includes("const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople));"), "a creature gives way only to one the idea describes");
+  assert.ok(page.includes("const storyCast = castSent.filter((c) => (isThing(c) ? !thingSaid : !ownPeople)).filter((c) => !soloName || isThing(c) || c.name === soloName);"), "a creature gives way only to one the idea describes");
   assert.ok(page.includes("?.ownThing : !(treatment as { ownPeople?: boolean } | null)?.ownPeople))"), "…and neither is sent with the film either");
 });
 import { seriesPageBrief } from "../app/lib/film-series.ts";
@@ -101,4 +101,11 @@ import { placedAtHome } from "../app/lib/lean-scenes.ts";
 test("a film is set where its language is lived in, unless the idea names a place", () => {
   assert.equal(placedAtHome([{ where: "Market: crowded stalls" }], "ur", "Two kids run to the market")[0].where, "Market in Pakistan: crowded stalls");
   assert.equal(placedAtHome([{ where: "Market: stalls" }], "ur", "Two kids lost in London")[0].where, "Market: stalls"); assert.equal(placedAtHome([{ where: "Market: stalls" }], "en", "x")[0].where, "Market: stalls");
+});
+
+test("somebody alone in the idea is alone in the film, and has a storyboard (the owner, 12-24)", () => {
+  const page = read("app/routes/web.film.tsx"), own = read("app/lib/own-people.server.ts"), film = read("app/lib/film-dialogue.server.ts");
+  assert.ok(own.includes("alone: a.alone === true") && page.includes('brings.alone && form.get("filmCastOurs") === "1"'), "only the room's own pair gives way, never a pick");
+  assert.ok(page.includes("onlyCast: soloName") && page.includes("const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars.filter("));
+  assert.ok(film.includes("if (opts.seedsOnly && !isTwoHander && story) {") && film.indexOf("const boardShotOf = async") < film.indexOf("if (opts.seedsOnly && !isTwoHander && story) {"));
 });

@@ -2727,8 +2727,56 @@ export async function generateTestMovie(opts: {
     // (the old path, said out loud: it used to happen without a word)
     console.error(`[testmovie] CAST — ${allSpeakers.length} people speak (${allSpeakers.join(", ")}) and they could not be put two to a place: this film is made as ONE chained take, with no picture of its places`);
   }
+  // THE WRITER'S OWN SHOT, DRAWN (board-shot.ts): a one-take film's board, whoever and however many are in it
+  const { filmTold } = await import("./lean-scenes");
+  const story = (process.env.BOARD_SHOT || "").trim().toLowerCase() === "off" || drawn || cartoon ? "" : filmTold(treatment as Parameters<typeof filmTold>[0]) || "";
+  const boardShotOf = async (at: number, k: string, firstKey: string): Promise<string | null> => {
+    const short = String(treatment.scenes[at]?.visual || "").trim();
+    if (!story || !short) return null;
+    const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn } = await import("./board-shot");
+    // (the shot as the writer told the camera, when the prompt has one shot for each of the script's — the short line said only "the KEEPER steps behind")
+    const count = treatment.scenes.length, visual = (shotIn(story, count) && !shotIn(story, count + 1) && shotIn(story, at + 1)) || short;
+    const said = `${visual} ${short}`.toLowerCase(), map = mapOf(story);
+    const here = castActors.filter((c) => c.faceUrl && said.includes(c.name.trim().toLowerCase())).slice(0, 5);
+    const before = firstKey !== k ? abs(masters[firstKey]?.url) : undefined;
+    const refs = [...here.map((c) => abs(c.faceUrl)!), ...(before ? [before] : [])];
+    const people = here.map((c) => ({ name: c.name.trim(), wear: wornBy[nameKey(c.name)], creature: isCreature(c) || c.role === "threat" }));
+    let best: { url: string; faults: number } | null = null, fix = "";
+    for (let n = 0; n < 2; n++) {
+      if (opts.seedsOnly && n > 0 && (await seedsStopped())) break;
+      const prompt = boardShotAsk({ visual, where: String(treatment.scenes[at]?.where || ""), map, people, before: !!before, fix, hint: genreLook(tmpl.key, tmpl.sceneHint) });
+      let url: string | null = null;
+      try { url = await removeLetterbox(await persistRemote(await repRun("google/nano-banana-pro", { prompt, ...(refs.length ? { image_input: refs } : {}), aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }, 180_000), "jpg")); url = url ? await clothedOrDropped(url, aspect) : null; }
+      catch (e) { console.error(`[seeds] "${k.slice(0, 40)}" — the writer's shot could not be drawn: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+      if (!url) continue;
+      let v: ReturnType<typeof boardShotVerdict> = null;
+      try { const { anthropicVision } = await import("./anthropic.server"); v = boardShotVerdict(await anthropicVision(boardShotLook({ visual, map, names: people.map((p) => p.name) }), [abs(url)!], { maxTokens: 160, model: "claude-sonnet-4-6" })); } catch { v = null; }
+      console.log(`[seeds] "${k.slice(0, 40)}" — the writer's shot, try ${n + 1}: ${!v ? "drawn (not read)" : v.ok ? "right" : `wrong — ${v.why}`} ${url}`);
+      if (!best || (v ? v.faults : 0) < best.faults) best = { url, faults: v ? v.faults : 0 };
+      if (!v || v.ok) break;
+      fix = v.why;
+    }
+    return best?.url || null;
+  };
   // (a board's seed job for a film that is not two to a place stops here, before any more is read or drawn: such a film has
   //  no place pictures at all — the board stays plain, and promises nothing: film-seeds.ts → sheetSeed)
+  if (opts.seedsOnly && !isTwoHander && story) {
+    // (12-24: somebody alone, or three together, had no storyboard at all; their film opens on it like any other)
+    const { placeKeys, placeOrder } = await import("./film-seeds");
+    const keys = placeKeys(scenesArr, opts.topic), order = placeOrder(keys), want = opts.seedsRedraw?.length ? new Set(opts.seedsRedraw) : null;
+    const prints: Record<string, SeedPrint> = seedPrintsOf(resume.ckSeedPrints), drew: string[] = [];
+    for (const k of order) {
+      if ((want && !want.has(k)) || masters[k]?.url) continue;
+      if (await seedsStopped()) break;
+      await ckpt({ seedsAt: k });
+      const url = await boardShotOf(keys.indexOf(k), k, order[0]);
+      if (!url) continue;
+      masters[k] = { url, aOnLeft: true, a: allSpeakers[0] || "", b: allSpeakers[1] || "" }; prints[k] = { words: placePrint(scenesArr, k, { topic: opts.topic }), drawn: "shot" }; drew.push(k);
+      await ckpt({ ckMasters: JSON.stringify(masters), ckSeedPrints: JSON.stringify(prints), ckSeedDrawn: JSON.stringify(drew) });
+    }
+    await ckpt({ seedsAt: undefined });
+    if (drew.length || order.some((k) => masters[k]?.url)) return "";
+  }
   if (opts.seedsOnly && !isTwoHander) {
     console.log(`[seeds] ${jobId}: not a film of two to a place — it has no place pictures, so the board stays plain`);
     await ckpt({ seedsNone: "not-two" });
@@ -3934,36 +3982,6 @@ export async function generateTestMovie(opts: {
       return "";
     }
     const only = opts.seedsRedraw?.length ? new Set(opts.seedsRedraw) : null;
-    const { filmTold } = await import("./lean-scenes");
-    const story = (process.env.BOARD_SHOT || "").trim().toLowerCase() === "off" || drawn || cartoon ? "" : filmTold(treatment as Parameters<typeof filmTold>[0]) || "";
-    const boardShotOf = async (at: number, k: string): Promise<string | null> => {
-      const short = String(treatment.scenes[at]?.visual || "").trim();
-      if (!story || !short) return null;
-      const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn } = await import("./board-shot");
-      // (the shot as the writer told the camera, when the prompt has one shot for each of the script's — the short line said only "the KEEPER steps behind")
-      const count = treatment.scenes.length, visual = (shotIn(story, count) && !shotIn(story, count + 1) && shotIn(story, at + 1)) || short;
-      const said = `${visual} ${short}`.toLowerCase(), map = mapOf(story);
-      const here = castActors.filter((c) => c.faceUrl && said.includes(c.name.trim().toLowerCase())).slice(0, 5);
-      const before = locOrder[0] !== k ? abs(masters[locOrder[0]]?.url) : undefined;
-      const refs = [...here.map((c) => abs(c.faceUrl)!), ...(before ? [before] : [])];
-      const people = here.map((c) => ({ name: c.name.trim(), wear: wornBy[nameKey(c.name)], creature: isCreature(c) || c.role === "threat" }));
-      let best: { url: string; faults: number } | null = null, fix = "";
-      for (let n = 0; n < 2; n++) {
-        if (opts.seedsOnly && n > 0 && (await seedsStopped())) break;
-        const prompt = boardShotAsk({ visual, where: String(treatment.scenes[at]?.where || ""), map, people, before: !!before, fix, hint: genreLook(tmpl.key, tmpl.sceneHint) });
-        let url: string | null = null;
-        try { url = await removeLetterbox(await persistRemote(await repRun("google/nano-banana-pro", { prompt, ...(refs.length ? { image_input: refs } : {}), aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }, 180_000), "jpg")); url = url ? await clothedOrDropped(url, aspect) : null; }
-        catch (e) { console.error(`[seeds] "${k.slice(0, 40)}" — the writer's shot could not be drawn: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
-        if (!url) continue;
-        let v: ReturnType<typeof boardShotVerdict> = null;
-        try { const { anthropicVision } = await import("./anthropic.server"); v = boardShotVerdict(await anthropicVision(boardShotLook({ visual, map, names: people.map((p) => p.name) }), [abs(url)!], { maxTokens: 160, model: "claude-sonnet-4-6" })); } catch { v = null; }
-        console.log(`[seeds] "${k.slice(0, 40)}" — the writer's shot, try ${n + 1}: ${!v ? "drawn (not read)" : v.ok ? "right" : `wrong — ${v.why}`} ${url}`);
-        if (!best || (v ? v.faults : 0) < best.faults) best = { url, faults: v ? v.faults : 0 };
-        if (!v || v.ok) break;
-        fix = v.why;
-      }
-      return best?.url || null;
-    };
     // (what THIS job drew — the member's allowance counts it, never a place copied in: film-seeds.ts → seedPlacesUsed)
     let drew: string[] = [];
     try { const r = JSON.parse((await keptOnJob("ckSeedDrawn")) ?? "[]"); if (Array.isArray(r)) drew = r.filter((x): x is string => typeof x === "string"); } catch { /* none yet */ }
@@ -3977,7 +3995,7 @@ export async function generateTestMovie(opts: {
       await ckpt({ seedsAt: k });
       // (A ONE-TAKE FILM'S BOARD IS ITS WRITER'S SHOT — board-shot.ts: drawn as written, looked at, and drawn again when it is not that shot.
       //  None, or BOARD_SHOT=off: the two-shot of old, below)
-      const shot = had ? null : await boardShotOf(i, k);
+      const shot = had ? null : await boardShotOf(i, k, locOrder[0]);
       if (shot) { masters[k] = { url: shot, aOnLeft: true, a: spkA, b: spkB }; await ckpt({ ckMasters: JSON.stringify(masters) }); }
       const { master, print } = shot ? { master: masters[k], print: seedPrintAt(i, k, false, transitionAt(i)) } : await placeFor(i);
       if (!master?.url || !print) { console.log(`[seeds] "${k.slice(0, 40)}" — its picture did not come: it is drawn when the film is made`); continue; }

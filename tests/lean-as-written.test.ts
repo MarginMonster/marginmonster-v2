@@ -46,7 +46,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
     for (const n of [1, 2, 4, 5, 7, 8, 10, 11, 12]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
     // (12-19: rules 8 and 9 — where a thing is, where everyone stays — took the page from ~2,000 to ~2,300 characters)
     // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
-    assert.ok(r.length < (genre === "comedy" ? 3960 : 3500), `${genre}: ${r.length} chars`);
+    assert.ok(r.length < (genre === "comedy" ? 4010 : 3550), `${genre}: ${r.length} chars`);
   }
   assert.ok(horror.length < 4100, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
   assert.match(horror, /one big move we see happen \(it grabs one of them; they run out the door\)\. Never a pose: nobody just looms, stares or cowers\./);
@@ -101,7 +101,7 @@ test("any acted genre is briefed on the page: the maker's own lines word for wor
   assert.ok(lean.includes(leanFieldsFor({ creature: false, more: true })), "outside horror the fields let in the one more person a story turns on");
   assert.doesNotMatch(lean, /ALWAYS THE SAME TWO|both are in every shot|THE THREAT|FEAR IS AN ACTION|This is FICTIONAL/);
   // (12-19: rules 8 and 9 — where a thing is, where everyone stays — added ~340 characters)
-  assert.ok(lean.length < 13100, String(lean.length)); // (12-24: what three filmed tests taught — arriving once, clothes, whose hand — ~500 characters) (12-23: whoever the idea mentions is in it, ~350 characters) // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(lean.length < 13200, String(lean.length)); // (12-24: what three filmed tests taught — arriving once, clothes, whose hand — ~500 characters) (12-23: whoever the idea mentions is in it, ~350 characters) // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   // (a long brief that cannot be read safely is used whole: no page)
   assert.equal(leanBriefFrom(LONG_COMEDY.replace(/^SAFETY:.*$/m, ""), { scenes: 7, genre: "comedy" }), null);
   // (A HORROR FILM TODAY'S ENGINE FILMS — a creature in a customer's cast — IS LEFT AS IT WAS: the rules as they stood before

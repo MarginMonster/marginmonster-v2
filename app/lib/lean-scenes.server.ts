@@ -915,6 +915,14 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   //  LEAN_CLOSE_DISSOLVE=on: the dissolve, as before.)
   const opensClose = (i: number): boolean => process.env.LEAN_CLOSE_DISSOLVE !== "on" && closeFraming(String(f.calls[i]?.shots[0]?.plain ?? f.calls[i]?.shots[0]?.prompt ?? ""));
   const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0 && (!f.continues?.[i] || opensClose(i))));
+  // (THE JOIN NOBODY SHOULD NOTICE — join-match.ts, 12-24: a take that goes on from the one before it starts in its light, its colour and its room. LEAN_JOIN_MATCH=off: as it came)
+  if (process.env.LEAN_JOIN_MATCH !== "off") for (let i = 1; i < clips.length; i++) {
+    if (hard.has(i)) continue;
+    const { matchJoin } = await import("./join-match.server");
+    const m = await matchJoin({ run: runFfmpeg, before: clips[i - 1], after: clips[i], out: clips[i].replace(/\.mp4$/i, "-join.mp4"), fps: FILM_FPS, seconds: ffprobeDuration });
+    console.log(`[lean] the join into take ${i + 1}: ${m.said}`);
+    if (m.file !== clips[i]) { clips[i] = m.file; made.add(m.file); }
+  }
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
   // 24p — THE TAKES' OWN FRAMES (2026-12-20 — the review of the Room Nine rerun: "every 5th frame of the 30 fps film repeats the

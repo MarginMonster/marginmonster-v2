@@ -56,7 +56,7 @@ test("placeFor: the lines that drew each place's picture, moved whole; the film 
   assert.ok(pass.includes("for (const k of locOrder) {"));
   assert.ok(pass.includes("const i = locFirst.get(k) ?? 0;"));
   assert.ok(pass.includes("if (pairMode) [spkA, spkB] = pairAt(i)!;"), "a film of four: each place's own two, as the shot loop sets them");
-  assert.ok(pass.includes(": await placeFor(i);") && pass.includes("const shot = had ? null : await boardShotOf(i, k);"));
+  assert.ok(pass.includes(": await placeFor(i);") && pass.includes("const shot = had ? null : await boardShotOf(i, k, locOrder[0]);"));
   assert.ok(pass.includes("if (only && !only.has(k)) continue;"), "a redraw draws only its own places (critique 6)");
   assert.ok(pass.includes("if (await seedsStopped()) break;"), "told to stop: before the next place");
   assert.ok(pass.includes("await ckpt({ ckSeedPrints: JSON.stringify(boardPrints), ckSeedDrawn: JSON.stringify(drew) });"), "each place kept the moment it lands, with its print; what it DREW counted (critique 5b)");

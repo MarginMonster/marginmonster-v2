@@ -13,7 +13,7 @@ test("a wrong picture says what to put right; one that cannot be read is kept", 
   assert.equal(boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":false,"why":"the market is beside them"}')!.ok, false);
 });
 test("only the board's own job draws it, before the old two-shot", () => {
-  const s = fs.readFileSync("app/lib/film-dialogue.server.ts", "utf8"); assert.ok(s.indexOf("const shot = had ? null : await boardShotOf(i, k)") > s.indexOf("THE BOARD'S SEED JOB ENDS HERE"));
+  const s = fs.readFileSync("app/lib/film-dialogue.server.ts", "utf8"); assert.ok(s.indexOf("const shot = had ? null : await boardShotOf(i, k, locOrder[0])") > s.indexOf("THE BOARD'S SEED JOB ENDS HERE"));
 });
 
 test("the shot is read whole from the writer's prompt, on lines or in one paragraph, without its talk (12-24)", () => {

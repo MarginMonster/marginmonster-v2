@@ -119,17 +119,23 @@ export const leanTargetSeconds = (shots: number): number => Math.round(Math.max(
 /** (no shot is stretched more than this past its own length — the padding was dead air: "Hit It Again", 2026-12-07. A film
  *  still short of the length asked runs a little short; the writer is asked for enough lines to fill it.) */
 export const STRETCH_MAX_ADD_SECONDS = 1;
+/** …and in a one-minute film (12-24 — the owner, of one that ran 52: "it needs to be the full 60 seconds. Silence is okay and needed at times") */
+export const STRETCH_LONG_ADD_SECONDS = 3;
 export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArray<boolean>, target?: number, /** the whole-shot engine (wholeShots): whole seconds that add up to what was stretched, never past the length asked — false: each shot rounded, as before */ exact = true): number[] {
   const out = secs.map((s) => Math.max(0, Number(s) || 0));
   const own = [...out];
-  const cap = (i: number) => Math.min(SHOT_MAX_SECONDS, own[i] + STRETCH_MAX_ADD_SECONDS);
+  let add = STRETCH_MAX_ADD_SECONDS;
+  const cap = (i: number) => Math.min(SHOT_MAX_SECONDS, own[i] + add);
   const total = out.reduce((a, b) => a + b, 0);
   if (!(Number(target) > 0) || total >= Number(target) * 0.95) return out;
-  for (let round = 0; round < 6; round++) {
+  for (let round = 0; round < 12; round++) {
     const now = out.reduce((a, b) => a + b, 0);
+    // (a minute that is nearly there gets the rest in quiet looks; a script far too short is never padded out)
+    if (round === 6) { if (Number(target) > CALL_MAX_SECONDS && now >= Number(target) * 0.8) add = STRETCH_LONG_ADD_SECONDS; else break; }
     const short = Number(target) - now;
     const open = out.map((s, i) => (!insert[i] && s < cap(i) ? i : -1)).filter((i) => i >= 0);
-    if (short < 1 || !open.length) break;
+    if (short < 1) break;
+    if (!open.length) { if (round < 6) { round = 5; continue; } break; }
     const each = short / open.length;
     for (const i of open) out[i] = Math.min(cap(i), out[i] + each);
   }
