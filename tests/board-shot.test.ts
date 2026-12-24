@@ -36,3 +36,8 @@ test("the hour and the light come first in what the artist is told (12-24: a nig
   assert.equal(lightIn(map), "One room, night. Centre: a round table under one warm hanging lamp, the only light."); assert.equal(lightIn("A room. A table."), "");
   const ask = boardShotAsk({ visual: "Wide.", where: "Cabin", map, people: [] }); assert.ok(ask.indexOf("THE HOUR AND THE LIGHT") < ask.indexOf("THE SHOT, exactly"));
 });
+
+test("the map is found however the writer marks it: \"FIXED:\", \"FIXED.\", \"FIXED —\" (12-24: a full stop hid the whole room and the night from the artist)", () => {
+  for (const mark of ["FIXED:", "FIXED.", "FIXED —", "FIXED\n", "FIXED, one place:"]) assert.match(mapOf(`A cabin film.\n\n${mark} One room, night. Screen left: front door.\nOMAR: a man.\n\nShot 1 [0-3s]: Wide.`), /One room, night\. Screen left: front door\.$/, mark);
+  assert.equal(mapOf("The lock is fixed. OMAR waits. Shot 1 [0-3s]: Wide."), "", "a word in the story is no mark");
+});

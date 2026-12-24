@@ -4,10 +4,10 @@
 
 /** the part of the writer's own prompt that says what never changes (the map, the light) */
 export function mapOf(story: string): string {
-  const s = String(story || ""), at = s.search(/\bFIXED\s*:/i), shots = s.search(/\bShot 1\b/i);
+  const s = String(story || ""), at = s.search(/\bFIXED\b|\b(?:What|Everything that) stays (?:fixed|the same)\s*:/), shots = s.search(/\bShot 1\b/i);
   if (at < 0 || shots < at) return "";
   // (up to the first person's own look, "OMAR: a warm …" — on its own line or in one long paragraph)
-  const body = s.slice(at, shots).replace(/^FIXED\s*:\s*/i, ""), who = body.search(/(?:^|[\n.]\s*)(?:The |THE )?\p{Lu}{2,}(?:[ '’-]\p{Lu}+)*\s*:/u);
+  const body = s.slice(at, shots).replace(/^(?:FIXED\b|[^:]{0,40}:)[\s:.,\u2013\u2014-]*/, ""), who = body.search(/(?:^|[\n.]\s*)(?:The |THE )?\p{Lu}{2,}(?:[ '’-]\p{Lu}+)*\s*:/u);
   return (who > 0 ? body.slice(0, who + 1) : body).replace(/\s+/g, " ").trim().slice(0, 900);
 }
 
