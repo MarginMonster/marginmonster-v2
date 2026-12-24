@@ -718,6 +718,28 @@ async function portraitLooks(cast: ReadonlyArray<{ name: string; desc?: string; 
   }
   return (c) => (got.has(c.name) ? got.get(c.name)! : String(c.desc || ""));
 }
+/** WHAT A PICKED PERSON IS WEARING, read once off the picture they were picked with (12-23): the writer dressed OMAR in a tan jacket and MEI in a
+ *  raincoat while the storyboard and the film wore their own pictures' clothes ("Keep their look"). "" when it cannot be read: written as before. */
+const WORN_ASK = "Describe ONLY the clothes this person is wearing, in at most 22 words: each garment you can see with its colour and material, then shoes if they show. No accessories you are unsure of, nothing about the person, no other words. Example: a navy blazer over a white open-collar shirt, dark trousers.";
+const WORN = new Map<string, string>();
+async function wornInPicture(faceUrl: string | null | undefined): Promise<string> {
+  const rel = String(faceUrl || "").replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
+  if (!/^\/(?:renders|avatars)\/[\w.-]+$/.test(rel)) return "";
+  if (WORN.has(rel)) return WORN.get(rel) || "";
+  const file = path.basename(rel);
+  const disk = rel.startsWith("/renders/") ? path.join(process.cwd(), "data", "renders", file) : [path.join(process.cwd(), "public", "avatars", file), path.join(process.cwd(), "build", "client", "avatars", file)].find((p) => fs.existsSync(p)) || "";
+  try {
+    if (!disk || !fs.existsSync(disk)) return "";
+    const mime = /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg";
+    const { anthropicVision } = await import("./anthropic.server");
+    const said = String((await anthropicVision(WORN_ASK, [`data:${mime};base64,${fs.readFileSync(disk).toString("base64")}`], { maxTokens: 90 })) || "").replace(/\s+/g, " ").replace(/^["'\s]+|["'\s.]+$/g, "").trim();
+    const worn = /^(?:an?|the|\w+)\b/i.test(said) && said.length >= 8 && said.length <= 220 && !/\b(?:cannot|can't|sorry|unable)\b/i.test(said) ? said : "";
+    if (WORN.size > 500) WORN.clear();
+    WORN.set(rel, worn);
+    console.log(`[film] worn in ${file}: ${worn || "(could not be read)"}`);
+    return worn;
+  } catch (e) { console.error(`[film] the clothes in ${file} could not be read: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return ""; }
+}
 const PLACEHOLDER_LOOK_TEST = /\bthe brand['’]s own presenter character\b/i;
 export async function previewFilmTreatment(opts: {
   shopId: string;
@@ -747,6 +769,8 @@ export async function previewFilmTreatment(opts: {
   mode?: "narrated";
   /** …of one of NARRATED's own formats (narrated-formats.ts): a story format's own brief, in the genre's place. (A TRUE format never comes here — story-true.server.ts) */
   tellBrief?: string;
+  /** THE OUTFIT SWITCH (acted-staging.ts → dressesCast): "keep" — the writer is told what each picked person wears in their picture, and writes that */
+  outfits?: string | null;
   /** The cast the maker PICKED for a story format, before a word was written: each one's name and what
    *  they are. The writer writes FOR them instead of inventing a cast of its own. */
   cast?: Array<{ name: string; /** the film's thing ("threat"), when it is */ role?: string; /** THREE things it is KNOWN FOR (the owner 12-17) — the member's own, else the stock creature's */ knownFor?: string[]; desc?: string; /** their portrait — read for a look when `desc` is none (story-wardrobe.ts → realLook) */ faceUrl?: string | null; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
@@ -820,6 +844,10 @@ export async function previewFilmTreatment(opts: {
   // one read off their portrait ONCE — portraitLooks, cached for this server by the portrait — and the story carries it on in
   // its cast entry. No portrait, or no answer: their name alone.
   const lookFor = await portraitLooks(opts.cast || [], opts.shopId);
+  const { dressesCast, outfitMode } = await import("./acted-staging");
+  const wornNow = new Map<string, string>();
+  if (!narrated && !tmpl.lipSyncSinger && !tmpl.drawn && !tmpl.cartoon && opts.outfits && !dressesCast(outfitMode(opts.outfits), tmpl.ownWorld))
+    await Promise.all((opts.cast || []).filter((c) => c?.name && (!c.kind || c.kind === "person") && c.role !== "threat").map(async (c) => { const w = await wornInPicture(c.faceUrl); if (w) wornNow.set(c.name, w); }));
   const pickedAll = tmpl.lipSyncSinger ? [] : (opts.cast || [])
     .map((c) => {
       const cut = scrubFranchise(lookFor(c).trim().replace(/\s+/g, " "), keepNames).slice(0, 280); // (280: a read look ends with the exact cap — story-wardrobe.ts → PORTRAIT_LOOK_ASK)
@@ -1029,7 +1057,7 @@ export async function previewFilmTreatment(opts: {
   // (a told story's writer gets the look WITHOUT its clothes — story-wardrobe.ts → lookWithoutWear: what they wear is the story's)
   const castPlainFor = (desc: string): string => (acted ? castPlain(desc, { horror: tmpl.key === "horror", stock: AVATARS.map((a) => a.desc) }) : narrated ? lookWithoutWear(desc) || desc : desc);
   const pickedLine = castChosen.length
-    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " That fixed look fixes their FACE, HAIR and BUILD — not their clothes: what each one WEARS in this story ends their entry, by the ONE EXACT OUTFIT rule below, dressed for the job or role the idea gives them." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to FOUR more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : freeLines ? ` ${ALSO_PEOPLE}` : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
+    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them.${acted && castChosen.some((c) => wornNow.has(c.name)) ? ` WHAT THEY WEAR IS CHOSEN TOO — ${castChosen.filter((c) => wornNow.has(c.name)).map((c) => `${c.name}: ${wornNow.get(c.name)}`).join("; ")}. Write exactly these clothes wherever clothes are said, never others.` : ""} THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted && !castChosen.some((c) => wornNow.has(c.name)) ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " That fixed look fixes their FACE, HAIR and BUILD — not their clothes: what each one WEARS in this story ends their entry, by the ONE EXACT OUTFIT rule below, dressed for the job or role the idea gives them." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to FOUR more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : freeLines ? ` ${ALSO_PEOPLE}` : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
     : "";
   const castLine = pickedLine ? pickedLine : opts.ownPeople && !tmpl.sing ? `\n${OWN_PEOPLE}${noSlop}` : tmpl.castBible
     ? (tmpl.sing && !tmpl.childSafe

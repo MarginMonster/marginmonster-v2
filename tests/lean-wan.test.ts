@@ -119,7 +119,7 @@ test("the storyboard's pictures are what is filmed: it opens on the first, and e
   try {
     const people = [{ id: "omar", name: "OMAR", look: "a man" }] as never[], c = leanCalls({ scenes: [{ visual: "Wide: OMAR walks.", caption: "", where: "Road: dark road", secs: 4 }, { visual: "Wide: OMAR stops at a stall.", caption: "", where: "Market: food stalls, lanterns", secs: 4 }], people, genre: "drama", targetSeconds: 8, maxSeconds: 30 } as never)[0];
     assert.ok(c.shots[1].newPlaceKey && !c.shots[0].newPlaceKey); c.onBoard = true; c.boards = [{ place: c.shots[1].newPlace!, image: "https://x/market.jpg" }];
-    for (const key of ["wan30720", "kling4"] as const) { const b = leanRequestBody(c, { placeImage: "https://x/road.jpg", startImage: "https://x/road.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine: LEAN_ENGINES[key], guide: true, genre: "drama" }) as Record<string, any>; const pics = b.reference_image_urls || b.image_urls; assert.equal(pics[0], "https://x/road.jpg", key); assert.ok(pics.includes("https://x/market.jpg"), key); if (key === "wan30720") assert.ok(/opens on Image 1/.test(b.prompt) && /food stalls, it looks as in Image 3/.test(b.prompt), b.prompt); }
+    for (const key of ["wan30720", "kling4"] as const) { const b = leanRequestBody(c, { placeImage: "https://x/road.jpg", startImage: "https://x/road.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine: LEAN_ENGINES[key], guide: true, genre: "drama" }) as Record<string, any>; const pics = b.reference_image_urls || b.image_urls; assert.equal(pics[0], "https://x/road.jpg", key); assert.ok(pics.includes("https://x/market.jpg"), key); if (key === "wan30720") assert.ok(/opens on Image 1/.test(b.prompt) && /Image 3 is how food stalls looks as they reach it/.test(b.prompt), b.prompt); }
     const srv = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8"); assert.ok(srv.includes("opts.seedsOnly && treatment.faces"));
   } finally { if (was === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = was; }
 });
@@ -130,4 +130,16 @@ test("a film is as long as its writer's last shot says, when that is near what w
 
 test("the storyboard wears the script's clothes, never a second choice of them (12-23)", () => {
   const src = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8"); assert.ok(src.indexOf("THE WRITER ALREADY DRESSED THEM") > 0 && src.indexOf("THE WRITER ALREADY DRESSED THEM") < src.indexOf("worldWardrobeAsk({ names, title"));
+});
+
+test("with Keep their look the writer is told what each picked person is wearing (12-23)", () => {
+  const eng = fs.readFileSync(path.join(root, "app", "lib", "film-engine.server.ts"), "utf8"), page = fs.readFileSync(path.join(root, "app", "routes", "web.film.tsx"), "utf8");
+  assert.ok(eng.includes("WHAT THEY WEAR IS CHOSEN TOO") && eng.includes("!dressesCast(outfitMode(opts.outfits), tmpl.ownWorld)"));
+  assert.ok(page.includes("filmOutfitMode: outfitNow") && page.includes('outfits: String(form.get("filmOutfitMode"))'));
+});
+
+test("a walk into a new place is one unbroken shot, and the clothes line is kept by the page (12-23)", () => {
+  const rd = (f: string) => fs.readFileSync(path.join(root, "app", "lib", f), "utf8"), eng = rd("film-engine.server.ts");
+  assert.match(rd("lean-brief.ts"), /ONE unbroken shot carries them across, with BOTH places in the frame/); assert.match(rd("film-craft.ts"), /the crossing itself is one unbroken shot/);
+  assert.ok(eng.indexOf("WHAT THEY WEAR IS CHOSEN TOO") < eng.indexOf("THE CHOSEN CAST PLAY THE IDEA'S ROLES:")); // the page cuts the cast line there
 });

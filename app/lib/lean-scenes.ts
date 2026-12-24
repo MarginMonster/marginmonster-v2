@@ -1734,7 +1734,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
     for (const { t, p } of tagged) for (const n of [...new Set([p.full, p.name].filter(Boolean) as string[])].sort((a, b) => b.length - a.length)) story = story.split(/("[^"]*")/).map((x, k) => (k % 2 ? x : x.replace(new RegExp(`(?<![\\p{L}@])(?:the\\s+)?${escapeRe(n)}(?![\\p{L}])`, "giu"), t))).join("");
     return [
       call.elements.map((p, i) => `@Element${i + 1} is ${p.full || p.name}${p.creature ? ", a creature" : p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).join(" "),
-      `@Image1 is where it starts: ${placeSaid(call.where)}.${(call.boards || []).map((b, i) => ` @Image${i + 2} is ${b.place.split(",")[0].trim()} when they get there: the same people, never more of them.`).join("")}`, story,
+      `@Image1 is where it starts: ${placeSaid(call.where)}.${(call.boards || []).map((b, i) => ` @Image${i + 2} is how ${b.place.split(",")[0].trim()} looks as they reach it: the same people, never more of them. They get there only as the shots say.`).join("")}`, story,
       "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen.",
     ].join("\n");
   }
@@ -2792,7 +2792,7 @@ function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): 
     const who = p.full || p.name, v = heard ? speakers.indexOf(p) : -1, look = p.look ? oneLine(p.look).replace(/[()]/g, "").replace(/[.\s]+$/, "") : "";
     roles.push(`${who} is ${p.creature ? "the creature" : "the person"} in Image ${pictures.length}${look && !p.creature ? `: ${look}, all through` : ""}.${v >= 0 ? ` ${who} speaks in the voice of Audio ${v + 1}.` : ""}`);
   }
-  for (const b of call.boards || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(b.image); roles.push(`When they get to ${b.place.split(",")[0].trim()}, it looks as in Image ${pictures.length}: the same place, and the same people, never more of them.`); }
+  for (const b of call.boards || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(b.image); roles.push(`Image ${pictures.length} is how ${b.place.split(",")[0].trim()} looks as they reach it: the same place, and the same people, never more of them. They get there only as the shots say.`); }
   for (const t of o.things || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(t.image); roles.push(`The ${t.name} is the one in Image ${pictures.length}.`); }
   return {
     prompt: [roles.join(" "), call.story || plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
