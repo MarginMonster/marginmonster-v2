@@ -11,6 +11,7 @@
  *
  * LEAN_BRIEF=off: the long brief, as before. */
 
+import { FILM_CRAFT } from "./film-craft.ts";
 import { shownIn } from "./lean-scenes.ts";
 
 const line = (lines: string[], starts: string): string => lines.find((l) => l.trimStart().startsWith(starts)) || "";
@@ -164,8 +165,9 @@ export const leanFieldsFor = (o: { creature?: boolean; /** outside horror: the o
   "    \"secs\": on a silent shot only: 2, 3 or 4",
   // THE WRITER TALKS TO THE ENGINE ITSELF (the owner, 12-23: "WRITER NEEDS A BRAIN AND THE ABILITY TO INTELLIGENTLY PROMPT WHATS REQUIRED FOR DIFFERENT AND
   //  SPECIFIC SCENES TO BE SENT TO THE ENGINE AND SEEN CORRECTLY IDENTIFYING PROBLEMS BEFORE OCCURING")
-  "· \"risks\": THINK FIRST. Picture this exact film being made by a video model that has no map, no memory and no common sense: it cannot count, it takes every word literally, and it fills in whatever you did not say. What we have watched it do: it draws a place anew every time it is named, so one market came out as two; when people turn round to look at something, \"ahead\" and \"behind\" swap, and it sent them running straight at it; somebody named in two places became two people. And a viewer keeps their own map from the pictures: if they walk toward the lights, whatever is seen down that road next is taken to be where the lights are, unless the picture itself shows it is the other end. So walk through YOUR film as that viewer, picture by picture: which way are they going, what is at each end, how do I know? Name the two to five ways THIS film would come out wrong, one short line each, and what you will do about it. Then write the shots and the film so that none of them can happen.",
-  "· \"film\": THE PROMPT THE VIDEO MODEL IS SENT, word for word, written by you last. The whole film told once, in order, in plain sentences: the same people, events and places as your shots, by the same NAMES, and every spoken line exactly as in its caption, in double quotes, with who says it and how. YOU decide what this film needs spelled out, because of your risks: where the camera is when it matters, what is in front of people and what is behind them, how one place leads into the next or that it is a jump, what the light does, how a move, a touch or a joke is done. Say what this scene needs and leave out what it does not. No shot numbers, no seconds, no rules, nothing about what must not happen. Under 2,200 characters.",
+  "· \"plan\": THINK FIRST, and take the time it needs. The map of this film as the VIEWER will see it: each place, what is at screen left and at screen right, which way everybody is going in every shot, and how each cut keeps it. Then how each person feels and where they look, shot by shot. A few plain sentences.",
+  "· \"risks\": then watch it in your head as a stranger would, made by that literal model. Name every way THIS film could come out wrong, one short line each, with what you will do about it. Go back and change the plan until none of them can happen.",
+  "· \"film\": THE PROMPT THE VIDEO MODEL IS SENT, word for word, written by you last, the way its makers ask for it (what you know, above): the whole film in a sentence; what stays fixed, with the map in screen left and screen right; then the shots, \"Shot 1 [0-4s]:\", \"Shot 2 [4-7s]:\" and so on, times touching, the last one ending exactly at the film's length. The same people, events, places and order as your \"scenes\", people by their NAMES, every spoken line exactly as in its caption, in double quotes, in the shot it belongs to. Everything this film needs said, and nothing it does not. Under 4,200 characters.",
 ].join("\n");
 /** …and the answer's shape: only those fields exist, so nothing else can be filled in (film-engine.server.ts → the lean page). */
 export const LEAN_TREATMENT_SCHEMA = {
@@ -175,6 +177,7 @@ export const LEAN_TREATMENT_SCHEMA = {
     musicMood: { type: "string" },
     cast: { type: "array", items: { type: "string" } },
     figure: { type: "string" },
+    plan: { type: "string" },
     risks: { type: "array", items: { type: "string" } },
     scenes: {
       type: "array",
@@ -186,7 +189,7 @@ export const LEAN_TREATMENT_SCHEMA = {
     },
     film: { type: "string" },
   },
-  required: ["risks", "scenes", "film", "musicMood", "title", "cast"],
+  required: ["plan", "risks", "scenes", "film", "musicMood", "title", "cast"],
 } as const;
 
 /** WHO THE WRITER IS, by the genre it writes ("short comedy films", "short films"). */
@@ -443,7 +446,7 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
     "",
     leanRulesNow(process.env, { genre: o.genre, creature: horror || !!threat || !!threatOwn, before: !!o.oldFields }),
     "",
-    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : leanFieldsFor({ creature: horror || !!threat || !!threatOwn, more: !horror }),
+    o.oldFields || (process.env.LEAN_BRIEF_FULL === "on" && horror) ? LEAN_BRIEF_FIELDS : `${FILM_CRAFT}\n\n${leanFieldsFor({ creature: horror || !!threat || !!threatOwn, more: !horror })}`,
     title ? `THE TITLE — ${title.replace(/^THE TITLE — /, "")}` : "",
     "",
     safety,

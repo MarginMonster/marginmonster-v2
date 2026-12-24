@@ -1590,7 +1590,7 @@ export async function previewFilmTreatment(opts: {
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
-      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.WRITER_EFFORT || "") ? process.env.WRITER_EFFORT : leanPage ? "high" : "low") as "low" | "medium" | "high" /* (12-23: it ran on LOW all along, and saw no trouble coming) */ } : {}),
+      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.WRITER_EFFORT || "") ? process.env.WRITER_EFFORT : leanPage ? "high" : "low") as "low" | "medium" | "high" /* (12-23: it ran on LOW all along, and saw no trouble coming) */, ...(leanPage ? { thinkModel: (process.env.FILM_WRITER_MODEL || "").trim() || "claude-fable-5-2" } : {}) } : {}),
     });
     // (an answer whose "scenes" came back as something other than a list — an object of shots, or wrapped once more — is
     //  read as the list it holds: 2026-12-07, "(t.scenes || []).filter is not a function" failed a comedy's Start twice)
@@ -2836,6 +2836,7 @@ export async function previewFilmTreatment(opts: {
   // (the writer's own words to the engine, and what it saw coming — lean-brief.ts → "film", "risks"; kept while the script is the one they were written for)
   const saidRisks = asWritten && Array.isArray((parsed as { risks?: unknown }).risks) ? ((parsed as { risks: unknown[] }).risks).map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 240)).filter(Boolean).slice(0, 6) : [];
   const toldFilm = asWritten ? (await import("./lean-scenes")).filmIn((parsed as { film?: unknown }).film, list as Array<{ visual?: string; caption?: string }>) : null;
+  if (asWritten) console.log(`[film] the writer's plan: ${String((parsed as { plan?: unknown }).plan || "").replace(/\s+/g, " ").slice(0, 900)}`);
   if (asWritten) console.log(`[film] the writer saw coming: ${saidRisks.join(" | ").slice(0, 700) || "nothing"}; its own prompt ${toldFilm ? `kept (${toldFilm.text.length} characters)` : "NOT kept: it left out a line, or is the wrong length"}`);
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(toldFilm ? { film: toldFilm } : {}), ...(saidRisks.length ? { risks: saidRisks } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }

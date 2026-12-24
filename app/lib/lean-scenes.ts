@@ -1535,7 +1535,7 @@ export function leanRequestBody(call: LeanCall, o: { /** (Wan) the film's recurr
       : engine.multiPrompt
         ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
         : { prompt: flashPrompt(call) }),
-    duration: call.seconds,
+    duration: call.story ? filmSeconds(call) : call.seconds,
     image_urls: [o.placeImage, ...(call.boards || []).map((b) => b.image)].slice(0, 6),
     ...(o.startImage ? { start_image_url: o.startImage } : {}),
     ...(elements.length ? { elements } : {}),
@@ -2759,10 +2759,13 @@ export const scriptPrint = (scenes: ReadonlyArray<{ visual?: string; caption?: s
 /** THE WRITER'S OWN PROMPT, kept only when it says every line of the script; null: the shots are told in order instead */
 export function filmIn(v: unknown, scenes: ReadonlyArray<{ visual?: string; caption?: string }>): { text: string; of: string } | null {
   const text = String(typeof v === "string" ? v : "").replace(/[ \t]+/g, " ").trim(), plain = (x: string): string => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  if (text.length < 120 || text.length > 3600 || /@(?:Element|Image)/.test(text)) return null;
+  if (text.length < 120 || text.length > 5600 || /@(?:Element|Image)/.test(text)) return null;
   const all = ` ${plain(text)} `;
   return scenes.every((s) => turnsOf(s?.caption).every((t) => all.includes(` ${plain(t.line)} `))) ? { text, of: scriptPrint(scenes) } : null;
 }
+/** the second its last shot ends ("Shot 8 [27-30s]"), when it gives its times: 0 when it does not */
+export const storyEnd = (story: string | undefined): number => Math.max(0, ...[...String(story || "").matchAll(/\[?\(?\s*(?:\d+:)?\d+(?:\.\d+)?\s*s?\s*[-–]\s*(?:0*0:)?(\d+(?:\.\d+)?)\s*s?\s*[\])]/g)].map((m) => Number(m[1])).filter((n) => n <= 30));
+const filmSeconds = (call: Pick<LeanCall, "story" | "seconds">): number => { const end = storyEnd(call.story); return Math.max(3, Math.min(30, Math.round(end && Math.abs(end - call.seconds) <= 4 ? end : call.seconds))); };
 /** …and it is still this script's (a shot or a line changed since: null, and the shots are told in order) */
 export const filmTold = (t: { film?: unknown; scenes?: ReadonlyArray<{ visual?: string; caption?: string }> } | null | undefined): string => { const f = t?.film as { text?: unknown; of?: unknown } | undefined; return f && typeof f.text === "string" && f.of === scriptPrint(t?.scenes || []) ? f.text : ""; };
 /** THE STORY, TOLD PLAINLY (the owner, 12-23, of Wan given one paragraph and four lines: "that wan looks pretty good … the rest pretty fire"): what
@@ -2794,7 +2797,7 @@ function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): 
   return {
     prompt: [roles.join(" "), call.story || plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
     reference_image_urls: pictures, ...(heard ? { reference_audio_urls: samples } : {}),
-    duration: Math.max(2, Math.min(30, Math.round(call.seconds))), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true,
+    duration: filmSeconds(call), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true,
   };
 }
 export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; /** the things the film keeps coming back to, each with its one picture */ things?: ReadonlyArray<{ name: string; image: string }>; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {

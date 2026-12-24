@@ -33,6 +33,8 @@ export interface AnthropicOptions {
    *  caller still gets a JSON string. Refused by the API for its schema, the same ask goes once more as plain JSON text.
    *  Any failure: the call runs exactly as before. Off: env THINKING_WRITER=off. */
   think?: "low" | "medium" | "high" | "xhigh" | "max";
+  /** (with `think`) the model that thinks; none: the thinking writer's own. An acted film's writer has the strongest there is (the owner, 12-23: "Regardless of cost") */
+  thinkModel?: string;
 }
 
 /** claude-sonnet-5 runs ADAPTIVE THINKING by default when the request has no
@@ -607,7 +609,7 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   if (!plain && opts.jsonSchema && plainSchemas.has(opts.jsonSchema.name || "emit")) plain = true;
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("no ANTHROPIC_API_KEY");
-  const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-sonnet-5-5"; // (the owner, 12-18: "Now that the writer is live, sonnet can likely handle it and should be faster")
+  const model = opts.thinkModel || (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-sonnet-5-5"; // (the owner, 12-18: "Now that the writer is live, sonnet can likely handle it and should be faster")
   // (structured outputs want every object closed — 'additionalProperties' must be explicitly false: the first live call, 12-18)
   const closed = (v: unknown): unknown => Array.isArray(v) ? v.map(closed) : v && typeof v === "object"
     ? Object.fromEntries([...Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, closed(x)]), ...((v as { type?: unknown }).type === "object" ? [["additionalProperties", false]] : [])])
