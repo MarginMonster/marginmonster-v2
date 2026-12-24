@@ -919,9 +919,9 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   if (process.env.LEAN_JOIN_MATCH !== "off") for (let i = 1; i < clips.length; i++) {
     if (hard.has(i)) continue;
     const { matchJoin } = await import("./join-match.server");
-    const m = await matchJoin({ run: runFfmpeg, before: clips[i - 1], after: clips[i], out: clips[i].replace(/\.mp4$/i, "-join.mp4"), fps: FILM_FPS, seconds: ffprobeDuration });
+    const m = await matchJoin({ run: runFfmpeg, before: clips[i - 1], after: clips[i], out: clips[i].replace(/\.mp4$/i, "-join.mp4"), fps: FILM_FPS, opening: Number(f.calls[i]?.shots[0]?.seconds) || 4, seconds: ffprobeDuration });
     console.log(`[lean] the join into take ${i + 1}: ${m.said}`);
-    if (m.file !== clips[i]) { clips[i] = m.file; made.add(m.file); }
+    if (m.file !== clips[i]) { clips[i] = m.file; made.add(m.file); if (m.cut) hard.add(i); }
   }
   const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }

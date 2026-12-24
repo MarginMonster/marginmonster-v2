@@ -106,6 +106,7 @@ test("a film is set where its language is lived in, unless the idea names a plac
 test("somebody alone in the idea is alone in the film, and has a storyboard (the owner, 12-24)", () => {
   const page = read("app/routes/web.film.tsx"), own = read("app/lib/own-people.server.ts"), film = read("app/lib/film-dialogue.server.ts");
   assert.ok(own.includes("alone: a.alone === true") && page.includes('brings.alone && form.get("filmCastOurs") === "1"'), "only the room's own pair gives way, never a pick");
+  assert.ok(page.includes("?.filter((g) => !soloName || g.name.trim().toLowerCase() === soloName.trim().toLowerCase())"), "the other one is not named in the men-and-women list either");
   assert.ok(page.includes("onlyCast: soloName") && page.includes("const filmStars = (treatment as { ownPeople?: boolean } | null)?.ownPeople ? [] : pickedStars.filter("));
   assert.ok(film.includes("if (opts.seedsOnly && !isTwoHander && story) {") && film.indexOf("const boardShotOf = async") < film.indexOf("if (opts.seedsOnly && !isTwoHander && story) {"));
 });

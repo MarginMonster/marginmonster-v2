@@ -23,6 +23,17 @@ export function lightFilter(d: Yuv, fps: number): string {
   const n = (x: number): string => `${x < 0 ? "-" : "+"}${Math.abs(x).toFixed(2)}`;
   return `[0:v]fps=${fps},settb=AVTB,format=yuv420p,split[a][b];[a]lutyuv=y='clip(val${n(d.y)},0,255)':u='clip(val${n(d.u)},0,255)':v='clip(val${n(d.v)},0,255)'[c];[c][b]xfade=transition=fade:duration=${JOIN_EASE_SECONDS}:offset=0[v]`;
 }
+/** A CUT, NOT A HICCUP (12-24 — the owner, of the join with its light and room matched: "I can still notice the cut"; and of this one, "it just needs to not happen
+ *  on new video transitions"): the same camera going on across two takes always shows. The new take opens a step closer, as an editor would cut in, until its
+ *  own first cut. `from`: the label it is laid on. */
+export const PUNCH = 1.25;
+export function punchFilter(from: string, until: number, w: number, h: number): string {
+  const cw = 2 * Math.round(w / PUNCH / 2), ch = 2 * Math.round(h / PUNCH / 2), t = until.toFixed(3);
+  return `${from}split[p1][p2];[p1]trim=0:${t},setpts=PTS-STARTPTS,crop=${cw}:${ch}:${Math.round((w - cw) / 2)}:${Math.round((h - ch) * 0.18)},scale=${w}:${h}:flags=lanczos,unsharp=5:5:0.35,setsar=1[p3];[p2]trim=start=${t},setpts=PTS-STARTPTS,setsar=1[p4];[p3][p4]concat=n=2:v=1[v]`;
+}
+/** when its opening shot ends: its own first cut, else what the script gave that shot */
+export const openingEnds = (cuts: ReadonlyArray<number>, scripted: number, length: number): number => { const c = cuts.find((t) => t >= 1.2); const t = c && c < length - 0.5 ? c : scripted; return Math.max(1.5, Math.min(length - 0.3, t)); };
+
 /** the room: the quiet parts of a stretch of sound, in dB (tenth-of-a-second pieces, the quietest fifth of them) */
 export function roomLevel(pcm: Float32Array, rate: number): number {
   const n = Math.max(1, Math.round(rate / 10)), db: number[] = [];
