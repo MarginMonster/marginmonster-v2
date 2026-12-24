@@ -2733,14 +2733,14 @@ export async function generateTestMovie(opts: {
   const boardShotOf = async (at: number, k: string, firstKey: string): Promise<string | null> => {
     const short = String(treatment.scenes[at]?.visual || "").trim();
     if (!story || !short) return null;
-    const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn } = await import("./board-shot");
+    const { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn, wearIn } = await import("./board-shot");
     // (the shot as the writer told the camera, when the prompt has one shot for each of the script's — the short line said only "the KEEPER steps behind")
     const count = treatment.scenes.length, visual = (shotIn(story, count) && !shotIn(story, count + 1) && shotIn(story, at + 1)) || short;
     const said = `${visual} ${short}`.toLowerCase(), map = mapOf(story);
     const here = castActors.filter((c) => c.faceUrl && said.includes(c.name.trim().toLowerCase())).slice(0, 5);
     const before = firstKey !== k ? abs(masters[firstKey]?.url) : undefined;
     const refs = [...here.map((c) => abs(c.faceUrl)!), ...(before ? [before] : [])];
-    const people = here.map((c) => ({ name: c.name.trim(), wear: wornBy[nameKey(c.name)], creature: isCreature(c) || c.role === "threat" }));
+    const people = here.map((c) => ({ name: c.name.trim(), wear: wornBy[nameKey(c.name)] || wearIn(treatment.cast, c.name), creature: isCreature(c) || c.role === "threat" }));
     let best: { url: string; faults: number } | null = null, fix = "";
     for (let n = 0; n < 2; n++) {
       if (opts.seedsOnly && n > 0 && (await seedsStopped())) break;

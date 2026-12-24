@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
-import { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn } from "../app/lib/board-shot.ts";
+import { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn, wearIn } from "../app/lib/board-shot.ts";
 const story = "A chase.\n\nFIXED: Night. The market is at SCREEN RIGHT, the dark road at SCREEN LEFT.\nOMAR: a man.\n\nShot 1 [0-4s]: Wide.";
 test("the board draws the writer's shot, with the film's map and the people's own clothes (12-23)", () => {
   assert.equal(mapOf(story), "Night. The market is at SCREEN RIGHT, the dark road at SCREEN LEFT."); assert.equal(mapOf("no map here"), "");
@@ -23,4 +23,10 @@ test("the shot is read whole from the writer's prompt, on lines or in one paragr
 });
 test("four questions, two draws (12-24)", () => {
   const look = boardShotLook({ visual: "x", map: "", names: ["A"] }); assert.equal((look.match(/true\|false/g) || []).length, 4); assert.ok(fs.readFileSync("app/lib/film-dialogue.server.ts", "utf8").includes("n < 2; n++"));
+});
+
+test("the board wears the script's clothes, whoever plays it, and has the room's own things in it (12-24: black T-shirts, and a film about counting chairs with none)", () => {
+  const cast = ["OMAR, a man in his thirties, wearing a rust-orange flannel shirt and jeans", "OMARA, a woman, wearing a red dress", "MEI, a woman with black hair"];
+  assert.equal(wearIn(cast, "Omar"), "a rust-orange flannel shirt and jeans"); assert.equal(wearIn(cast, "MEI"), ""); assert.equal(wearIn(undefined, "X"), "");
+  assert.match(boardShotAsk({ visual: "Wide.", where: "Cabin: two wooden chairs", map: "", people: [] }), /with every one of these things in view, as many as it says: Cabin: two wooden chairs/);
 });

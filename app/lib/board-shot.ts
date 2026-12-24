@@ -17,6 +17,12 @@ export function shotIn(story: string, n: number): string {
   return (m ? m[1] : "").replace(/[^.!?\n]*\bsays?\b[^"“]*["“][^"”]*["”]\.?/gi, " ").replace(/\s+/g, " ").trim();
 }
 
+/** what the script says somebody wears (their "cast" line: "OMAR, a … man, wearing a rust flannel shirt and jeans"); "" when it does not say */
+export function wearIn(cast: ReadonlyArray<unknown> | null | undefined, name: string): string {
+  const t = name.trim().toLowerCase(), line = (cast || []).map(String).find((c) => { const h = c.trim().toLowerCase(); return h.startsWith(t) && !/[\p{L}\p{N}]/u.test(h.charAt(t.length)); }) || "";
+  return (line.match(/\b(?:wearing|dressed in)\s+([^.;]{6,220})/i)?.[1] || "").replace(/\s+/g, " ").trim();
+}
+
 export type BoardPerson = { name: string; wear?: string; creature?: boolean };
 
 export function boardShotAsk(o: { visual: string; where: string; map: string; people: BoardPerson[]; /** the first place's picture is the last reference */ before?: boolean; fix?: string; hint?: string }): string {
@@ -24,7 +30,7 @@ export function boardShotAsk(o: { visual: string; where: string; map: string; pe
   return [
     "One frame of a film, a real photograph shot on a 35mm lens. The picture fills the whole frame, edge to edge.",
     `THE SHOT, exactly as written, with its camera position, its distance, who faces which way and what is at screen left and screen right: ${o.visual.replace(/\s+/g, " ").trim().slice(0, 900)}`,
-    o.where ? `THE PLACE: ${o.where.replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
+    o.where ? `THE PLACE, with every one of these things in view, as many as it says: ${o.where.replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
     o.map ? `WHERE EVERYTHING IS IN THIS FILM (keep these sides; show only what this shot sees): ${o.map}` : "",
     "DISTANCE: what the shot calls far, small or in the distance is a tiny cluster of light on the horizon, under a twentieth of the picture's height, hundreds of metres away with empty ground all the way to it: no single tent, table or face can be made out in it. What it calls near is near. In a WIDE shot everybody is seen whole, head to shoes, no taller than half the picture, with the place all round them. Whoever walks or runs a road, a path or a corridor goes ALONG its length, never across it: seen from the side, the road itself runs left to right across the picture, under their feet and on to where they are going.",
     who ? `WHO: ${who} One of each, and nobody else by name.` : "Nobody named is in this shot.",
