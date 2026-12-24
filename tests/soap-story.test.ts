@@ -195,3 +195,8 @@ test("a soap can be filmed on Wan, as written, by an admin; everybody else's is 
   const src = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8"), page = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8");
   assert.ok(src.includes('if (engine === "wan30") made.take.input.enable_prompt_expansion = false;') && page.includes("if (!admin) delete story.engine;"));
 });
+
+test("no human legs, no human guests (12-24)", () => {
+  const s = soapStoryIn(RAW)!, t = soapTakeAsk(s).ask;
+  assert.ok(t.includes("ONLY the characters named here") && !/waiters, passers-by/.test(t) && /bare legs and feet too/.test(t) && !/only on head, neck, arms and hands/.test(t));
+});

@@ -179,7 +179,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
 }
 
 const STYLE: Record<SoapWorld, string> = {
-  animals: "a prime-time television soap opera whose actors are ANIMAL-HEADED people: real natural animal heads, bodies that stand like people's, the same fur or hide on their necks, arms and hands (no human skin). Photoreal, true fur, wet lifelike eyes, cinematic light, shallow focus",
+  animals: "a prime-time television soap opera whose actors are ANIMAL-HEADED people: real natural animal heads, bodies that stand like people's, the same fur, feathers or hide on their necks, arms, hands and legs (no human skin anywhere). Photoreal, true fur, wet lifelike eyes, cinematic light, shallow focus",
   food: "a glossy, high-end 3D animated soap opera whose actors are real-looking FOOD with big expressive faces, thin arms and legs, dressed like people. Cinematic light, shallow focus",
 };
 /** EVERYBODY IS DRESSED, ALWAYS (12-23, episode three: the writer gave Coco "a silver pendant" and nothing else, and she was filmed in her fur).
@@ -190,7 +190,7 @@ export function soapWear(s: Pick<SoapStory, "wear">, a: SoapActor): string {
   return GARMENT.test(w) ? w : `the complete outfit of their reference picture${w ? `, with ${w}` : ""}`;
 }
 const dressed = (s: SoapStory, a: SoapActor): string => `, fully clothed in ${soapWear(s, a)}`;
-const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them; fur or hide shows only on head, neck, arms and hands.";
+const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them. Wherever their clothes stop, bare legs and feet too, it is their own fur, feathers, hide or skin of the head: never human skin.";
 /** SOMEBODY INVENTED, drawn once in this episode's clothes: off the portrait of whoever they are family to, when there is one */
 export const soapMakeAsk = (s: SoapStory, a: SoapActor, /** picture 2 is somebody of theirs */ family: boolean): string => {
   const w = (s.wear[a.id] || "").replace(/[.\s]+$/, "");
@@ -212,7 +212,7 @@ export const soapStyleOf = (a: Pick<SoapActor, "world" | "sex" | "kid"> & { look
 /** WHO COMES IN LATER, DRESSED FOR IT: their own picture in this episode's clothes — the take is shown that, never the cast photo (whose
  *  clothes it copied: Ellie walked back into episode three in her green gown) */
 export const soapDressAsk = (s: SoapStory, a: SoapActor): string =>
-  `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Fur or hide shows only on head, neck, arms and hands. Full body, standing, alone, plain grey studio background. No writing.`;
+  `The character of reference picture 1, exactly: the same head, face, colours, body and height. Dressed for a scene of ${STYLE[s.world]}: fully clothed in ${soapWear(s, a)}. ${soapBuild(a)}. Wherever the clothes stop, bare legs and feet too, it is the same fur, feathers, hide or skin as the head: never human skin. Full body, standing, alone, plain grey studio background. No writing.`;
 /** …and is it THEM? (12-23, episode three again: Coco's opening shot was drawn as Ellie, off the last episode's picture, and Ellie said her line) */
 export const soapWhoAsk = (who: ReadonlyArray<SoapActor>): string => ` Add "right": true|false to the same JSON. right: the picture shows exactly ${who.length === 1 ? "one character" : `${who.length} characters`}, ${who.map((a) => a.look).join(" and ")}, and nobody else. They are animal-headed or food-headed people on human bodies, and that is right; false only for a wrong KIND, a wrong number of characters, or colours plainly not the ones said. A slightly different shade, hairstyle, age or build is still true.`;
 /** what the pictures and the finished take are looked at for */
@@ -252,7 +252,8 @@ export function soapTakeAsk(s: SoapStory, word: (n: number) => string = (n) => `
     s.shots.some((x) => x.where) ? `WHERE IT STARTS: ${s.place.replace(/[.\s]+$/, "")}. The shots marked NEW PLACE go to another place: every shot after stays there until the next NEW PLACE, and it never goes back to an earlier one.` : `THE PLACE, all the way through: ${s.place}`,
     "Heads and faces are always in view: nobody's head goes inside clothes or out of the picture.",
     // (12-23: a flamingo's engagement party was full of ordinary human guests)
-    `Anybody else seen in the background (guests, waiters, passers-by) is ${s.world === "food" ? "a food-headed character" : "an animal-headed character"} like them, dressed for the place, small and out of focus. There are no humans in this world.`,
+    // (12-24: asked for "guests, waiters, passers-by", Wan stood human mourners behind the cats: nobody is offered now)
+    `ONLY the characters named here are in it: the background is empty of people, unless a shot below puts somebody there, and then each is ${s.world === "food" ? "a food-headed character" : "an animal-headed character"} like them. There are no humans in this world.`,
     ...s.shots.map((x, i) => `${times[i].from}-${times[i].to} s: ${x.where && i ? x.walk ? `NEW PLACE, and they get there in this one unbroken shot, the place they leave and the new one both in the frame: ${x.where.replace(/[.\s]+$/, "")}. ` : `NEW PLACE, a clean cut to: ${x.where.replace(/[.\s]+$/, "")}. ` : at[i] ? `(still here: ${at[i]}) ` : ""}${x.see.replace(/\s*$/, "")}${/[.!?]$/.test(x.see) ? "" : "."} ${x.by ? `${nm(soapActor(x.by, own)!)} says: "${x.say}"` : "Nobody speaks."}`),
     `Real, serious soap-opera acting: big feelings, big entrances, hair flips, slow turns and long hard stares, natural pace, their own mouths moving as they speak, everyone else listening and reacting. Low dramatic strings under it.${SPOKEN[s.lang || ""] ? ` They speak ${SPOKEN[s.lang!]}, like people who grew up with it.` : ""} Only the quoted lines are spoken, each once, by the one named. No text on screen.`,
   ].join("\n") };
