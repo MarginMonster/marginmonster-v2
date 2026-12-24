@@ -31,12 +31,16 @@ export const SOAP_IDEAS: Record<SoapWorld, readonly string[]> = {
 };
 
 /** how long an episode runs: one take, however long (Kling 4 makes up to thirty seconds in one) */
-export const SOAP_LENGTHS = [15, 30] as const;
+export const SOAP_LENGTHS = [10, 15, 20, 25, 30] as const;
+/** the picture's shape (the owner, 12-23: "controls for this section's setup needs to match acted also") */
+export const SOAP_SHAPES = ["16:9", "9:16", "1:1"] as const;
+export type SoapShape = (typeof SOAP_SHAPES)[number];
+export const soapShapeOf = (v: unknown): SoapShape => SOAP_SHAPES.find((x) => x === v) || "9:16";
 export type SoapLength = (typeof SOAP_LENGTHS)[number];
-export const soapLengthOf = (v: unknown): SoapLength => (Number(v) === 30 ? 30 : 15);
+export const soapLengthOf = (v: unknown): SoapLength => SOAP_LENGTHS.find((n) => n === Number(v)) || 15;
 
 export type SoapShot = { /** who is seen */ cast: string[]; /** the camera and what happens */ see: string; /** who speaks ("" — nobody) */ by: string; say: string; /** a NEW place it cuts to, when the maker's idea goes somewhere else */ where?: string };
-export type SoapStory = { title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
+export type SoapStory = { title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** none: vertical */ shape?: SoapShape; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
   /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle };
 /** SOMEBODY THE STORY NEEDS WHO IS NOT ON THE SHELF (the owner, 12-23: "if the script mentions a father it needs to appear without requiring an
  *  additional cast slot. or a sister… there should be several characters allowed here and allowance to invent characters"). The writer makes them
@@ -57,9 +61,10 @@ export const SOAP_PLACES: ReadonlyArray<{ key: string; label: string; say: strin
   { key: "pool", label: "Pool villa", say: "the terrace of a villa with a swimming pool at golden hour" },
 ];
 export const SOAP_IDEA_MAX = 1500, SOAP_SAY_MAX = 90, SOAP_SEE_MAX = 260, SOAP_PLACE_MAX = 260, SOAP_WEAR_MAX = 140, /** the leads a maker can pick */ SOAP_PICK_MAX = 4, /** everybody in one episode, invented ones too (the engine takes ten pictures) */ SOAP_CAST_MAX = 8, SOAP_SHOTS_MIN = 3;
-export const soapShotsMax = (s: SoapLength): number => (s === 30 ? 9 : 5);
+export const soapShotsMax = (s: SoapLength): number => ({ 10: 4, 15: 5, 20: 6, 25: 8, 30: 9 })[s];
+const SHOTS_SAID: Readonly<Record<SoapLength, string>> = { 10: "3 or 4", 15: "4 or 5", 20: "5 or 6", 25: "6 to 8", 30: "7 to 9" };
 /** the most words that can be SAID in it, at an acted pace with room to look at a face */
-export const soapWordsMax = (s: SoapLength): number => (s === 30 ? 56 : 27);
+export const soapWordsMax = (s: SoapLength): number => ({ 10: 18, 15: 27, 20: 37, 25: 46, 30: 56 })[s];
 const line = (v: unknown, n: number): string => String(typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, n);
 // (Chinese has no spaces: about 1.7 characters are said in the time of a word)
 const words = (s: string): number => { const han = (s.match(/[\u3400-\u9fff]/g) || []).length; return han ? Math.ceil(han / 1.7) : s.split(/\s+/).filter(Boolean).length; };
@@ -106,7 +111,7 @@ export function soapStoryIn(raw: unknown, own: Own = []): SoapStory | null {
   const w = (Array.isArray(v.wear) ? Object.fromEntries(v.wear.map((x) => [String((x as { who?: unknown })?.who || ""), (x as { wears?: unknown })?.wears])) : v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
   const wear = Object.fromEntries(met.map((id) => [id, line(w[id], SOAP_WEAR_MAX)]).filter(([, x]) => x)) as Record<string, string>;
   return { title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}),
-    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}) };
+    ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}) };
 }
 
 /** WHEN EACH SHOT RUNS: its line at an acted pace and a breath, or a look; all of it scaled to the episode's length */
@@ -163,8 +168,8 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
     [
       idea ? "HOW IT IS WRITTEN (where the maker's order says nothing else):" : "HOW IT IS WRITTEN:",
       "0. THE CAST's notes are who they ARE inside, not jobs: let them act like it. What they are to each other (husband, sister, boss, stranger) is what the order says, else yours to invent.",
-      `1. ONE place, ONE moment, played straight through: ${o.seconds === 30 ? "7 to 9" : "4 or 5"} shots, no jump in time, unless the order goes somewhere else.`,
-      `2. At most ${soapWordsMax(o.seconds)} spoken words in ALL. Each line under ${o.seconds === 30 ? 10 : 8} words, the way people really talk, said TO somebody in the room. One speaker a shot. One or two shots have nobody speaking: a look says it.`,
+      `1. ONE place, ONE moment, played straight through: ${SHOTS_SAID[o.seconds]} shots, no jump in time, unless the order goes somewhere else.`,
+      `2. At most ${soapWordsMax(o.seconds)} spoken words in ALL. Each line under ${o.seconds >= 25 ? 10 : 8} words, the way people really talk, said TO somebody in the room. One speaker a shot. One or two shots have nobody speaking: a look says it.`,
       "3. THE FIRST SECOND STOPS A THUMB: the first shot is the biggest moment there is, already happening, and its line is one nobody can scroll past: a ring slammed on the table, a drink thrown, a suitcase flung out of the door, a wedding stopped (\"He told you he was a doctor?\"). A secret that comes out comes out in the FIRST shot, never after the party before it. Never a greeting, a toast or a calm start, unless the order starts calmly. One OBJECT carries the plot, big enough to be seen across a room (a jacket with somebody else's fur all over it, a second phone, an envelope), never a hair, a stain or a crumb.",
       "4. The animal or the food IS the joke and the plot where it can be (\"It's mine.\" \"You're orange.\"), said with a straight face. No puns for their own sake.",
       "5. Halfway something turns: a knock, a face at the door, a name said out loud. The last shot is a cliffhanger seen on ONE face, or a last line that turns everything.",
@@ -224,7 +229,7 @@ export const soapGoesOn = (s: SoapStory, after: SoapStory | null | undefined): S
 export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's opening picture is handed over too, after the portraits */ before = false): { ask: string; refs: string[] } {
   const first = s.shots[0], who = first.cast.map((id) => soapActor(id, soapFolk(s, own))).filter((a): a is SoapActor => !!a);
   return { refs: who.map((a) => a.id), ask: [
-    `A vertical still from ${STYLE[s.world]}.`,
+    `${s.shape === "16:9" ? "A wide, widescreen" : s.shape === "1:1" ? "A square" : "A vertical"} still from ${STYLE[s.world]}.`,
     `THE PLACE: ${s.place}`,
     `IN IT: ${who.map((a, i) => `${a.look} (exactly the face and colours of reference picture ${i + 1}), ${soapBuild(a)}${dressed(s, a)}`).join("; ")}. Their clothes are the ones said here, not the reference's.`,
     ...(before ? [`Reference picture ${who.length + 1} is THIS SAME ROOM a moment earlier: keep its room, furniture, window, light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new. Its people are NOT in the new picture unless they are named above under IN IT.`] : []),

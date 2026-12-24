@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Make a soap": "Haz una telenovela",
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.": "Elige tu reparto o escribe quién sale. Creo cualquier animal o fruta que nombres.",
+  "Back to my script": "Volver a mi guion",
   "That one did not come out right, so it was stopped. Please press Make my episode again.": "No salió bien, así que se detuvo. Pulsa otra vez para crear tu episodio.",
   "We design the settings to fit your story.": "Diseñamos los escenarios a la medida de tu historia.",
   "Or leave them blank and we'll create the characters from your idea.": "O déjalos en blanco y crearemos los personajes a partir de tu idea.",
@@ -4945,6 +4948,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Make a soap": "Créez un feuilleton",
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.": "Choisissez vos acteurs, ou écrivez qui y joue. Je crée tout animal ou fruit que vous nommez.",
+  "Back to my script": "Retour à mon script",
   "That one did not come out right, so it was stopped. Please press Make my episode again.": "Le résultat n'était pas bon, nous l'avons donc arrêté. Relancez la création de votre épisode.",
   "We design the settings to fit your story.": "Nous créons les décors selon votre histoire.",
   "Or leave them blank and we'll create the characters from your idea.": "Ou laissez-les vides et nous créerons les personnages d'après votre idée.",
@@ -9863,6 +9869,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Make a soap": "Mach eine Soap",
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.": "Wähle deine Besetzung oder schreib einfach, wer mitspielt. Jedes Tier und jede Frucht, die du nennst, erschaffe ich.",
+  "Back to my script": "Zurück zu meinem Skript",
   "That one did not come out right, so it was stopped. Please press Make my episode again.": "Das ist nicht gut geworden, deshalb wurde es gestoppt. Bitte starte deine Folge noch einmal.",
   "We design the settings to fit your story.": "Wir gestalten die Schauplätze passend zu deiner Geschichte.",
   "Or leave them blank and we'll create the characters from your idea.": "Oder lass sie leer, und wir erschaffen die Figuren aus deiner Idee.",
@@ -14790,6 +14799,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Make a soap": "制作一部肥皂剧",
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.": "选择演员，或直接写出谁出场。你说的任何动物或水果，我都能创造。",
+  "Back to my script": "回到我的剧本",
   "That one did not come out right, so it was stopped. Please press Make my episode again.": "效果不对，所以已停止。请再次点击制作剧集。",
   "We design the settings to fit your story.": "我们会根据你的故事设计场景。",
   "Or leave them blank and we'll create the characters from your idea.": "也可以留空，我们会根据你的想法创造角色。",
@@ -19769,6 +19781,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Make a soap": "ایک ڈرامہ بنائیں",
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.": "اپنی کاسٹ چنیں، یا بس لکھ دیں کہ کون ہے۔ آپ جس جانور یا پھل کا نام لیں، میں بنا دوں گا۔",
+  "Back to my script": "میرے اسکرپٹ پر واپس",
   "That one did not come out right, so it was stopped. Please press Make my episode again.": "یہ ٹھیک نہیں بنا، اس لیے روک دیا گیا۔ براہ کرم اپنی قسط دوبارہ بنائیں۔",
   "We design the settings to fit your story.": "ہم آپ کی کہانی کے مطابق مناظر خود تیار کرتے ہیں۔",
   "Or leave them blank and we'll create the characters from your idea.": "یا انہیں خالی چھوڑ دیں، ہم آپ کے آئیڈیا سے کردار بنا دیں گے۔",

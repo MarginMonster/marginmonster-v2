@@ -14,7 +14,7 @@ import type { CaptionStyle } from "./narrated-core";
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStyleOf, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -64,7 +64,8 @@ export async function writeSoap(o: { world: SoapWorld; idea: string; cast: strin
   return story;
 }
 
-const W = 720, H = 1280;
+/** how big each shape is finished */
+const SIZE = { "9:16": [720, 1280], "16:9": [1280, 720], "1:1": [960, 960] } as const;
 
 /** the opening picture of the episode before this one, when it was made here and is still on the disk */
 async function lastEpisode(shopId: string, s: SoapStory, dir: string): Promise<{ picture: string; extras: NonNullable<SoapStory["extras"]> }> {
@@ -99,7 +100,7 @@ async function drawnDressed(draw: (attempt: number) => Promise<string>, base: st
 }
 
 export async function generateSoap(o: { shopId: string; story: SoapStory; own?: Own; section?: string; jobId?: string; have?: { picture?: string; take?: string; dressed?: unknown } }): Promise<string> {
-  const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""), dir = path.join(process.cwd(), "data", "renders");
+  const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""), dir = path.join(process.cwd(), "data", "renders"), shape = soapShapeOf(o.story.shape), [W, H] = SIZE[shape];
   fs.mkdirSync(dir, { recursive: true });
   const worn: Record<string, string> = {}, kept = (o.have?.dressed && typeof o.have.dressed === "object" ? o.have.dressed : {}) as Record<string, unknown>;
   const onDisk = (v: unknown): string => { const k = String(v || ""); return /^\/renders\/[\w.-]+$/.test(k) && fs.existsSync(path.join(dir, path.basename(k))) ? k : ""; };
@@ -119,7 +120,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     picture = await drawnDressed(async (attempt) => {
     // (the last try goes without the last episode's picture: the room in words, and the right people)
     const room = attempt < 2 ? before : "", p = soapOpenAsk(o.story, own, !!room);
-    const ask = { prompt: p.ask, image_input: [...p.refs.map(face), ...(room ? [`${base}${room}`] : [])], aspect_ratio: "9:16", output_format: "jpg" };
+    const ask = { prompt: p.ask, image_input: [...p.refs.map(face), ...(room ? [`${base}${room}`] : [])], aspect_ratio: shape, output_format: "jpg" };
     let drawn: string;
     try { drawn = await repRun("google/nano-banana-pro", { ...ask, resolution: "1K" }, 240_000); }
     // (its filter now and then turns down an ordinary dressed character: asked of its sister once)
@@ -137,7 +138,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
     worn[id] = onDisk(kept[id]) || await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapDressAsk(o.story, a), image_input: [face(id)], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]);
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
-  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: "9:16", resolution: "720p" });
+  const made = refTake({ engine: "kling4", prompt: t.ask, start: `${base}${picture}`, refs: [`${base}${picture}`, ...t.refs.map((id) => (worn[id] ? `${base}${worn[id]}` : face(id)))], seconds: o.story.seconds, aspect: shape, resolution: "720p" });
   if (!made.ok) throw new Error(`[soap] ${made.error}`);
   let take = o.have?.take || "";
   if (!take) {
@@ -172,7 +173,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   const asset = await db.asset.create({ data: {
     shopId: o.shopId, type: "VIDEO_AD", status: "PENDING", title: `Soap — ${o.story.title}${o.story.episode > 1 ? ` · ${o.story.episode}` : ""}`,
     bodyJson: JSON.stringify({ style: "SOAP", videoUrl: `/renders/${out}`, prompt: o.story.shots.filter((s) => s.by).map((s) => s.say).join(" / ").slice(0, 900) }),
-    metaJson: JSON.stringify({ kind: "soap", section: o.section || "creator", aspect: "9:16", seconds: o.story.seconds, ...(o.jobId ? { jobId: o.jobId } : {}), soap: { ...o.story, ...(o.story.extras ? { extras: o.story.extras.map((x) => ({ ...x, ...(worn[x.id] ? { pic: worn[x.id] } : {}) })) } : {}), picture, clip: `/renders/${path.basename(clip)}` } }),
+    metaJson: JSON.stringify({ kind: "soap", section: o.section || "creator", aspect: shape, seconds: o.story.seconds, ...(o.jobId ? { jobId: o.jobId } : {}), soap: { ...o.story, ...(o.story.extras ? { extras: o.story.extras.map((x) => ({ ...x, ...(worn[x.id] ? { pic: worn[x.id] } : {}) })) } : {}), picture, clip: `/renders/${path.basename(clip)}` } }),
   } });
   return asset.id;
 }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -159,4 +159,15 @@ test("who a drawn character is, is held loosely; that they are dressed is not (t
 
 test("the guests are of the same world as the cast (12-23)", () => {
   const s = soapStoryIn(RAW)!; assert.ok(soapTakeAsk(s).ask.includes("There are no humans in this world")); assert.ok(soapTakeAsk(s).ask.includes(s.world === "food" ? "food-headed" : "animal-headed"));
+});
+
+test("Start leaves for the writers' room, and filming shows the film rolling, as a film does (the owner, 12-23)", () => {
+  const s = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8");
+  assert.ok(s.includes("<WritersRoom t={t}") && s.includes("<RenderRoom t={t}") && s.includes("{!inside ? <section") && !s.includes("so-wait\" role"));
+});
+
+test("a soap is any length to 30 s and any shape, by the films' own controls (the owner, 12-23)", () => {
+  assert.equal(soapLengthOf(20), 20); assert.equal(soapLengthOf(17), 15); for (const n of SOAP_LENGTHS) assert.ok(soapShotsMax(n) >= 4 && soapWordsMax(n) > n);
+  assert.equal(soapStoryIn({ ...RAW, shape: "16:9" })!.shape, "16:9"); assert.equal(soapStoryIn({ ...RAW, shape: "4:7" })!.shape, undefined); assert.ok(soapOpenAsk(soapStoryIn({ ...RAW, shape: "16:9" })!).ask.includes("widescreen"));
+  const s = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8"); assert.ok(s.includes("<LengthSlider") && s.includes("so-arr") && s.includes("setShape(x)"));
 });

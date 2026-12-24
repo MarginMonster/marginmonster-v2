@@ -10,9 +10,14 @@ import { isAdminEmail } from "../lib/admin.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../lib/content-lang";
 import { CAPTION_STYLES, captionStyleOf, type CaptionStyle } from "../lib/narrated-core";
-import { SOAP_CAST, SOAP_FOODS, SOAP_PICK_MAX, SOAP_PLACES, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapStoryIn, soapTokens, soapTraits, soapFolk, soapWords, soapWordsMax, soapWorld, type SoapActor, type SoapExtra, type SoapLength, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
+import { SOAP_CAST, SOAP_FOODS, SOAP_PICK_MAX, SOAP_PLACES, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_SHAPES, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapShapeOf, soapStoryIn, soapTokens, soapTraits, soapFolk, soapWords, soapWordsMax, soapWorld, type SoapActor, type SoapExtra, type SoapLength, type SoapShape, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
 import { useT } from "../lib/ui-lang";
 import { AutoPic, LangChips } from "../components/LangChips";
+import { FILM_KIT_CSS } from "../components/film/film-kit-style";
+import { HELPURR_CSS, HelpurrSays } from "../components/film/HelpurrBar";
+import { LengthSlider } from "../components/film/LengthSlider";
+import { RenderRoom } from "../components/film/RenderRoom";
+import { WritersRoom } from "../components/film/WritersRoom";
 
 export const meta: MetaFunction = () => [{ title: "Soaps · EasyMode" }];
 
@@ -93,6 +98,9 @@ export default function Soaps() {
   /** has the maker chosen anybody themselves? the pair standing here when the room opens is ours: it gives way to whoever the idea names */
   const [touched, setTouched] = useState(!!came);
   const [secs, setSecs] = useState<SoapLength>(15);
+  const [shape, setShape] = useState<SoapShape>("9:16");
+  const rail = useRef<HTMLDivElement>(null);
+  const slide = (dir: 1 | -1) => { const r = rail.current; if (r) r.scrollBy({ left: dir * (getComputedStyle(r).direction === "rtl" ? -1 : 1) * r.clientWidth * 0.7, behavior: "smooth" }); };
   const [idea, setIdea] = useState("");
   const [lang, setLang] = useState(d.lang);
   const [captions, setCaptions] = useState<CaptionStyle>("bold");
@@ -102,18 +110,23 @@ export default function Soaps() {
   const [job, setJob] = useState("");
   const [video, setVideo] = useState("");
   const [err, setErr] = useState("");
+  /** THE SAME PATH AS A FILM (the owner, 12-23: "the button goes dark and nothing screams loading… the same flow path"): Start leaves the set-up for the
+   *  writers' room, then the script, then the film rolling. Back is the set-up again, everything as it was. */
+  const [inside, setInside] = useState(false);
+  const [sentAt, setSentAt] = useState(0);
   const writer = useFetcher<Answer>();
   const maker = useFetcher<Answer>();
   const writing = writer.state !== "idle", sending = maker.state !== "idle";
   const script = useRef<HTMLElement>(null), tray = useRef<HTMLDivElement>(null);
-  const show = () => window.setTimeout(() => script.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  const page = useRef<HTMLDivElement>(null);
+  const show = () => { setInside(true); window.setTimeout(() => page.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   useEffect(() => {
     const s = writer.data?.story;
     if (!s) return;
-    setStory(s); setJob(""); setVideo(""); setErr("");
+    setStory({ ...s, shape }); setJob(""); setVideo(""); setErr("");
     show();
   }, [writer.data]);
-  useEffect(() => { if (maker.data?.job) { setJob(maker.data.job); setErr(""); } }, [maker.data]);
+  useEffect(() => { if (maker.data?.job) { setJob(maker.data.job); setSentAt(Date.now()); setErr(""); show(); } }, [maker.data]);
   useEffect(() => {
     if (!job || video) return;
     let off = false;
@@ -133,7 +146,7 @@ export default function Soaps() {
   const edit = (f: (s: SoapStory) => SoapStory) => { setStory((s) => (s ? f(s) : s)); setJob(""); setVideo(""); };
   const shot = (i: number, p: Partial<SoapShot>) => edit((s) => ({ ...s, shots: s.shots.map((x, k) => (k === i ? { ...x, ...p } : x)) }));
   const extra = (i: number, p: Partial<SoapExtra>) => edit((s) => ({ ...s, extras: s.extras?.map((x, k) => { if (k !== i) return x; const { pic: _was, ...rest } = x; return { ...rest, ...p }; }) }));
-  const write = (after?: SoapStory) => { setErr(""); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(!after && !touched ? { ours: "1" } : {}), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
+  const write = (after?: SoapStory) => { setErr(""); show(); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(!after && !touched ? { ours: "1" } : {}), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
   const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
   const inIt = story ? soapCastOf(story, soapFolk(story, d.own)) : [];
   const shelf = kind === "Yours" ? d.own : SOAP_CAST.filter((a) => a.world === world && a.kind === kind);
@@ -145,12 +158,14 @@ export default function Soaps() {
   const put = (id: string) => { setTouched(true); setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };
   const go = (w: SoapWorld) => { if (w === world) return; setWorld(w); setCast(OPENING[w]); setSlot(null); setIdea(""); setKind(w === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]); };
   const missing = placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : "";
-  const picked = [captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)!.label), placeOwn !== null ? t("Your setting") : place ? t(SOAP_PLACES.find((p) => p.key === place)!.label) : "", CONTENT_LANG_NATIVE[lang], t("Vertical"), t("{n} seconds", { n: secs })].filter(Boolean).join(" · ");
+  const picked = [captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)!.label), placeOwn !== null ? t("Your setting") : place ? t(SOAP_PLACES.find((p) => p.key === place)!.label) : "", CONTENT_LANG_NATIVE[lang], t(SHAPE_NAME[shape]), t("{n} seconds", { n: secs })].filter(Boolean).join(" · ");
 
   return (
-    <div className="so">
+    <div className="so" ref={page}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <section className="so-room">
+      {inside ? <header className="so-top"><button type="button" onClick={() => { setInside(false); window.setTimeout(() => page.current?.scrollIntoView({ block: "start" }), 60); }}>‹ {t("Back")}</button><h1>{t(world === "food" ? "Fruit Soaps" : "Animal Soaps")}</h1><p>{[...(story && !writing ? inIt : stars).map((a) => a.name), t(SHAPE_NAME[shape])].join(" · ")}</p></header> : null}
+      {inside && (writing || !story) ? <section className="so-script"><WritersRoom t={t} faces={stars.map((a) => ({ name: a.name, img: soapImg(a) }))} plot={idea.trim()} chips={[picked]} writing={writing} onWrite={() => write()} error={writing ? null : said || null} /></section> : null}
+      {!inside ? <section className="so-room">
         <div className="so-left">
           <div className={`so-stage is-${world}`} style={{ backgroundImage: `url(/soaps/room/stage-${world}.webp?v=1)` }}>
             <Link to="/web/film" className="so-back">‹ {t("Movies")}</Link>
@@ -170,6 +185,8 @@ export default function Soaps() {
           </div> : null}
         </div>
         <div className="so-form">
+          <h2 className="so-make">{t("Make a soap")}</h2>
+          <div className="so-tip"><HelpurrSays text={t("Pick your cast, or just type who is in it. Any animal or fruit you name, I make.")} /></div>
           <h2 className="so-lab"><i>{t("Step {n}", { n: "02" })}</i> · <label htmlFor="so-idea">{t("What happens?")}</label></h2>
           <textarea id="so-idea" rows={4} maxLength={SOAP_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("Say it your way. We follow it.")} dir="auto" />
           <div className="so-ideas">{SOAP_IDEAS[world].map((x) => <button key={x} type="button" onClick={() => setIdea(t(x))}>{t(x)}</button>)}</div>
@@ -179,25 +196,29 @@ export default function Soaps() {
           <div className="so-caps" role="group" aria-label={t("Captions")}>{CAPTION_STYLES.map((c) => <button key={c.key} type="button" className={captions === c.key ? "on" : ""} aria-pressed={captions === c.key} onClick={() => setCaptions(c.key)}><span aria-hidden="true" style={{ backgroundImage: `url(/film-samples/cap-${c.key}.jpg)` }} /><b>{t(c.label)}</b></button>)}</div>
 
           <h2 className="so-lab"><i>{t("Step {n}", { n: "04" })}</i> · {t("Where")}</h2>
-          <div className="so-where" role="group" aria-label={t("Where")}>
+          <div className="so-rail"><button type="button" className="so-arr" tabIndex={-1} aria-hidden="true" onClick={() => slide(-1)}>‹</button>
+          <div className="so-where" ref={rail} role="group" aria-label={t("Where")}>
             <button type="button" className={!place && placeOwn === null ? "on" : ""} aria-pressed={!place && placeOwn === null} onClick={() => { setPlace(""); setPlaceOwn(null); }}><span aria-hidden="true"><AutoPic /></span><b>{t("Automatic")}</b></button>
             <button type="button" className={placeOwn !== null ? "on" : ""} aria-pressed={placeOwn !== null} onClick={() => { setPlace(""); setPlaceOwn((o) => o ?? ""); }}><span className="is-own" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
             {SOAP_PLACES.map((p) => <button key={p.key} type="button" className={place === p.key ? "on" : ""} aria-pressed={place === p.key} onClick={() => { setPlaceOwn(null); setPlace(p.key); }}><span aria-hidden="true" style={{ backgroundImage: `url(/soaps/room/${p.key}.webp?v=1)` }} /><b>{t(p.label)}</b></button>)}
-          </div>
+          </div><button type="button" className="so-arr" tabIndex={-1} aria-hidden="true" onClick={() => slide(1)}>›</button></div>
           {!place && placeOwn === null ? <p className="so-auto">{t("We design the settings to fit your story.")}</p> : null}
           {placeOwn !== null ? <textarea className="so-place-own" rows={2} maxLength={240} value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} dir="auto" /> : null}
 
           <h2 className="so-lab"><i>{t("Step {n}", { n: "05" })}</i> · {t("How long?")}</h2>
-          <div className="so-len" role="group" aria-label={t("How long?")}>{SOAP_LENGTHS.map((n) => <button key={n} type="button" className={secs === n ? "on" : ""} aria-pressed={secs === n} onClick={() => setSecs(n)}><b>0:{n}</b><small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(n) })}</small></button>)}</div>
+          <div className="so-length"><LengthSlider stops={[...SOAP_LENGTHS]} value={secs} onChange={(n) => setSecs(soapLengthOf(n))} secondsOf={(n) => n} tokensOf={(n) => soapTokens(soapLengthOf(n))} minutesOf={(n) => (n > 15 ? [4, 8] : [3, 5])} unit="seconds" free={d.free} t={t}
+            foot={<><b className="so-foot-h">{t("Shape")}</b><div className="so-shape" role="group" aria-label={t("Shape")}>{SOAP_SHAPES.map((x) => <button key={x} type="button" className={shape === x ? "on" : ""} aria-pressed={shape === x} onClick={() => setShape(x)}><i aria-hidden="true" style={{ aspectRatio: x.replace(":", "/") }} />{t(SHAPE_NAME[x])}</button>)}</div></>} /></div>
 
           <div className={`so-recap${missing ? " is-missing" : ""}`}><span aria-hidden="true">{stars.length ? stars.map((a) => <Face key={a.id} a={a} />) : <i>?</i>}</span><p>{idea.trim() ? <q>{idea.trim()}</q> : null}{picked}{missing ? <strong role="status">{t("Still needed:")} {missing}</strong> : null}</p></div>
-          <button type="button" className="so-go" disabled={!d.canFilm || writing || !!missing} onClick={() => write()}>{writing ? t("Stirring up trouble…") : <>▶ {t("Start")}</>}<small>{t("Free script first — review before you spend")}</small></button>
+          {story ? <button type="button" className="so-mine" onClick={show}>{t("Back to my script")} ›</button> : null}
+          <button type="button" className="so-go" disabled={!d.canFilm || writing || !!missing} onClick={() => write()}><>▶ {t("Start")}</><small>{t("Free script first — review before you spend")}</small></button>
           {!d.canFilm ? <p className="so-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
           {said ? <p className="so-err" role="alert">{said}</p> : null}
         </div>
-      </section>
-      {story ? (
+      </section> : null}
+      {inside && story && !writing ? (
         <section className="so-script" ref={script}>
+          {job && !video ? <RenderRoom t={t} title={`${story.title} ${story.episode}`} sentAt={sentAt || undefined} minutes={story.seconds > 15 ? 8 : 5} archiveHref="/web/archive" faces={inIt.map((a) => ({ name: a.name, img: soapImg(a) })).filter((x) => /\.(?:jpe?g|png|webp)/i.test(x.img))} /> : null}
           <h2>{story.title}</h2><p className="so-ep">{t("Episode {n}", { n: story.episode })} · {t("{n} seconds", { n: story.seconds })}</p>
           <label className="so-place"><span>{t("Where it happens")}</span><textarea rows={2} value={story.place} maxLength={SOAP_PLACE_MAX} onChange={(e) => edit((s) => ({ ...s, place: e.target.value }))} /></label>
           {story.extras?.length ? <div className="so-new-in"><b>{t("New in this story")}</b>{story.extras.map((x, i) => <label key={x.id}><span>{x.name}</span><textarea rows={2} maxLength={200} value={x.look} onChange={(e) => extra(i, { look: e.target.value })} /></label>)}</div> : null}
@@ -213,17 +234,20 @@ export default function Soaps() {
           </div>
           {over > 0 ? <p className="so-err" role="alert">{t("Too much talking for {n} seconds. Cut about {w} words.", { n: story.seconds, w: over })}</p> : null}
           {video ? <div className="so-done"><button type="button" className="so-go" disabled={writing} onClick={() => write(story)}>{writing ? t("Stirring up trouble…") : t("Next episode")}<small>{t("Picks up where this one stopped")}</small></button><a className="so-go is-2" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "soap"}-${story.episode}.mp4`}>{t("Download")}<small>{t("It's in your Archive too")}</small></a></div>
-            : job ? <p className="so-wait" role="status"><i aria-hidden="true" />{t("Filming it. About ten minutes. It lands in your Archive too.")}</p>
+            : job ? null
               : <button type="button" className="so-go" disabled={sending || !ready || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" })}>{sending ? t("Sending…") : t("Make my episode")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(story.seconds) })}</small></button>}
+          {said ? <p className="so-err" role="alert">{said}</p> : null}
         </section>
       ) : null}
       {d.made.length || !story ? <section className="so-made"><h2>{d.made.length ? t("Your soaps") : t("An example")}{d.made.length ? <Link to="/web/archive">{t("See all in Archive")} ›</Link> : null}</h2>
-        <div>{d.made.length ? d.made.map((m) => <button key={m.id} type="button" onClick={() => { const s = m.story as SoapStory; setWorld(s.world); setStory(s); setJob(""); setErr(""); setVideo(m.video); if (s.lang) setLang(s.lang); show(); }}>{m.picture ? <img src={m.picture} alt="" loading="lazy" /> : null}<b>{m.story.title}</b><span>{t("Episode {n}", { n: m.story.episode })}</span></button>) : <video src="/soaps/demo.mp4?v=1" poster="/soaps/demo.jpg?v=1" autoPlay muted loop playsInline aria-label={t("An example")} />}</div></section> : null}
+        <div>{d.made.length ? d.made.map((m) => <button key={m.id} type="button" onClick={() => { const s = m.story as SoapStory; setWorld(s.world); setStory(s); setShape(soapShapeOf(s.shape)); setJob(""); setErr(""); setVideo(m.video); if (s.lang) setLang(s.lang); show(); }}>{m.picture ? <img src={m.picture} alt="" loading="lazy" /> : null}<b>{m.story.title}</b><span>{t("Episode {n}", { n: m.story.episode })}</span></button>) : <video src="/soaps/demo.mp4?v=1" poster="/soaps/demo.jpg?v=1" autoPlay muted loop playsInline aria-label={t("An example")} />}</div></section> : null}
     </div>
   );
 }
 
-const CSS = `
+const SHAPE_NAME: Readonly<Record<SoapShape, string>> = { "16:9": "Wide", "9:16": "Vertical", "1:1": "Square" };
+
+const CSS = FILM_KIT_CSS + HELPURR_CSS + `
 .so{max-width:1180px;margin:0 auto;display:grid;gap:18px;color:#14201A}.so>*{min-width:0}.so button{font-family:inherit;cursor:pointer}
 .so :is(button,textarea,a):focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
 .so-room{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:26px;align-items:start}.so-form,.so-left{min-width:0}.so-left{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.so-left>*{min-width:0}
@@ -256,6 +280,8 @@ const CSS = `
 .so-kinds{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}.so-kinds button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:600 13.5px Inter,sans-serif}.so-kinds .on{background:#0C7A46;color:#fff}
 .so-new{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:150px;padding:10px 6px;border:2px dashed #8FB39C;border-radius:16px;background:#F4FAF5;color:#0A5F38;text-align:center;text-decoration:none}.so-new:hover{color:#0A5F38;background:#EAF4EC}.so-new i{font:normal 400 38px/1 Poppins,sans-serif}
 .so-ideas{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.so-ideas button{min-height:38px;padding:6px 13px;border:0;border-radius:19px;background:#EAF4EC;color:#0A5F38;font:600 13px/1.25 Inter,sans-serif;text-align:start}
+.so{scroll-margin-top:84px}.so-top{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 14px;scroll-margin-top:80px}.so-top button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:#fff;color:#14201A;font:700 15px Inter,sans-serif;box-shadow:0 0 0 1px rgba(20,32,26,.12)}.so-top h1{margin:0;font:800 clamp(24px,4vw,34px)/1.1 Poppins,sans-serif;letter-spacing:-.02em}.so-top p{grid-column:1/-1;margin:0;font:600 15px/1.4 Inter,sans-serif;color:#4A554E}
+.so-mine{display:block;width:100%;min-height:48px;margin-top:16px;border:0;border-radius:14px;background:#fff;color:#0A5F38;font:700 15px Inter,sans-serif;box-shadow:0 0 0 2px #0C7A46}
 .so-go{display:block;box-sizing:border-box;width:100%;min-height:64px;margin-top:18px;padding:12px;border:0;border-radius:18px;background:#0C7A46;color:#fff;text-align:center;text-decoration:none;font:800 18px Poppins,sans-serif!important;box-shadow:0 14px 22px -14px rgba(12,122,70,.9)}.so-go:hover{color:#fff;background:#0A6A3D}.so-go small{display:block;margin-top:2px;font:600 13px Inter,sans-serif;color:#D9F0E2}.so-go:disabled{background:#6E8578;box-shadow:none;cursor:default}
 .so-go.is-2{background:#fff;color:#0A5F38;box-shadow:0 0 0 2px #0C7A46}.so-go.is-2 small{color:#4A554E}.so-done{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .so-err{margin:12px 0 0;padding:11px 14px;border-radius:13px;background:#FDECEA;color:#8E1F17;font:600 13.5px Inter,sans-serif}
@@ -271,4 +297,12 @@ const CSS = `
 @media(max-width:760px){.so-new-in label{grid-template-columns:minmax(0,1fr);gap:4px}.so-script{padding:18px 14px}.so-two{grid-template-columns:minmax(0,1fr)}.so-two>video{position:static;order:-1;width:min(260px,80%);margin:14px auto 0}
 .so-kinds{flex-wrap:nowrap;overflow:auto hidden;margin:0 -16px 11px;padding:0 16px 6px}.so-cast{grid-template-columns:repeat(3,minmax(0,1fr))}.so-cast img{aspect-ratio:3/4;object-position:50% 0}}
 @media(prefers-reduced-motion:reduce){.so *{animation:none!important}}
+.so-make{margin:0 0 10px;font:800 clamp(24px,3vw,30px)/1.1 Poppins,sans-serif;letter-spacing:-.02em}.so-tip{margin:0 0 20px}
+.so-form .so-lab{font:800 14px/1.3 Poppins,sans-serif;letter-spacing:.1em;text-transform:uppercase}.so-form .so-lab~.so-lab{margin-top:22px;padding-top:20px;border-top:1px solid rgba(20,32,26,.1)}
+.so-rail{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}.so-rail .so-where{scrollbar-width:none;margin-inline:0;padding-inline:3px}.so-rail .so-where::-webkit-scrollbar{display:none}
+.so-arr{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#0C7A46;color:#fff;font:800 18px/1 Inter,sans-serif}@media(pointer:coarse){.so-rail{grid-template-columns:minmax(0,1fr)}.so-arr{display:none}}
+.so-length .fk-len{background:#fff;box-shadow:0 0 0 1px rgba(20,32,26,.1),0 12px 24px -20px rgba(20,32,26,.5)}.so-length .fk-len-foot{margin-top:14px;padding-top:14px;border-top:1px solid rgba(20,32,26,.1)}
+.so-foot-h{display:block;margin:0 0 9px;font:700 12.5px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#4A554E}
+.so-shape{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.so-shape button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 6px;border:0;border-radius:10px;background:#fff;color:#14201A;font:700 14px Inter,sans-serif;box-shadow:0 0 0 1px rgba(20,32,26,.14)}.so-shape i{height:16px;border:2px solid currentColor;border-radius:3px;box-sizing:border-box}.so-shape i[style*="16/9"],.so-shape i[style*="16 / 9"]{height:11px}.so-shape .on{background:#EAF6EF;box-shadow:0 0 0 2px #0C7A46;color:#0A5F38}
+.so .so-go:not(.is-2){position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(100deg,#12A85E 38%,#0A6A3D 78%,#075530)}.so .so-go:not(.is-2)::before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,210,74,.42);border-radius:14px;pointer-events:none}.so .so-go:not(.is-2)::after{content:"";position:absolute;z-index:-1;top:50%;right:-70px;width:190px;height:190px;margin-top:-95px;opacity:.55;pointer-events:none;background:#FFD24A;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat}
 `;
