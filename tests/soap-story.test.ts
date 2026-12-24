@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -66,7 +66,7 @@ test("what the maker typed is followed: kept whole, held against the script once
   const after = soapTakeAsk({ ...s, shots: [...s.shots.slice(0, 4), { cast: ["mittens"], see: "Close on her.", by: "", say: "" }] }).ask; assert.ok(after.includes("(still here: A garden at dawn) Close on her."));
   assert.ok(fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8").includes("refs: [`${base}${picture}`, ...t.refs"), "the opening picture is the take's @Image1");
   const t = soapTakeAsk(s).ask; assert.ok(t.includes("NEW PLACE, a clean cut to: A garden at dawn.") && t.includes("WHERE IT STARTS") && !soapTakeAsk(soapStoryIn(RAW)!).ask.includes("NEW PLACE"));
-  assert.ok(soapCheckAsk(s, long).includes(long) && soapTrimAsk(s).includes("word for word"));
+  assert.ok(soapTrimAsk(s).includes("word for word"));
 });
 test("a cut is a cut only when it goes somewhere, or some time has passed", () => {
   assert.ok(!elsewhere("The kitchen counter", "The kitchen stove") && !elsewhere("The ring", "The ring") && !elsewhere("Pearl's living room with a fireplace glowing", "Pearl's living room, door to hallway"));
@@ -176,4 +176,11 @@ test("no stock soap lines, and nothing their last soaps already said (the owner,
   const p = soapAsk({ world: "food", idea: "", cast: [], seconds: 15, lang: "English", used: ["Stop the wedding!"] }); assert.ok(p.includes("NO STOCK SOAP LINES") && p.includes('"Stop the wedding!"'));
   const with_ = (say: string) => soapStoryIn({ ...RAW, shots: RAW.shots.map((x, i) => (i === 0 ? { ...x, by: x.cast[0], say } : x)) })!;
   assert.ok(soapStock(with_("Scarlett, let me explain!")) && soapStock(with_("I can explain everything!")) && !soapStock(with_("Who told you?")) && !soapStock(with_("Let me explain."), "he says let me explain"));
+});
+
+test("one writer, taught, and a walk to a new place is one unbroken shot (12-24)", () => {
+  const src = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8"); assert.ok(!src.includes("soapCheckAsk") && src.includes('told(ask, "high")') && !src.includes('"medium"'));
+  const ask = soapAsk({ world: "animals", idea: "They run out of the kitchen into the garden", cast: [], seconds: 20, lang: "English" }); assert.ok(ask.includes("BOTH places in the frame") && ask.includes("piece by piece") && ask.includes("WHAT YOU KNOW ABOUT HOW THESE FILMS ARE MADE"));
+  const base = soapStoryIn(RAW)!, raw = { ...base, place: "A kitchen at night, one lamp", shots: base.shots.map((x, i) => (i === 1 ? { ...x, where: "A garden at dawn, wet grass", walk: true } : { ...x, walk: true })) };
+  const s = soapStoryIn(raw)!; assert.equal(s.shots[1].walk, true); assert.ok(!s.shots[0].walk); assert.match(soapTakeAsk(s).ask, /they get there in this one unbroken shot, the place they leave and the new one both in the frame: A garden at dawn/);
 });

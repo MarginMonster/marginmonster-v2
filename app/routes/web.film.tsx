@@ -6584,7 +6584,7 @@ export default function FilmStudio() {
               <div className="fs-hero-scrim" aria-hidden="true" />
               <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(tellName ? "Narrated" : v2Builder ? "Back" : "Formats")}</button>
               {tellName ? <div className="fs-hero-ttl">{t(tellName)}</div> : v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
-              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [inFilm.map((r) => r.name).join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
+              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [(!treatment && castSentOurs().filmCastOurs ? [] : inFilm).map((r) => r.name).join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
