@@ -31,7 +31,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
   assert.equal(horror, LEAN_BRIEF_RULES_SHORT);
   // (UPDATED 2026-12-20: rules 10 and 11 — WRITE WHAT WE SEE, A WARNING IS ANSWERED — and rule 9's example, from the Room Nine
   //  rerun; the owner: "Do what you think is right". Every genre has them; the creature's two and the ending are 12–14.)
-  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+  assert.deepEqual(numbers(horror), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
   assert.match(horror, /FEAR IS AN ACTION/);
   assert.match(horror, /WHEN THE CREATURE IS FIRST SEEN/);
   assert.match(horror, /Most shots have no line\./);
@@ -39,7 +39,7 @@ test("the rules are the film's own: a creature's two only where there is a creat
   for (const genre of ["comedy", "thriller", "action", "romance", "scifi", "fantasy", "mystery", "testmovie", "moral"]) {
     const r = leanRulesFor({ genre });
     // (UPDATED 2026-12-23: a comedy has four of its own after them — the owner: "Yes do it")
-    assert.deepEqual(numbers(r), Array.from({ length: genre === "comedy" ? 16 : 12 }, (_, i) => i + 1), genre);
+    assert.deepEqual(numbers(r), Array.from({ length: genre === "comedy" ? 17 : 13 }, (_, i) => i + 1), genre);
     assert.doesNotMatch(r, /CREATURE|creature|FEAR IS AN ACTION|Most shots have no line|it gets them/, genre);
     assert.match(r, /THE LAST SHOT ENDS IT: the story's turn lands there, and we see it\./, genre);
     // (the rules every genre shares, word for word with horror's)
@@ -56,8 +56,9 @@ test("the rules are the film's own: a creature's two only where there is a creat
 
 test("a place is asked for by NAME and by what is in it; the count is the writer's, the seconds the engine's", () => {
   const r = leanRulesFor({ genre: "comedy" });
-  assert.match(r, /4\. WHERE is written "Name: the few things in it" \("Basement: concrete floor, wooden stairs, one metal shelf"\), in the SAME words every time we are there\. Whatever a shot uses \(a door, a window, the stairs\) is in its WHERE\. ONE place for the whole film: it is filmed as one continuous take with no time passing, and the video model makes the cuts between your shots\./);
-  assert.match(r, /7\. EXACTLY THE NUMBER OF SHOTS ASKED\. A silent shot runs about 3 seconds; a spoken shot as long as its line\./);
+  assert.match(r, /4\. WHERE is written "Name: the few things in it" \("Basement: concrete floor, wooden stairs, one metal shelf"\), in the SAME words every time we are there\. Whatever a shot uses \(a door, a window, the stairs\) is in its WHERE\. It is filmed as one continuous take, and the video model makes the cuts between your shots\. Stay in ONE place unless the idea goes somewhere else\./);
+  assert.match(r, /5\. CHANGING PLACES\./); assert.match(r, /a dream, a vision, a teleport/);
+  assert.match(r, /8\. EXACTLY THE NUMBER OF SHOTS ASKED\. A silent shot runs about 3 seconds; a spoken shot as long as its line\./);
   assert.match(r, /3\. NAME EVERYONE WHO IS IN THE SHOT, in capitals, in that shot's own words — never only "he" or "she"\. Name NOBODY who is not in it/);
 });
 
@@ -150,7 +151,7 @@ test("the head writer of a page script gets the page's own rules and a short lis
   const rules = leanRulesFor({ genre: "horror", creature: true });
   const ask = headWriterAsk({ idea: "Two friends fold laundry; something watches.", genre: "Horror Film", cast: ["DANIEL, a man", "MEI, a woman"], scenes: SCRIPT, seconds: 23, rules, lean: true, creature: true });
   assert.ok(ask.includes(rules), "the same rules the writer had");
-  assert.ok(ask.length < 8200, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
+  assert.ok(ask.length < 8600, String(ask.length)); // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example added ~400 characters; the last shot's one big move ~120 more)
   assert.match(ask, /^You are the HEAD WRITER, giving a short horror film's script its last read before it is filmed\./);
   assert.match(ask, /THE IDEA'S EVENTS ARE ALL ON SCREEN, IN ORDER/);
   assert.match(ask, /THE WORLD STAYS STRAIGHT/);

@@ -88,3 +88,13 @@ test("what an invented person wears reaches the takes (12-23)", async () => {
   assert.equal(lookWithWear("a 9-year-old Pakistani boy with short black hair, wearing a blue school shirt and grey trousers"), "a 9-year-old Pakistani boy with short black hair, wearing a blue school shirt and grey trousers");
   assert.ok(lookWithWear(`a woman, wearing ${"a long red coat and ".repeat(12)}`).length < 130); assert.equal(lookWithWear("a tall man"), "a tall man");
 });
+
+test("a film that fits 30 seconds is ONE take, from place to place (the owner, 12-23: 'make 30 without cuts then')", async () => {
+  const { leanCalls, guidePrompt } = await import("../app/lib/lean-scenes.ts");
+  delete process.env.LEAN_ONE_TAKE;
+  const people = [{ id: "a", name: "ALI", look: "a boy" }, { id: "g", name: "GHOST", creature: true }] as never[], road = "Road: dark road at night, dry trees", market = "Market: crowded night bazaar, fruit stalls, shoppers";
+  const scenes = [["Wide: ALI walks toward the camera.", road], ["Wide: ALI runs toward the camera, GHOST behind him.", road], ["Medium: ALI runs, market lights ahead.", road], ["Wide: ALI bursts into the crowd.", market], ["Close on ALI, safe, breathing hard.", market]].map(([visual, where]) => ({ visual, where, secs: 4 }));
+  const calls = leanCalls({ genre: "horror", people, targetSeconds: 30, scenes } as never); assert.equal(calls.length, 1, String(calls.length)); assert.ok(calls[0].seconds <= 30 && calls[0].shots.length === 5);
+  const g = guidePrompt(calls[0], "horror"); assert.equal(g.split("NOW SOMEWHERE ELSE").length, 2); assert.ok(g.includes("crowded night bazaar, fruit stalls") && g.includes("until a shot says it is somewhere else") && g.includes("Nobody else is seen, until"), g);
+  assert.ok(leanCalls({ genre: "horror", people, targetSeconds: 60, scenes: [...scenes, ...scenes, ...scenes] } as never).length > 1);
+});

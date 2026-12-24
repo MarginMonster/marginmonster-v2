@@ -572,6 +572,8 @@ export function shotFeeling(s: { feel?: unknown; tone?: unknown }): { feel: stri
 
 export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "insert" | "own";
 export type LeanShot = {
+  /** the film is somewhere ELSE from this shot on (one take that goes from place to place): that place's words */
+  newPlace?: string;
   /** the shot's index in the script */
   index: number;
   kind: "spoken" | "silent" | "insert";
@@ -1035,6 +1037,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     }
     return cost;
   };
+  const wholeInOne = oneTake() && wholeShots() && process.env.LEAN_ONE_ROAD !== "off" && !darkSet.size && shotSecs.reduce((a, b) => a + b, 0) <= CALL_MAX;
   for (let i = 0; i < scenes.length; ) {
     let j = i + 1;
     // (SOMEONE WALKS IN, A NEW CALL — round 13: Valentina came down at the end of the basement stretch, and as one call's element
@@ -1043,7 +1046,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const seenRun = placeSeen.get(keys[i]) || new Set<string>();
     placeSeen.set(keys[i], seenRun);
     namedIn([seenLean(String(scenes[i]?.visual || ""), String(scenes[i]?.where || ""))], o.people).forEach((p) => { seenRun.add(nameToken(p.name)); lastAt.set(nameToken(p.name), keys[i]); });
-    while (j < scenes.length && keys[j] === keys[i]) {
+    // (ONE TAKE FROM PLACE TO PLACE — 12-23: a film that fits one take is one take, the road AND the market. LEAN_ONE_ROAD=off: a take a place, as before.)
+    while (j < scenes.length && (keys[j] === keys[i] || wholeInOne)) {
       const here = namedIn([seenLean(String(scenes[j]?.visual || ""), String(scenes[j]?.where || ""))], o.people).map((p) => nameToken(p.name));
       // (ONE TAKE: nothing inside a place starts a new call — oneTake)
       if (oneTake()) { here.forEach((t) => { seenRun.add(t); lastAt.set(t, keys[i]); }); j++; continue; }
@@ -1460,6 +1464,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         secs.push(REACTION_SECONDS);
       }
     }
+    leanShots.forEach((s, k) => { const was = k ? leanShots[k - 1].index : s.index; if (keys[s.index] !== keys[was]) s.newPlace = placeSaid(wheres[s.index]); });
     const seconds = secs.reduce((a, b) => a + b, 0);
     const light = lightOf.get(d.placeKey);
     return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
@@ -1700,15 +1705,18 @@ export function eyelineNotes(texts: ReadonlyArray<string>, env: Env = process.en
 /** THE SAME STREET IN EVERY SHOT (the owner, 12-23, on Ali and Sara: "It kept changing entirely"): outdoors "keep the ROOM as in the picture" said
  *  nothing, and every cut made up its own road: a lit street with houses, then dirt, then a black road with no lamps, then a stall. Said for a take of
  *  several shots whose place is outside. LEAN_SAME_STREET=off: as before. */
+/** a place's own words, without the name before its colon */
+const placeSaid = (where: string): string => oneLine(where).replace(/^[^:]{1,40}:\s*/, "").replace(/[.\s]+$/, "");
 export function sameOutside(call: Pick<LeanCall, "where" | "shots">): string {
   if (!isOutside(call.where)) return "";
   if (call.shots.length < 2) return "Keep the place exactly as in the picture.";
-  return "It is this ONE place in every shot, from every side: the same ground, the same buildings, trees and lamps as in the picture, just as close and just as brightly lit. Behind a face, behind the creature and down the road we still see them.";
+  return `It is this ONE place in every shot${call.shots.some((x) => x.newPlace) ? " until a shot says it is somewhere else" : ""}, from every side: the same ground, the same buildings, trees and lamps as in the picture, just as close and just as brightly lit. Behind a face, behind the creature and down the road we still see them.`;
 }
 const isOutside = (where: string): boolean => {
   const label = oneLine(where).split(/[,:—]/)[0].trim();
   return process.env.LEAN_SAME_STREET !== "off" && (outdoorPlace(where) || outdoorPlace(label) || /\b(?:street|road|lane|alley|bazaar|market|path|highway|park|forest|woods|field|beach|graveyard|cemetery)\b/i.test(label));
 };
+const ONCE_SAID = /\s*(?:There is only ONE @Element\d+ in the picture\.|@Element\d+ is really there in this place, in its light[^.]*\.|The camera creeps slowly in\.)/g;
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1743,17 +1751,21 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   //  nothing that can argue with the shot. LEAN_PLAIN=off: the long form, as before.
   if (process.env.LEAN_PLAIN !== "off") {
     const label = oneLine(call.where).split(/[,:—]/)[0].trim();
+    const later = call.shots.find((x) => x.newPlace && isCrowded(x.newPlace, "")), crowdLater = later && !isCrowded(call.where, "") ? later.newPlace!.split(/[,:—]/)[0].trim() : "";
+    // (SAID ONCE, NOT IN EVERY SHOT — 12-23, the owner: "its likely just us doing too much": one take of many shots carried the same three notes nine times)
+    const saidOnce = process.env.LEAN_SAID_ONCE !== "off" && call.shots.length >= 4;
     const plainRoles = call.elements.map((p, i) => sight && !p.creature ? "" : p.creature
       ? `@Element${i + 1} is ${p.full || p.name}, a creature.${sight ? " It stands still, far back, half hidden, in shadow, at its full height." : p.moves && process.env.LEAN_CREATURE_WORDS === "on" ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
-      `WHO: ${plainRoles.join(" ") || "Nobody."} ${full ? others.trim() : "Nobody else is seen."}`,
-      `WHERE: @Image1 is ${sameOutside(call) ? oneLine(call.where).replace(/^[^:]{1,40}:\s*/, "").replace(/[.\s]+$/, "") : label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. ${sameOutside(call) || "Keep the room exactly as in the picture."}${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
+      `WHO: ${plainRoles.join(" ") || "Nobody."} ${crowdLater ? `Nobody else is seen, until ${crowdLater}: there the place is full of other people, small, busy with their own business.` : full ? others.trim() : "Nobody else is seen."}`,
+      `WHERE: @Image1 is ${sameOutside(call) ? placeSaid(call.where) : label}${call.light && !lightIn(label) ? (call.light === "night" ? (sameOutside(call) && /\bnight\b/i.test(call.where) ? "" : " at night") : " by day") : ""}. ${sameOutside(call) || "Keep the room exactly as in the picture."}${process.env.LEAN_BEYOND !== "off" && beyondRoom(call.where) ? ` Beyond it: ${beyondRoom(call.where)}.` : ""}`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
-      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sideNotes(call, sameThingNotes(eyelineNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt)))))), spans)); return texts.map((t, k) => `${spans[k][0]}–${spans[k][1]} s: ${t}`); })(),
+      ...(() => { let at = 0; const spans = call.shots.map((x) => { const a = at; at += x.seconds; return [a, at] as const; }); const texts = sideNotes(call, sameThingNotes(eyelineNotes(roomThingNotes(creepIn(call, call.shots.map((x) => (x.plain !== undefined ? x.plain : strip(x.prompt)))))), spans)); return texts.map((t0, k) => { const t = saidOnce ? t0.replace(ONCE_SAID, "") : t0; return `${spans[k][0]}–${spans[k][1]} s: ${call.shots[k].newPlace ? `NOW SOMEWHERE ELSE, until the end or the next change: ${call.shots[k].newPlace}. ` : ""}${t}`; }); })(),
+      ...(saidOnce && things.length && call.shots.some((x) => /is really there in this place, in its light/.test(String(x.plain || x.prompt || ""))) ? [`There is only one ${things.map((x) => x.t).join(" and one ")}. It is always really in the place the shot is in, never in front of a plain studio wall like in its photos.`] : []),
       // (who joined the take because the frame it starts on shows them — the run's "staying": they stay where they stand)
       ...(call.staying?.length && process.env.LEAN_CARRY_STAYING !== "off" ? (() => {
         const tags = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` })).filter((x) => call.staying!.includes(x.p.name));
@@ -2539,7 +2551,7 @@ export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray
     if (!side || !has(t, it) || !seen.length || /Static locked camera/.test(t)) return t;
     const who = seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(", ")} and ${seen[seen.length - 1]}`, T = tag(it), is = seen.length === 1 ? "is" : "are";
     return side === "behind"
-      ? `${itAfterThem(t, T).replace(/\s*$/, "")} ${T} stays BEHIND ${who} the whole shot: ${who} ${is} nearer to the camera and ${seen.length === 1 ? "moves" : "move"} away from it, toward the camera. It never passes them, never comes level with them, never is in front of them.`
+      ? `${itAfterThem(t, T).replace(/\s*$/, "")} ${T} stays BEHIND ${who}: ${who} ${is} nearer to the camera and ${seen.length === 1 ? "runs" : "run"} away from it, toward the camera.`
       : `${t.replace(/\s*$/, "")} ${T} is IN FRONT of ${who}, who ${seen.length === 1 ? "faces" : "face"} it and only ${seen.length === 1 ? "moves" : "move"} away from it, never toward it.`;
   });
 }

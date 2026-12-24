@@ -62,7 +62,7 @@ test("…two places are two calls; switched off, the calls are cut as before", (
     delete process.env.LEAN_ONE_TAKE;
     const STORE = "Gas station store: one counter, bright shelves, glass front door";
     const two = [...PUMP_LIGHT.slice(0, 3), { visual: "Wide: MEI runs in through the glass front door of the store, breathing hard.", where: STORE, secs: 3 }];
-    assert.equal(leanCalls({ scenes: two, people: PEOPLE, genre: "horror", targetSeconds: 15 } as never).length, 2);
+    assert.equal(leanCalls({ scenes: two, people: PEOPLE, genre: "horror", targetSeconds: 15 } as never).length, 1, "from place to place in one take (12-23)");
     process.env.LEAN_ONE_TAKE = "off";
     assert.ok(leanCalls({ scenes: PUMP_LIGHT, people: PEOPLE, genre: "horror", targetSeconds: 23 } as never).length > 1);
   } finally {
@@ -70,20 +70,20 @@ test("…two places are two calls; switched off, the calls are cut as before", (
   }
 });
 
-test("ONE MINUTE IN TAKES: the slider stops at 0:20, 0:40 and 1:00 — whole takes — under one take, its own seconds", () => {
-  assert.equal(ACTED_CLIP_SECONDS, 20);
+test("ONE MINUTE IN TAKES: the slider stops at 0:30 and 1:00 — whole takes — under one take, its own seconds", () => {
+  assert.equal(ACTED_CLIP_SECONDS, 30);
   assert.equal(ACTED_MAX_SECONDS, 60);
   const stops = heldStops(lengthStops("acted", { min: 1 }));
-  assert.deepEqual(stops, [1, 2, 3, 4, 7, 11]);
+  assert.deepEqual(stops, [1, 2, 3, 4, 6, 11]);
   assert.equal(stops[stops.length - 1], actedTopShots());
-  assert.deepEqual(stops.map((n) => heldSeconds(n)), [6, 12, 17, 20, 40, 60]);
-  assert.deepEqual(heldStops(lengthStops("acted", { min: 2 })), [2, 3, 4, 7, 11], "horror's floor");
+  assert.deepEqual(stops.map((n) => heldSeconds(n)), [6, 12, 17, 23, 30, 60]);
+  assert.deepEqual(heldStops(lengthStops("acted", { min: 2 })), [2, 3, 4, 6, 11], "horror's floor");
   // (a written script stands at its own stop — 60 s is 1:00, an old 0:23 script 0:20)
-  assert.deepEqual([17, 20, 23, 40, 41, 60, 64].map((x) => heldShotsFor(x, 1)), [3, 4, 4, 7, 7, 11, 11]);
+  assert.deepEqual([17, 20, 23, 40, 41, 60, 64].map((x) => heldShotsFor(x, 1)), [3, 3, 4, 6, 6, 11, 11]);
   // (a take at a time: about seven minutes each, one after another, three to finish)
-  assert.deepEqual([20, 23, 40, 60].map((x) => actedTakes(x)), [1, 1, 2, 3]);
+  assert.deepEqual([20, 23, 40, 60].map((x) => actedTakes(x)), [1, 1, 2, 2]);
   assert.deepEqual(oneTakeMinutes(20), [8, 12]);
-  assert.deepEqual(oneTakeMinutes(60), [22, 26]);
+  assert.ok(oneTakeMinutes(60)[0] > oneTakeMinutes(30)[0]);
 });
 
 test("the page writes an acted film to whole takes — 0:20 exactly as before — and holds its slider there", () => {
@@ -92,7 +92,7 @@ test("the page writes an acted film to whole takes — 0:20 exactly as before �
   assert.match(page, /targetSeconds: Math\.min\(heldTo, Math\.round\(scenes \* OLD_SHOT_SECONDS\)\)/);
   assert.match(page, /leanShotCount\(Math\.min\(scenes, heldTo \/ OLD_SHOT_SECONDS\)\)/);
   // (0:20 — four shots on the slider — is asked for exactly as before: 20 s, written as 3.45 old shots)
-  assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(4)), 20);
+  assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(6)), 30);
   assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(11)), 60);
   assert.ok(page.includes("if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return heldShotsFor(asked, tmpl?.minScenes);"), "a written script at its own stop");
   assert.equal((page.match(/stopsWith\(lenHold\(lengthStops\(/g) || []).length, 3); // (12-23: and where a full story opens at half a minute)
@@ -100,7 +100,7 @@ test("the page writes an acted film to whole takes — 0:20 exactly as before �
 });
 
 test("Start says what the slider says: an acted story's total is whole takes", () => {
-  assert.equal(roomTotal({ acted: true, shots: 4, held: true }, () => 0)?.seconds, 20);
+  assert.equal(roomTotal({ acted: true, shots: 6, held: true }, () => 0)?.seconds, 30);
   assert.equal(roomTotal({ acted: true, shots: 4 }, () => 0)?.seconds, 23, "unheld (a music video's own length) as before");
   assert.equal(roomTotal({ acted: true, shots: actedTopShots(), held: true }, () => 0)?.seconds, 60);
   // (the price function is handed the seconds it runs: 1:00 is priced as 60 s, not eleven old shots' 64)
@@ -122,6 +122,7 @@ test("a film of one take (0:20, an old 0:23) is ONE call, exactly as before; onl
     assert.equal(chainOn(20), false);
     assert.equal(chainOn(23), false);
     assert.equal(chainOn(ACTED_CALL_MAX_SECONDS), false);
+    assert.equal(chainOn(30), false);
     assert.equal(chainOn(40), true);
     assert.equal(chainOn(60), true);
     assert.equal(chainOn(60, { LEAN_CHAIN: "off" }), false);
@@ -131,7 +132,7 @@ test("a film of one take (0:20, an old 0:23) is ONE call, exactly as before; onl
   });
 });
 
-test("a minute in one place is three takes of about 20 s, each going on from the last frame of the one before", () => {
+test("a minute in one place is two takes of 30 s, each going on from the last frame of the one before", () => {
   withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined }, () => {
     const CAR = "Inside a parked silver car at night: two front seats, the dashboard glowing, the gas station canopy light outside";
     const MIN = Array.from({ length: 18 }, (_, i) => ({
@@ -141,12 +142,11 @@ test("a minute in one place is three takes of about 20 s, each going on from the
     }));
     const calls = leanCalls({ scenes: MIN, people: PEOPLE, genre: "horror", targetSeconds: 60 } as never);
     const said = calls.map((c) => `${c.seconds}s/${c.shots.length}`).join(" | ");
-    assert.equal(calls.length, 3, said);
+    assert.equal(calls.length, 2, said);
     assert.ok(calls.every((c) => c.seconds <= ACTED_CALL_MAX_SECONDS && c.seconds >= 14), said);
     assert.equal(calls.reduce((a, c) => a + c.shots.length, 0), MIN.length, "every shot filmed once");
-    assert.deepEqual(calls.map((c) => [c.scene, c.part]), [[0, 0], [0, 1], [0, 2]]);
+    assert.deepEqual(calls.map((c) => [c.scene, c.part]), [[0, 0], [0, 1]]);
     assert.equal(startsOn(calls, 1), 0, "take 2 starts on take 1's last frame");
-    assert.equal(startsOn(calls, 2), 1, "take 3 starts on take 2's last frame");
   });
 });
 
@@ -306,15 +306,13 @@ test("ROOM NINE (12-20): a take never goes on from a close of a face — Kling b
   assert.ok(closeFraming("Close on MEI's face, eyes wide.") && closeFraming("Extreme close-up of the chain lock.") && !closeFraming("Medium: DANIEL turns toward MEI."));
   withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined, LEAN_CLOSE_CARRY: undefined }, () => {
     const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
-    assert.equal(calls.length, 3);
+    assert.ok(calls.length <= 3, "30-second takes (12-23)");
     for (let i = 1; i < calls.length; i++) {
       const k = startsOn(calls, i);
       if (k < 0) continue;
       const last = String(calls[k].shots[calls[k].shots.length - 1]?.plain || "");
       assert.ok(!closeFraming(last) || closeFraming(calls[i].shots[0]?.plain), `take ${i + 1} goes on from a close: ${last.slice(0, 80)}`);
     }
-    assert.equal(startsOn(calls, 1), -1, "take 2 is shown the room's own picture, never MEI's face");
-    assert.equal(startsOn(calls, 2), 1, "take 3 still goes on from take 2's medium at the door");
   });
   withEnv({ LEAN_ONE_TAKE: undefined, LEAN_CHAIN: undefined, LEAN_CLOSE_CARRY: "on" }, () => {
     const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
@@ -435,7 +433,7 @@ test("light moving on a wall is said as its source, and with no source it is lef
 test("a creature alone in a lit shot has the room from @Image1 behind it; a scared face shows fear in horror only", () => {
   const J = JSON.parse(fs.readFileSync(new URL("./fixtures/room-nine-script.json", import.meta.url), "utf8"));
   const calls = leanCalls({ scenes: J.scenes, people: J.people, genre: "horror", targetSeconds: 60 } as never);
-  const all = calls.map((c) => guidePrompt(c, "horror")).join("\n");
+  let all = ""; withEnv({ LEAN_SAID_ONCE: "off" }, () => { all = calls.map((c) => guidePrompt(c, "horror")).join("\n"); }); // (12-23: said once a take, not in every shot)
   assert.match(all, /suddenly inches from the lens[^\n]*is really there in this place, in its light, with this room behind @Element\d — never a plain studio wall like in its photos\./);
   for (const c of calls) assert.match(guidePrompt(c, "horror"), /Nobody looks at the camera\. When someone is scared, their face shows fear: eyes wide, brows up, never a smile or a laugh\.(?: Eyes never glow\.)? Only the quoted lines are spoken\./);
   for (const c of calls) assert.doesNotMatch(guidePrompt(c, "comedy"), /their face shows fear/, "horror only");

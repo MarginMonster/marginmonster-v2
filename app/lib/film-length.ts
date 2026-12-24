@@ -39,15 +39,17 @@ export const SHOT_SECONDS: Record<FilmWay, number> = { acted: 5.8, narrated: 9.5
  *  all of it as ONE take and makes every cut itself (lean-scenes.ts → oneTake). The acted slider stops at the stop that reaches
  *  it, and that stop says 0:20 (heldStops, heldSeconds). A music video keeps its song's length (the page asks these only for an
  *  acted story). */
-export const ACTED_CLIP_SECONDS = 20;
+/** (30 since 12-23 — the owner: "well thats even better then make 30 without cuts then": one take holds the place, the clothes and the faces; every join
+ *  between takes was where Ali and Sara's film broke.) */
+export const ACTED_CLIP_SECONDS = 30;
 /** ONE MINUTE IS THREE TAKES (2026-12-20 — the owner: "we wire it in so that 1 minute works but it's 3 20 second Kling clips").
  *  An acted film runs at most ACTED_CLIPS takes of about ACTED_CLIP_SECONDS. Each take is one Kling 4 call that makes every cut
  *  inside it, and each starts on the last frame of the one before (lean-scenes.ts → chainOn, chainParts). A film of one take
  *  — 0:20, the "bangers" — is made exactly as before. */
-export const ACTED_CLIPS = 3;
+export const ACTED_CLIPS = 2;
 export const ACTED_MAX_SECONDS = ACTED_CLIP_SECONDS * ACTED_CLIPS;
 /** The longest one take of a longer film may run, so its cut can fall where the next take starts cleanly (chainParts). */
-export const ACTED_CALL_MAX_SECONDS = 24;
+export const ACTED_CALL_MAX_SECONDS = 30;
 /** The acted slider's take stops: the fewest shots that reach the end of each take — 0:20, 0:40, 1:00. */
 export const actedClipShots = (): number[] => Array.from({ length: ACTED_CLIPS }, (_, k) => Math.ceil(((k + 1) * ACTED_CLIP_SECONDS) / SHOT_SECONDS.acted));
 /** The acted slider's last stop: the fewest shots that reach ACTED_MAX_SECONDS. */
@@ -55,7 +57,7 @@ export const actedTopShots = (): number => actedClipShots()[ACTED_CLIPS - 1];
 /** An acted slider's stops: every stop under one take, then one stop for each take (0:20, 0:40, 1:00). */
 export function heldStops(stops: ReadonlyArray<number>): number[] {
   const clips = actedClipShots();
-  return [...stops.filter((n) => n < clips[0]), ...clips];
+  return [...stops.filter((n) => n < clips[0] && secondsFor("acted", n) < ACTED_CLIP_SECONDS - 3), ...clips]; // (never a 0:29 beside 0:30)
 }
 /** How long an acted film of so many shots runs: under one take, its own seconds; from one take on, whole takes — 20, 40 or
  *  60 seconds, never more than ACTED_MAX_SECONDS. */
