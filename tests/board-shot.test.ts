@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
-import { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn, wearIn } from "../app/lib/board-shot.ts";
+import { boardShotAsk, boardShotLook, boardShotVerdict, mapOf, shotIn, wearIn, lightIn } from "../app/lib/board-shot.ts";
 const story = "A chase.\n\nFIXED: Night. The market is at SCREEN RIGHT, the dark road at SCREEN LEFT.\nOMAR: a man.\n\nShot 1 [0-4s]: Wide.";
 test("the board draws the writer's shot, with the film's map and the people's own clothes (12-23)", () => {
   assert.equal(mapOf(story), "Night. The market is at SCREEN RIGHT, the dark road at SCREEN LEFT."); assert.equal(mapOf("no map here"), "");
@@ -29,4 +29,10 @@ test("the board wears the script's clothes, whoever plays it, and has the room's
   const cast = ["OMAR, a man in his thirties, wearing a rust-orange flannel shirt and jeans", "OMARA, a woman, wearing a red dress", "MEI, a woman with black hair"];
   assert.equal(wearIn(cast, "Omar"), "a rust-orange flannel shirt and jeans"); assert.equal(wearIn(cast, "MEI"), ""); assert.equal(wearIn(undefined, "X"), "");
   assert.match(boardShotAsk({ visual: "Wide.", where: "Cabin: two wooden chairs", map: "", people: [] }), /with every one of these things in view, as many as it says: Cabin: two wooden chairs/);
+});
+
+test("the hour and the light come first in what the artist is told (12-24: a night cabin drawn by day)", () => {
+  const map = "One room, night. Clean rented cabin, pine walls. Centre: a round table under one warm hanging lamp, the only light. Screen right: stone fireplace.";
+  assert.equal(lightIn(map), "One room, night. Centre: a round table under one warm hanging lamp, the only light."); assert.equal(lightIn("A room. A table."), "");
+  const ask = boardShotAsk({ visual: "Wide.", where: "Cabin", map, people: [] }); assert.ok(ask.indexOf("THE HOUR AND THE LIGHT") < ask.indexOf("THE SHOT, exactly"));
 });

@@ -23,12 +23,16 @@ export function wearIn(cast: ReadonlyArray<unknown> | null | undefined, name: st
   return (line.match(/\b(?:wearing|dressed in)\s+([^.;]{6,220})/i)?.[1] || "").replace(/\s+/g, " ").trim();
 }
 
+/** the film's own words for the hour and the light, out of its map: a long paragraph hid "night" from the artist, and a horror cabin was drawn in daylight (12-24) */
+export const lightIn = (map: string): string => (String(map || "").match(/[^.!?]+[.!?]?/g) || []).map((x) => x.trim()).filter((x) => /\b(?:night|midnight|day|daylight|dawn|dusk|evening|morning|afternoon|noon|sunset|sunrise|sun|sunlight|moon|moonlight|lamp|lamps|candle|candles|bulb|bulbs|streetlamp|streetlight|dark|only light)\b/i.test(x)).join(" ").slice(0, 420);
+
 export type BoardPerson = { name: string; wear?: string; creature?: boolean };
 
 export function boardShotAsk(o: { visual: string; where: string; map: string; people: BoardPerson[]; /** the first place's picture is the last reference */ before?: boolean; fix?: string; hint?: string }): string {
   const who = o.people.map((p, i) => `Reference image ${i + 1} is ${p.name}: ${p.creature ? "exactly this creature, in every detail, full size" : `the same face, hair, skin and age${p.wear ? `, wearing ${p.wear}` : ", wearing exactly what they wear there"}`}.`).join(" ");
   return [
     "One frame of a film, a real photograph shot on a 35mm lens. The picture fills the whole frame, edge to edge.",
+    lightIn(o.map) ? `THE HOUR AND THE LIGHT, before anything else: ${lightIn(o.map)} What is seen through any door or window is in that same hour.` : "",
     `THE SHOT, exactly as written, with its camera position, its distance, who faces which way and what is at screen left and screen right: ${o.visual.replace(/\s+/g, " ").trim().slice(0, 900)}`,
     o.where ? `THE PLACE, with every one of these things in view, as many as it says: ${o.where.replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
     o.map ? `WHERE EVERYTHING IS IN THIS FILM (keep these sides; show only what this shot sees): ${o.map}` : "",
