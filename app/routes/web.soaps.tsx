@@ -26,7 +26,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // (?with=… — tapped on the cast page)
   const own = await (await import("../lib/soap-story.server")).ownSoapActors(shop.id);
   // THEIRS SO FAR, each one a tap from its next episode
-  const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", title: { startsWith: "Soap — " } }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, bodyJson: true, metaJson: true } });
+  const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", title: { startsWith: "Soap — " } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, bodyJson: true, metaJson: true } });
   const made = rows.flatMap((r) => { try { const m = (JSON.parse(r.metaJson || "{}") as { soap?: Record<string, unknown> }).soap, story = soapStoryIn(m, own), video = String((JSON.parse(r.bodyJson || "{}") as { videoUrl?: unknown }).videoUrl || ""); return story && video ? [{ id: r.id, story, video, picture: String(m?.picture || "") }] : []; } catch { return []; } });
   return json({ made, lang: normalizeContentLang(shop.contentLang), own, food: new URL(request.url).searchParams.get("world") === "food", first: soapActor(new URL(request.url).searchParams.get("with"), own)?.id || "", canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"), free: isAdminEmail(account.email) });
 };
