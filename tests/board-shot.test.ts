@@ -25,3 +25,7 @@ test("the shot is read whole from the writer's prompt, on lines or in one paragr
 test("walking across the road the shot has them walk along is drawn again, and says how (12-24)", () => {
   const v = boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":true,"along":false,"why":""}')!; assert.equal(v.ok, false); assert.match(v.why, /road runs left to right/);
 });
+
+test("one jacket on the rack is one jacket (12-24)", () => {
+  const v = boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":true,"along":true,"things":false,"why":""}')!; assert.equal(v.ok, false); assert.match(v.why, /draw only that one/);
+});
