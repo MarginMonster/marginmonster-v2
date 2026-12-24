@@ -3948,7 +3948,7 @@ export async function generateTestMovie(opts: {
       const refs = [...here.map((c) => abs(c.faceUrl)!), ...(before ? [before] : [])];
       const people = here.map((c) => ({ name: c.name.trim(), wear: wornBy[nameKey(c.name)], creature: isCreature(c) || c.role === "threat" }));
       let best: { url: string; faults: number } | null = null, fix = "";
-      for (let n = 0; n < 3; n++) {
+      for (let n = 0; n < 2; n++) {
         if (opts.seedsOnly && n > 0 && (await seedsStopped())) break;
         const prompt = boardShotAsk({ visual, where: String(treatment.scenes[at]?.where || ""), map, people, before: !!before, fix, hint: genreLook(tmpl.key, tmpl.sceneHint) });
         let url: string | null = null;

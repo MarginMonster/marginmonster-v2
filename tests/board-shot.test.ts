@@ -21,11 +21,6 @@ test("the shot is read whole from the writer's prompt, on lines or in one paragr
   assert.equal(mapOf(one), "Night. Market at SCREEN RIGHT. There is one OMAR.");
   assert.equal(shotIn(one, 1), "Wide, side on. OMAR walks."); assert.equal(shotIn(one, 2), "OMAR runs in. The KEEPER is at the dark left edge of frame."); assert.equal(shotIn(one, 3), "");
 });
-
-test("walking across the road the shot has them walk along is drawn again, and says how (12-24)", () => {
-  const v = boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":true,"along":false,"why":""}')!; assert.equal(v.ok, false); assert.match(v.why, /road runs left to right/);
-});
-
-test("one jacket on the rack is one jacket (12-24)", () => {
-  const v = boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":true,"along":true,"things":false,"why":""}')!; assert.equal(v.ok, false); assert.match(v.why, /draw only that one/);
+test("four questions, two draws (12-24)", () => {
+  const look = boardShotLook({ visual: "x", map: "", names: ["A"] }); assert.equal((look.match(/true\|false/g) || []).length, 4); assert.ok(fs.readFileSync("app/lib/film-dialogue.server.ts", "utf8").includes("n < 2; n++"));
 });
