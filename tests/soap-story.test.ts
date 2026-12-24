@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -170,4 +170,10 @@ test("a soap is any length to 30 s and any shape, by the films' own controls (th
   assert.equal(soapLengthOf(20), 20); assert.equal(soapLengthOf(17), 15); for (const n of SOAP_LENGTHS) assert.ok(soapShotsMax(n) >= 4 && soapWordsMax(n) > n);
   assert.equal(soapStoryIn({ ...RAW, shape: "16:9" })!.shape, "16:9"); assert.equal(soapStoryIn({ ...RAW, shape: "4:7" })!.shape, undefined); assert.ok(soapOpenAsk(soapStoryIn({ ...RAW, shape: "16:9" })!).ask.includes("widescreen"));
   const s = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8"); assert.ok(s.includes("<LengthSlider") && s.includes("so-arr") && s.includes("setShape(x)"));
+});
+
+test("no stock soap lines, and nothing their last soaps already said (the owner, 12-23: 'let me explain' three times running)", () => {
+  const p = soapAsk({ world: "food", idea: "", cast: [], seconds: 15, lang: "English", used: ["Stop the wedding!"] }); assert.ok(p.includes("NO STOCK SOAP LINES") && p.includes('"Stop the wedding!"'));
+  const with_ = (say: string) => soapStoryIn({ ...RAW, shots: RAW.shots.map((x, i) => (i === 0 ? { ...x, by: x.cast[0], say } : x)) })!;
+  assert.ok(soapStock(with_("Scarlett, let me explain!")) && soapStock(with_("I can explain everything!")) && !soapStock(with_("Who told you?")) && !soapStock(with_("Let me explain."), "he says let me explain"));
 });

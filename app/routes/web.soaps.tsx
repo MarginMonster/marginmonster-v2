@@ -52,7 +52,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // (nobody chosen and the idea says who is in it: they are, never the pair we stood there — own-people.server.ts)
     const said = String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), own2 = form.get("ours") === "1" && said.trim().length > 11 ? (await (await import("../lib/own-people.server")).ideaBrings(said)).people : false;
     const cast = own2 ? [] : String(form.get("cast") || "").split(",").filter((id) => soapActor(id, own)).slice(0, SOAP_PICK_MAX);
-    try { return json({ story: await writeSoap({ world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), after, own }) }); }
+    // (what their last soaps said is not said again)
+    const lately = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", title: { startsWith: "Soap — " } }, orderBy: { createdAt: "desc" }, take: 6, select: { metaJson: true } }).catch(() => []);
+    const used = [...new Set(lately.flatMap((r) => { try { return ((JSON.parse(r.metaJson || "{}") as { soap?: { shots?: Array<{ say?: unknown }> } }).soap?.shots || []).map((x) => String(x?.say || "").trim()); } catch { return []; } }).filter(Boolean))].slice(0, 40);
+    try { return json({ story: await writeSoap({ used, world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), after, own }) }); }
     catch (e) {
       console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
       return json({ error: tr(lang, "The story didn't come through. Try again.") });

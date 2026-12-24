@@ -597,6 +597,8 @@ export type LeanShot = {
   shows?: string[];
 };
 export type LeanCall = {
+  /** the whole film is this one take */
+  whole?: boolean;
   /** the place's key (film-seeds.ts → placeKeyOf) — its picture is the call's first frame */
   placeKey: string;
   /** set by the run (lean-scenes.server.ts) when this take really starts on the AT-WINDOW picture of its creature outside */
@@ -1467,7 +1469,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     leanShots.forEach((s, k) => { const was = k ? leanShots[k - 1].index : s.index; if (keys[s.index] !== keys[was]) s.newPlace = placeSaid(wheres[s.index]); });
     const seconds = secs.reduce((a, b) => a + b, 0);
     const light = lightOf.get(d.placeKey);
-    return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
+    return { ...(wholeInOne && drafts.length === 1 ? { whole: true } : {}), placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
   }), o.people));
 }
 
@@ -2734,7 +2736,37 @@ export function recurringThings(calls: ReadonlyArray<Pick<LeanCall, "shots">>): 
 export const thingAsk = (name: string): string => `A clear photograph of the ${name} in picture 1: the very same one, the same shape, size, colour and markings, standing where it stands, filling most of the picture, with a little of what is around it so its real size can be seen. Switched off or blank if it has a screen. Nobody in the picture. If it is not in picture 1, one ordinary ${name} that belongs in that room. A real photograph.`;
 /** The ask that puts an actor's portrait in the film's clothes. */
 export const wanDressAsk = (look: string): string => `Keep this photograph exactly: the same person, the same face, hair, skin, pose and framing, the same light and plain background. Change ONLY the clothes: they are now ${oneLine(look).replace(/[()]/g, "")}. Anything worn below the waist is out of the picture. A real photograph, no text.`;
+/** THE STORY, TOLD PLAINLY (the owner, 12-23, of Wan given one paragraph and four lines: "that wan looks pretty good … the rest pretty fire"): what
+ *  happens, in order, in ordinary sentences with the lines where they are said. No clock, no camera list, no rules shot by shot. */
+export function plainStory(call: Pick<LeanCall, "shots" | "elements" | "where">): string {
+  const name = (t: string): string => t.replace(/@Element(\d+)/g, (m, n) => { const p = call.elements[Number(n) - 1]; return p ? p.full || p.name : m; });
+  const at = placeSaid(call.where);
+  return [`It happens here: ${at}.`, ...call.shots.map((s) => {
+    const t = String(s.plain !== undefined ? s.plain : s.prompt || "").replace(ONCE_SAID, "").replace(/\s*(?:Whoever [^.]*? turns? to face @Element\d+[^.]*|@Element\d+ (?:is really there|stays hidden) [^.]*)\./gi, "").replace(/\s*(?:Nobody speaks|Only [^.]*? (?:is|are) in this shot|Nobody is in this shot|Nobody else is seen)\./g, "")
+      .replace(/^\s*(?:extreme\s+|tight\s+|big\s+)?(?:wide|medium|close(?:-?up)?|two[- ]shot|low angle|high angle)(?:\s+shot)?\s*:\s*/i, "").replace(/^\s*(?:extreme\s+|tight\s+)?close(?:-?up)? on /i, "We are close on ").trim();
+    return `${s.newPlace ? `Now they are here: ${s.newPlace}. ` : ""}${name(t)}`;
+  })].filter(Boolean).join("\n");
+}
+/** one take that is the whole film, on Wan: who is in which picture, the story, nothing else (WAN_STORY=off: the long form, as before) */
+function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): Record<string, unknown> | null {
+  const pictures: string[] = [], roles: string[] = [];
+  const speakers = call.elements.filter((p) => call.voiced.includes(p.name)), samples = speakers.map((p) => String(o.sampleFor?.(p.id) || ""));
+  const heard = speakers.length > 0 && speakers.length <= WAN_VOICES_MAX && samples.every(Boolean);
+  for (const p of call.elements) {
+    const f = o.filesFor(p.id); if (!f.frontalImage || pictures.length >= WAN_PICTURES_MAX) return null;
+    pictures.push(f.frontalImage);
+    const who = p.full || p.name, v = heard ? speakers.indexOf(p) : -1, look = p.look ? oneLine(p.look).replace(/[()]/g, "").replace(/[.\s]+$/, "") : "";
+    roles.push(`${who} is ${p.creature ? "the creature" : "the person"} in Image ${pictures.length}${look && !p.creature ? `: ${look}, all through` : ""}.${v >= 0 ? ` ${who} speaks in the voice of Audio ${v + 1}.` : ""}`);
+  }
+  for (const t of o.things || []) if (pictures.length < WAN_PICTURES_MAX) { pictures.push(t.image); roles.push(`The ${t.name} is the one in Image ${pictures.length}.`); }
+  return {
+    prompt: [roles.join(" "), plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
+    reference_image_urls: pictures, ...(heard ? { reference_audio_urls: samples } : {}),
+    duration: Math.max(2, Math.min(30, Math.round(call.seconds))), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true,
+  };
+}
 export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; /** the things the film keeps coming back to, each with its one picture */ things?: ReadonlyArray<{ name: string; image: string }>; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
+  if (call.whole && call.elements.length && process.env.WAN_STORY !== "off") { const b = wanStoryBody(call, o); if (b) return b; }
   const pictures: string[] = [o.placeImage];
   const roles: string[] = [], tagOf = new Map<number, string>();
   const each = Math.max(1, Math.min(3, Math.floor((WAN_PICTURES_MAX - 1) / Math.max(1, call.elements.length))));

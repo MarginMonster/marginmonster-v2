@@ -88,3 +88,15 @@ test("a film Wan cannot make is never priced as Wan, and every engine of this pa
   for (const k of ["kling4", "kling4720", "seedance25", "wan30", "wan30720"]) assert.equal(madeLean(k), true, k);
   for (const k of ["kling3", "veo", "", null]) assert.equal(madeLean(k), false, String(k));
 });
+
+test("a whole film in one take on Wan is told as a plain story, with the cast's pictures and voices (the owner, 12-23)", () => {
+  const was = process.env.LEAN_ONE_TAKE; delete process.env.LEAN_ONE_TAKE;
+  try {
+    const people = [{ id: "omar", name: "OMAR", look: "a man, wearing a grey coat" }, { id: "mei", name: "MEI", look: "a woman, wearing a red scarf" }, { id: "grey", name: "GREY", creature: true }] as never[];
+    const road = "Road: dark road at night, dry trees", scenes = [["Wide: OMAR and MEI walk toward the camera.", "MEI: How far is it?", road], ["Medium: OMAR and MEI turn and stare at GREY behind them.", "OMAR: Run!", road], ["Wide: OMAR and MEI burst into the crowd.", "", "Market: crowded bazaar, fruit stalls"]].map(([visual, caption, where]) => ({ visual, caption, where, secs: 4 }));
+    const calls = leanCalls({ scenes, people, genre: "horror", targetSeconds: 12, maxSeconds: 30, chainMax: 30 } as never); assert.equal(calls.length, 1); assert.equal(calls[0].whole, true);
+    const b = leanRequestBody(calls[0], { placeImage: "https://x/board.jpg", filesFor, voiceFor: () => "", sampleFor, aspect: "16:9", engine: LEAN_ENGINES.wan30720, guide: true, genre: "horror" }) as Record<string, any>;
+    assert.equal(b.reference_image_urls.length, 3); assert.equal(b.reference_audio_urls.length, 2); assert.ok(!/@Element|@Image|\d+–\d+ s:|Wide:|in this shot|SHOTS:/.test(b.prompt), b.prompt);
+    assert.ok(b.prompt.includes("GREY is the creature in Image") && b.prompt.includes('"How far is it?"') && b.prompt.includes("Now they are here: crowded bazaar") && b.prompt.length < 1300, b.prompt);
+  } finally { if (was === undefined) delete process.env.LEAN_ONE_TAKE; else process.env.LEAN_ONE_TAKE = was; }
+});

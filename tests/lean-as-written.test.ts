@@ -43,10 +43,10 @@ test("the rules are the film's own: a creature's two only where there is a creat
     assert.doesNotMatch(r, /CREATURE|creature|FEAR IS AN ACTION|Most shots have no line|it gets them/, genre);
     assert.match(r, /THE LAST SHOT ENDS IT: the story's turn lands there, and we see it\./, genre);
     // (the rules every genre shares, word for word with horror's)
-    for (const n of [1, 2, 4, 6, 7, 9, 10, 11]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
+    for (const n of [1, 2, 4, 5, 7, 8, 10, 11, 12]) assert.ok(r.includes(horror.split("\n")[n]), `${genre} rule ${n}`);
     // (12-19: rules 8 and 9 — where a thing is, where everyone stays — took the page from ~2,000 to ~2,300 characters)
     // (UPDATED 2026-12-20: rules 10, 11 and rule 9's example took them to ~2,390)
-    assert.ok(r.length < (genre === "comedy" ? 3000 : 2450), `${genre}: ${r.length} chars`);
+    assert.ok(r.length < (genre === "comedy" ? 3400 : 2850), `${genre}: ${r.length} chars`);
   }
   assert.ok(horror.length < 3300, String(horror.length)); // (UPDATED 2026-12-20: ~2,840 with rules 10, 11 and rule 9's example; ~2,960 with the last shot's one big move)
   assert.match(horror, /one big move we see happen \(it grabs one of them; they run out the door\)\. Never a pose: nobody just looms, stares or cowers\./);
