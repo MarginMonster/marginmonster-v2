@@ -95,7 +95,7 @@ test("the page writes an acted film to whole takes â€” 0:20 exactly as before â€
   assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(4)), 20);
   assert.equal(Math.max(ACTED_CLIP_SECONDS, heldSeconds(11)), 60);
   assert.ok(page.includes("if (tr && !narrated && !tmpl?.lipSyncSinger && asked > 0) return heldShotsFor(asked, tmpl?.minScenes);"), "a written script at its own stop");
-  assert.equal((page.match(/stopsWith\(lenHold\(lengthStops\(/g) || []).length, 2);
+  assert.equal((page.match(/stopsWith\(lenHold\(lengthStops\(/g) || []).length, 3); // (12-23: and where a full story opens at half a minute)
   assert.match(page, /const lenHeld = !narrated && !tmpl\?\.lipSyncSinger;/);
 });
 
