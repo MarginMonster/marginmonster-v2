@@ -27,6 +27,7 @@ const env = (k: string, v: string | undefined, fn: () => string): string => {
 const sent = (genre = "horror", ss = scenes): string => leanCalls({ scenes: ss, people, genre, targetSeconds: 13 } as Parameters<typeof leanCalls>[0]).map((c) => guidePrompt(c, genre)).join("\n");
 const lineOf = (t: string, re: RegExp): string => t.split("\n").find((l) => re.test(l)) || "";
 
+process.env.LEAN_SAID_ONCE = "off"; // (12-23: these pin the per-shot notes; a take of four shots or more says them once)
 test("the reader: a shape or shadow behind a see-through covering is hidden; a hand round it, a reveal, a person in front are seen", () => {
   assert.equal(hiddenBehindCover("Close on the curtain. Behind the blue cloth, a dark shape slowly sits up. The shadow of a head rises."), "the blue cloth");
   assert.equal(hiddenBehindCover("A tall silhouette stands behind the shower curtain, unmoving."), "the shower curtain");

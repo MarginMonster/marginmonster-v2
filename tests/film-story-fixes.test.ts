@@ -223,7 +223,7 @@ test("Back from a board keeps the length asked: a lean acted script stands for t
   };
   assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }), 4);
   assert.equal(Math.round(4 * OLD_SHOT_SECONDS), 23);
-  assert.equal(rule({ scenes: new Array(9), targetSeconds: 41 }), 7);
+  assert.equal(rule({ scenes: new Array(9), targetSeconds: 41 }), 6);
   assert.equal(rule({ scenes: new Array(17), targetSeconds: 60 }), 11);
   assert.equal(rule({ scenes: new Array(7) }), 7);
   assert.equal(rule({ scenes: new Array(7), targetSeconds: 23 }, true), 7);

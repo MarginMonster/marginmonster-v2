@@ -1718,7 +1718,7 @@ const isOutside = (where: string): boolean => {
   const label = oneLine(where).split(/[,:—]/)[0].trim();
   return process.env.LEAN_SAME_STREET !== "off" && (outdoorPlace(where) || outdoorPlace(label) || /\b(?:street|road|lane|alley|bazaar|market|path|highway|park|forest|woods|field|beach|graveyard|cemetery)\b/i.test(label));
 };
-const ONCE_SAID = /\s*(?:There is only ONE @Element\d+ in the picture\.|@Element\d+ is really there in this place, in its light[^.]*\.|The camera creeps slowly in\.)/g;
+const ONCE_SAID = /\s*(?:There is only ONE @Element\d+ in the picture\.|@Element\d+ is really there in this place, in its light[^.]*\.)/g;
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -2742,7 +2742,7 @@ export function plainStory(call: Pick<LeanCall, "shots" | "elements" | "where">)
   const name = (t: string): string => t.replace(/@Element(\d+)/g, (m, n) => { const p = call.elements[Number(n) - 1]; return p ? p.full || p.name : m; });
   const at = placeSaid(call.where);
   return [`It happens here: ${at}.`, ...call.shots.map((s) => {
-    const t = String(s.plain !== undefined ? s.plain : s.prompt || "").replace(ONCE_SAID, "").replace(/\s*(?:Whoever [^.]*? turns? to face @Element\d+[^.]*|@Element\d+ (?:is really there|stays hidden) [^.]*)\./gi, "").replace(/\s*(?:Nobody speaks|Only [^.]*? (?:is|are) in this shot|Nobody is in this shot|Nobody else is seen)\./g, "")
+    const t = String(s.plain !== undefined ? s.plain : s.prompt || "").replace(ONCE_SAID, "").replace(/\s*(?:Whoever [^.]*? turns? to face @Element\d+[^.]*|@Element\d+ (?:is really there|stays hidden) [^.]*)\./gi, "").replace(/\s*(?:The camera creeps slowly in|Nobody speaks|Only [^.]*? (?:is|are) in this shot|Nobody is in this shot|Nobody else is seen)\./g, "")
       .replace(/^\s*(?:extreme\s+|tight\s+|big\s+)?(?:wide|medium|close(?:-?up)?|two[- ]shot|low angle|high angle)(?:\s+shot)?\s*:\s*/i, "").replace(/^\s*(?:extreme\s+|tight\s+)?close(?:-?up)? on /i, "We are close on ").trim();
     return `${s.newPlace ? `Now they are here: ${s.newPlace}. ` : ""}${name(t)}`;
   })].filter(Boolean).join("\n");

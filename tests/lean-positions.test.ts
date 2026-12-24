@@ -12,7 +12,7 @@ test("the writer is told where a thing is and that everyone stays put — every 
   for (const o of [{ genre: "horror", creature: true }, { genre: "comedy" }, { genre: "romance" }, { genre: "mystery" }]) {
     const r = leanRulesFor(o);
     assert.match(r, /An object is shown where it really is, on what holds it: "Close on the door of one locker in the row along the wall"\./, o.genre);
-    assert.match(r, /9\. EVERYONE STAYS WHERE THEY ARE until a shot shows them move\. Each VISUAL says where each person in it is and which way they face \(at the sink, facing the back door\)\. A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see \("JAMAL's POV:"\) or close on one thing\./, o.genre);
+    assert.match(r, /10\. EVERYONE STAYS WHERE THEY ARE until a shot shows them move\. Each VISUAL says where each person in it is and which way they face \(at the sink, facing the back door\)\. A Wide shows everyone who is in that room; to leave one of them out, make the shot what they see \("JAMAL's POV:"\) or close on one thing\./, o.genre);
     assert.doesNotMatch(r, /Say which way they face or move/, o.genre);
   }
   // (the film today's engine makes keeps its rules word for word)
