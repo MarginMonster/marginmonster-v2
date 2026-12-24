@@ -37,7 +37,7 @@ import {
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
   PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, openingAsk, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, runsAtUs, startsOn, wholeShots } from "./lean-scenes.ts";
+import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, lookWithWear, oneTake, runsAtUs, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -325,7 +325,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
       // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
       ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wholeOutfit(wearOf(f.look), f.look)].filter(Boolean).join(", ") }
-      : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look), ...(f.creature ? { creature: true } : {}) })),
+      : { name: f.name, id: f.id, face: faces[f.id], look: f.creature ? shortLook(f.look) : lookWithWear(f.look), ...(f.creature ? { creature: true } : {}) })),
   ];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
   // (HOW EACH CALL IS SENT — lean-scenes.ts → leanPromptMode: Kling's own structure unless LEAN_PROMPT=shots. Only

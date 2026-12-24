@@ -82,3 +82,9 @@ test("Ali and Sara, 12-23: they run at us while it comes after them; her own fee
   const srv = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
   assert.ok(srv.includes("!strangers(c.placeKey)") && srv.includes("!strangers(k)") && srv.includes("prev >= 0 && runsAtUs(c)"));
 });
+
+test("what an invented person wears reaches the takes (12-23)", async () => {
+  const { lookWithWear } = await import("../app/lib/lean-scenes.ts");
+  assert.equal(lookWithWear("a 9-year-old Pakistani boy with short black hair, wearing a blue school shirt and grey trousers"), "a 9-year-old Pakistani boy with short black hair, wearing a blue school shirt and grey trousers");
+  assert.ok(lookWithWear(`a woman, wearing ${"a long red coat and ".repeat(12)}`).length < 130); assert.equal(lookWithWear("a tall man"), "a tall man");
+});

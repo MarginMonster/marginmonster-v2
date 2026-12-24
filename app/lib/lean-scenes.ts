@@ -328,6 +328,15 @@ export function withLegs(look: string, env: Env = process.env): string {
 export const withoutChosenLegs = (look: string): string => String(look || "").replace(new RegExp(`,? and ${LEGS_CHOSEN}$`, "i"), "");
 /** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
  *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
+/** (WHO THEY ARE AND WHAT THEY WEAR — 12-23, Ali and Sara again: "a 9-year-old Pakistani boy with short black hair, wearing a blue school shirt …" was cut
+ *  at 70 characters, before "wearing": the takes were never told his clothes, and the film chose its own.) */
+export function lookWithWear(look: string): string {
+  const s = String(look || "").replace(/\s+/g, " ").replace(/["“”()]/g, "").trim(), at = s.search(/\b(?:wearing|dressed in)\b/i);
+  if (at < 0) return shortLook(s);
+  const who = shortLook(s.slice(0, at).replace(/[,\s]+$/, "")), wear = s.slice(at).split(/[.;]/)[0].trim();
+  const cut = wear.length <= 110 ? wear : wear.slice(0, 110).replace(/\s+\S*$/, "").replace(/(?:,|\s+(?:and|with|a|an|the|in|of))+$/i, "");
+  return [who, cut].filter(Boolean).join(", ");
+}
 export function shortLook(look: string): string {
   const s = String(look || "").replace(/\s+/g, " ").replace(/["“”()]/g, "").trim();
   if (s.length <= 70) return s;
