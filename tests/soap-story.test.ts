@@ -184,3 +184,8 @@ test("one writer, taught, and a walk to a new place is one unbroken shot (12-24)
   const base = soapStoryIn(RAW)!, raw = { ...base, place: "A kitchen at night, one lamp", shots: base.shots.map((x, i) => (i === 1 ? { ...x, where: "A garden at dawn, wet grass", walk: true } : { ...x, walk: true })) };
   const s = soapStoryIn(raw)!; assert.equal(s.shots[1].walk, true); assert.ok(!s.shots[0].walk); assert.match(soapTakeAsk(s).ask, /they get there in this one unbroken shot, the place they leave and the new one both in the frame: A garden at dawn/);
 });
+
+test("what the writer wrote for a shot arrives whole (12-24: cut at 260 letters, mid-sentence)", () => {
+  const base = soapStoryIn(RAW)!, long = "One unbroken shot, the camera travelling left to right with her. " + "She walks past the table and the window, out of the door and into the rain. ".repeat(6).trim();
+  const s = soapStoryIn({ ...base, shots: base.shots.map((x, i) => (i ? x : { ...x, see: long })) })!; assert.equal(s.shots[0].see, long); assert.ok(soapTakeAsk(s).ask.includes(long));
+});

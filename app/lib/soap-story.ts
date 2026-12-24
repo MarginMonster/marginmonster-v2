@@ -61,7 +61,7 @@ export const SOAP_PLACES: ReadonlyArray<{ key: string; label: string; say: strin
   { key: "courtroom", label: "Courtroom", say: "a wood-panelled courtroom" },
   { key: "pool", label: "Pool villa", say: "the terrace of a villa with a swimming pool at golden hour" },
 ];
-export const SOAP_IDEA_MAX = 1500, SOAP_SAY_MAX = 90, SOAP_SEE_MAX = 260, SOAP_PLACE_MAX = 260, SOAP_WEAR_MAX = 140, /** the leads a maker can pick */ SOAP_PICK_MAX = 4, /** everybody in one episode, invented ones too (the engine takes ten pictures) */ SOAP_CAST_MAX = 8, SOAP_SHOTS_MIN = 3;
+export const SOAP_IDEA_MAX = 1500, SOAP_SAY_MAX = 90, /** (12-24: 260 cut the taught writer's shots off in the middle of a sentence) */ SOAP_SEE_MAX = 900, SOAP_PLACE_MAX = 500, SOAP_WEAR_MAX = 240, /** the leads a maker can pick */ SOAP_PICK_MAX = 4, /** everybody in one episode, invented ones too (the engine takes ten pictures) */ SOAP_CAST_MAX = 8, SOAP_SHOTS_MIN = 3;
 export const soapShotsMax = (s: SoapLength): number => ({ 10: 4, 15: 5, 20: 6, 25: 8, 30: 9 })[s];
 const SHOTS_SAID: Readonly<Record<SoapLength, string>> = { 10: "3 or 4", 15: "4 or 5", 20: "5 or 6", 25: "6 to 8", 30: "7 to 9" };
 /** the most words that can be SAID in it, at an acted pace with room to look at a face */
