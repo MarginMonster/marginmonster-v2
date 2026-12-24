@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStopped, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStillThere, soapStopped, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { cardsOffCuts, spokenWords } from "../app/lib/narrated-core.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
@@ -218,4 +218,11 @@ test("the next episode opens where the last one STOPPED (12-24)", () => {
   const moved = { ...one, shots: one.shots.map((x, i) => (i === 1 ? { ...x, where: "The parking lot at night." } : x)) }, st = soapStopped(moved);
   assert.equal(st.place, "The parking lot at night."); assert.ok(st.at! > soapTimes(moved)[1].from && st.at! < moved.seconds);
   assert.equal(soapGoesOn(soapStoryIn({ ...RAW, episode: 2 })!, moved).place, "The parking lot at night.");
+});
+
+test("somebody invented for the last episode is still in the next one (12-24)", () => {
+  const ruby = { id: "new1", name: "Ruby", sex: "f" as const, look: "a grey cat", voice: "sweet" }, one = { ...soapStoryIn(RAW)!, extras: [ruby] };
+  const raw = { ...RAW, extras: [], shots: RAW.shots.map((x: { cast: string[] }, i: number) => (i ? x : { ...x, cast: [...x.cast.slice(0, 1), "new1"] })) };
+  assert.ok(!soapStoryIn(raw)!.shots[0].cast.includes("new1"));
+  const two = soapStoryIn(soapStillThere(raw, one))!; assert.ok(two.shots[0].cast.includes("new1")); assert.equal(two.extras![0].name, "Ruby");
 });

@@ -153,6 +153,8 @@ export default function Soaps() {
   const write = (after?: SoapStory) => { setErr(""); show(); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(!after && !touched ? { ours: "1" } : {}), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
   const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
   const inIt = story ? soapCastOf(story, soapFolk(story, d.own)) : [];
+  // (the next episode is being written: it is that soap that is named, not the pair on the stage)
+  const shown = story && (!writing || writer.formData?.get("after")) ? inIt : stars;
   const shelf = kind === "Yours" ? d.own : SOAP_CAST.filter((a) => a.world === world && a.kind === kind);
   const over = story ? soapWords(story) - soapWordsMax(story.seconds) : 0;
   const ready = !!story && over <= 0 && !!story.place.trim() && story.shots.every((s) => s.see.trim() && (!s.by || s.say.trim())) && story.shots.some((s) => s.by);
@@ -167,8 +169,8 @@ export default function Soaps() {
   return (
     <div className="so" ref={page}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      {inside ? <header className="so-top"><button type="button" onClick={() => { setInside(false); window.setTimeout(() => page.current?.scrollIntoView({ block: "start" }), 60); }}>‹ {t("Back")}</button><h1>{t(world === "food" ? "Fruit Soaps" : "Animal Soaps")}</h1><p>{[...(story && !writing ? inIt : stars).map((a) => a.name), t(SHAPE_NAME[shape])].join(" · ")}</p></header> : null}
-      {inside && (writing || !story) ? <section className="so-script"><WritersRoom t={t} faces={stars.map((a) => ({ name: a.name, img: soapImg(a) }))} plot={idea.trim()} chips={[picked]} writing={writing} onWrite={() => write()} error={writing ? null : said || null} /></section> : null}
+      {inside ? <header className="so-top"><button type="button" onClick={() => { setInside(false); window.setTimeout(() => page.current?.scrollIntoView({ block: "start" }), 60); }}>‹ {t("Back")}</button><h1>{t(world === "food" ? "Fruit Soaps" : "Animal Soaps")}</h1><p>{[...shown.map((a) => a.name), t(SHAPE_NAME[shape])].join(" · ")}</p></header> : null}
+      {inside && (writing || !story) ? <section className="so-script"><WritersRoom t={t} faces={shown.map((a) => ({ name: a.name, img: soapImg(a) }))} plot={shown === stars ? idea.trim() : ""} chips={[picked]} writing={writing} onWrite={() => write()} error={writing ? null : said || null} /></section> : null}
       {!inside ? <section className="so-room">
         <div className="so-left">
           <div className={`so-stage is-${world}`} style={{ backgroundImage: `url(/soaps/room/stage-${world}.webp?v=1)` }}>

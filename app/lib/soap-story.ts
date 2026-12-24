@@ -158,7 +158,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
     `YOU ARE NOT LIMITED TO THE CAST. Anybody the story needs who is not in it, you INVENT under "extras": a father, a sister, a boss, a waiter, a judge, a crowd of guests as one or two faces. Up to ${SOAP_CAST_MAX} characters in the whole episode. Each: id "new1", "new2"… ; name; sex; kid (true for a child); look: ${o.world === "food" ? "which food they are" : "which animal they are"}, their age, colours, hair and build in one phrase, always ${o.world === "food" ? "a food with a face" : "an animal-headed person"}, never a human. ANY kind the order names is right, on our books or not (a penguin, a flamingo, a crocodile, a mango): it is that kind, exactly; voice: one phrase; like: the id of the one whose FAMILY they are, or "". Family is the same ${o.world === "food" ? "food" : "species"} (a dog's father is a dog like her, older), and still plainly somebody else. Nobody needed: "extras" is an empty list. Never invent just to fill the room.`,
     ...(line(o.place, SOAP_PLACE_MAX) ? [`THE PLACE THE MAKER CHOSE: ${line(o.place, SOAP_PLACE_MAX)}. It happens there, from the first shot, unless their order itself goes somewhere else.`] : []),
     o.after
-      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". It started in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. They wore: ${soapCastOf(o.after, own).map((a) => `${a.name}, ${o.after!.wear[a.id] || "as in their picture"}`).join("; ")}. It STOPPED in: ${soapStopped(o.after).place} Pick up right after its last moment, in THAT place, where it stopped, and the SAME clothes, word for word, pay off what it promised, and turn it again. Somebody who never saw it must still follow this one.${idea ? `\n${soapOrder(idea)}` : ""}`
+      ? `THIS IS EPISODE ${o.after.episode + 1} of "${o.after.title}". It started in: ${o.after.place} It went: ${o.after.shots.map((s) => `${s.see}${s.by ? ` ${soapActor(s.by, own)?.name}: "${s.say}"` : ""}`).join(" / ")}. They wore: ${soapCastOf(o.after, own).map((a) => `${a.name}, ${o.after!.wear[a.id] || "as in their picture"}`).join("; ")}. It STOPPED in: ${soapStopped(o.after).place} Pick up right after its last moment, in THAT place, where it stopped, and the SAME clothes, word for word, pay off what it promised, and turn it again. Whoever comes back keeps the id they have; somebody new gets an id nobody in it had. Somebody who never saw it must still follow this one.${idea ? `\n${soapOrder(idea)}` : ""}`
       : idea ? soapOrder(idea) : "Invent it: a betrayal, a secret, somebody who should not be here, a bill that comes due. Make it specific.",
     [
       idea ? "HOW IT IS WRITTEN (where the maker's order says nothing else):" : "HOW IT IS WRITTEN:",
@@ -227,6 +227,12 @@ export const soapStopped = (s: SoapStory): { place: string; at: number | null } 
   if (k < 0) return { place: s.place, at: null };
   const times = soapTimes(s), next = times[k + 1];
   return { place: s.shots[k].where!, at: next ? (next.from + next.to) / 2 : times[k].to - (times[k].to - times[k].from) * 0.15 };
+};
+/** WHOEVER WAS INVENTED LAST TIME IS STILL ON OUR BOOKS (12-24: Ruby, invented for episode one, came back in episode two as "new1" without being
+ *  listed again, and was dropped out of every shot she was in) */
+export const soapStillThere = (raw: Record<string, unknown>, after: SoapStory | null | undefined): Record<string, unknown> => {
+  const now = Array.isArray(raw.extras) ? raw.extras : [], has = new Set(now.map((x) => String((x as { id?: unknown })?.id || "")));
+  return after?.extras?.length ? { ...raw, extras: [...now, ...after.extras.filter((x) => !has.has(x.id))] } : raw;
 };
 /** THE SAME MOMENT GOES ON (12-23: Ellie left episode one in a gown and opened episode two in a suit): whoever was in the last one wears what
  *  they wore, in the room it stopped in */

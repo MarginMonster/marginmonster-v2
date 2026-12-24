@@ -15,7 +15,7 @@ import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
 import { spokenWords } from "./narrated-core";
-import { soapStopped, SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapEngineOf, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { soapStopped, soapStillThere, SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapEngineOf, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -43,9 +43,9 @@ export async function writeSoap(o: { world: SoapWorld; idea: string; cast: strin
   let story: SoapStory | null = null;
   for (let i = 0; i < 2 && !story; i++) {
     const said = await told(ask, "high"), raw = jsonIn(said);
-    story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
+    story = raw ? soapStoryIn({ ...soapStillThere(raw, o.after), ...fixed }, own) : null;
     // (a stock line all the same: written once more, and then what there is, is used)
-    if (story && !i && soapStock(story, o.idea)) { const first: SoapStory = story, again = jsonIn(await told(`${ask}\n\nYour last try used a stock soap line. Write it again without one.`, "high").catch(() => "")); story = (again && soapStoryIn({ ...again, ...fixed }, own)) || first; }
+    if (story && !i && soapStock(story, o.idea)) { const first: SoapStory = story, again = jsonIn(await told(`${ask}\n\nYour last try used a stock soap line. Write it again without one.`, "high").catch(() => "")); story = (again && soapStoryIn({ ...soapStillThere(again, o.after), ...fixed }, own)) || first; }
     if (!story) console.error(`[soap] the script could not be used (try ${i + 1}): ${said.replace(/\s+/g, " ").slice(0, 600)}`);
   }
   if (!story) throw new Error("the episode came back unreadable");
@@ -53,7 +53,7 @@ export async function writeSoap(o: { world: SoapWorld; idea: string; cast: strin
   story = soapGoesOn(story, o.after);
   if (soapWords(story) > soapWordsMax(story.seconds)) {
     try {
-      const less = jsonIn(await told(soapTrimAsk(story), "low")), cut = less ? soapStoryIn({ ...less, ...fixed, title: story.title }, own) : null;
+      const less = jsonIn(await told(soapTrimAsk(story), "low")), cut = less ? soapStoryIn({ ...soapStillThere(less, story), ...fixed, title: story.title }, own) : null;
       if (cut && cut.shots.length === story.shots.length && soapWords(cut) < soapWords(story)) story = cut;
     } catch (e) { console.error("[soap] not shortened:", e instanceof Error ? e.message.slice(0, 160) : e); }
   }
