@@ -2791,6 +2791,10 @@ export function plainStory(call: Pick<LeanCall, "shots" | "elements" | "where">)
   })].filter(Boolean).join("\n");
 }
 /** one take that is the whole film, on Wan: who is in which picture, the story, nothing else (WAN_STORY=off: the long form, as before) */
+/** OUR WORDS ARE FILMED, NOT WAN'S OWN VERSION OF THEM (12-24): fal's Wan 3.0 rewrites every prompt before it films it, unless told not to (enable_prompt_expansion,
+ *  true by default). Filmed both ways from one seed, the same script: as written, MEI kept the keys and the cuts fell a third of a second from their times; rewritten, OMAR
+ *  walked off with them. The owner, shown both: "Yes". WAN_EXPAND=on: rewritten, as before. */
+export const wanAsWritten = (env: Env = procEnv()): { enable_prompt_expansion?: false } => (env.WAN_EXPAND === "on" ? {} : { enable_prompt_expansion: false });
 function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): Record<string, unknown> | null {
   const pictures: string[] = [], roles: string[] = [];
   // (WHAT THE MAKER WAS SHOWN IS WHAT IS FILMED — 12-23: the storyboard's picture opens it, and each later place is the storyboard's too)
@@ -2808,7 +2812,7 @@ function wanStoryBody(call: LeanCall, o: Parameters<typeof wanRequestBody>[1]): 
   return {
     prompt: [roles.join(" "), call.story || plainStory(call), "A real, photographed film. Only the lines in quotes are spoken, each by the one named. No music, no text on screen."].join("\n"),
     reference_image_urls: pictures, ...(heard ? { reference_audio_urls: samples } : {}),
-    duration: filmSeconds(call), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true,
+    duration: filmSeconds(call), resolution: o.engine.resolution, aspect_ratio: o.aspect, audio: true, ...wanAsWritten(),
   };
 }
 export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor: (id: string) => { frontalImage: string; referenceImages: string[]; /** already drawn in the film's clothes */ dressed?: boolean }; /** the things the film keeps coming back to, each with its one picture */ things?: ReadonlyArray<{ name: string; image: string }>; sampleFor?: (id: string) => string; aspect: string; engine: LeanEngine; genre?: string | null }): Record<string, unknown> {
@@ -2849,6 +2853,6 @@ export function wanRequestBody(call: LeanCall, o: { placeImage: string; filesFor
     duration: Math.max(2, Math.min(30, Math.round(call.seconds))),
     resolution: o.engine.resolution,
     aspect_ratio: o.aspect,
-    audio: true,
+    audio: true, ...wanAsWritten(),
   };
 }

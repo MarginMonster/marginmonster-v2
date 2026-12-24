@@ -152,3 +152,8 @@ test("a half-minute film with its writer's prompt is ONE take, even when our own
   const c = leanCalls({ ...o, told: true } as never); assert.equal(c.length, 1); assert.equal(c[0].whole, true); assert.equal(c[0].seconds, 30); assert.ok(c[0].shots.every((s) => s.seconds >= 2));
   assert.ok(fs.readFileSync(path.join(root, "app", "lib", "lean-scenes.server.ts"), "utf8").includes("leanCalls({ told: !!filmTold("));
 });
+
+test("Wan films our words, never its own rewriting of them (12-24, the owner: \"Yes\")", () => {
+  const src = fs.readFileSync(path.join(root, "app", "lib", "lean-scenes.ts"), "utf8"); assert.equal(src.split("...wanAsWritten(),").length - 1, 2, "a film in one take, and a film in several");
+  assert.match(src, /env\.WAN_EXPAND === "on" \? \{\} : \{ enable_prompt_expansion: false \}/);
+});
