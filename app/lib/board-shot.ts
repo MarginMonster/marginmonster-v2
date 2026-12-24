@@ -1,0 +1,43 @@
+/* THE STORYBOARD DRAWS THE SHOT THE WRITER WROTE (2026-12-23 — "Someone Is Sweeping": the script said a side view, walking toward the market lights at
+ * the right; the board drew its old "two people, medium shot, both faces to us" with the lights BEHIND them, black bars and all, and the film, which
+ * opens on that picture, had them walking away from where they were going). A one-take film's board picture is its shot: camera, sides, distances. */
+
+/** the part of the writer's own prompt that says what never changes (the map, the light) */
+export function mapOf(story: string): string {
+  const s = String(story || ""), cut = s.search(/\n\s*Shot 1\b/i);
+  const m = (cut > 0 ? s.slice(0, cut) : "").match(/FIXED:\s*([^\n]+)/i);
+  return (m ? m[1] : "").replace(/\s+/g, " ").trim().slice(0, 900);
+}
+
+export type BoardPerson = { name: string; wear?: string; creature?: boolean };
+
+export function boardShotAsk(o: { visual: string; where: string; map: string; people: BoardPerson[]; /** the first place's picture is the last reference */ before?: boolean; fix?: string; hint?: string }): string {
+  const who = o.people.map((p, i) => `Reference image ${i + 1} is ${p.name}: ${p.creature ? "exactly this creature, in every detail, full size" : `the same face, hair, skin and age${p.wear ? `, wearing ${p.wear}` : ", wearing exactly what they wear there"}`}.`).join(" ");
+  return [
+    "One frame of a film, a real photograph shot on a 35mm lens. The picture fills the whole frame, edge to edge.",
+    `THE SHOT, exactly as written, with its camera position, its distance, who faces which way and what is at screen left and screen right: ${o.visual.replace(/\s+/g, " ").trim().slice(0, 900)}`,
+    o.where ? `THE PLACE: ${o.where.replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
+    o.map ? `WHERE EVERYTHING IS IN THIS FILM (keep these sides; show only what this shot sees): ${o.map}` : "",
+    who ? `WHO: ${who} One of each, and nobody else by name.` : "Nobody named is in this shot.",
+    o.before ? `The last reference image is the place they come from, as this film has already shown it: wherever that place is seen here, it is that same place in the same light. Take nothing else from it, not its camera and not how anybody stands.` : "",
+    o.hint ? `The light and colour: ${o.hint.replace(/\s+/g, " ").trim().slice(0, 240)}` : "",
+    o.fix ? `THE LAST TRY WAS WRONG, put this right: ${o.fix}` : "",
+    "It is the moment itself, caught mid-action: nobody poses or looks into the lens unless the shot says so. No writing on the picture.",
+  ].filter(Boolean).join("\n");
+}
+
+export const boardShotLook = (o: { visual: string; map: string; names: string[] }): string =>
+  `This picture should be this shot of a film: "${o.visual.replace(/"/g, "'").replace(/\s+/g, " ").slice(0, 900)}"${o.map ? ` The film's map: "${o.map.replace(/"/g, "'")}"` : ""} Answer with JSON only: {"bars": true|false, "way": true|false, "sides": true|false, "count": true|false, "why": "..."}. bars: a flat black strip runs along the whole top or bottom edge, as in a letterboxed film (a dark sky with stars, haze, trees or lamps in it is not a strip). way: the people face and move the way the shot says; false when they walk away from what the shot says they walk toward, or it is behind them. sides: what the shot puts at screen left is at the left and at screen right at the right. count: ${o.names.length ? `${o.names.join(", ")} are there once each, nobody twice` : "nobody stands out as a main character"}. Judge only what the shot says; when it does not say, answer as if right. why: at most 30 words, what to change, "" when all is right.`;
+
+/** null: it could not be read, and the picture is kept */
+export function boardShotVerdict(raw: string): { ok: boolean; faults: number; why: string } | null {
+  const m = String(raw || "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]) as Record<string, unknown>;
+    if (typeof j.way !== "boolean") return null;
+    const bars = j.bars === true, bad = [bars, j.way === false, j.sides === false, j.count === false].filter(Boolean).length;
+    const why = [bars ? "The picture must reach the very top and bottom edge, with no black strips." : "", String(j.why || "").replace(/\s+/g, " ").trim().slice(0, 240)].filter(Boolean).join(" ");
+    return { ok: !bad, faults: bad, why };
+  } catch { return null; }
+}
