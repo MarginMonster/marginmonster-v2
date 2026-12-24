@@ -2537,7 +2537,7 @@ export function openingAsk(call: Pick<LeanCall, "elements" | "shots" | "where">,
     who: who.map((x) => ({ id: x.p.id, name: x.p.name, look: oneLine(String(x.p.look || "")), creature: !!x.p.creature })),
     ask: [
       "The FIRST FRAME of a film shot: a photoreal live-action film still. Picture 1 is the place: keep it exactly, the same camera, the same light and everything in it.",
-      `${who.map((x, k) => `Picture ${k + 2} is ${x.p.name}${x.p.look ? `, ${oneLine(x.p.look).replace(/[()]/g, "")}` : ""}.`).join(" ")} Each keeps their own face, hair and body from their picture${who.some((x) => !x.p.creature && x.p.look) ? "; the clothes are the ones said here" : ""}.`,
+      `${who.map((x, k) => `Picture ${k + 2} is ${x.p.name}${x.p.look ? `, ${oneLine(x.p.look).replace(/[()]/g, "")}` : ""}.`).join(" ")} Each keeps their own face, hair and body from their picture${who.some((x) => !x.p.creature && x.p.look) ? "; and wears exactly the clothes in their own picture, the same garments in the same colours, unless other clothes are said here" : ""}.`,
       `THE SHOT: ${oneLine(visual).replace(/["“”][^"“”]*["“”]/g, "").replace(/^(?:wide|medium|close(?: on [^:]+)?|low angle|two[- ]shot)\s*:\s*/i, "")}${side}`,
       "It shows the moment the shot BEGINS. Everybody named is already in the picture, in the middle of doing it, solid and real, lit by the place's own light, the right size for where they are, whole, each of them once. A frightened face is frightened, never smiling. Nobody is posed and nobody looks at the camera. No writing.",
     ].join(" "),

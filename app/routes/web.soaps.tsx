@@ -122,7 +122,7 @@ export default function Soaps() {
       try {
         const r = await (await fetch("/web/film?_data=routes%2Fweb.film", { method: "POST", body: fd, credentials: "include" })).json() as { url?: string; failed?: boolean; error?: string };
         if (off) return;
-        if (r.url) setVideo(r.url); else if (r.failed) { setErr(r.error || ""); setJob(""); }
+        if (r.url) setVideo(r.url); else if (r.failed) { setErr(/^\s*\[/.test(r.error || "") ? t("That one did not come out right, so it was stopped. Please press Make my episode again.") : r.error || ""); setJob(""); }
       } catch { /* asked again */ }
     };
     const id = window.setInterval(() => void look(), 4000);

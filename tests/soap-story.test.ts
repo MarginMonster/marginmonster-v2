@@ -139,3 +139,20 @@ test("any animal the maker names is made, styled like the rest of the cast (the 
   assert.ok(soapAsk({ world: "animals", idea: "A penguin and a flamingo fall in love", cast: [], seconds: 15, lang: "English" }).includes("ANY kind the order names is right"));
   const page = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8"); assert.ok(page.includes('!touched ? { ours: "1" }') && page.includes("const cast = own2 ? []"));
 });
+
+test("the secret comes out in the first shot (12-23: a wedding soap opened on a toast)", () => {
+  assert.ok(soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English" }).includes("comes out in the FIRST shot"));
+});
+
+test("a new character is never styled after one of its own kind, and nobody is shown our own error words (12-23)", () => {
+  const at = (sex: "f" | "m", look: string, kid = false) => soapStyleOf({ world: "animals", sex, kid, look });
+  assert.equal(at("f", "adult cat with sleek grey fur"), "roxy"); assert.equal(at("m", "a ginger tabby"), "max"); assert.equal(at("f", "a flamingo"), "mittens"); assert.equal(at("f", "a small kitten", true), "peanut");
+  assert.equal(soapStyleOf({ world: "food", sex: "f", look: "a strawberry" }), "violet"); assert.equal(soapStyleOf({ world: "food", sex: "m", look: "an old tomato" }), "lorenzo");
+  for (const id of ["roxy", "max", "peanut", "violet", "lorenzo"]) assert.ok(soapActor(id), id);
+  assert.ok(fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8").includes("That one did not come out right"));
+});
+
+test("who a drawn character is, is held loosely; that they are dressed is not (the owner, 12-23)", () => {
+  const s = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8");
+  assert.ok(s.includes("if (j.dressed && (j.right || near)) return u;") && s.includes("if (near) return near;") && s.includes("if (j.dressed) near = u;"));
+});

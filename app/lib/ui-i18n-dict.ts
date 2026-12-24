@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "That one did not come out right, so it was stopped. Please press Make my episode again.": "No salió bien, así que se detuvo. Pulsa otra vez para crear tu episodio.",
   "We design the settings to fit your story.": "Diseñamos los escenarios a la medida de tu historia.",
   "Or leave them blank and we'll create the characters from your idea.": "O déjalos en blanco y crearemos los personajes a partir de tu idea.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Elige tus avatares, o déjalos en blanco y describe a tus propios personajes. Con menos personajes se filma mejor.",
@@ -4944,6 +4945,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "That one did not come out right, so it was stopped. Please press Make my episode again.": "Le résultat n'était pas bon, nous l'avons donc arrêté. Relancez la création de votre épisode.",
   "We design the settings to fit your story.": "Nous créons les décors selon votre histoire.",
   "Or leave them blank and we'll create the characters from your idea.": "Ou laissez-les vides et nous créerons les personnages d'après votre idée.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Choisissez vos avatars, ou laissez vide et décrivez vos propres personnages. Moins de personnages, meilleur rendu.",
@@ -9861,6 +9863,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "That one did not come out right, so it was stopped. Please press Make my episode again.": "Das ist nicht gut geworden, deshalb wurde es gestoppt. Bitte starte deine Folge noch einmal.",
   "We design the settings to fit your story.": "Wir gestalten die Schauplätze passend zu deiner Geschichte.",
   "Or leave them blank and we'll create the characters from your idea.": "Oder lass sie leer, und wir erschaffen die Figuren aus deiner Idee.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Wähle deine Avatare, oder lass sie leer und beschreib deine eigenen Leute. Weniger Figuren lassen sich besser filmen.",
@@ -14787,6 +14790,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "That one did not come out right, so it was stopped. Please press Make my episode again.": "效果不对，所以已停止。请再次点击制作剧集。",
   "We design the settings to fit your story.": "我们会根据你的故事设计场景。",
   "Or leave them blank and we'll create the characters from your idea.": "也可以留空，我们会根据你的想法创造角色。",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "选择你的角色，或留空并描述你自己的人物。人物越少，拍得越好。",
@@ -19765,6 +19769,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "That one did not come out right, so it was stopped. Please press Make my episode again.": "یہ ٹھیک نہیں بنا، اس لیے روک دیا گیا۔ براہ کرم اپنی قسط دوبارہ بنائیں۔",
   "We design the settings to fit your story.": "ہم آپ کی کہانی کے مطابق مناظر خود تیار کرتے ہیں۔",
   "Or leave them blank and we'll create the characters from your idea.": "یا انہیں خالی چھوڑ دیں، ہم آپ کے آئیڈیا سے کردار بنا دیں گے۔",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "اپنے اوتار چنیں، یا خالی چھوڑ کر اپنے لوگ خود بیان کریں۔ کم کردار بہتر فلم بنتے ہیں۔",

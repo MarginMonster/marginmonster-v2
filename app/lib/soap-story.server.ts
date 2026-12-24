@@ -76,16 +76,25 @@ async function lastEpisode(shopId: string, s: SoapStory, dir: string): Promise<{
 }
 
 /** ARE THEY ALL DRESSED? false only when it was looked at and one is not (a check that could not be made stops nobody) */
-async function clothed(urls: string[], more = ""): Promise<boolean> {
+async function lookedAt(urls: string[], more = ""): Promise<{ dressed: boolean; right: boolean }> {
   try {
     const m = (await anthropicVision(SOAP_CLOTHED_ASK + more, urls, { maxTokens: 80, model: "claude-sonnet-4-6" })).match(/\{[\s\S]*?\}/);
     const j = m ? (JSON.parse(m[0]) as { dressed?: boolean; right?: boolean }) : {};
-    return j.dressed !== false && j.right !== false;
-  } catch (e) { console.error("[soap] not looked at:", e instanceof Error ? e.message.slice(0, 160) : e); return true; }
+    return { dressed: j.dressed !== false, right: j.right !== false };
+  } catch (e) { console.error("[soap] not looked at:", e instanceof Error ? e.message.slice(0, 160) : e); return { dressed: true, right: true }; }
 }
-/** a picture drawn and looked at; one with somebody undressed, or with the wrong character in it, is drawn again, and never used */
+const clothed = async (urls: string[]): Promise<boolean> => (await lookedAt(urls)).dressed;
+/** A picture drawn and looked at. Undressed is never used. WHO it is, is held LOOSELY (the owner, 12-23: "character check should be loose on animal and
+ *  fruit… it's expected for variation"): a wrong one is drawn once more, and then what there is, is used — it never stops an episode. */
 async function drawnDressed(draw: (attempt: number) => Promise<string>, base: string, who: Own): Promise<string> {
-  for (let i = 0; i < 3; i++) { const u = await draw(i); if (await clothed([`${base}${u}`], soapWhoAsk(who))) return u; console.error(`[soap] undressed or the wrong character in ${u}: drawn again`); }
+  let near = "";
+  for (let i = 0; i < 3; i++) {
+    const u = await draw(i), j = await lookedAt([`${base}${u}`], soapWhoAsk(who));
+    if (j.dressed && (j.right || near)) return u;
+    if (j.dressed) near = u;
+    console.error(`[soap] ${j.dressed ? "not quite the character" : "undressed"} in ${u}: drawn again`);
+  }
+  if (near) return near;
   throw new Error("[soap] a character would not come out right");
 }
 
