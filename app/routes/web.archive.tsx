@@ -82,6 +82,7 @@ import { showMeta } from "../lib/character-series";
 // (2026-11-24) a story film's poster is its cover on the shelf
 import { posterOf } from "../lib/story-poster";
 import { lyricEtaMinutes } from "../lib/lyric-video";
+import { soapMinutes, soapSecondsOf } from "../lib/soap-story";
 // (how long a long acted film and a found-footage film take, by their own estimates — both pure files)
 import { renderMinutes, filmPricedFrom } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
@@ -523,6 +524,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       // (…and a FOUND-FOOTAGE FILM of two or more moments is its own estimate — footage-film.ts → footageFilmEta —
       //  or its card said "taking longer" from the ninth minute of a healthy forty-minute film)
       : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "take") ? takeTypicalSec(p)
+      // A SOAP: its people drawn, one take, its captions (soap-story.ts → soapMinutes)
+      : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "soap") ? soapMinutes(soapSecondsOf((p as { soapStory?: unknown }).soapStory))[1] * 60
       // A LYRIC VIDEO: listening, a dozen pictures, the encode — longer for a longer song (lyric-video.ts)
       : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "lyricvideo") ? lyricEtaMinutes(typeof p.lyricSeconds === "number" ? p.lyricSeconds : 180) * 60
       : TYPICAL[j.type];

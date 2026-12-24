@@ -10,7 +10,7 @@ import { isAdminEmail } from "../lib/admin.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../lib/content-lang";
 import { CAPTION_STYLES, captionStyleOf, type CaptionStyle } from "../lib/narrated-core";
-import { SOAP_CAST, SOAP_FOODS, SOAP_PICK_MAX, SOAP_PLACES, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_SHAPES, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapShapeOf, soapStoryIn, soapTokens, soapTraits, soapFolk, soapWords, soapWordsMax, soapWorld, type SoapActor, type SoapExtra, type SoapLength, type SoapShape, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
+import { SOAP_CAST, SOAP_FOODS, SOAP_PICK_MAX, SOAP_PLACES, SOAP_KINDS, SOAP_IDEA_MAX, SOAP_IDEAS, SOAP_LENGTHS, SOAP_SHAPES, SOAP_PLACE_MAX, SOAP_SAY_MAX, SOAP_SEE_MAX, SOAP_SHOTS_MIN, soapActor, soapCastOf, soapImg, soapLengthOf, soapShapeOf, soapStoryIn, soapMinutes, soapTokens, soapTraits, soapFolk, soapWords, soapWordsMax, soapWorld, type SoapActor, type SoapExtra, type SoapLength, type SoapShape, type SoapShot, type SoapStory, type SoapWorld } from "../lib/soap-story";
 import { useT } from "../lib/ui-lang";
 import { AutoPic, LangChips } from "../components/LangChips";
 import { FILM_KIT_CSS } from "../components/film/film-kit-style";
@@ -212,7 +212,7 @@ export default function Soaps() {
           {placeOwn !== null ? <textarea className="so-place-own" rows={2} maxLength={240} value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} dir="auto" /> : null}
 
           <h2 className="so-lab"><i>{t("Step {n}", { n: "05" })}</i> · {t("How long?")}</h2>
-          <div className="so-length"><LengthSlider stops={[...SOAP_LENGTHS]} value={secs} onChange={(n) => setSecs(soapLengthOf(n))} secondsOf={(n) => n} tokensOf={(n) => soapTokens(soapLengthOf(n))} minutesOf={(n) => (n > 15 ? [4, 8] : [3, 5])} unit="seconds" free={d.free} t={t}
+          <div className="so-length"><LengthSlider stops={[...SOAP_LENGTHS]} value={secs} onChange={(n) => setSecs(soapLengthOf(n))} secondsOf={(n) => n} tokensOf={(n) => soapTokens(soapLengthOf(n))} minutesOf={(n) => soapMinutes(n)} unit="seconds" free={d.free} t={t}
             foot={<><b className="so-foot-h">{t("Shape")}</b><div className="so-shape" role="group" aria-label={t("Shape")}>{SOAP_SHAPES.map((x) => <button key={x} type="button" className={shape === x ? "on" : ""} aria-pressed={shape === x} onClick={() => setShape(x)}><i aria-hidden="true" style={{ aspectRatio: x.replace(":", "/") }} />{t(SHAPE_NAME[x])}</button>)}</div></>} /></div>
 
           <div className={`so-recap${missing ? " is-missing" : ""}`}><span aria-hidden="true">{stars.length ? stars.map((a) => <Face key={a.id} a={a} />) : <i>?</i>}</span><p>{idea.trim() ? <q>{idea.trim()}</q> : null}{picked}{missing ? <strong role="status">{t("Still needed:")} {missing}</strong> : null}</p></div>
@@ -224,7 +224,7 @@ export default function Soaps() {
       </section> : null}
       {inside && story && !writing ? (
         <section className="so-script" ref={script}>
-          {job && !video ? <RenderRoom t={t} title={`${story.title} ${story.episode}`} sentAt={sentAt || undefined} minutes={story.seconds > 15 ? 8 : 5} archiveHref="/web/archive" faces={inIt.map((a) => ({ name: a.name, img: soapImg(a) })).filter((x) => /\.(?:jpe?g|png|webp)/i.test(x.img))} /> : null}
+          {job && !video ? <RenderRoom t={t} title={`${story.title} ${story.episode}`} sentAt={sentAt || undefined} minutes={soapMinutes(story.seconds)[1]} archiveHref="/web/archive" faces={inIt.map((a) => ({ name: a.name, img: soapImg(a) })).filter((x) => /\.(?:jpe?g|png|webp)/i.test(x.img))} /> : null}
           <h2>{story.title}</h2><p className="so-ep">{t("Episode {n}", { n: story.episode })} · {t("{n} seconds", { n: story.seconds })}</p>
           <label className="so-place"><span>{t("Where it happens")}</span><textarea rows={2} value={story.place} maxLength={SOAP_PLACE_MAX} onChange={(e) => edit((s) => ({ ...s, place: e.target.value }))} /></label>
           {story.extras?.length ? <div className="so-new-in"><b>{t("New in this story")}</b>{story.extras.map((x, i) => <label key={x.id}><span>{x.name}</span><textarea rows={2} maxLength={200} value={x.look} onChange={(e) => extra(i, { look: e.target.value })} /></label>)}</div> : null}

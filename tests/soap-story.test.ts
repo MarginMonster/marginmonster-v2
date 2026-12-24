@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapStillThere, soapStopped, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { soapLengthOf, soapShotsMax, elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStock, soapStyleOf, soapRan, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapEngineOf, soapMinutes, soapSecondsOf, soapStillThere, soapStopped, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { cardsOffCuts, spokenWords } from "../app/lib/narrated-core.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
@@ -225,4 +225,9 @@ test("somebody invented for the last episode is still in the next one (12-24)", 
   const raw = { ...RAW, extras: [], shots: RAW.shots.map((x: { cast: string[] }, i: number) => (i ? x : { ...x, cast: [...x.cast.slice(0, 1), "new1"] })) };
   assert.ok(!soapStoryIn(raw)!.shots[0].cast.includes("new1"));
   const two = soapStoryIn(soapStillThere(raw, one))!; assert.ok(two.shots[0].cast.includes("new1")); assert.equal(two.extras![0].name, "Ruby");
+});
+
+test("a soap says how long it really takes (12-24)", () => {
+  for (const n of SOAP_LENGTHS) { const [a, b] = soapMinutes(n); assert.ok(a < b && b >= 8); } assert.deepEqual(soapMinutes(15), [6, 9]); assert.deepEqual(soapMinutes(30), [7, 15]);
+  assert.equal(soapSecondsOf(JSON.stringify({ seconds: 20 })), 20); assert.equal(soapSecondsOf("{"), 30);
 });

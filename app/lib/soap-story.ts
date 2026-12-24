@@ -125,6 +125,13 @@ export function soapTimes(s: Pick<SoapStory, "shots" | "seconds">): Array<{ from
   return need.map((n, i) => { const from = t; t = i === need.length - 1 ? s.seconds : Math.round((t + (n / all) * s.seconds) * 2) / 2; return { from, to: t }; });
 }
 
+/** HOW LONG ONE TAKES, [quick, slow] in minutes: ten made on the live site on 12-24. Fifteen seconds: 6.7, 6.8, 6.8, 7.0, 7.5, 8.0, 8.2; thirty: 7,
+ *  14, 14. The page had promised 3 to 5 and the Archive 3 (the owner was told, and said "Do it"). */
+export const soapMinutes = (seconds: number): [number, number] => (seconds <= 10 ? [5, 8] : seconds <= 15 ? [6, 9] : seconds <= 20 ? [7, 11] : seconds <= 25 ? [7, 13] : [7, 15]);
+
+/** the seconds of a story as a job carries it (text) */
+export const soapSecondsOf = (story: unknown): number => { try { return soapLengthOf((typeof story === "string" ? JSON.parse(story) : story as { seconds?: unknown })?.seconds); } catch { return 30; } };
+
 /** the shape the writer's answer is held to (12-23: five of six scripts came back as broken JSON and the page said "didn't come through") */
 export const SOAP_SCHEMA = { type: "object", required: ["title", "extras", "place", "wear", "shots"], properties: {
   extras: { type: "array", items: { type: "object", required: ["id", "name", "sex", "kid", "look", "voice", "like"], properties: { id: { type: "string" }, name: { type: "string" }, sex: { type: "string", enum: ["f", "m"] }, kid: { type: "boolean" }, look: { type: "string" }, voice: { type: "string" }, like: { type: "string" } } } },
