@@ -153,12 +153,12 @@ export default function Soaps() {
   const write = (after?: SoapStory) => { setErr(""); show(); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(!after && !touched ? { ours: "1" } : {}), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
   const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
   const inIt = story ? soapCastOf(story, soapFolk(story, d.own)) : [];
-  // (the next episode is being written: it is that soap that is named, not the pair on the stage)
-  const shown = story && (!writing || writer.formData?.get("after")) ? inIt : stars;
   const shelf = kind === "Yours" ? d.own : SOAP_CAST.filter((a) => a.world === world && a.kind === kind);
   const over = story ? soapWords(story) - soapWordsMax(story.seconds) : 0;
   const ready = !!story && over <= 0 && !!story.place.trim() && story.shots.every((s) => s.see.trim() && (!s.by || s.say.trim())) && story.shots.some((s) => s.by);
   const stars = cast.map((id) => soapActor(id, d.own)).filter((a): a is SoapActor => !!a);
+  // (the next episode is being written: it is that soap that is named, not the pair on the stage)
+  const shown = story && (!writing || writer.formData?.get("after")) ? inIt : stars;
   const open = (i: number) => { setSlot((s) => (s === i ? null : i)); if (stars[i]) setKind(stars[i].kind); window.setTimeout(() => tray.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60); };
   // (a tap in the tray: into the place that was tapped; somebody already on the stage trades places)
   const put = (id: string) => { setTouched(true); setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };
