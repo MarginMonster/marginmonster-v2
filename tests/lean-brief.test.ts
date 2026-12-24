@@ -61,3 +61,5 @@ test("the writer is given its own genre's paragraph and no other's (12-24)", asy
   const b = String(brief(["x", "Write a short ROMANCE: two people.", "THEME / what it's about: \"a train\". Tell EXACTLY this.", "THE CAST IS ALREADY CHOSEN — write the story for exactly these characters: OMAR — a man. Use these exact names in every scene and never rename them.", "SAFETY: keep it general.", "THE LENGTH IS 30 SECONDS"].join("\n"), { scenes: 9, genre: "romance" }));
   assert.ok(b.includes(GENRE_CRAFT.romance) && !b.includes(GENRE_CRAFT.action));
 });
+
+test("no note of ours becomes a habit in every film (12-24: a cup, a handbag, a cake and a key, all hugged to a chest)", async () => { const { FILM_CRAFT } = await import("../app/lib/film-craft.ts"); assert.doesNotMatch(FILM_CRAFT, /chest/); });
