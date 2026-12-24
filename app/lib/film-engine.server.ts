@@ -1590,7 +1590,7 @@ export async function previewFilmTreatment(opts: {
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
-      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (process.env.WRITER_EFFORT === "medium" || process.env.WRITER_EFFORT === "high" ? process.env.WRITER_EFFORT : "low") as "low" | "medium" | "high" } : {}),
+      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.WRITER_EFFORT || "") ? process.env.WRITER_EFFORT : leanPage ? "high" : "low") as "low" | "medium" | "high" /* (12-23: it ran on LOW all along, and saw no trouble coming) */ } : {}),
     });
     // (an answer whose "scenes" came back as something other than a list — an object of shots, or wrapped once more — is
     //  read as the list it holds: 2026-12-07, "(t.scenes || []).filter is not a function" failed a comedy's Start twice)
