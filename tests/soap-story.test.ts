@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
+import { elsewhere, SOAP_IDEA_MAX, SOAP_CAST_MAX, SOAP_PLACES, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapActor, soapDressAsk, soapWhoAsk, soapWear, soapGoesOn, ownSoapActor, soapCastOf, soapTrimAsk, soapWords, soapWordsMax, SOAP_COGS, SOAP_LENGTHS, soapAsk, soapBuild, soapCaptions, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTimes, soapTokens } from "../app/lib/soap-story.ts";
 import { TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const RAW = { title: "TEST", world: "animals", seconds: 15, place: "A kitchen at night, a closed back door.", wear: { mittens: "a blue wrap dress", tom: "a white shirt", snow: "a black gown", ava: "a hat" }, shots: [
@@ -112,7 +112,7 @@ test("whoever the story mentions is in it: a father is invented, drawn, speaks a
   const s = soapStoryIn(raw)!; assert.deepEqual(s.extras!.map((x) => x.id), ["new1"], "only who is really in it, and no id of ours"); assert.deepEqual(soapStoryIn(JSON.stringify(s)), s);
   const frank = soapCastOf(s).find((a) => a.id === "new1")!; assert.ok(frank.made && !frank.own);
   const t = soapTakeAsk(s); assert.deepEqual(t.refs, ["new1"]); assert.ok(t.ask.includes('FRANK says: "Is this him?"') && t.ask.includes("FRANK is an old grey-muzzled tabby cat") && t.ask.includes("a brown cardigan"));
-  const m = soapMakeAsk(s, frank, true); assert.ok(m.includes("FAMILY of the character in reference picture 1") && m.includes("DIFFERENT person") && m.includes("a brown cardigan and trousers") && !/bust|curvy/.test(m)); assert.ok(!soapMakeAsk(s, frank, false).includes("reference picture"));
+  const m = soapMakeAsk(s, frank, true); assert.ok(m.includes("FAMILY of the character in reference picture 2") && m.includes("DIFFERENT person") && m.includes("a brown cardigan and trousers") && !/bust|curvy/.test(m)); assert.ok(!soapMakeAsk(s, frank, false).includes("FAMILY"));
   const next = soapGoesOn(soapStoryIn({ ...raw, episode: 2, extras: [{ ...dad, look: "a young cat" }] })!, s); assert.equal(next.extras![0].look, dad.look);
   assert.ok(soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English", after: s }).includes("new1 (Frank"));
   const p = soapAsk({ world: "animals", idea: "Her father walks in", cast: ["mittens"], seconds: 15, lang: "English" }); assert.ok(p.includes("YOU ARE NOT LIMITED TO THE CAST") && p.includes("is INVENTED by you") && !p.includes("played by whoever"));
@@ -124,4 +124,18 @@ test("the language, the captions and the place that were picked go where they ar
   const p = soapAsk({ world: "food", idea: "", cast: [], seconds: 15, lang: "English", place: SOAP_PLACES[2].say }); assert.ok(p.includes(`THE PLACE THE MAKER CHOSE: ${SOAP_PLACES[2].say}`));
   for (const x of SOAP_PLACES) assert.ok(fs.existsSync(new URL(`../public/soaps/room/${x.key}.webp`, import.meta.url)), x.key);
   const ran = soapRan(s, []); assert.equal(ran.length, s.shots.length); assert.ok(ran.every((x) => x > 0) && Math.abs(ran.reduce((a, b) => a + b, 0) - 15) < 0.5, String(ran));
+});
+
+test("a soap opens on its biggest moment, unless the order starts calmly (the owner, 12-23: attention)", () => {
+  const p = soapAsk({ world: "animals", idea: "", cast: [], seconds: 15, lang: "English" }); assert.ok(p.includes("THE FIRST SECOND STOPS A THUMB") && p.includes("unless the order starts calmly") && p.includes("nothing sexual"));
+});
+
+test("any animal the maker names is made, styled like the rest of the cast (the owner, 12-23)", () => {
+  const pen = { id: "new1", name: "Pip", sex: "f", kid: false, look: "an emperor penguin, black and white feathers, long black hair", voice: "bright", like: "" };
+  const s = soapStoryIn({ ...RAW, extras: [pen], shots: RAW.shots.map((x, i) => (i === 3 ? { cast: ["mittens", "new1"], see: "Pip walks in.", by: "new1", say: "Surprise." } : x)) })!, pip = soapCastOf(s).find((a) => a.id === "new1")!;
+  const m = soapMakeAsk(s, pip, false); assert.ok(m.includes("an emperor penguin") && m.includes("Reference picture 1 shows only the STYLE") && m.includes("hourglass") && !m.includes("picture 2"));
+  assert.ok(/of exactly the age/.test(soapBuild({ ...pip, look: "an old walrus with a grey moustache" })), "an old one stays old");
+  assert.equal(soapStyleOf(pip), "mittens"); assert.equal(soapStyleOf({ world: "food", sex: "m" }), "marzano"); for (const id of ["mittens", "oscar", "bean", "scarlett", "marzano"]) assert.ok(soapActor(id), id);
+  assert.ok(soapAsk({ world: "animals", idea: "A penguin and a flamingo fall in love", cast: [], seconds: 15, lang: "English" }).includes("ANY kind the order names is right"));
+  const page = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8"); assert.ok(page.includes('!touched ? { ours: "1" }') && page.includes("const cast = own2 ? []"));
 });

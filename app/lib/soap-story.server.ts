@@ -14,7 +14,7 @@ import type { CaptionStyle } from "./narrated-core";
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapStyleOf, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -27,16 +27,18 @@ export async function ownSoapActors(shopId: string): Promise<Own> {
 }
 
 /** nobody picked: a dozen of them, different every time, and one child */
-function somebody(world: SoapWorld): string[] {
+function somebody(world: SoapWorld, idea = ""): string[] {
+  // (…and whoever of ours is the very kind the order names, first: "two cats" are two of our cats)
+  const named = SOAP_CAST.filter((a) => a.world === world && a.look.toLowerCase().split(/[^a-z]+/).some((w) => w.length > 2 && !/^(?:the|and|with|her|his|big|one|two|long|dark|white|black|grey|brown|pink|red|green|hair|human|eyes|ears|small|tall|little|soft|woman|man)$/.test(w) && new RegExp(`\\b${w}s?\\b`, "i").test(idea))).map((a) => a.id);
   const all = SOAP_CAST.filter((a) => a.world === world), mix = (x: typeof all): typeof all => x.map((a) => [Math.random(), a] as const).sort((a, b) => a[0] - b[0]).map(([, a]) => a);
-  return [...mix(all.filter((a) => !a.kid)).slice(0, 12), ...mix(all.filter((a) => a.kid)).slice(0, 1)].map((a) => a.id);
+  return [...new Set([...named.slice(0, 12), ...[...mix(all.filter((a) => !a.kid)).slice(0, named.length ? 4 : 12), ...mix(all.filter((a) => a.kid)).slice(0, 1)].map((a) => a.id)])];
 }
 /** THE WRITER: the thinking one the films have (12-23: soaps were written by our smallest model, and it did not follow what people typed) */
 const told = (ask: string, think: "low" | "medium"): Promise<string> => anthropicText(ask, { maxTokens: 6000, think, jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
 export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; /** by code */ lang: string; captions?: CaptionStyle; place?: string; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
   const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea, lang: o.after?.lang || o.lang, captions: o.after?.captions || o.captions || "bold" };
-  const ask = soapAsk({ ...o, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world) });
+  const ask = soapAsk({ ...o, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world, o.idea) });
   let story: SoapStory | null = null;
   for (let i = 0; i < 2 && !story; i++) {
     const said = await told(ask, "medium"), raw = jsonIn(said);
@@ -98,7 +100,7 @@ export async function generateSoap(o: { shopId: string; story: SoapStory; own?: 
   // WHO WAS INVENTED FOR IT, drawn first, in this episode's clothes: the same person as last time when they were in the last one
   if (!o.have?.take) for (const x of o.story.extras || []) {
     const a = soapActor(x.id, own)!, was = last?.extras.find((y) => y.id === x.id && y.look === x.look)?.pic, family = x.like && x.like !== x.id ? soapActor(x.like, own) : null;
-    worn[x.id] = onDisk(kept[x.id]) || onDisk(x.pic) || onDisk(was) || (await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapMakeAsk(o.story, a, !!family && !!(worn[family.id] || !family.made)), ...(family && (worn[family.id] || !family.made) ? { image_input: [face(family.id)] } : {}), aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]));
+    worn[x.id] = onDisk(kept[x.id]) || onDisk(x.pic) || onDisk(was) || (await drawnDressed(async () => persistRemote(await repRun("google/nano-banana", { prompt: soapMakeAsk(o.story, a, !!family && !!(worn[family.id] || !family.made)), image_input: [`${base}${soapImg(soapStyleOf(a))}`, ...(family && (worn[family.id] || !family.made) ? [face(family.id)] : [])], aspect_ratio: "3:4", output_format: "jpg" }), "jpg"), base, [a]));
     if (o.jobId) await checkpointJob(o.jobId, { ckSoapDressed: { ...worn } });
   }
   // THE OPENING PICTURE

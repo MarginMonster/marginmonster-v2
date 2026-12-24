@@ -14,9 +14,15 @@ const CAST: Array<[kind: string, women: Row[], men: Row[]]> = [
     ["mittens", "Mittens", "Loves too hard", "Forgives too fast", "a grey-and-white house cat", "warm, tired"],
     ["snow", "Snow", "Wants it all", "Looks sweet, isn't", "a white long-haired Persian cat", "low, velvety"],
     ["claws", "Madame Claws", "Judges everyone", "Never says sorry", "an elderly Siamese cat", "dry, elderly"],
+    ["cleo", "Cleo", "Lives for revenge", "Never says sorry", "a sleek black cat with bright green eyes", "smooth, dangerous"],
+    ["saffron", "Saffron", "Starts the fights", "Falls in love every week", "a bright orange cat with amber eyes", "fiery, quick"],
+    ["bianca", "Bianca", "Looks sweet, isn't", "Always up to something", "a white cat with one blue eye and one gold eye", "sugary, sly"],
   ], [
     ["tom", "Tom", "Always lying", "Always gets caught", "an orange tabby cat", "deep, nervous"],
     ["oscar", "Oscar", "Flirts with everyone", "Never gets caught", "a black-and-white tuxedo cat", "silky"],
+    ["ziggy", "Ziggy", "Always lying", "Laughs at everything", "a lean brown tabby cat with a torn ear", "fast, cheeky"],
+    ["salem", "Salem", "Trusts nobody", "Keeps everyone's secrets", "a big black cat with yellow eyes", "low, calm"],
+    ["russ", "Russ", "Never says sorry", "Wants it all", "a grey Russian Blue cat with green eyes", "cold, polished"],
   ]],
   ["Dogs", [
     ["bella", "Bella", "Can't keep a secret", "Never stops talking", "a cream standard poodle with a curly mane", "bright, gossiping"],
@@ -30,9 +36,15 @@ const CAST: Array<[kind: string, women: Row[], men: Row[]]> = [
   ["Pigs", [
     ["penny", "Penny", "Looks sweet, isn't", "Falls in love every week", "a pretty pink pig", "warm, teasing"],
     ["trudy", "Trudy", "Says it to your face", "Loves the drama", "a cream-and-black spotted pig with one folded ear", "dry, confident"],
+    ["paige", "Paige", "Has a plan", "Talks behind your back", "a rosy-pink pig with freckles on her snout", "bright, gossiping"],
+    ["roxanne", "Roxanne", "Flirts with everyone", "Afraid of nothing", "a glossy black pig with a pink snout", "husky, amused"],
+    ["truffle", "Truffle", "Notices everything", "Cries easily", "a chocolate-brown pig with soft floppy ears", "warm, wounded"],
   ], [
     ["porter", "Porter", "Forgives too fast", "Misses the obvious", "a pink pig", "friendly, easy"],
     ["brock", "Brock", "Looks mean, isn't", "Protects the family", "a dark brown boar with small tusks", "deep, rough"],
+    ["hamish", "Hamish", "Laughs at everything", "Shows up when it matters", "a ginger pig with bristly brows", "hearty, loud"],
+    ["otis", "Otis", "Can't tell a lie", "Misses the obvious", "a pink pig with black spots", "slow, kind"],
+    ["boss", "Boss Hogan", "Holds a grudge", "Judges everyone", "a heavy grey pig with a scar over one eye", "gravelly, slow"],
   ]],
   ["Elephants", [
     ["ellie", "Ellie", "Never forgets", "Holds a grudge", "an African elephant with big ears and grey hide", "deep, proud"],
@@ -135,9 +147,15 @@ const CAST: Array<[kind: string, women: Row[], men: Row[]]> = [
   ["Rabbits", [
     ["coco", "Coco", "Keeps everyone's secrets", "Looks sweet, isn't", "a white rabbit with tall ears", "soft, breathy"],
     ["honey", "Honey", "Gives it all away", "Believes everyone", "a golden-brown lop-eared rabbit", "sunny"],
+    ["lulu", "Lulu", "Starts the fights", "Never forgets", "a jet-black rabbit with tall ears", "sharp, velvety"],
+    ["clover", "Clover", "Falls in love every week", "Gives it all away", "a soft grey rabbit with white cheeks", "light, dreamy"],
+    ["cinnamon", "Cinnamon", "Loves the drama", "Walks out mid-fight", "a cinnamon-red rabbit with tall ears", "breathy, dramatic"],
   ], [
     ["jack", "Jack", "Runs from problems", "Never gets caught", "a tall brown hare with long black-tipped ears", "clipped, fast"],
     ["benny", "Benny", "Cries easily", "Loves too hard", "a grey rabbit with one bent ear", "soft, sad"],
+    ["thatch", "Thatch", "Looks mean, isn't", "Says very little", "a big shaggy brown rabbit with a scruffy chest", "deep, shy"],
+    ["ace", "Ace", "Flirts with everyone", "Always gets caught", "a white rabbit with black-tipped ears", "smooth, quick"],
+    ["monty", "Monty", "Envies everyone", "Always up to something", "a black-and-white Dutch rabbit", "nervous, clever"],
   ]],
   ["Raccoons", [
     ["ruby", "Ruby", "Notices everything", "Can't keep a secret", "a raccoon with a dark mask and bright eyes", "hushed, quick"],
@@ -218,7 +236,7 @@ const FOOD: Array<[kind: string, women: Row[], men: Row[]]> = [
   ]],
 ];
 /** HER HAIR, said in words wherever she is drawn (12-23: Pearl's ginger curls were gone from her first film — the portrait alone did not carry them) */
-export const SOAP_HAIR: Readonly<Record<string, string>> = {"mittens": "dark-brown wavy shoulder-length hair", "snow": "long platinum-blonde waves", "claws": "long silver-grey wavy hair", "bella": "big honey-blonde curls", "pearl": "big bouncy ginger-red curls", "penny": "long blonde beachy waves", "trudy": "long glossy black hair with a fringe", "ellie": "long dark-brown waves tucked behind her big ears", "indira": "long black hair in a braid", "nala2": "long golden-brown waves", "sekani": "long thin black braids", "tasha": "very long dark-auburn waves", "sasha": "long silver-white hair", "onyx": "long jet-black hair", "nyla": "big black natural curls", "roxy": "long copper-red waves", "sienna": "dark-grey layered hair", "luna": "very long pale-silver waves", "raven": "long black hair", "martha": "long grey wavy hair", "aurora": "a long icy-blonde braid", "ginger": "long wavy red hair", "duchess": "long silver-blonde waves", "zara": "long black hair", "stella": "long black hair", "gigi": "long caramel-blonde waves", "amara": "long dark curls", "grace": "long dark-brown hair", "imani": "a huge natural afro with a red headband", "regina": "dark-red wavy hair", "greta": "a blonde ponytail", "daisy": "long light-brown waves", "rosie": "long shaggy ginger hair", "faye": "long chestnut hair", "willow": "long light-brown hair with tiny flowers in it", "coco": "long platinum-white hair", "honey": "golden hair in two plaits", "ruby": "long dark wavy hair", "trixie": "messy ash-grey hair", "scarlett": "long dark-green wavy hair", "violet": "a sleek navy-blue bob", "raz": "huge hot-pink curls", "noir": "long straight black hair with a fringe", "cherise": "long dark-red waves", "ava": "long honey-blonde waves", "lola": "a high green ponytail", "goldie": "long platinum-blonde waves", "georgia": "long strawberry-blonde curls", "melody": "long black wavy hair", "ananda": "long golden-brown waves", "lemony": "a sunny-blonde bob", "roma": "thick dark-brown curls", "olivia": "long straight lilac hair", "tatiana": "long light-brown hair", "brooke": "long green curls", "maizie": "very long golden-blonde waves", "carmen": "long black wavy hair", "crystal": "a caramel-brown bob", "brie": "a swept silver hairstyle", "margherita": "long golden-blonde curls", "shelly": "an ash-blonde wavy bob", "dolly": "long pastel-pink curls"};
+export const SOAP_HAIR: Readonly<Record<string, string>> = {"cleo": "long glossy black hair with a deep side part", "saffron": "huge copper-red curls", "bianca": "long icy-blonde waves", "paige": "long honey-blonde curls", "roxanne": "long dark-burgundy waves", "truffle": "long caramel-brown hair with a fringe", "lulu": "a sleek black bob", "clover": "long strawberry-blonde waves", "cinnamon": "big auburn curls", "mittens": "dark-brown wavy shoulder-length hair", "snow": "long platinum-blonde waves", "claws": "long silver-grey wavy hair", "bella": "big honey-blonde curls", "pearl": "big bouncy ginger-red curls", "penny": "long blonde beachy waves", "trudy": "long glossy black hair with a fringe", "ellie": "long dark-brown waves tucked behind her big ears", "indira": "long black hair in a braid", "nala2": "long golden-brown waves", "sekani": "long thin black braids", "tasha": "very long dark-auburn waves", "sasha": "long silver-white hair", "onyx": "long jet-black hair", "nyla": "big black natural curls", "roxy": "long copper-red waves", "sienna": "dark-grey layered hair", "luna": "very long pale-silver waves", "raven": "long black hair", "martha": "long grey wavy hair", "aurora": "a long icy-blonde braid", "ginger": "long wavy red hair", "duchess": "long silver-blonde waves", "zara": "long black hair", "stella": "long black hair", "gigi": "long caramel-blonde waves", "amara": "long dark curls", "grace": "long dark-brown hair", "imani": "a huge natural afro with a red headband", "regina": "dark-red wavy hair", "greta": "a blonde ponytail", "daisy": "long light-brown waves", "rosie": "long shaggy ginger hair", "faye": "long chestnut hair", "willow": "long light-brown hair with tiny flowers in it", "coco": "long platinum-white hair", "honey": "golden hair in two plaits", "ruby": "long dark wavy hair", "trixie": "messy ash-grey hair", "scarlett": "long dark-green wavy hair", "violet": "a sleek navy-blue bob", "raz": "huge hot-pink curls", "noir": "long straight black hair with a fringe", "cherise": "long dark-red waves", "ava": "long honey-blonde waves", "lola": "a high green ponytail", "goldie": "long platinum-blonde waves", "georgia": "long strawberry-blonde curls", "melody": "long black wavy hair", "ananda": "long golden-brown waves", "lemony": "a sunny-blonde bob", "roma": "thick dark-brown curls", "olivia": "long straight lilac hair", "tatiana": "long light-brown hair", "brooke": "long green curls", "maizie": "very long golden-blonde waves", "carmen": "long black wavy hair", "crystal": "a caramel-brown bob", "brie": "a swept silver hairstyle", "margherita": "long golden-blonde curls", "shelly": "an ash-blonde wavy bob", "dolly": "long pastel-pink curls"};
 const actor = (world: SoapWorld, kind: string, sex: "f" | "m", [id, name, a, b, look, v]: Row, kid?: true): SoapActor =>
   ({ id, world, kind, sex, ...(kid ? { kid } : {}), name, traits: [a, b], look: SOAP_HAIR[id] ? `${look} with ${SOAP_HAIR[id]} (human hair)` : look, voice: kid ? `a small ${sex === "f" ? "girl" : "boy"}'s voice` : `a ${v} ${sex === "f" ? "woman" : "man"}'s voice` });
 export const SOAP_CAST: readonly SoapActor[] = [
@@ -230,7 +248,7 @@ export const SOAP_CAST: readonly SoapActor[] = [
 export const SOAP_KINDS: readonly string[] = [...CAST.map(([k]) => k), "Kids"];
 export const SOAP_FOODS: readonly string[] = FOOD.map(([k]) => k);
 /** (bump ART when a portrait changes: files under public/ are kept a year) */
-export const SOAP_ART = 5;
+export const SOAP_ART = 6;
 export const soapImg = (a: string | Pick<SoapActor, "id" | "own">): string => (typeof a !== "string" && a.own ? a.own : `/soaps/${typeof a === "string" ? a : a.id}.jpg?v=${SOAP_ART}`);
 
 /** A MAKER'S OWN CREATURE, as a soap actor: what it is comes from the words it was made with, its picture from their account */

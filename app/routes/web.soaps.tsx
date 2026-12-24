@@ -44,7 +44,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     WRITES.set(shop.id, { day, n: n + 1 });
     const { writeSoap } = await import("../lib/soap-story.server");
     const after = form.get("after") ? soapStoryIn(form.get("after"), own) : null;
-    const cast = String(form.get("cast") || "").split(",").filter((id) => soapActor(id, own)).slice(0, SOAP_PICK_MAX);
+    // (nobody chosen and the idea says who is in it: they are, never the pair we stood there — own-people.server.ts)
+    const said = String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), own2 = form.get("ours") === "1" && said.trim().length > 11 ? (await (await import("../lib/own-people.server")).ideaBrings(said)).people : false;
+    const cast = own2 ? [] : String(form.get("cast") || "").split(",").filter((id) => soapActor(id, own)).slice(0, SOAP_PICK_MAX);
     try { return json({ story: await writeSoap({ world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), after, own }) }); }
     catch (e) {
       console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
@@ -78,7 +80,7 @@ type Answer = { story?: SoapStory; job?: string; error?: string };
 const Face = ({ a }: { a: SoapActor }) => (a.made && !a.own ? <i className="so-letter" aria-hidden="true">{[...a.name][0]}</i> : <i className="so-face" aria-hidden="true" style={{ backgroundImage: `url(${soapImg(a)})` }} />);
 /** who stands on the stage when the room opens */
 const OPENING: Record<SoapWorld, string[]> = { animals: ["pearl", "max"], food: ["scarlett", "marzano"] };
-const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=1`);
+const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=2`);
 
 export default function Soaps() {
   const d = useLoaderData<typeof loader>();
@@ -88,6 +90,8 @@ export default function Soaps() {
   const [kind, setKind] = useState<string>(came?.kind || (opens === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]));
   const [cast, setCast] = useState<string[]>(came ? [came.id] : OPENING[opens]);
   const [slot, setSlot] = useState<number | null>(null);
+  /** has the maker chosen anybody themselves? the pair standing here when the room opens is ours: it gives way to whoever the idea names */
+  const [touched, setTouched] = useState(!!came);
   const [secs, setSecs] = useState<SoapLength>(15);
   const [idea, setIdea] = useState("");
   const [lang, setLang] = useState(d.lang);
@@ -129,7 +133,7 @@ export default function Soaps() {
   const edit = (f: (s: SoapStory) => SoapStory) => { setStory((s) => (s ? f(s) : s)); setJob(""); setVideo(""); };
   const shot = (i: number, p: Partial<SoapShot>) => edit((s) => ({ ...s, shots: s.shots.map((x, k) => (k === i ? { ...x, ...p } : x)) }));
   const extra = (i: number, p: Partial<SoapExtra>) => edit((s) => ({ ...s, extras: s.extras?.map((x, k) => { if (k !== i) return x; const { pic: _was, ...rest } = x; return { ...rest, ...p }; }) }));
-  const write = (after?: SoapStory) => { setErr(""); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
+  const write = (after?: SoapStory) => { setErr(""); writer.submit({ intent: "write", world, seconds: String(after?.seconds ?? secs), idea: after ? "" : idea, cast: after ? "" : cast.join(","), ...(!after && !touched ? { ours: "1" } : {}), lang, captions, place: after ? "" : placeOwn ?? SOAP_PLACES.find((p) => p.key === place)?.say ?? "", ...(after ? { after: JSON.stringify(after) } : {}) }, { method: "post" }); };
   const said = err || (!writing && writer.data?.error) || (!sending && maker.data?.error) || "";
   const inIt = story ? soapCastOf(story, soapFolk(story, d.own)) : [];
   const shelf = kind === "Yours" ? d.own : SOAP_CAST.filter((a) => a.world === world && a.kind === kind);
@@ -138,7 +142,7 @@ export default function Soaps() {
   const stars = cast.map((id) => soapActor(id, d.own)).filter((a): a is SoapActor => !!a);
   const open = (i: number) => { setSlot((s) => (s === i ? null : i)); if (stars[i]) setKind(stars[i].kind); window.setTimeout(() => tray.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60); };
   // (a tap in the tray: into the place that was tapped; somebody already on the stage trades places)
-  const put = (id: string) => { setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };
+  const put = (id: string) => { setTouched(true); setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };
   const go = (w: SoapWorld) => { if (w === world) return; setWorld(w); setCast(OPENING[w]); setSlot(null); setIdea(""); setKind(w === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]); };
   const missing = placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : "";
   const picked = [captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)!.label), placeOwn !== null ? t("Your setting") : place ? t(SOAP_PLACES.find((p) => p.key === place)!.label) : "", CONTENT_LANG_NATIVE[lang], t("Vertical"), t("{n} seconds", { n: secs })].filter(Boolean).join(" · ");
@@ -159,7 +163,7 @@ export default function Soaps() {
             </div>
           </div>
           {slot !== null ? <div className="so-tray" ref={tray}>
-            <div className="so-tray-h"><b>{stars[slot] ? t("Change {name}", { name: stars[slot].name }) : t("Add cast")}</b>{stars[slot] ? <button type="button" onClick={() => { setCast((c) => c.filter((_, k) => k !== slot)); setSlot(null); }}>{t("Remove")}</button> : null}<button type="button" className="is-x" onClick={() => setSlot(null)} aria-label={t("Close")}>×</button></div>
+            <div className="so-tray-h"><b>{stars[slot] ? t("Change {name}", { name: stars[slot].name }) : t("Add cast")}</b>{stars[slot] ? <button type="button" onClick={() => { setTouched(true); setCast((c) => c.filter((_, k) => k !== slot)); setSlot(null); }}>{t("Remove")}</button> : null}<button type="button" className="is-x" onClick={() => setSlot(null)} aria-label={t("Close")}>×</button></div>
             <div className="so-kinds" role="group" aria-label={world === "food" ? t("Which food?") : t("Which animal?")}>{(world === "food" ? SOAP_FOODS : [...SOAP_KINDS, "Yours"]).map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</div>
             {(["f", "m"] as const).map((sex) => { const of = shelf.filter((a) => a.sex === sex); return of.length ? <section key={sex} className="so-sex"><h3>{t(sex === "f" ? "Female" : "Male")}</h3><div className="so-cast">{of.map((a) => { const on = cast.includes(a.id); return <button key={a.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => put(a.id)}><img src={soapImg(a)} alt="" width={180} height={240} loading="lazy" /><b>{a.name}</b><span>{soapTraits(a, t)}</span></button>; })}</div></section> : null; })}
             {world === "animals" ? <div className="so-cast is-make"> <Link className="so-new" to="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><span>{t("Any animal you can describe")}</span></Link></div> : null}
