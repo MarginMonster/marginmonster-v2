@@ -127,7 +127,8 @@ export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArr
   let add = STRETCH_MAX_ADD_SECONDS;
   const cap = (i: number) => Math.min(SHOT_MAX_SECONDS, own[i] + add);
   const total = out.reduce((a, b) => a + b, 0);
-  if (!(Number(target) > 0) || total >= Number(target) * 0.95) return out;
+  // (a minute asked is sixty seconds, not "near enough": 57 was let through — 12-24, "it needs to be the full 60 seconds")
+  if (!(Number(target) > 0) || total >= Number(target) * (Number(target) > CALL_MAX_SECONDS ? 1 : 0.95)) return out;
   for (let round = 0; round < 12; round++) {
     const now = out.reduce((a, b) => a + b, 0);
     // (a minute that is nearly there gets the rest in quiet looks; a script far too short is never padded out)

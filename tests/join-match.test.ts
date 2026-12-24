@@ -22,3 +22,5 @@ test("two takes meet on a cut to a closer framing, never mid-shot (12-24: \"I ca
   assert.equal(openingEnds([0.1, 6.83, 8.2], 5, 22), 6.83, "until its own first cut"); assert.equal(openingEnds([], 5, 22), 5); assert.equal(openingEnds([], 9, 4), 3.7);
   const srv = fs.readFileSync("app/lib/lean-scenes.server.ts", "utf8"); assert.ok(srv.includes("if (m.cut) hard.add(i);"), "a straight cut, no dissolve");
 });
+
+test("57 seconds is not a minute (12-24)", () => { const sum = (x: number[]) => x.reduce((p, q) => p + q, 0); assert.equal(sum(stretchToLength([4, 4, 4, 3, 4, 3, 3, 3, 4, 3, 3, 3, 3, 4, 3, 3, 3], Array(17).fill(false), 60)), 60); });
