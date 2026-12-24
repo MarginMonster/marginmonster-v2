@@ -14,7 +14,7 @@ import type { CaptionStyle } from "./narrated-core";
 import { falVideoPoll } from "./fal-video.server";
 import { liveDeps } from "./lean-scenes.server";
 import { refTake, refWord } from "./ref-engines";
-import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
+import { SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor, soapActor, soapAsk, soapCastOf, soapFolk, soapMakeAsk, soapShapeOf, soapStock, soapStyleOf, soapRan, soapCheckAsk, soapDressAsk, soapGoesOn, soapImg, soapOpenAsk, soapStoryIn, soapTakeAsk, soapTrimAsk, soapWords, soapWhoAsk, soapWordsMax, SOAP_SCHEMA, type Own, type SoapLength, type SoapStory, type SoapWorld } from "./soap-story";
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
@@ -34,21 +34,28 @@ function somebody(world: SoapWorld, idea = ""): string[] {
   return [...new Set([...named.slice(0, 12), ...[...mix(all.filter((a) => !a.kid)).slice(0, named.length ? 4 : 12), ...mix(all.filter((a) => a.kid)).slice(0, 1)].map((a) => a.id)])];
 }
 /** THE WRITER: the thinking one the films have (12-23: soaps were written by our smallest model, and it did not follow what people typed) */
-const told = (ask: string, think: "low" | "high"): Promise<string> => anthropicText(ask, { maxTokens: think === "high" ? 16000 : 6000, think, ...(think === "high" ? { thinkModel: (process.env.FILM_WRITER_MODEL || "").trim() || "claude-fable-5-2" } : {}), jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
+const told = (ask: string, think: "low" | "medium"): Promise<string> => anthropicText(ask, { maxTokens: 6000, think, jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
 export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; /** by code */ lang: string; captions?: CaptionStyle; place?: string; used?: string[]; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
   const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea, lang: o.after?.lang || o.lang, captions: o.after?.captions || o.captions || "bold" };
   const ask = soapAsk({ ...o, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world, o.idea) });
   let story: SoapStory | null = null;
   for (let i = 0; i < 2 && !story; i++) {
-    const said = await told(ask, "high"), raw = jsonIn(said);
+    const said = await told(ask, "medium"), raw = jsonIn(said);
     story = raw ? soapStoryIn({ ...raw, ...fixed }, own) : null;
     // (a stock line all the same: written once more, and then what there is, is used)
-    if (story && !i && soapStock(story, o.idea)) { const first: SoapStory = story, again = jsonIn(await told(`${ask}\n\nYour last try used a stock soap line. Write it again without one.`, "high").catch(() => "")); story = (again && soapStoryIn({ ...again, ...fixed }, own)) || first; }
+    if (story && !i && soapStock(story, o.idea)) { const first: SoapStory = story, again = jsonIn(await told(`${ask}\n\nYour last try used a stock soap line. Write it again without one.`, "medium").catch(() => "")); story = (again && soapStoryIn({ ...again, ...fixed }, own)) || first; }
     if (!story) console.error(`[soap] the script could not be used (try ${i + 1}): ${said.replace(/\s+/g, " ").slice(0, 600)}`);
   }
   if (!story) throw new Error("the episode came back unreadable");
-  // (ONE WRITER — 12-24: a second pass held the script against the order and wrote it again; the writer now does that itself, before it answers)
+  // WHAT WAS ORDERED IS THERE? held against the maker's words once, and put right
+  const order = [o.idea.trim(), o.place?.trim() && !o.after ? `(It happens here: ${o.place.trim()})` : ""].filter(Boolean).join(" ");
+  if (order) {
+    try {
+      const held = jsonIn(await told(soapCheckAsk(story, order, o.cast.map((id) => soapActor(id, own)).filter((a): a is NonNullable<typeof a> => !!a)), "low")), right = held ? soapStoryIn({ ...held, ...fixed }, own) : null;
+      if (right) story = right;
+    } catch (e) { console.error("[soap] not held against the order:", e instanceof Error ? e.message.slice(0, 160) : e); }
+  }
   story = soapGoesOn(story, o.after);
   if (soapWords(story) > soapWordsMax(story.seconds)) {
     try {
