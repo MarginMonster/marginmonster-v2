@@ -2501,7 +2501,10 @@ export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray
     // (…"X floats behind it" is the creature's own back, never read as behind the people)
     if (b >= 0 || a >= 0) side = b > a ? "behind" : "ahead";
     const seen = people.filter((x) => has(t, x.i)).map((x) => tag(x.i));
-    if (side !== "behind") t = whole;
+    // (only of people who RUN: it stands suddenly behind two who crouch still, she screams — she does turn to it)
+    const runs = /\b(?:run|runs|running|sprint\w*|flee\w*|rac(?:e|es|ing)|bolt\w*|hurr(?:y|ies|ying)|dash\w*|chas(?:e|es|ing)|pursu\w*)\b/i.test(t);
+    if (side !== "behind" || !runs) t = whole;
+    if (side === "behind" && !runs) return t;
     if (!side || !has(t, it) || !seen.length || /Static locked camera/.test(t)) return t;
     const who = seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(", ")} and ${seen[seen.length - 1]}`, T = tag(it), is = seen.length === 1 ? "is" : "are";
     return side === "behind"

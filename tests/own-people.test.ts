@@ -80,3 +80,8 @@ test("the monster stays on its side of them (12-23, the owner: behind them, then
   const run = sideNotes(call, ["Wide: @Element1 and @Element2 run away from @Element3, screaming. Whoever screams, freezes or backs away turns to face @Element3."])[0]; assert.ok(!run.includes("turns to face") && run.includes("BEHIND"), "nobody running from it is told to turn round");
   assert.deepEqual(sideNotes({ elements: [{ name: "ALI", id: "a" }] } as never, ["@Element1 runs away."]), ["@Element1 runs away."]);
 });
+
+test("…but somebody who is NOT running still turns to what appears behind them", () => {
+  const call = { elements: [{ name: "MEI", id: "a" }, { name: "MARY", id: "g", creature: true }] } as never, w = "@Element2 suddenly stands right behind @Element1. @Element1 screams. Whoever screams, freezes or backs away turns to face @Element2.";
+  assert.deepEqual(sideNotes(call, [w]), [w]);
+});
