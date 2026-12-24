@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, leanMakerVoice, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
+  PLACE_REAL_HINT, EMPTY_THE_BOARD, closeFraming, emptyPlaceVisual, isCrowded, openingAsk, outsideSightOf, wholeOutfit, roomSaidEmpty, throughGlass, closeOnThing, sentencesOf, revealOf, creatureHeight, voicesLocked, wanDressAsk, recurringThings, thingAsk, takesMakerVoice } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { applyFitChanges, chainOn, leanCustomAllowed, leanCustomMode, namedIn, oneTake, startsOn, wholeShots } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
@@ -126,6 +126,8 @@ export type LeanDeps = {
   drawInto?: (o: { room: string; figure: string; ask: string; aspect: FilmAspect; plain?: boolean }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
+  /** a take's first frame, with its people in it — looked at; null when none came out right (openingAsk) */
+  drawOpening?: (p: { place: string; refs: string[]; ask: string; who: ReadonlyArray<{ name: string; look: string; creature: boolean }>; aspect: string }) => Promise<string | null>;
   drawPortrait?: (look: string, what?: "creature" | "animal") => Promise<string | null>;
   /** LEAN_CUSTOM: the portraits of the shop's own avatars with a turnaround ready (own-elements.server.ts → ownFigureFaces) */
   ownFigures?: (shopId: string) => Promise<string[]>;
@@ -700,6 +702,16 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (d) { start = absOf(base, d); c.ownPicture = true; deps.log(`[lean] scene ${c.scene + 1} — the close shot starts on its own close picture, drawn from the room's: "${head.slice(0, 80)}"`); }
         else deps.log(`[lean] scene ${c.scene + 1} — the close picture could not be drawn; filmed as written`);
       }
+      // EVERYBODY IS ALREADY IN IT (12-23 — lean-scenes.ts → openingAsk): a take that goes on from no frame opens on its own first frame, drawn — never on the empty place
+      if (!start && !carried && !c.ownPicture && !c.staying?.length && deps.drawOpening && pictures[c.placeKey]) {
+        const op = openingAsk(c, String(scenes[c.shots[0]?.index]?.visual || ""));
+        const refs = op ? op.who.map((w) => takeFilesFor(w.id)?.frontalImage || "") : [];
+        if (op && refs.every(Boolean)) {
+          const d = await deps.drawOpening({ place: absOf(base, pictures[c.placeKey]), refs, ask: op.ask, who: op.who, aspect: aspects[c.placeKey] || o.aspect }).catch((e) => { deps.log(`[lean] scene ${c.scene + 1} — its first frame could not be drawn: ${why(e)}`); return null; });
+          if (d) { start = absOf(base, d); c.ownPicture = true; deps.log(`[lean] scene ${c.scene + 1} opens on its own first frame, with ${op.who.map((w) => w.name).join(", ")} already in it`); }
+          else deps.log(`[lean] scene ${c.scene + 1} — no first frame that was right: the empty place, as before`);
+        }
+      }
       let placeImg = pictures[c.placeKey];
       // (…never a frame carried from a take that already ended in the dark: darkened twice it is black — ONE MINUTE IN TAKES, 12-20)
       const darkAlready = carried && prev >= 0 && /light here is DEAD/.test(String(calls[prev]?.shots[calls[prev].shots.length - 1]?.prompt || ""));
@@ -1047,6 +1059,20 @@ export const liveDeps: LeanDeps = {
   },
   drawPortrait: async (look, what) => (what ? (await import("./film-dialogue.server")).renderOtherPortrait(look, what) : (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic")),
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
+  drawOpening: async (p) => {
+    const { persistRemote, repRun } = await import("./image-generation.server"), { anthropicVision } = await import("./anthropic.server");
+    const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+    for (let i = 0; i < 2; i++) {
+      const u = await persistRemote(await repRun("google/nano-banana", { prompt: p.ask, image_input: [p.place, ...p.refs], aspect_ratio: p.aspect, output_format: "jpg" }), "jpg");
+      try {
+        const said = await anthropicVision(`This should be one photoreal film frame with exactly these in front of the camera, each ONCE: ${p.who.map((w) => `${w.name} (${w.look || (w.creature ? "a creature" : "a person")})`).join("; ")}. Strangers small in the background are fine. The shot it was asked for: ${p.ask.slice(p.ask.indexOf("THE SHOT:"), p.ask.indexOf("It shows the moment"))} Answer with JSON only: {"all": true|false, "twice": true|false, "sides": true|false}. all: every one of them is there. twice: somebody named is there two times. sides: who is behind whom, and which way they face or run, is as asked.`, [`${base}${u}`], { maxTokens: 120, model: "claude-sonnet-4-6" });
+        const j = JSON.parse((said.match(/\{[\s\S]*?\}/) || ["{}"])[0]) as { all?: boolean; twice?: boolean; sides?: boolean };
+        if (j.all !== false && j.twice !== true && j.sides !== false) return u;
+        console.log(`[lean] a first frame was not right (${JSON.stringify(j)}) — ${i ? "none used" : "drawn again"}`);
+      } catch (e) { console.error("[lean] a first frame could not be looked at, used as it is:", e instanceof Error ? e.message.slice(0, 120) : e); return u; }
+    }
+    return null;
+  },
   drawInto: async (p) => (await import("./image-generation.server")).renderFigureInto({ roomUrl: p.room, figureUrl: p.figure, ask: p.ask, aspect: p.aspect, plain: p.plain }),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");

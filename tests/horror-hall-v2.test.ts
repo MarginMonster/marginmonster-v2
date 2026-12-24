@@ -38,7 +38,7 @@ function loadTsx(src: string, mods: Record<string, unknown>): Record<string, unk
   const ts = requireCjs("typescript");
   const js: string = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id === "./figure-life" ? { useFigureLife: () => undefined } : id in mods ? mods[id] : requireCjs(id)));
+  new Function("module", "exports", "require", js)(mod, mod.exports, (id: string) => (id === "../LangChips" ? { AutoPic: () => null } : id === "./figure-life" ? { useFigureLife: () => undefined } : id in mods ? mods[id] : requireCjs(id)));
   return mod.exports;
 }
 const React = requireCjs("react") as { createElement: (type: unknown, props: unknown) => unknown };
@@ -1141,7 +1141,7 @@ test("THE LIVE REVIEW, 2026-12-11 (a 390 phone, a 1536 × 730 laptop): the picke
   assert.ok(view.includes("if (v2 && from === \"hall\" && typeof window !== \"undefined\") {") && view.includes("window.scrollTo(window.scrollX, y)"));
   // "Auto-cast" (the owner's word) with its own icon — never Create's wand; names in one style ("MEI" → "Mei")
   assert.ok(view.includes('const autoWord = extra ? t("Leave it empty") : t("Auto-cast");'));
-  assert.ok(view.includes("const PICK_ICONS = { auto: AUTO, create: WAND,") && view.includes("const ANOM_ICONS = { ...PICK_ICONS, auto: NONE };"));
+  assert.ok(view.includes("const PICK_ICONS = { auto: <span className=\"hv-easy\"><AutoPic /></span>, create: WAND,") && view.includes("const ANOM_ICONS = { ...PICK_ICONS, auto: NONE };"));
   const plain = loadTsx(`${view.match(/const plainName = [^\n]+/)![0]}\nexports.plainName = plainName;`, {}).plainName as (n: string) => string;
   assert.deepEqual(["MEI", "VALENTINA", "THE KEEPER", "Danny Test", "mei"].map(plain), ["Mei", "Valentina", "The Keeper", "Danny Test", "mei"]);
   // THE MORE HORROR ROOM: every subtitle read whole (two lines, held for all six), a readable line under the title, no

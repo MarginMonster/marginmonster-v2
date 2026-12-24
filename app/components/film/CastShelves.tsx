@@ -41,8 +41,8 @@ export function SoapCastShelf({ t }: { t: T }) {
       <style dangerouslySetInnerHTML={{ __html: SPIN_STAGE_CSS + CSS }} />
       <h2>{t("Soap cast")}</h2><p>{t("They act in Soaps, dressed for the scene. Tap one to meet them.")}</p>
       <nav aria-label={t("Which one?")}>{[...SOAP_KINDS, ...SOAP_FOODS].map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</nav>
-      <div>{shelf.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b><small>{soapTraits(c, t)}</small></button>)}
-        <a className="mcs-new" href="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><small>{t("Any animal you can describe")}</small></a></div>
+      {(["f", "m"] as const).map((sex) => { const of = shelf.filter((c) => c.sex === sex); return of.length ? <section key={sex} className="mcs-sex"><h3>{t(sex === "f" ? "Female" : "Male")}</h3><div>{of.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b><small>{soapTraits(c, t)}</small></button>)}</div></section> : null; })}
+      <div className="mcs-make"><a className="mcs-new" href="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><small>{t("Any animal you can describe")}</small></a></div>
       {at >= 0 ? <StarCard star={shelf[at]} onClose={() => setOpen("")} onStep={(by) => setOpen(shelf[(at + by + shelf.length) % shelf.length].id)} t={t} /> : null}
     </section>
   );
@@ -59,9 +59,10 @@ export function MemeCastShelf({ t }: { t: T }) {
 
 const CSS = `
 .mcs{margin:34px 0 10px}.mcs h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;color:#14201A}.mcs>p{margin:3px 0 14px;font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
-.mcs>div:not(.sc-scrim){display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.mcs>div:not(.sc-scrim),.mcs-sex>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .mcs a,.mcs .mcs-c{position:relative;display:block;width:100%;padding:0 0 10px;border:0;overflow:hidden;border-radius:18px;background:linear-gradient(#DCE9DF 62%,#fff 62%);box-shadow:0 0 0 1px #D7DCCB;text-align:center;text-decoration:none;color:#14201A;cursor:pointer}.mcs a:hover,.mcs .mcs-c:hover{box-shadow:0 0 0 2px #0C7A46;color:#14201A}
 .mcs :is(a,button):focus-visible{outline:3px solid #C99A2E;outline-offset:2px}
+.mcs>.mcs-make{margin-top:14px}.mcs-sex h3{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font:800 15px Poppins,sans-serif;color:#0A5F38}.mcs-sex h3::after{content:"";flex:1;height:1.5px;background:#D7DCCB}
 .mcs img{display:block;width:100%;aspect-ratio:1/1.12;object-fit:cover;object-position:50% 0}.mcs.is-soap .mcs-c img{aspect-ratio:3/4}.mcs b{display:block;margin-top:8px;font:700 14px Poppins,sans-serif}.mcs small{display:block;padding:0 6px;font:500 12px/1.3 Inter,sans-serif;color:#4A554E}
 .mcs-3{position:absolute;top:8px;inset-inline-end:8px;padding:3px 8px;border-radius:99px;background:#0C7A46;color:#fff;font:normal 800 11px Inter,sans-serif}.mcs-3.is-2{background:#14201A}
 .mcs nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px}.mcs nav button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:600 13.5px Inter,sans-serif;cursor:pointer}.mcs nav .on{background:#0C7A46;color:#fff}

@@ -16,12 +16,12 @@ import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from "../lib/speech-meter";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../lib/content-lang";
-import { LangChips } from "../components/LangChips";
+import { AutoPic, LangChips } from "../components/LangChips";
 import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, thingIn, turnsOf } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, placedAtHome, stockForLook, thingIn, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -998,6 +998,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // them before shipping to video", "accuracy buffs"): a lean film's extra people — the client, the boss — are drawn now, once,
       // so the storyboard shows who will be in it, and the film is made with these very faces (treatment.faces → the lean
       // engine). One that cannot be drawn is drawn at render, as before.
+      if (freeLines && treatment && Array.isArray(treatment.scenes) && !series) treatment = { ...treatment, scenes: placedAtHome(treatment.scenes, normalizeContentLang(writeLang), topicSaid) };
       if (freeLines && treatment && Array.isArray(treatment.cast)) {
         // (A SPEAKER THE CAST DOES NOT NAME is cast too — "The Fern Situation", 2026-12-08: "THE BOSS: In the photo. It had lemons
         //  on it." with no BOSS in the cast: no face for Kling, who would have made one up — the "second Omar" again. Each such
@@ -4503,7 +4504,17 @@ export default function FilmStudio() {
   // never changed under a written script without that tap.
   const [lenDraft, setLenDraft] = useState<number | null>(null);
   const lenPending = wipeArm === "len:" && lenDraft !== null ? lenDraft : null;
+  /** A STORY WITH SEVERAL THINGS HAPPENING IN IT OPENS AT HALF A MINUTE (12-23: a tester's five events were told in twelve seconds — "makes zero sense"):
+   *  only while nobody has moved the length themselves, in an acted room, before there is a script. The price beside it moves with it. */
+  const lenTouched = useRef(false);
+  useEffect(() => {
+    if (lenTouched.current || narrated || !roomSynced || pageHasWork || !tmpl?.dialogue || tmpl.lipSyncSinger) return;
+    const said = topic.trim(), many = said.length >= 220 || said.split(/[.!?۔।。]+\s*/).filter((x) => x.trim().length > 12).length >= 4;
+    const half = stopsWith(lenHold(lengthStops(lenWay, { min: tmpl.minScenes, per: lenPer })), scenes).find((n) => lenSecs(n) >= 28);
+    if (many && half && lenSecs(scenes) < 20) setScenes(half);
+  }, [topic, roomSynced, narrated]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickLen = (n: number) => {
+    lenTouched.current = true;
     if (!treatment || lenOfScript(treatment) === n) { setLenDraft(null); orArm("len:", false, () => setStoryLen(n)); return; }
     setLenDraft(n);
     // (the first move ARMS — orArm's first tap; while armed, a move only changes what is pending)
@@ -6210,7 +6221,7 @@ export default function FilmStudio() {
       <div className="hv-where-wrap">
       <button type="button" className="hv-where-arrow is-prev" aria-label={t("Earlier places")} onClick={(e) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: -r.clientWidth * 0.8, behavior: "smooth" }); }}>‹</button>
       <div className="hv-where" role="group" aria-labelledby="fh-h-where">
-        <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
+        <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true"><AutoPic /></span><b>{t("Automatic")}</b></button>
         <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
         {roomPlaces.map((b) => (
           <button type="button" key={b.key} className={`hv-place${filmPlace.split("/")[0] === b.key ? " on" : ""}`} aria-pressed={filmPlace.split("/")[0] === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
@@ -6222,10 +6233,11 @@ export default function FilmStudio() {
       {(() => { const base = filmPlace.split("/")[0]; const b = placeOwn === null ? roomPlaces.find((x) => x.key === base) : null; return b?.spots?.length ? (
         <div className="hv-spots" role="group" aria-label={t("Where inside")}>
           <span className="hv-spots-h">{t("Where inside?")}</span>
-          <button type="button" className={`hv-spot${filmPlace === base ? " on" : ""}`} aria-pressed={filmPlace === base} onClick={() => setFilmPlace(base)}>{t("Anywhere")}</button>
+          <button type="button" className={`hv-spot${filmPlace === base ? " on" : ""}`} aria-pressed={filmPlace === base} onClick={() => setFilmPlace(base)}>{t("Automatic")}</button>
           {b.spots.map((s) => <button type="button" key={s.key} className={`hv-spot${filmPlace === `${base}/${s.key}` ? " on" : ""}`} aria-pressed={filmPlace === `${base}/${s.key}`} onClick={() => setFilmPlace(`${base}/${s.key}`)}>{t(s.label)}</button>)}
         </div>
       ) : null; })()}
+      {!filmPlace && placeOwn === null ? <p className="hv-place-auto">{t("We design the settings to fit your story.")}</p> : null}
       {placeOwn !== null ? (
         <textarea className="hv-place-box" rows={2} maxLength={240} autoFocus value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} />
       ) : null}

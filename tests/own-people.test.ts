@@ -85,3 +85,20 @@ test("…but somebody who is NOT running still turns to what appears behind them
   const call = { elements: [{ name: "MEI", id: "a" }, { name: "MARY", id: "g", creature: true }] } as never, w = "@Element2 suddenly stands right behind @Element1. @Element1 screams. Whoever screams, freezes or backs away turns to face @Element2.";
   assert.deepEqual(sideNotes(call, [w]), [w]);
 });
+
+import { openingAsk } from "../app/lib/lean-scenes.ts";
+test("a scene opens with everybody already in it, on the right side of each other (12-23: they ran in from behind the camera, toward the ghost)", () => {
+  const call = { where: "Road", elements: [{ name: "ALI", id: "a", look: "a 9-year-old boy in a green kurta" }, { name: "SARA", id: "s", look: "a girl in a red cardigan" }, { name: "GHOST", id: "g", creature: true }], shots: [{ index: 0, plain: "Wide: @Element1 and @Element2 run toward the camera, screaming. @Element3 floats behind them." }] } as never;
+  const o = openingAsk(call, 'Wide: ALI and SARA run toward the camera, screaming "Run!" THE GHOST floats behind them.')!;
+  assert.deepEqual(o.who.map((w) => w.name), ["ALI", "SARA", "GHOST"]); assert.ok(o.ask.includes("Picture 2 is ALI, a 9-year-old boy") && o.ask.includes("Picture 4 is GHOST"));
+  assert.ok(o.ask.includes("GHOST is behind ALI and SARA: farther from the camera") && o.ask.includes("their faces and chests toward us") && !o.ask.includes("Run!"));
+  const enter = openingAsk({ where: "Room", elements: [{ name: "MEI", id: "m" }, { name: "MARY", id: "g", creature: true }], shots: [{ index: 0, plain: "@Element1 sits. @Element2 appears at the door." }] } as never, "MEI sits on the bed. MARY appears at the door.")!;
+  assert.deepEqual(enter.who.map((w) => w.name), ["MEI"], "who comes in during the shot is not there yet");
+  assert.equal(openingAsk({ where: "Road", elements: [{ name: "GHOST", id: "g", creature: true }], shots: [{ index: 0, plain: "@Element1 stands." }] } as never, "THE GHOST stands."), null, "its own first sight has a way of its own");
+});
+
+import { placedAtHome } from "../app/lib/lean-scenes.ts";
+test("a film is set where its language is lived in, unless the idea names a place", () => {
+  assert.equal(placedAtHome([{ where: "Market: crowded stalls" }], "ur", "Two kids run to the market")[0].where, "Market in Pakistan: crowded stalls");
+  assert.equal(placedAtHome([{ where: "Market: stalls" }], "ur", "Two kids lost in London")[0].where, "Market: stalls"); assert.equal(placedAtHome([{ where: "Market: stalls" }], "en", "x")[0].where, "Market: stalls");
+});

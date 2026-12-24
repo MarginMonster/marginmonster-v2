@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "We design the settings to fit your story.": "Diseñamos los escenarios a la medida de tu historia.",
   "Or leave them blank and we'll create the characters from your idea.": "O déjalos en blanco y crearemos los personajes a partir de tu idea.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Elige tus avatares, o déjalos en blanco y describe a tus propios personajes. Con menos personajes se filma mejor.",
   "Or don't pick. Write your own characters and we'll create them from your idea.": "O no elijas a nadie. Escribe tus propios personajes y los crearemos a partir de tu idea.",
@@ -4943,6 +4944,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "We design the settings to fit your story.": "Nous créons les décors selon votre histoire.",
   "Or leave them blank and we'll create the characters from your idea.": "Ou laissez-les vides et nous créerons les personnages d'après votre idée.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Choisissez vos avatars, ou laissez vide et décrivez vos propres personnages. Moins de personnages, meilleur rendu.",
   "Or don't pick. Write your own characters and we'll create them from your idea.": "Ou ne choisissez personne. Écrivez vos propres personnages et nous les créerons d'après votre idée.",
@@ -9859,6 +9861,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "We design the settings to fit your story.": "Wir gestalten die Schauplätze passend zu deiner Geschichte.",
   "Or leave them blank and we'll create the characters from your idea.": "Oder lass sie leer, und wir erschaffen die Figuren aus deiner Idee.",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "Wähle deine Avatare, oder lass sie leer und beschreib deine eigenen Leute. Weniger Figuren lassen sich besser filmen.",
   "Or don't pick. Write your own characters and we'll create them from your idea.": "Oder wähle niemanden. Schreib deine eigenen Figuren, wir erschaffen sie aus deiner Idee.",
@@ -14784,6 +14787,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "We design the settings to fit your story.": "我们会根据你的故事设计场景。",
   "Or leave them blank and we'll create the characters from your idea.": "也可以留空，我们会根据你的想法创造角色。",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "选择你的角色，或留空并描述你自己的人物。人物越少，拍得越好。",
   "Or don't pick. Write your own characters and we'll create them from your idea.": "也可以不选。写下你自己的角色，我们会根据你的想法创造出来。",
@@ -19761,6 +19765,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "We design the settings to fit your story.": "ہم آپ کی کہانی کے مطابق مناظر خود تیار کرتے ہیں۔",
   "Or leave them blank and we'll create the characters from your idea.": "یا انہیں خالی چھوڑ دیں، ہم آپ کے آئیڈیا سے کردار بنا دیں گے۔",
   "Pick your avatars, or leave them blank and describe your own people. Fewer characters film better.": "اپنے اوتار چنیں، یا خالی چھوڑ کر اپنے لوگ خود بیان کریں۔ کم کردار بہتر فلم بنتے ہیں۔",
   "Or don't pick. Write your own characters and we'll create them from your idea.": "یا کسی کو نہ چنیں۔ اپنے کردار خود لکھیں، ہم آپ کے آئیڈیا سے انہیں بنا دیں گے۔",

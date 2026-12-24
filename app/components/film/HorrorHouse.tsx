@@ -56,6 +56,7 @@
  * the cast tray is the room's (fr-, inside a `.fr.is-dark` box), the Length slider is the film kit's (fk-, given the
  * hall's dark here and nowhere else). */
 
+import { AutoPic } from "../LangChips";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
@@ -259,7 +260,7 @@ const CAMERA = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true
 /** (Auto-cast: two people and a spark — its own, never Create's wand; the anomaly's "None": a crossed-out circle) */
 const AUTO = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2" /><circle cx="16.2" cy="9.6" r="2.4" /><path d="M15.8 14.4c2.4.1 4.1 1.7 4.7 4.4" /><path d="M19.5 2.5v3M18 4h3" /></g></svg>;
 const NONE = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="12" r="7.5" /><path d="M6.8 17.2 17.2 6.8" /></g></svg>;
-const PICK_ICONS = { auto: AUTO, create: WAND, upload: CAMERA, check: null, spin: <span className="hv-pick-spin" /> };
+const PICK_ICONS = { auto: <span className="hv-easy"><AutoPic /></span>, create: WAND, upload: CAMERA, check: null, spin: <span className="hv-pick-spin" /> };
 const ANOM_ICONS = { ...PICK_ICONS, auto: NONE };
 /** (one style for every name in the picker — the owner's review, 2026-12-11: stock faces came in CAPITALS, a member's own
  *  in normal case; a name with no small letters at all is said in normal case: "MEI" → "Mei"; any other is left alone) */

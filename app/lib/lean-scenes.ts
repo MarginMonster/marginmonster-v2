@@ -2513,6 +2513,46 @@ export function sideNotes(call: Pick<LeanCall, "elements">, texts: ReadonlyArray
   });
 }
 
+/** A SCENE OPENS WITH EVERYBODY ALREADY IN IT (12-23 — the owner, of the second Ali and Sara: "that film literally makes zero sense"). A take that went on
+ *  from nothing opened on its EMPTY place: the children ran in from behind the camera, so toward the ghost, and the ghost faded in out of the air —
+ *  in both scenes. The first frame is drawn now: the place, with who its first shot shows standing where the shot puts them. Tried on those two
+ *  scenes first: right at once, faces, clothes and sides. Null: a shot with nobody in it, or one that is meant to begin without them.
+ *  LEAN_OPEN_FRAME=off: the empty place, as before. */
+export function openingAsk(call: Pick<LeanCall, "elements" | "shots" | "where">, visual: string, env: Env = process.env): { ask: string; who: Array<{ id: string; name: string; look: string; creature: boolean }> } | null {
+  const first = call.shots[0];
+  if (env.LEAN_OPEN_FRAME === "off" || !first || first.sight) return null;
+  const said = String(first.plain !== undefined ? first.plain : first.prompt || "");
+  if (/Static locked camera|\bthe light here is DEAD\b/i.test(said)) return null;
+  const here = call.elements.map((p, i) => ({ p, i })).filter((x) => new RegExp(`@Element${x.i + 1}(?!\\d)`).test(said));
+  if (!here.some((x) => !x.p.creature)) return null;
+  // (somebody who comes IN during the shot — "the door opens and MARY steps in" — is not standing there at its first frame)
+  const comes = (name: string): boolean => new RegExp(`${escapeRe(nameToken(name))}[^.]{0,40}\\b(?:enters?|walks? in|steps? in(?:to|side)?|comes? in(?:to|side)?|bursts? in|appears?|emerges?|rises?|slides? in|crawls? out)\\b`, "i").test(visual) && !/\bburst(?:s|ing)? into\b/i.test(visual);
+  const who = here.filter((x) => !comes(x.p.name));
+  if (!who.some((x) => !x.p.creature)) return null;
+  const noted = sideNotes(call, [said], env)[0], it = who.find((x) => x.p.creature), people = who.filter((x) => !x.p.creature).map((x) => x.p.name);
+  const list = people.length > 1 ? `${people.slice(0, -1).join(", ")} and ${people[people.length - 1]}` : people[0];
+  const side = it && / stays BEHIND /.test(noted) ? ` ${it.p.name} is behind ${list}: farther from the camera, smaller, farther back in the place. ${list} ${people.length > 1 ? "run" : "runs"} away from it, seen from the front, ${people.length > 1 ? "their faces and chests" : "face and chest"} toward us.`
+    : it && / is IN FRONT of /.test(noted) ? ` ${it.p.name} is in front of ${list}, who ${people.length > 1 ? "face" : "faces"} it.` : "";
+  return {
+    who: who.map((x) => ({ id: x.p.id, name: x.p.name, look: oneLine(String(x.p.look || "")), creature: !!x.p.creature })),
+    ask: [
+      "The FIRST FRAME of a film shot: a photoreal live-action film still. Picture 1 is the place: keep it exactly, the same camera, the same light and everything in it.",
+      `${who.map((x, k) => `Picture ${k + 2} is ${x.p.name}${x.p.look ? `, ${oneLine(x.p.look).replace(/[()]/g, "")}` : ""}.`).join(" ")} Each keeps their own face, hair and body from their picture${who.some((x) => !x.p.creature && x.p.look) ? "; the clothes are the ones said here" : ""}.`,
+      `THE SHOT: ${oneLine(visual).replace(/["“”][^"“”]*["“”]/g, "").replace(/^(?:wide|medium|close(?: on [^:]+)?|low angle|two[- ]shot)\s*:\s*/i, "")}${side}`,
+      "It shows the moment the shot BEGINS. Everybody named is already in the picture, in the middle of doing it, solid and real, lit by the place's own light, the right size for where they are, whole, each of them once. A frightened face is frightened, never smiling. Nobody is posed and nobody looks at the camera. No writing.",
+    ].join(" "),
+  };
+}
+
+/** WHERE A FILM IS SET WHEN ITS IDEA DOES NOT SAY (12-23: told in Urdu, Ali and Sara ran down an English street to a German Christmas market): where its
+ *  language is lived in, said in every place's own name. A language of many countries is left to the writer. */
+const HOME: Readonly<Record<string, string>> = { ur: "Pakistan", hi: "India", zh: "China" };
+export function placedAtHome<T extends { where?: string }>(scenes: ReadonlyArray<T>, lang: string | null | undefined, idea: string): T[] {
+  const home = HOME[String(lang || "")], named = /\b(?:in|at|of|near|from|to)\s+(?:the\s+)?[A-Z][a-z]{2,}/.test(idea) || Object.values(HOME).some((c) => idea.includes(c));
+  if (!home || named || process.env.LEAN_HOME === "off") return [...scenes];
+  return scenes.map((x) => { const w = String(x.where || ""), at = w.indexOf(":"); return !w || new RegExp(`${home}|Lahore|Karachi|Delhi|Mumbai|Beijing`, "i").test(w) ? x : { ...x, where: at > 0 ? `${w.slice(0, at)} in ${home}${w.slice(at)}` : `${w.replace(/[.\s]+$/, "")}, in ${home}` }; });
+}
+
 /** IS THE PLACE FULL OF PEOPLE? (12-23, a tester's Ali and Sara: "they burst into the crowded, noisy market filled with people and lights. Confused by
  *  the … big crowd, the ghost vanished" — and the market was filmed empty, because every place was drawn empty and every take was told nobody else is
  *  ever seen.) Said by the place or by the shot, and never when it says the opposite. */
