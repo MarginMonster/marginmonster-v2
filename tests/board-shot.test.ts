@@ -10,6 +10,7 @@ test("the board draws the writer's shot, with the film's map and the people's ow
 test("a wrong picture says what to put right; one that cannot be read is kept", () => {
   assert.deepEqual(boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"why":""}'), { ok: true, faults: 0, why: "" });
   const v = boardShotVerdict('{"bars":true,"way":false,"sides":true,"count":true,"why":"lights are behind them"}')!; assert.equal(v.faults, 2); assert.match(v.why, /no black strips.*lights are behind them/); assert.equal(boardShotVerdict("sorry"), null);
+  assert.equal(boardShotVerdict('{"bars":false,"way":true,"sides":true,"count":true,"far":false,"why":"the market is beside them"}')!.ok, false);
 });
 test("only the board's own job draws it, before the old two-shot", () => {
   const s = fs.readFileSync("app/lib/film-dialogue.server.ts", "utf8"); assert.ok(s.indexOf("const shot = had ? null : await boardShotOf(i, k)") > s.indexOf("THE BOARD'S SEED JOB ENDS HERE"));

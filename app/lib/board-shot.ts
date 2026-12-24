@@ -18,6 +18,7 @@ export function boardShotAsk(o: { visual: string; where: string; map: string; pe
     `THE SHOT, exactly as written, with its camera position, its distance, who faces which way and what is at screen left and screen right: ${o.visual.replace(/\s+/g, " ").trim().slice(0, 900)}`,
     o.where ? `THE PLACE: ${o.where.replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
     o.map ? `WHERE EVERYTHING IS IN THIS FILM (keep these sides; show only what this shot sees): ${o.map}` : "",
+    "DISTANCE: what the shot calls far, small or in the distance is tiny in the picture, a long way off, with a great stretch of empty ground between it and the people; what it calls near is near.",
     who ? `WHO: ${who} One of each, and nobody else by name.` : "Nobody named is in this shot.",
     o.before ? `The last reference image is the place they come from, as this film has already shown it: wherever that place is seen here, it is that same place in the same light. Take nothing else from it, not its camera and not how anybody stands.` : "",
     o.hint ? `The light and colour: ${o.hint.replace(/\s+/g, " ").trim().slice(0, 240)}` : "",
@@ -27,7 +28,7 @@ export function boardShotAsk(o: { visual: string; where: string; map: string; pe
 }
 
 export const boardShotLook = (o: { visual: string; map: string; names: string[] }): string =>
-  `This picture should be this shot of a film: "${o.visual.replace(/"/g, "'").replace(/\s+/g, " ").slice(0, 900)}"${o.map ? ` The film's map: "${o.map.replace(/"/g, "'")}"` : ""} Answer with JSON only: {"bars": true|false, "way": true|false, "sides": true|false, "count": true|false, "why": "..."}. bars: a flat black strip runs along the whole top or bottom edge, as in a letterboxed film (a dark sky with stars, haze, trees or lamps in it is not a strip). way: the people face and move the way the shot says; false when they walk away from what the shot says they walk toward, or it is behind them. sides: what the shot puts at screen left is at the left and at screen right at the right. count: ${o.names.length ? `${o.names.join(", ")} are there once each, nobody twice` : "nobody stands out as a main character"}. Judge only what the shot says; when it does not say, answer as if right. why: at most 30 words, what to change, "" when all is right.`;
+  `This picture should be this shot of a film: "${o.visual.replace(/"/g, "'").replace(/\s+/g, " ").slice(0, 900)}"${o.map ? ` The film's map: "${o.map.replace(/"/g, "'")}"` : ""} Answer with JSON only: {"bars": true|false, "way": true|false, "sides": true|false, "count": true|false, "far": true|false, "why": "..."}. bars: a flat black strip runs along the whole top or bottom edge, as in a letterboxed film (a dark sky with stars, haze, trees or lamps in it is not a strip). way: the people face and move the way the shot says; false when they walk away from what the shot says they walk toward, or it is behind them. sides: what the shot puts at screen left is at the left and at screen right at the right. count: ${o.names.length ? `${o.names.join(", ")} are there once each, nobody twice` : "nobody stands out as a main character"}. far: what the shot calls far, small or in the distance is tiny and a long way off, not a few steps from the people; what it calls near is near. Judge only what the shot says; when it does not say, answer as if right. why: at most 30 words, what to change, "" when all is right.`;
 
 /** null: it could not be read, and the picture is kept */
 export function boardShotVerdict(raw: string): { ok: boolean; faults: number; why: string } | null {
@@ -36,7 +37,7 @@ export function boardShotVerdict(raw: string): { ok: boolean; faults: number; wh
   try {
     const j = JSON.parse(m[0]) as Record<string, unknown>;
     if (typeof j.way !== "boolean") return null;
-    const bars = j.bars === true, bad = [bars, j.way === false, j.sides === false, j.count === false].filter(Boolean).length;
+    const bars = j.bars === true, bad = [bars, j.way === false, j.sides === false, j.count === false, j.far === false].filter(Boolean).length;
     const why = [bars ? "The picture must reach the very top and bottom edge, with no black strips." : "", String(j.why || "").replace(/\s+/g, " ").trim().slice(0, 240)].filter(Boolean).join(" ");
     return { ok: !bad, faults: bad, why };
   } catch { return null; }
