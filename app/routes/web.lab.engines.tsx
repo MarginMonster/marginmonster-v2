@@ -124,6 +124,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
     const body = benchBody(made.take.input, base);
     if (!body.ok) return json({ error: body.error }, { status: 400 });
+    // (WAN REWRITES A PROMPT BEFORE IT FILMS IT, unless told not to — fal's enable_prompt_expansion, true by default; the bench can ask both ways, from one seed)
+    if (made.take.engine === "wan30") { if (form.get("expand") === "0") (body.input as Record<string, unknown>).enable_prompt_expansion = false; const seed = Number(form.get("seed")); if (Number.isInteger(seed) && seed > 0) (body.input as Record<string, unknown>).seed = seed; }
     submits++;
     const res = await fetch(`https://queue.fal.run/${made.take.endpoint}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body.input) });
     const text = await res.text();

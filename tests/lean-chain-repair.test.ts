@@ -231,7 +231,7 @@ test("outside horror the page lets a one-person story have a second voice, and a
     "SAFETY: keep it general and true.",
   ].join("\n");
   const solo = leanBriefFrom(long(" The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first.", "OMAR — a man"), { scenes: 6, genre: "comedy" })!;
-  assert.match(solo, /The story needs a second voice: when the idea brings nobody else, invent ONE more character with a simple first name/);
+  assert.match(solo, /They are the ONLY person in it unless the idea itself brings somebody else: nobody is invented to talk to, nobody walks in\./); assert.doesNotMatch(solo, /second voice|the story truly needs/);
   const pair = leanBriefFrom(long(" Do NOT add any other named character.", "OMAR — a man; MEI — a woman"), { scenes: 6, genre: "comedy" })!;
   // (as the long brief has it: a role left over once every chosen character has one is somebody else, never another NAMED one)
   assert.match(pair, /Anybody else the idea mentions or the story truly needs \(a father, a sister, a child, a waiter, the client\) is their OWN character: add them to "cast" after the chosen ones, up to four/);

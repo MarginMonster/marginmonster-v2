@@ -423,8 +423,10 @@ export function leanBriefFrom(long: string, o: { scenes: number; /** the film's 
   //  own, so they get a face — web.film.tsx gives the writer's extra people one of our actors. The page forbade both, so a comedy
   //  about an Italian client had no client. Horror's page is as it was.)
   // (12-23, the owner: every room, horror too — its creature is still only the one the maker chose, never one of these)
-  const castTail = / The story needs a second voice:/.test(cast) && !horror
-    ? `The story needs a second voice: when the idea brings nobody else, invent ONE more character with a simple first name and add them to "cast" after the first. ${ALSO_PEOPLE}`
+  // (ONE IS ENOUGH — the owner, 12-24: "the auto cast feature now prevent stories ment for someone to be alone": told the story "needs a second voice", the writer
+  //  had a stranger walk in on somebody home alone)
+  const castTail = / The story needs a second voice:/.test(cast)
+    ? `They are the ONLY person in it unless the idea itself brings somebody else: nobody is invented to talk to, nobody walks in. Alone, they may say a line to themselves, or nothing at all. ${ALSO_PEOPLE.replace(" or the story truly needs", "")}${horror ? " The creature or the figure is never one of these." : ""}`
     : `${ALSO_PEOPLE}${horror ? " The creature or the figure is never one of these." : ""}`;
   const castLine = castCut > 0
     ? `${cast.slice(0, castCut).trim()} Each is called only by that name. ${castTail}`
