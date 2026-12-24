@@ -231,3 +231,8 @@ test("a soap says how long it really takes (12-24)", () => {
   for (const n of SOAP_LENGTHS) { const [a, b] = soapMinutes(n); assert.ok(a < b && b >= 8); } assert.deepEqual(soapMinutes(15), [6, 9]); assert.deepEqual(soapMinutes(30), [7, 15]);
   assert.equal(soapSecondsOf(JSON.stringify({ seconds: 20 })), 20); assert.equal(soapSecondsOf("{"), 30);
 });
+
+test("characters are unlimited (12-24)", () => {
+  const api = fs.readFileSync(new URL("../app/routes/api.character.tsx", import.meta.url), "utf8"), soaps = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8");
+  assert.ok(!/MAX_CUSTOM_PRESENTERS|delete one to create another/.test(api)); assert.ok(!/customAvatar\.findMany\([^\n]*take:/.test(soaps));
+});

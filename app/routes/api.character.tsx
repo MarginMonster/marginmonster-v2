@@ -39,8 +39,6 @@ import { DEFAULT_CHARACTER_VOICE, isCharacterVoice } from "../lib/character-voic
 import { isAdminEmail } from "../lib/admin.server";
 import { cleanMotion, markWithMotion } from "../lib/character-motion";
 
-/** How many characters a shop may keep. A failed one made nothing usable and does not count. */
-const MAX_CUSTOM_PRESENTERS = 12;
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -193,10 +191,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (!verdict.ok) return json({ error: verdict.message });
     }
 
-    const owned = await db.customAvatar.count({ where: { shopId: shop.id, status: { not: "failed" } } });
-    if (owned >= MAX_CUSTOM_PRESENTERS) {
-      return json({ error: tr(lang, "You already have {n} characters — delete one to create another.", { n: MAX_CUSTOM_PRESENTERS }) });
-    }
+    // (no limit on how many somebody keeps: each is paid for when it is made — the owner, 12-24: "Characters are unlimited")
     const peek = pv.previewRecord(shop.id, fileName);
     if (!peek) return json({ error: tr(lang, "That preview isn't available any more — make a new one.") });
     if (peek.kind === "person") {

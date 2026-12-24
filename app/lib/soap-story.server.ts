@@ -19,7 +19,7 @@ import { soapStopped, soapStillThere, SOAP_CAST, SOAP_CLOTHED_ASK, ownSoapActor,
 
 /** THE MAKER'S OWN CREATURES (made on the cast page): cartoons and creatures only — a person's face is not an animal's */
 export async function ownSoapActors(shopId: string): Promise<Own> {
-  const rows = await db.customAvatar.findMany({ where: { shopId, status: "ready", kind: { in: ["cartoon", "monster"] } }, orderBy: { createdAt: "desc" }, take: 40 });
+  const rows = await db.customAvatar.findMany({ where: { shopId, status: "ready", kind: { in: ["cartoon", "monster"] } }, orderBy: { createdAt: "desc" } });
   return rows.flatMap((r) => {
     let first = "";
     try { first = String((JSON.parse(r.files) as unknown[])[0] || ""); } catch { first = ""; }
