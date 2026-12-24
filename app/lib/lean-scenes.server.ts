@@ -338,7 +338,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   //  shot sent, who is in a take is who its shots show. LEAN_BOARD_PRESENT=on: the board's people, as before.)
   const boardPeople = String(deps.env().LEAN_EMPTY_PLACE || "").trim().toLowerCase() === "off" || !wholeShots() || process.env.LEAN_BOARD_PRESENT === "on";
   if (!boardPeople && Object.keys(present).length) deps.log(`[lean] the board's pictures show people in ${Object.keys(present).length} place(s) — not told to the takes: each take is given the EMPTY room and who its own shots show`);
-  const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present: boardPeople ? present : {}, sides: boardPeople ? sides : {}, maxSeconds: engine.maxSeconds, ...(engine.chainMax ? { chainMax: engine.chainMax } : {}) });
+  const calls = leanCalls({ told: !!filmTold(o.treatment as Parameters<typeof filmTold>[0]), scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present: boardPeople ? present : {}, sides: boardPeople ? sides : {}, maxSeconds: engine.maxSeconds, ...(engine.chainMax ? { chainMax: engine.chainMax } : {}) });
   // (THE ROOM'S SOUND IS ASKED FOR NOW — lean-ambience.server.ts → warmAmbience: the bed has the whole render to be made)
   try { deps.warmSound?.(calls, deps.log); } catch { /* never fatal */ }
   if (!calls.length) return null;

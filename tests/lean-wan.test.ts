@@ -143,3 +143,12 @@ test("a walk into a new place is one unbroken shot, and the clothes line is kept
   assert.match(rd("lean-brief.ts"), /ONE unbroken shot carries them across, with BOTH places in the frame/); assert.match(rd("film-craft.ts"), /the crossing itself is one unbroken shot/);
   assert.ok(eng.indexOf("WHAT THEY WEAR IS CHOSEN TOO") < eng.indexOf("THE CHOSEN CAST PLAY THE IDEA'S ROLES:")); // the page cuts the cast line there
 });
+
+test("a half-minute film with its writer's prompt is ONE take, even when our own sums run over (12-24, the tailor's shop)", () => {
+  const T = "Tailor shop: counter, one hook", say = (c: string, visual: string, where = T, secs?: number) => ({ visual, caption: c, where, ...(secs ? { secs } : {}) });
+  const scenes = [say("", "MEI covers the machine.", T, 3), say("OMAR: I came for the keys, Mei. No hurry.", "OMAR walks in."), say("MEI: Nobody ever came for that one. Try it on.", "Medium on MEI."), say("", "OMAR pulls the jacket on.", T, 3), say("OMAR: Mei. This has your name on it.", "OMAR draws out a paper."), say("", "MEI takes the paper from OMAR.", T, 3), say("MEI: Dad's writing. 'Shoulders too wide. I left them for you, Mei.'", "Close on MEI reading."), say("", "MEI and OMAR step out; MEI locks the door.", "Street: sidewalk", 4), say("OMAR: Then I'll need a fitting.", "OMAR closes MEI's fingers over the keys.", "Street: sidewalk")];
+  const o = { scenes, people: [{ id: "omar", name: "OMAR", look: "a man" }, { id: "mei", name: "MEI", look: "a woman" }] as never[], genre: "drama", targetSeconds: 30, maxSeconds: 30 };
+  assert.ok(leanCalls(o as never).length > 1, "without it: cut in two, as it was");
+  const c = leanCalls({ ...o, told: true } as never); assert.equal(c.length, 1); assert.equal(c[0].whole, true); assert.equal(c[0].seconds, 30); assert.ok(c[0].shots.every((s) => s.seconds >= 2));
+  assert.ok(fs.readFileSync(path.join(root, "app", "lib", "lean-scenes.server.ts"), "utf8").includes("leanCalls({ told: !!filmTold("));
+});

@@ -910,7 +910,7 @@ export function shapesAreTheThing<T extends { visual?: unknown }>(scenes: Readon
   });
 }
 
-export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number; /** the longest take of a chained film (the engine's; unset — ACTED_CALL_MAX_SECONDS) */ chainMax?: number }): LeanCall[] {
+export function leanCalls(o: { /** its writer's own prompt is this script's (filmTold): one take, whatever our sums say */ told?: boolean; scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number; /** the longest take of a chained film (the engine's; unset — ACTED_CALL_MAX_SECONDS) */ chainMax?: number }): LeanCall[] {
   // (each person by the one word the script calls them — "SIGNORA CONTI" is CONTI: the lines' labels and the actions say
   //  "CONTI"/"Conti", and matched by her first word, "signora", she was never found — Kling was told of a faceless "CONTI" who
   //  spoke and patted shoulders, and made one up: the "second Omar". personName)
@@ -1047,7 +1047,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     }
     return cost;
   };
-  const wholeInOne = oneTake() && wholeShots() && process.env.LEAN_ONE_ROAD !== "off" && !darkSet.size && shotSecs.reduce((a, b) => a + b, 0) <= CALL_MAX;
+  // (A FILM OF HALF A MINUTE IS ONE TAKE, ALWAYS — 12-24, the tailor's shop: our own sums made its nine shots 32 s where its writer had timed them to
+  //  30, so it was cut in two, the writer's prompt was thrown away with its "he wears the grey jacket to the end", and the jacket came and went. `told`:
+  //  there is such a prompt for this very script. The sums give way: a second off the longest shots until it fits.)
+  const forOne = !!o.told && Number(o.targetSeconds) <= CALL_MAX;
+  if (forOne) for (let over = shotSecs.reduce((a, b) => a + b, 0) - CALL_MAX; over > 0; over--) { const k = shotSecs.indexOf(Math.max(...shotSecs)); if (shotSecs[k] <= 2) break; shotSecs[k]--; }
+  const wholeInOne = oneTake() && wholeShots() && process.env.LEAN_ONE_ROAD !== "off" && (forOne || !darkSet.size) && shotSecs.reduce((a, b) => a + b, 0) <= CALL_MAX;
   for (let i = 0; i < scenes.length; ) {
     let j = i + 1;
     // (SOMEONE WALKS IN, A NEW CALL — round 13: Valentina came down at the end of the basement stretch, and as one call's element
