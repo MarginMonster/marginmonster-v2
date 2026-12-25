@@ -20,7 +20,7 @@ export const BENCH_KLING4_ENDPOINTS: readonly string[] = [
 /** …and a stock actor's OWN designed voice (ttv-…, which lives only on our fal account) reading a script — to record a new
  *  voice.mp3 for an actor whose sample was read flat (2026-12-06, the owner: "its still kind of flat" — OMAR's sample spans
  *  4 semitones, and a Kling clone copies the reading it was made from). */
-export const BENCH_VOICE_ENDPOINTS: readonly string[] = ["fal-ai/minimax/speech-02-hd"];
+export const BENCH_VOICE_ENDPOINTS: readonly string[] = ["fal-ai/minimax/speech-02-hd", /** one test clone, of a made-up stock voice (the owner, 12-24: does a voice cloned on fal speak where ours speak?) */ "fal-ai/minimax/voice-clone"];
 /** …and WAN FROM WORDS ALONE (the owner, 12-23: "send just mehroz prompt to wan and see what happens without our guards") */
 export const BENCH_WAN_ENDPOINTS: readonly string[] = ["alibaba/wan-3.0/text-to-video"];
 /** Is this one of the bench's endpoints? */
