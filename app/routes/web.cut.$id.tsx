@@ -485,7 +485,7 @@ export default function CutEditor() {
                     <div className="ce-seg ce-engs" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
                   </div>
                 </>)}
-                {fixWantsSound(words) && <p className="ce-hint">{eng === "wan" ? t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.") : t("Kling keeps the scene's sound. Pick Wan to change what is said.")}</p>}
+                {fixWantsSound(words) && <p className="ce-hint">{t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.")}</p>}
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
             )}

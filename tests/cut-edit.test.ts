@@ -77,6 +77,7 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   assert.ok(fixWantsSound("change her line to I never loved you") && fixWantsSound("no music in this scene"));
   assert.ok(!fixWantsSound('the sign says "OPEN"') && !fixWantsSound("he looks at the door before he speaks") && !fixWantsSound("she smiles"));
   assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: fixWantsSound(words) ? "auto" : "origin"'));
+  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes("keep_audio: !fixWantsSound(words)"), "Kling too (the owner 12-26)");
 });
 
 test("an added clip keeps its own clock, even trimmed and longer than the film", () => {
