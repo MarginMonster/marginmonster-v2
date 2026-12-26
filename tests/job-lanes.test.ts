@@ -52,7 +52,11 @@ test("every kind of job has a lane, and the lists name only kinds that exist", (
   //  of a member's picture)
   assert.equal(laneOf("DRAW_FILM_SEEDS"), "seeds");
   assert.deepEqual([...SEED_TYPES], ["DRAW_FILM_SEEDS"]);
-  assert.deepEqual([...LANES], ["render", "story", "picture", "desk", "seeds"]);
+  assert.deepEqual([...LANES], ["render", "story", "picture", "desk", "seeds", "edits"]);
+  // (a described edit has its own lane, beside the films; a plain cut is still a render)
+  assert.equal(laneOf("EDIT_VIDEO", '{"sourceVideoUrl":"/renders/a.mp4","editOp":"fix","startSec":1}'), "edits");
+  assert.equal(laneOf("EDIT_VIDEO", '{"sourceVideoUrl":"/renders/a.mp4","editOp":"cut"}'), "render");
+  assert.equal(laneOf("GENERATE_VIDEO_AD", '{"editOp":"fix"}'), "render", "the mark means something on an edit only");
 });
 
 /** What the database does with a lane's filter, done here: type (a name, a list, or "not in" a list), the
@@ -63,7 +67,7 @@ function selects(where: LaneWhere, job: { type: string; payload?: string | null 
   const t = where.type;
   const typeOk = typeof t === "string" ? job.type === t : "in" in t ? t.in.includes(job.type) : !t.notIn.includes(job.type);
   const text = job.payload || "";
-  return typeOk && (!where.payload || text.includes(where.payload.contains)) && (!where.NOT || !(job.type === where.NOT.type && text.includes(where.NOT.payload.contains)));
+  return typeOk && (!where.payload || text.includes(where.payload.contains)) && (where.AND || []).every((x) => !(job.type === x.NOT.type && text.includes(x.NOT.payload.contains)));
 }
 
 test("a lane's filter selects its own jobs — every job by exactly one lane", () => {
@@ -71,12 +75,13 @@ test("a lane's filter selects its own jobs — every job by exactly one lane", (
   assert.deepEqual(laneWhere("desk"), { type: { in: [...DESK_TYPES] } });
   assert.deepEqual(laneWhere("seeds"), { type: { in: [...SEED_TYPES] } });
   assert.deepEqual(laneWhere("story"), { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } });
-  assert.deepEqual(laneWhere("render"), { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } });
+  assert.deepEqual(laneWhere("render"), { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, AND: [{ NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } }, { NOT: { type: "EDIT_VIDEO", payload: { contains: '"editOp":"fix"' } } }] });
+  assert.deepEqual(laneWhere("edits"), { type: "EDIT_VIDEO", payload: { contains: '"editOp":"fix"' } });
   const story = JSON.stringify({ section: "creator", contentType: "film", filmMode: "narrated", filmTemplate: "horror", __lane: "story" });
   const film = JSON.stringify({ section: "creator", contentType: "film", filmTemplate: "horror" });
   // every kind of job, with a film's payload, with a story's, and with none: one lane each, and the one laneOf names
   for (const t of JOB_TYPES) {
-    for (const payload of [film, story, null]) {
+    for (const payload of [film, story, null, '{"sourceVideoUrl":"/renders/a.mp4","editOp":"fix"}']) {
       const hits = LANES.filter((lane) => selects(laneWhere(lane), { type: t, payload }));
       assert.deepEqual(hits, [laneOf(t, payload)], t + " " + (payload || "").slice(0, 40));
     }
@@ -151,7 +156,8 @@ test("films side by side (2026-12-07): the render lane has RENDER_SLOTS slots, e
   assert.equal(laneSlots("render", { RENDER_SLOTS: "1" }), 1, "RENDER_SLOTS=1 is the old one-at-a-time");
   assert.equal(laneSlots("render", { RENDER_SLOTS: "40" }), 6);
   assert.equal(laneSlots("render", { RENDER_SLOTS: "0" }), 1);
-  for (const l of LANES) if (l !== "render") assert.equal(laneSlots(l, { RENDER_SLOTS: "5" }), 1);
+  for (const l of LANES) if (l !== "render" && l !== "edits") assert.equal(laneSlots(l, { RENDER_SLOTS: "5" }), 1);
+  assert.equal(laneSlots("edits", { RENDER_SLOTS: "1" }), 4, "described edits run four side by side, whatever the films do");
   // member A queued three films, member B one: with A's first running, the next slot goes to B, not to A's second
   const film = (id: string, shop: string, m: number): Row => ({ ...row(id, shop, "GENERATE_VIDEO_AD", m), payload: JSON.stringify({ contentType: "film" }) });
   const { door } = memoryQueue([film("a1", "A", 0), film("a2", "A", 1), film("a3", "A", 2), film("b1", "B", 3)]);

@@ -72,10 +72,10 @@ const RENDER_SLOT_MS = 70 * 60_000;
 // board — film-seeds.ts: its own lane.)
 type Slot = { until: number; token: number };
 const slotsOf = (lane: Lane): Slot[] => Array.from({ length: laneSlots(lane) }, () => ({ until: 0, token: 0 }));
-const slots: Record<Lane, Slot[]> = { render: slotsOf("render"), story: slotsOf("story"), picture: slotsOf("picture"), desk: slotsOf("desk"), seeds: slotsOf("seeds") };
+const slots: Record<Lane, Slot[]> = { render: slotsOf("render"), story: slotsOf("story"), picture: slotsOf("picture"), desk: slotsOf("desk"), seeds: slotsOf("seeds"), edits: slotsOf("edits") };
 // Whose job each lane is running right now (seat → how many — job-lanes.ts → seatOf): a member never holds two slots of one
 // lane for the same kind of work; a film and a Creator video run side by side.
-const runningFor: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
+const runningFor: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map(), edits: new Map() };
 /** A SECOND (third…) FILM STARTS ONLY WITH ROOM FOR IT: under this much memory in use (MB; RENDER_SLOT_MEM_MB). One
  *  film measured ~600 MB of 2,048 — a film beside it adds its waiting, not its encode (encodes take turns). */
 const SLOT_MEM_CEILING_MB = Number(process.env.RENDER_SLOT_MEM_MB) || 1100;
@@ -91,7 +91,7 @@ async function roomForAnother(): Promise<boolean> {
 }
 // When each member last had a job START in each lane — members take turns
 // (job-lanes.ts → takeTurns). In memory: a restart only forgets whose turn it was.
-const lastServed: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
+const lastServed: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map(), edits: new Map() };
 
 /** WHERE A WAITING JOB STANDS: how many jobs will start before it in its lane (job-lanes.ts →
  *  aheadInLine). A piece that has not begun was shown as "Rendering · ~3 min left", counting down an
@@ -126,13 +126,13 @@ export async function placesInLine(jobs: Array<{ id: string; type: string; paylo
 export function lanesHeld(): Record<Lane, boolean> {
   const now = Date.now();
   const held = (l: Lane) => slots[l].some((s) => now < s.until);
-  return { render: held("render"), story: held("story"), picture: held("picture"), desk: held("desk"), seeds: held("seeds") };
+  return { render: held("render"), story: held("story"), picture: held("picture"), desk: held("desk"), seeds: held("seeds"), edits: held("edits") };
 }
 /** How many slots of each lane are in use right now, of how many — for the status page. */
 export function laneSlotsInUse(): Record<Lane, string> {
   const now = Date.now();
   const use = (l: Lane) => `${slots[l].filter((s) => now < s.until).length}/${slots[l].length}`;
-  return { render: use("render"), story: use("story"), picture: use("picture"), desk: use("desk"), seeds: use("seeds") };
+  return { render: use("render"), story: use("story"), picture: use("picture"), desk: use("desk"), seeds: use("seeds"), edits: use("edits") };
 }
 
 // Pre-paid generations (tokens spent at enqueue — Studio pieces AND questline

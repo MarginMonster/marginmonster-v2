@@ -33,7 +33,7 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { altOk, altPath, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, fixWantsText, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -388,7 +388,22 @@ async function fixClip(params: EditVideoParams): Promise<string> {
       const vf = [small < 704 ? `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2` : "", pad > 0 ? `tpad=stop_mode=clone:stop_duration=${pad.toFixed(3)}` : ""].filter(Boolean);
       const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), ...(pad > 0 ? [] : ["-t", (w.b - w.a).toFixed(3)]), "-i", cutFrom, ...(vf.length ? ["-vf", vf.join(",")] : []), ...(pad > 0 ? ["-af", `apad=pad_dur=${pad.toFixed(3)}`, "-t", (w.b - w.a).toFixed(3)] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
       if (send.status !== 0 || !fs.existsSync(sendPath)) throw new Error(`[video-edit] fix: could not cut the stretch: ${String(send.stderr || "").slice(-200)}`);
-      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), audio_setting: "origin", resolution: "1080p" }) });
+      // WRITING: the picture model draws one frame of the stretch with the words spelled as asked, and Wan is handed it as the look to
+      // reach. Anything going wrong here is not a reason to fail the edit: it goes on without the picture.
+      let refUrl = "";
+      if (engine === "wan" && fixWantsText(words)) {
+        try {
+          const refIn = `cutref-${key}-in.jpg`;
+          const fr = await runFfmpeg(["-y", "-ss", ((w.b - w.a) / 2).toFixed(3), "-i", sendPath, "-frames:v", "1", "-q:v", "2", path.join(rendersDir(), refIn)]);
+          if (fr.status === 0) {
+            const r = await fetch("https://fal.run/fal-ai/nano-banana-pro/edit", { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt: `${words}. Change only that. Any writing must be spelled exactly as asked and easy to read. Keep everything else in the picture exactly as it is: the same people, place, light and framing.`, image_urls: [`${base}/renders/${refIn}`], num_images: 1 }) });
+            const u = r.ok ? String(((await r.json()) as { images?: Array<{ url?: string }> }).images?.[0]?.url || "") : "";
+            if (u) { const refOut = `cutref-${key}.${/\.(png|webp)(\?|$)/i.exec(u)?.[1]?.toLowerCase() || "jpg"}`; await download(u, path.join(rendersDir(), refOut)); refUrl = `${base}/renders/${refOut}`; }
+            console.log(`[video-edit] fix: the writing was ${refUrl ? "drawn first" : `not drawn (${r.status})`}`);
+          }
+        } catch (e) { console.warn(`[video-edit] fix: the writing could not be drawn first: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+      }
+      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
       requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
       if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");

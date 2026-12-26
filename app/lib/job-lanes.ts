@@ -30,9 +30,17 @@
  *
  * Pure: no database, no clock of its own. The queue (job-queue.server.ts) asks it. */
 
-export type Lane = "render" | "story" | "picture" | "desk" | "seeds";
+export type Lane = "render" | "story" | "picture" | "desk" | "seeds" | "edits";
 
-export const LANES: readonly Lane[] = ["render", "story", "picture", "desk", "seeds"];
+export const LANES: readonly Lane[] = ["render", "story", "picture", "desk", "seeds", "edits"];
+
+/** A DESCRIBED EDIT (the editor's "Describe an edit" — video-edit.server.ts → fixClip) is an EDIT_VIDEO job like a cut, known by
+ *  this text in its payload, exactly as JSON.stringify writes it. It is a few seconds cut here and then minutes of waiting on a
+ *  video model: in the render lane it took a film's seat and films took its (the owner, 2026-12-26: "we need to be able to run
+ *  many edits at the same time for quick video editing"). Its own lane, EDIT_SLOTS side by side; the cuts it makes still take
+ *  their turn with every other encode (ffmpeg-turn.ts). */
+export const EDIT_MARK = '"editOp":"fix"';
+export const EDIT_SLOTS = 4;
 
 /** HOW A STORY JOB IS KNOWN. A narrated story and a faceless video are GENERATE_VIDEO_AD jobs like a film;
  *  what tells them apart is inside the payload, where the database cannot reason — but it can look for a
@@ -81,6 +89,7 @@ export function laneOf(type: string, payload?: string | null): Lane {
   if (DESK_TYPES.includes(type)) return "desk";
   if (SEED_TYPES.includes(type)) return "seeds";
   if (type === "GENERATE_VIDEO_AD" && typeof payload === "string" && payload.includes(STORY_MARK)) return "story";
+  if (type === "EDIT_VIDEO" && typeof payload === "string" && payload.includes(EDIT_MARK)) return "edits";
   return "render";
 }
 
@@ -91,17 +100,19 @@ export function laneOf(type: string, payload?: string | null): Lane {
 export type LaneWhere = {
   type: string | { in: string[] } | { notIn: string[] };
   payload?: { contains: string };
-  NOT?: { type: string; payload: { contains: string } };
+  /** none of these: each is "this kind of job AND that text" */
+  AND?: Array<{ NOT: { type: string; payload: { contains: string } } }>;
 };
 export function laneWhere(lane: Lane): LaneWhere {
   if (lane === "picture") return { type: { in: [...PICTURE_TYPES] } };
   if (lane === "desk") return { type: { in: [...DESK_TYPES] } };
   if (lane === "seeds") return { type: { in: [...SEED_TYPES] } };
   if (lane === "story") return { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } };
+  if (lane === "edits") return { type: "EDIT_VIDEO", payload: { contains: EDIT_MARK } };
   // NOT (a video job AND marked): the mark means something on that kind of job only. Written as a bare
   // "payload does not contain the mark", a job of any OTHER kind that carried the text would have been
   // selected by no lane at all, and waited for ever.
-  return { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } };
+  return { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, AND: [{ NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } }, { NOT: { type: "EDIT_VIDEO", payload: { contains: EDIT_MARK } } }] };
 }
 
 export type Waiting = { id: string; shopId: string; createdAt: Date | number | string; attempts?: number; updatedAt?: Date | number | string; payload?: string | null };
@@ -171,6 +182,7 @@ export function takeTurns<T extends Waiting>(waiting: T[], lastServed: ReadonlyM
  *  one. */
 export const RENDER_SLOTS_DEFAULT = 3;
 export function laneSlots(lane: Lane, env: Record<string, string | undefined> = process.env): number {
+  if (lane === "edits") return EDIT_SLOTS;
   if (lane !== "render") return 1;
   const n = Number.parseInt(env.RENDER_SLOTS ?? "", 10);
   return Number.isFinite(n) ? Math.max(1, Math.min(6, n)) : RENDER_SLOTS_DEFAULT;

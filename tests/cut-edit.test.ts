@@ -1,6 +1,7 @@
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fixWantsText } from "../app/lib/cut-edit.ts";
 import { fixWindow, fixTokens, fixWords, fixAsk, fixEngineOf, FIX_ENGINES, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
@@ -65,6 +66,13 @@ test("a remade stretch rides in the cut as one of OUR clips only, read on its ow
   assert.deepEqual(steps[1], { kind: "blend", tail: { a: 3.7, b: 4, speed: 1, mute: false }, head: { a: 0, b: 0.3, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
   assert.deepEqual(steps[2], { kind: "part", part: { a: 0.3, b: 4, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
 });
+test("an edit that asks for writing is known, one that does not is left alone", () => {
+  assert.ok(fixWantsText("Change the book to read hand written saying Lovely, Quiet Weekend"));
+  assert.ok(fixWantsText('the sign says "OPEN"'));
+  assert.ok(!fixWantsText("he looks at the door before he speaks"));
+  assert.ok(!fixWantsText("she doesn't smile, he's holding nothing"));
+});
+
 test("an added clip keeps its own clock, even trimmed and longer than the film", () => {
   const got = cleanEdl([{ a: 0, b: 5 }, { a: 2, b: 40, alt: "/renders/clip-1.mp4", add: true, name: "Clip", len: 44 }], 20);
   assert.ok(Array.isArray(got));

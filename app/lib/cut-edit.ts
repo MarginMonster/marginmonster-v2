@@ -153,6 +153,9 @@ export function fixWindow(a: number, b: number, dur: number, engine: FixEngine =
 /** tokens for one edit (his call 12-26): ten a second of the piece, the acted film's own rate, in fives, never under 25. The same on either engine. */
 export const FIX_TOKENS_PER_S = 10;
 export const fixTokens = (a: number, b: number): number => Math.max(25, Math.ceil(((b - a) * FIX_TOKENS_PER_S) / 5) * 5);
+/** DOES THE EDIT ASK FOR WRITING? Video engines cannot spell (the owner's book page, 12-26, failed on both). Such an edit is first
+ *  drawn as ONE picture by the model that can write, and that picture is handed to the video engine as what the result must look like. */
+export const fixWantsText = (words: string): boolean => /["“”]|\b(say|says|saying|read|reads|reading|text|written|write|writes|writing|handwrit\w*|words?|sign|label|title|caption|letters?|spell\w*|crayon)\b/i.test(words);
 export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u0000-\u001f@]/g, " ").replace(/\s+/g, " ").trim().slice(0, FIX_WORDS_MAX);
 /** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed (Kling names the clip @Video1; Wan is simply told) */
 export const fixAsk = (words: string, engine: FixEngine = "wan"): string => engine === "kling"
