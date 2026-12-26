@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, fixEngineOf, CUT_MIN_S, CUT_SPEEDS, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -64,6 +64,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const lang = await readUiLang(request);
   const form = await request.formData();
   const intent = String(form.get("intent") || "");
+  if (intent === "cancel") {
+    // THE MAKER CALLED IT OFF (the owner 12-26: "I described an edit, but I did it on the wrong scene. I can't cancel"). The job is closed; a take the engine had already begun may still land later as one more take.
+    if (!canFix) return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
+    await db.job.updateMany({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }] }, data: { status: "FAILED", lastError: "cancelled by the maker" } });
+    return json({ ok: true, did: "cancel", now: Date.now() });
+  }
   if (intent !== "save" && intent !== "fix") return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
   let dur = 0;
   try { const { cutPrep } = await import("../lib/cut-prep.server"); dur = (await cutPrep(videoUrl)).dur; } catch { /* said below */ }
@@ -114,7 +120,7 @@ type Geo = { H: number; PPS: number; TW: number };
 type Fix = { a: number; b: number; url: string; words: string };
 const keyOf = (p: { a: number; b: number }) => `${p.a.toFixed(2)}-${p.b.toFixed(2)}`;
 
-const PieceCol = memo(function PieceCol({ p, i, on, start, geo, prep, spots, onPick }: { p: CutPiece; i: number; on: boolean; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
+const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, prep, spots, onPick }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const W = (p.b - p.a) * geo.PPS, s = speedOf(p);
   useEffect(() => {
@@ -136,7 +142,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, start, geo, prep, spots, onP
       </span>
       <span className="ce-pic">
         {tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{p.alt ? "✨ " : ""}{i + 1}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>
+        <em>{p.alt ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{fresh && <b className="ce-new" />}
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
     </button>
@@ -158,13 +164,14 @@ export default function CutEditor() {
   const [pos, setPos] = useState({ i: 0, src: 0 });
   const [playing, setPlaying] = useState(false);
   const [words, setWords] = useState("");
-  const [wait, setWait] = useState<null | { key: string; at: number; had: string }>(null);
+  const [wait, setWait] = useState<null | { key: string; at: number; had: number; words: string }>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
   const [fixNote, setFixNote] = useState("");
   const [eng, setEng] = useState<FixEngine>("wan");
   const [pct, setPct] = useState(6);
   const [tall, setTall] = useState(0);
   const v = useRef<HTMLVideoElement>(null), av = useRef<HTMLVideoElement>(null), sc = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
-  const auto = useRef(false), cur = useRef(0), pcs = useRef(pieces), dragged = useRef(false);
+  const auto = useRef(false), cur = useRef(0), pcs = useRef(pieces), dragged = useRef(false), run = useRef(false), altOn = useRef(-1);
   pcs.current = pieces;
   const prep = look.data?.prep || null, failed = look.state === "idle" && look.data != null && !look.data.prep;
 
@@ -181,11 +188,13 @@ export default function CutEditor() {
   // the edits already described for this video; asked again every few seconds while one is being made
   useEffect(() => { if (d.canFix) made.load(`/web/cut/${d.id}?fixes=1`); }, [d.id, d.canFix]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!wait) return; const id = window.setInterval(() => { if (made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, 6000); return () => window.clearInterval(id); }, [wait, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const alts = useMemo(() => { const m = new Map<string, Fix>(); for (const f of made.data?.fixes || []) m.set(keyOf(f), f); return m; }, [made.data]);
+  // every edit made for a stretch is kept as a TAKE of it, oldest first; the original is take 1
+  const alts = useMemo(() => { const m = new Map<string, Fix[]>(); for (const f of made.data?.fixes || []) m.set(keyOf(f), [...(m.get(keyOf(f)) || []), f]); return m; }, [made.data]);
   useEffect(() => {
     if (!wait || !made.data) return;
-    const got = alts.get(wait.key);
-    if (got && got.url !== wait.had) { setPieces((ps) => ps.map((p) => (keyOf(p) === wait.key ? { ...p, alt: got.url } : p))); setWait(null); setFixNote(""); setWords(""); }
+    const got = alts.get(wait.key) || [];
+    // a new take is ADDED under its piece and waits to be chosen (the owner 12-26: "should stack under… and not replace the scene you edited")
+    if (got.length > wait.had) { setFresh((x) => [...x.filter((k) => k !== wait.key), wait.key]); setWait(null); setFixNote(""); setWords(""); }
     else if (made.data.failedAt > wait.at && !made.data.pending) { setWait(null); setFixNote(t("That edit didn't come through. Nothing was charged. Try different words.")); }
   }, [made.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ask.state !== "idle" || !ask.data) return; if (ask.data.error) { setWait(null); setFixNote(ask.data.error); } }, [ask.state, ask.data]);
@@ -198,40 +207,52 @@ export default function CutEditor() {
   const posAt = useCallback((x: number) => { const ps = pcs.current; let at = 0; for (let k = 0; k < ps.length; k++) { const w = (ps[k].b - ps[k].a) * geo.PPS; if (x <= at + w + JW || k === ps.length - 1) return { i: k, src: Math.min(ps[k].b - 0.02, ps[k].a + Math.max(0, (x - at) / geo.PPS)) }; at += w + JW; } return { i: 0, src: 0 }; }, [geo.PPS]);
 
   // a REMADE stretch plays from its own clip, laid over the film while the gold line is inside it
-  const showAlt = (p: CutPiece | undefined, src: number, run: boolean) => {
-    const o = av.current, el = v.current; if (!o) return;
+  const showAlt = (p: CutPiece | undefined, src: number) => {
+    const o = av.current; if (!o) return;
     if (!p?.alt) { if (o.style.opacity !== "0") { o.style.opacity = "0"; o.pause(); } return; }
     if (o.getAttribute("src") !== p.alt) o.setAttribute("src", p.alt);
-    o.style.opacity = "1"; o.muted = !!p.mute; o.playbackRate = speedOf(p);
+    o.style.opacity = "1";
     const want = Math.max(0, src - p.a);
-    if (Math.abs(o.currentTime - want) > (run ? 0.25 : 0.05)) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
-    if (run && o.paused) void o.play().catch(() => {}); if (!run && !o.paused) o.pause();
-    if (el) el.muted = true;
+    if (Math.abs(o.currentTime - want) > 0.05) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
+    if (!o.paused) o.pause();
+  };
+  const halt = () => { run.current = false; altOn.current = -1; setPlaying(false); v.current?.pause(); av.current?.pause(); };
+  // PLAYING ONE PIECE: a remade piece plays from its OWN clip and is its own clock (the film waits, paused); the film is never
+  // chased frame by frame to match it. (His 12-26: the swapped-in take was "skipping and jumping and lagging" on play.)
+  const enter = (i: number, src: number) => {
+    const el = v.current, o = av.current, c = pcs.current[i]; if (!el || !c) return;
+    cur.current = i;
+    if (c.alt && o) {
+      if (o.getAttribute("src") !== c.alt) o.setAttribute("src", c.alt);
+      o.style.opacity = "1"; o.muted = !!c.mute; o.playbackRate = speedOf(c);
+      const want = Math.max(0, src - c.a); if (Math.abs(o.currentTime - want) > 0.08) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
+      el.pause(); altOn.current = i; void o.play().catch(() => {});
+    } else {
+      altOn.current = -1; if (o) { o.style.opacity = "0"; o.pause(); }
+      if (Math.abs(el.currentTime - src) > 0.08) el.currentTime = src;
+      el.muted = !!c.mute; el.playbackRate = speedOf(c); if (el.paused) void el.play().catch(() => {});
+    }
   };
   // the film follows the strip when the maker slides it; the strip follows the film while it plays
   const onScroll = () => {
     if (!sc.current || !pcs.current.length) return;
     const p = posAt(sc.current.scrollLeft); setPos(p);
-    if (auto.current) return;
+    if (auto.current || run.current) return;
     cur.current = p.i;
     const el = v.current; if (el && Math.abs(el.currentTime - p.src) > 0.05) el.currentTime = p.src;
-    showAlt(pcs.current[p.i], p.src, false);
+    showAlt(pcs.current[p.i], p.src);
   };
   // a change to the pieces moves what lies under the gold line: read it again (no scroll happened to say so)
   useEffect(() => { onScroll(); }, [pieces, geo.PPS]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let raf = 0;
     const tick = () => {
-      const el = v.current, ps = pcs.current;
-      if (el && !el.paused && ps.length) {
-        let c = ps[Math.min(cur.current, ps.length - 1)];
-        if (el.currentTime >= c.b - 0.04) {
-          if (cur.current + 1 < ps.length) { cur.current += 1; c = ps[cur.current]; if (Math.abs(el.currentTime - c.a) > 0.08) el.currentTime = c.a; }
-          else el.pause();
-        }
-        el.playbackRate = speedOf(c); el.muted = !!c.mute;
-        showAlt(c, Math.max(c.a, el.currentTime), !el.paused);
-        if (sc.current) { auto.current = true; sc.current.scrollLeft = xOf(cur.current, Math.max(c.a, el.currentTime)); requestAnimationFrame(() => { auto.current = false; }); }
+      const el = v.current, o = av.current, ps = pcs.current;
+      if (el && run.current && ps.length) {
+        const i = Math.min(cur.current, ps.length - 1), c = ps[i], onAlt = altOn.current === i && !!o;
+        const t = onAlt && o ? c.a + o.currentTime : el.currentTime;
+        if ((onAlt && o && o.ended) || t >= c.b - 0.04) { if (i + 1 < ps.length) enter(i + 1, ps[i + 1].a); else halt(); }
+        else if (sc.current) { auto.current = true; sc.current.scrollLeft = xOf(i, Math.max(c.a, Math.min(c.b, t))); requestAnimationFrame(() => { auto.current = false; }); }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -240,18 +261,18 @@ export default function CutEditor() {
   }, [xOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const play = () => {
     const el = v.current; if (!el || !pieces.length) return;
-    if (!el.paused) { el.pause(); av.current?.pause(); return; }
-    const last = pieces.length - 1;
-    if (pos.i === last && pos.src >= pieces[last].b - 0.15) { cur.current = 0; el.currentTime = pieces[0].a; if (sc.current) sc.current.scrollLeft = 0; }
-    else cur.current = pos.i;
-    void el.play();
+    if (run.current) { halt(); return; }
+    const last = pieces.length - 1, end = pos.i === last && pos.src >= pieces[last].b - 0.15;
+    if (end && sc.current) sc.current.scrollLeft = 0;
+    run.current = true; setPlaying(true);
+    enter(end ? 0 : pos.i, end ? pieces[0].a : pos.src);
   };
   // go to a moment of the finished cut (seconds from its start): the whole-video bar, and its gold knob, use this
   const goTo = (sec: number) => {
     const ps = pcs.current; let i = 0;
     while (i < ps.length - 1 && sec >= starts[i] + pieceSeconds(ps[i])) i++;
     const p = ps[i]; if (!p || !sc.current) return;
-    v.current?.pause();
+    halt();
     sc.current.scrollLeft = xOf(i, p.a + Math.max(0, Math.min(pieceSeconds(p), sec - starts[i])) * speedOf(p));
   };
   const overDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -264,12 +285,12 @@ export default function CutEditor() {
   const drag = useRef<null | { x: number; left: number; dir: number }>(null);
   const laneDown = (dir: number) => (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType !== "mouse" || !sc.current) return; drag.current = { x: e.clientX, left: sc.current.scrollLeft, dir }; dragged.current = false; };
   useEffect(() => {
-    const move = (e: PointerEvent) => { const g = drag.current; if (!g || !sc.current) return; const dx = e.clientX - g.x; if (Math.abs(dx) > 4) { dragged.current = true; v.current?.pause(); } if (dragged.current) sc.current.scrollLeft = g.left + dx * g.dir; };
+    const move = (e: PointerEvent) => { const g = drag.current; if (!g || !sc.current) return; const dx = e.clientX - g.x; if (Math.abs(dx) > 4) { dragged.current = true; halt(); } if (dragged.current) sc.current.scrollLeft = g.left + dx * g.dir; };
     const up = () => { if (drag.current) { drag.current = null; window.setTimeout(() => { dragged.current = false; }, 0); } };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
   }, []);
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && sc.current) sc.current.scrollLeft += e.deltaY; };
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => { if (run.current) halt(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && sc.current) sc.current.scrollLeft += e.deltaY; };
 
   const push = () => setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]);
   const change = (next: CutPiece[]) => { push(); setPieces(next); setSel(-1); };
@@ -294,14 +315,17 @@ export default function CutEditor() {
   const now = (starts[pos.i] || 0) + (here ? (pos.src - here.a) / speedOf(here) : 0);
   const grabbed = sel >= 0 ? pieces[sel] : null;
   const J = sheet?.k === "join" ? joins[sheet.i] : null;
-  const fixOf = grabbed ? alts.get(keyOf(grabbed)) : undefined;
+  const takes = grabbed ? alts.get(keyOf(grabbed)) || [] : [];
+  const takeOf = (p: CutPiece) => { const n = (alts.get(keyOf(p)) || []).findIndex((x) => x.url === p.alt); return n < 0 ? "" : ` · ${t("take {n}", { n: n + 2 })}`; };
   const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_ENGINES[eng].max + 0.01;
   const waitingHere = !!grabbed && !!wait && wait.key === keyOf(grabbed);
   const makeEdit = () => {
     if (!grabbed || wait || words.trim().length < 3) return;
-    setFixNote(""); setWait({ key: keyOf(grabbed), at: Date.now() - 5000, had: fixOf?.url || "" });
+    setFixNote(""); setWait({ key: keyOf(grabbed), at: Date.now() - 5000, had: takes.length, words: words.trim() });
     ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng }, { method: "post" });
   };
+  const cancelEdit = () => { if (!wait) return; setWords(wait.words); setWait(null); setFixNote(t("Edit cancelled.")); ask.submit({ intent: "cancel" }, { method: "post" }); };
+  const useTake = (url: string | null) => { if (sel < 0 || !grabbed) return; const k = keyOf(grabbed); setFresh((x) => x.filter((y) => y !== k)); if ((grabbed.alt || null) === url) return; edit(sel, (n) => { if (url) n.alt = url; else delete n.alt; }); };
   const thumbX = (p: CutPiece, h: number) => (prep ? -Math.min(prep.tiles - 1, Math.floor((p.a + Math.min(0.5, (p.b - p.a) / 2)) / prep.per)) * prep.tileW * (h / prep.tileH) : 0);
 
   return (
@@ -326,7 +350,7 @@ export default function CutEditor() {
 
       {prep && (<>
         <div className="ce-view">
-          <video ref={v} src={d.videoUrl} playsInline preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onClick={play} />
+          <video ref={v} src={d.videoUrl} playsInline preload="auto" onClick={play} />
           <video ref={av} className="ce-alt" playsInline preload="auto" onClick={play} style={{ opacity: 0 }} />
           <span className="ce-pill">{t("Piece {n} of {total}", { n: pos.i + 1, total: pieces.length })}</span>
         </div>
@@ -351,7 +375,7 @@ export default function CutEditor() {
                 <span><b>{t("Smooth the bumpy joins")}</b><small>{t("Blends {n} rough cuts so they flow. Free.", { n: fixable })}</small></span>
               </button>
             )}
-            <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any piece of the film to change its speed, turn its sound off, delete it{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
+            <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any piece of the film to delete it{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
             {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
           </>) : (<>
             <div className="ce-grabbed">
@@ -363,19 +387,20 @@ export default function CutEditor() {
             {d.canFix && (
               <div className="ce-magic">
                 <label htmlFor="ce-words">✨ {t("Describe an edit and we'll handle the rest")}</label>
-                {fixOf && (
-                  <div className="ce-seg" role="group" aria-label={t("Which version")}>
-                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => grabbed.alt && edit(sel, (n) => { delete n.alt; })}>{t("Original")}</button>
-                    <button type="button" className={grabbed.alt ? "on" : ""} onClick={() => !grabbed.alt && edit(sel, (n) => { n.alt = fixOf.url; })}>{t("New version")}</button>
+                {takes.length > 0 && (
+                  <div className="ce-takes" role="group" aria-label={t("Takes")}>
+                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => useTake(null)}>{t("Original")}</button>
+                    {takes.map((x, n) => <button type="button" key={x.url} className={grabbed.alt === x.url ? "on" : ""} title={x.words} onClick={() => useTake(x.url)}>{t("Take {n}", { n: n + 2 })}</button>)}
                   </div>
                 )}
+                {takes.length > 0 && <p className="ce-hint">{fresh.includes(keyOf(grabbed)) ? t("Your new take is ready. Tap it to use it.") : grabbed.alt ? takes.find((x) => x.url === grabbed.alt)?.words || "" : t("Tap a take to use it in place of the original.")}</p>}
                 {waitingHere ? (
-                  <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - (wait?.at || 0)) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span></div>
+                  <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - (wait?.at || 0)) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span><q>{wait?.words}</q><button type="button" className="ce-cancel" onClick={cancelEdit}>{t("Cancel this edit")}</button></div>
                 ) : tooLong ? (
                   <p className="ce-hint">{t("Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[eng].max })}</p>
                 ) : (<>
                   <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={2} />
-                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{fixOf ? t("Make another edit") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
+                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                 </>)}
                 {!waitingHere && (
                   <div className="ce-eng"><span>{t("Made by")}</span>
@@ -385,15 +410,6 @@ export default function CutEditor() {
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
             )}
-            <div className="ce-row"><span className="ce-lab">{t("Speed")}</span>
-              <div className="ce-seg" role="group" aria-label={t("Speed")}>{CUT_SPEEDS.map((s) => <button type="button" key={s} className={speedOf(grabbed) === s ? "on" : ""} onClick={() => edit(sel, (n) => { if (s === 1) delete n.speed; else n.speed = s; })}>{s === 0.5 ? t("Slow") : s === 1 ? t("Normal") : s === 1.5 ? t("Fast") : "2×"}</button>)}</div>
-            </div>
-            <div className="ce-row"><span className="ce-lab">{t("Sound")}</span>
-              <div className="ce-seg" role="group" aria-label={t("Sound")}>
-                <button type="button" className={!grabbed.mute ? "on" : ""} onClick={() => grabbed.mute && edit(sel, (n) => { delete n.mute; })}>🔊 {t("On")}</button>
-                <button type="button" className={grabbed.mute ? "on" : ""} onClick={() => !grabbed.mute && edit(sel, (n) => { n.mute = true; })}>🔇 {t("Off")}</button>
-              </div>
-            </div>
           </>)}
         </aside>
 
@@ -414,11 +430,11 @@ export default function CutEditor() {
           </div>
           <div className="ce-lane">
             <div className="ce-head"><span className="ce-grip" onPointerDown={laneDown(1)} title={t("Drag to scrub")} /></div>
-            <div className="ce-scroll" ref={sc} onScroll={onScroll} onPointerDown={laneDown(-1)} onWheel={onWheel}>
+            <div className="ce-scroll" ref={sc} onScroll={onScroll} onPointerDown={laneDown(-1)} onWheel={onWheel} onTouchStart={() => { if (run.current) halt(); }}>
               <div className="ce-track">
                 {pieces.map((p, i) => (
                   <span key={`${keyOf(p)}-${i}`} className="ce-cell">
-                    <PieceCol p={p} i={i} on={i === sel} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} />
+                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={fresh.includes(keyOf(p))} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} />
                     {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => { if (!dragged.current) setSheet({ k: "join", i }); }} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
                   </span>
                 ))}
@@ -497,6 +513,9 @@ const CSS = `
 .ce-magic label{font:800 15.5px/1.25 Poppins,system-ui,sans-serif}
 .ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
 .ce-eng{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:var(--soft)}.ce-eng .ce-seg{flex:0 0 170px;margin-left:auto;background:rgba(20,32,26,.06)}.ce-eng .ce-seg button{min-height:32px;font-size:13px}
+.ce-takes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 6px}.ce-takes button{flex:none;min-height:40px;padding:0 14px!important;border-radius:12px;font-weight:700;font-size:13.5px;background:#fff!important;color:var(--soft)!important;box-shadow:0 0 0 1.5px var(--line);white-space:nowrap}.ce-takes button.on{color:var(--green)!important;box-shadow:0 0 0 2px var(--green)}
+.ce-making q{font-style:italic;color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}.ce-cancel{justify-self:center;min-height:40px;padding:0 16px!important;border-radius:12px;background:#FFF3F0!important;color:#A3271C!important;font-weight:700;font-size:13.5px}
+.ce-new{position:absolute;right:6px;top:6px;width:11px;height:11px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 2px #fff;animation:ce-pu 1.2s infinite}
 .ce-making{display:grid;gap:4px;font-size:13.5px;color:var(--soft);text-align:center}
 .ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}
 .ce-row{display:flex;align-items:center;gap:10px}
@@ -523,7 +542,7 @@ const CSS = `
 .ce-lane{position:relative;background:var(--lane);padding:6px 0 8px}
 .ce-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab}.ce-scroll::-webkit-scrollbar{display:none}
 .ce-scroll:active{cursor:grabbing}
-.ce-track{display:flex;align-items:stretch;padding:0 50%;width:max-content;user-select:none}
+.ce-track{display:flex;align-items:stretch;padding:0 82% 0 18%;width:max-content;user-select:none}
 .ce-cell{display:flex;align-items:stretch}
 .ce-col{position:relative;flex:none;display:grid!important;grid-template-rows:16px var(--ce-h) 28px;gap:4px;padding:0!important;text-align:left;border-radius:0!important;min-height:0!important;cursor:inherit!important}
 .ce-rul{position:relative;display:block;font-weight:700;font-size:10px;color:#7C8A80}
@@ -541,7 +560,7 @@ const CSS = `
 .ce-join.bumpy span{background:var(--amber);box-shadow:0 0 0 2.5px var(--lane),0 0 10px rgba(240,138,36,.9);animation:ce-pu 1.6s ease-in-out infinite}
 .ce-join.blend span{background:linear-gradient(135deg,var(--green2),var(--gold))}
 @keyframes ce-pu{50%{transform:rotate(45deg) scale(1.25)}}
-.ce-head{position:absolute;left:50%;top:2px;bottom:2px;width:3px;margin-left:-1.5px;background:var(--gold2);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1.5px #fff}
+.ce-head{position:absolute;left:18%;top:2px;bottom:2px;width:3px;margin-left:-1.5px;background:var(--gold2);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1.5px #fff}
 .ce-grip{position:absolute;left:-13px;top:-2px;width:29px;height:22px;border-radius:8px 8px 12px 12px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 3px 8px rgba(20,32,26,.4);pointer-events:auto;cursor:ew-resize;touch-action:none}
 .ce-grip::after{content:"";position:absolute;left:9px;right:9px;top:6px;height:9px;border-left:2px solid #7a5a06;border-right:2px solid #7a5a06}
 .ce-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 14px 0;font-weight:600;font-size:11.5px;color:#66756B}

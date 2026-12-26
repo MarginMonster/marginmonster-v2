@@ -9,6 +9,15 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "take {n}": "toma {n}",
+  "Take {n}": "Toma {n}",
+  "Takes": "Tomas",
+  "Your new take is ready. Tap it to use it.": "Tu nueva toma está lista. Tócala para usarla.",
+  "Tap a take to use it in place of the original.": "Toca una toma para usarla en lugar del original.",
+  "Cancel this edit": "Cancelar esta edición",
+  "Edit cancelled.": "Edición cancelada.",
+  "Make another take": "Hacer otra toma",
+  "Tap any piece of the film to delete it{fix}.": "Toca cualquier trozo de la película para borrarlo{fix}.",
   "Made by": "Hecho con",
   "Split this piece to {n} seconds or less first.": "Primero divide este trozo en {n} segundos o menos.",
   "Split this piece to 15 seconds or less first.": "Primero divide este trozo en 15 segundos o menos.",
@@ -5050,6 +5059,15 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "take {n}": "prise {n}",
+  "Take {n}": "Prise {n}",
+  "Takes": "Prises",
+  "Your new take is ready. Tap it to use it.": "Votre nouvelle prise est prête. Touchez-la pour l'utiliser.",
+  "Tap a take to use it in place of the original.": "Touchez une prise pour l'utiliser à la place de l'original.",
+  "Cancel this edit": "Annuler cette modification",
+  "Edit cancelled.": "Modification annulée.",
+  "Make another take": "Faire une autre prise",
+  "Tap any piece of the film to delete it{fix}.": "Touchez un morceau du film pour le supprimer{fix}.",
   "Made by": "Fait avec",
   "Split this piece to {n} seconds or less first.": "Coupez d'abord ce morceau à {n} secondes ou moins.",
   "Split this piece to 15 seconds or less first.": "Coupez d'abord ce morceau à 15 secondes ou moins.",
@@ -10074,6 +10092,15 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "take {n}": "Take {n}",
+  "Take {n}": "Take {n}",
+  "Takes": "Takes",
+  "Your new take is ready. Tap it to use it.": "Dein neuer Take ist fertig. Tippe ihn an, um ihn zu verwenden.",
+  "Tap a take to use it in place of the original.": "Tippe einen Take an, um ihn statt des Originals zu verwenden.",
+  "Cancel this edit": "Diese Änderung abbrechen",
+  "Edit cancelled.": "Änderung abgebrochen.",
+  "Make another take": "Noch einen Take machen",
+  "Tap any piece of the film to delete it{fix}.": "Tippe ein Stück des Films an, um es zu löschen{fix}.",
   "Made by": "Erstellt mit",
   "Split this piece to {n} seconds or less first.": "Teile dieses Stück zuerst auf {n} Sekunden oder weniger.",
   "Split this piece to 15 seconds or less first.": "Teile dieses Stück zuerst auf 15 Sekunden oder weniger.",
@@ -15106,6 +15133,15 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "take {n}": "第 {n} 版",
+  "Take {n}": "第 {n} 版",
+  "Takes": "版本",
+  "Your new take is ready. Tap it to use it.": "新版本已完成。点一下即可使用。",
+  "Tap a take to use it in place of the original.": "点一个版本，用它替换原版。",
+  "Cancel this edit": "取消这次修改",
+  "Edit cancelled.": "修改已取消。",
+  "Make another take": "再做一版",
+  "Tap any piece of the film to delete it{fix}.": "点影片的任意一段即可删除{fix}。",
   "Made by": "制作引擎",
   "Split this piece to {n} seconds or less first.": "请先把这一段分割到 {n} 秒以内。",
   "Split this piece to 15 seconds or less first.": "请先把这一段分割到 15 秒以内。",
@@ -20190,6 +20226,15 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "take {n}": "ٹیک {n}",
+  "Take {n}": "ٹیک {n}",
+  "Takes": "ٹیکس",
+  "Your new take is ready. Tap it to use it.": "آپ کا نیا ٹیک تیار ہے۔ استعمال کے لیے اسے چھوئیں۔",
+  "Tap a take to use it in place of the original.": "اصل کی جگہ استعمال کرنے کے لیے کوئی ٹیک چھوئیں۔",
+  "Cancel this edit": "یہ ترمیم منسوخ کریں",
+  "Edit cancelled.": "ترمیم منسوخ ہو گئی۔",
+  "Make another take": "ایک اور ٹیک بنائیں",
+  "Tap any piece of the film to delete it{fix}.": "فلم کے کسی بھی ٹکڑے کو چھو کر اسے حذف کریں{fix}۔",
   "Made by": "بنانے والا",
   "Split this piece to {n} seconds or less first.": "پہلے اس ٹکڑے کو {n} سیکنڈ یا اس سے کم میں تقسیم کریں۔",
   "Split this piece to 15 seconds or less first.": "پہلے اس ٹکڑے کو 15 سیکنڈ یا اس سے کم میں تقسیم کریں۔",
