@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixWords, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -107,7 +107,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (making >= 6) return json({ error: tr(lang, "Six edits are already being made. Wait for one to finish.") });
     // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
     cost = 0;
-    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine }), title: `${title} (edit)`, cutOf: a.id };
+    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine, ...(altOk(altPath(form.get("from"))) ? { from: altPath(form.get("from")) } : {}) }), title: `${title} (edit)`, cutOf: a.id };
   } else {
     const pieces = cleanEdl(form.get("edl"), dur);
     if (!Array.isArray(pieces)) return json({ error: tr(lang, pieces.error) });
@@ -384,7 +384,7 @@ export default function CutEditor() {
     if (!grabbed || waitingHere || nWait >= 6 || words.trim().length < 3) return;
     const k = keyOf(grabbed); lastKey.current = k; setFixNote("");
     setWaits((w) => ({ ...w, [k]: { a: grabbed.a, b: grabbed.b, at: Date.now() - 5000, had: takes.length, words: words.trim() } }));
-    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng }, { method: "post" });
+    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng, ...(grabbed.alt && !grabbed.add ? { from: grabbed.alt } : {}) }, { method: "post" });
     setWords("");
   };
   const cancelEdit = (k: string) => { const w = waits[k]; if (!w) return; if (grabbed && keyOf(grabbed) === k) setWords(w.words); setWaits((x) => { const n = { ...x }; delete n[k]; return n; }); setFixNote(t("Edit cancelled.")); ask.submit({ intent: "cancel", a: String(w.a), b: String(w.b) }, { method: "post" }); };

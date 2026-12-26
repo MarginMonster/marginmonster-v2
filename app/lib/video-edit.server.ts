@@ -33,7 +33,7 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -363,13 +363,18 @@ async function fixClip(params: EditVideoParams): Promise<string> {
   const outPath = path.join(rendersDir(), fileName);
   try {
     const src = await materializeSource(params.sourceVideoUrl, tmpDir), dur = ffprobeDuration(src);
-    let o: { a?: unknown; b?: unknown; prompt?: unknown; engine?: unknown } = {};
+    let o: { a?: unknown; b?: unknown; prompt?: unknown; engine?: unknown; from?: unknown } = {};
     try { o = JSON.parse(String(params.edl || "{}")); } catch { /* said below */ }
     const a = Number(o.a), b = Math.min(dur, Number(o.b)), words = fixWords(o.prompt);
     const engine = fixEngineOf(o.engine), FIX_ENGINE = FIX_ENDPOINTS[engine];
     if (!(a >= 0) || !(b - a >= CUT_MIN_S) || b - a > FIX_ENGINES[engine].max + 0.01 || words.length < 3) throw new Error("[video-edit] fix: needs a stretch the engine can read and the words for the edit");
-    const w = fixWindow(a, b, dur, engine);
-    const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}|${engine}`).digest("hex").slice(0, 20);
+    // AN EDIT OF A TAKE starts from that take, not from the film (the owner 12-26: "edited the take 2, and it used take one as the
+    // reference clip instead of the selected take 2"). A take is the stretch itself on its own clock, so it is sent whole; one too
+    // short for the engine to read falls back to the film's stretch, widened.
+    const from = altOk(altPath(o.from)) && b - a >= FIX_ENGINES[engine].min ? altPath(o.from) : "";
+    const w = from ? { a: 0, b: Math.round((b - a) * 1000) / 1000, lead: 0 } : fixWindow(a, b, dur, engine);
+    const cutFrom = from ? await materializeSource(from, tmpDir) : src;
+    const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}|${engine}|${from}`).digest("hex").slice(0, 20);
     const mark = path.join(rendersDir(), `cutfix-${key}.json`), sendName = `cutsend-${key}.mp4`, sendPath = path.join(rendersDir(), sendName);
     let requestId = "";
     try { requestId = String(JSON.parse(fs.readFileSync(mark, "utf8")).requestId || ""); } catch { /* not asked yet */ }
@@ -377,15 +382,15 @@ async function fixClip(params: EditVideoParams): Promise<string> {
       const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
       if (!base) throw new Error("[video-edit] fix: no public address to hand the clip to the engine");
       // the stretch as its own clip the engine can fetch (it wants each side 700 px or more)
-      const dims = probeVideoDims(src), small = Math.min(dims?.w || 720, dims?.h || 1280);
-      const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), "-t", (w.b - w.a).toFixed(3), "-i", src, ...(small < 704 ? ["-vf", `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2`] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
+      const dims = probeVideoDims(cutFrom), small = Math.min(dims?.w || 720, dims?.h || 1280);
+      const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), "-t", (w.b - w.a).toFixed(3), "-i", cutFrom, ...(small < 704 ? ["-vf", `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2`] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
       if (send.status !== 0 || !fs.existsSync(sendPath)) throw new Error(`[video-edit] fix: could not cut the stretch: ${String(send.stderr || "").slice(-200)}`);
       const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), audio_setting: "origin", resolution: "1080p" }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
       requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
       if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");
       fs.writeFileSync(mark, JSON.stringify({ requestId, at: Date.now() }));
-      console.log(`[video-edit] fix asked (${engine}): ${requestId} · ${(w.b - w.a).toFixed(1)}s · "${words.slice(0, 80)}"`);
+      console.log(`[video-edit] fix asked (${engine}${from ? ", from a take" : ""}): ${requestId} · ${(w.b - w.a).toFixed(1)}s · "${words.slice(0, 80)}"`);
     }
     let url = "";
     try { url = await falVideoPoll(FIX_ENGINE, requestId, 15 * 60_000); }
