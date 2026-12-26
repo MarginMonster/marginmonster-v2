@@ -133,7 +133,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const JW = 20; // the room a join's diamond takes between two pieces
+const JW = 28; // the room a join's diamond takes between two pieces
 
 type Geo = { H: number; PPS: number; TW: number };
 type Fix = { a: number; b: number; url: string; words: string };
@@ -141,7 +141,7 @@ type Mk = { a: number; b: number; words: string; at: number };
 type Wait = { a: number; b: number; at: number; had: number; words: string };
 const keyOf = (p: { a: number; b: number }) => `${p.a.toFixed(2)}-${p.b.toFixed(2)}`;
 
-const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, busy, start, geo, prep, spots, onPick, onTrim }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; opts: number; busy: boolean; onTrim: (i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => void; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
+const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, optsLabel, busy, start, geo, prep, spots, onPick, onTrim }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; opts: number; optsLabel: string; busy: boolean; onTrim: (i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => void; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const W = (p.b - p.a) * geo.PPS, s = speedOf(p);
   useEffect(() => {
@@ -163,7 +163,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, busy, sta
       </span>
       <span className="ce-pic">
         {p.add ? <i className="ce-addt" style={{ width: W }}>🎬 {p.name || ""}</i> : tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{opts > 1 && <b className="ce-opts">⧉ {opts}</b>}{busy && <b className="ce-busy">✨</b>}{fresh && <b className="ce-new" />}
+        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{opts > 1 && <b className="ce-opts">{optsLabel}</b>}{busy && <b className="ce-busy">✨</b>}{fresh && <b className="ce-new" />}
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
       {on && (!p.alt || p.add) && (["a", "b"] as const).map((sd) => <span key={sd} className={`ce-trim ${sd}`} onPointerDown={(e) => onTrim(i, sd, e)} onPointerMove={(e) => onTrim(i, sd, e)} onPointerUp={(e) => onTrim(i, sd, e)} onPointerCancel={(e) => onTrim(i, sd, e)} onClick={(e) => e.stopPropagation()} />)}
@@ -232,7 +232,7 @@ export default function CutEditor() {
   }, [made.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ask.state !== "idle" || !ask.data) return; if (ask.data.error) { const k = lastKey.current; setWaits((w) => { const n = { ...w }; delete n[k]; return n; }); setFixNote(ask.data.error); } else if (ask.data.ok && made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, [ask.state, ask.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const geo = useMemo<Geo>(() => { const H = big ? 84 : 72; return { H, PPS: big ? 62 : 70, TW: prep ? prep.tileW * (H / prep.tileH) : 100 }; }, [big, prep]);
+  const geo = useMemo<Geo>(() => { const H = big ? (tall && tall < 620 ? 70 : 84) : 72; return { H, PPS: big ? 62 : 70, TW: prep ? prep.tileW * (H / prep.tileH) : 100 }; }, [big, prep, tall]);
   const spots = useMemo(() => (prep ? cleanSpots(prep.levels) : []), [prep]);
   const starts = useMemo(() => { let s = 0; return pieces.map((p) => { const at = s; s += pieceSeconds(p); return at; }); }, [pieces]);
   const total = cutSeconds(pieces);
@@ -414,10 +414,9 @@ export default function CutEditor() {
       )}
 
       {prep && (<>
-        <div className="ce-view">
+        <div className="ce-view" style={{ ["--arn" as string]: String(prep.w > 0 && prep.h > 0 ? prep.w / prep.h : 16 / 9) }}>
           <video ref={v} src={d.videoUrl} playsInline preload="auto" onClick={play} />
           <video ref={av} className="ce-alt" playsInline preload="auto" onClick={play} style={{ opacity: 0 }} />
-          <span className="ce-pill">{t("Piece {n} of {total}", { n: pos.i + 1, total: pieces.length })}</span>
         </div>
 
         <aside className="ce-panel">
@@ -429,14 +428,14 @@ export default function CutEditor() {
           )}
           {!grabbed ? (<>
             <h2>{t("Edit your video")}</h2>
-            <p className="ce-lead">{t("Slide the film to a moment, then tap a piece of it to change that part.")}</p>
+            <p className="ce-lead">{t("Slide the film to a moment, then tap a scene to change it.")}</p>
             <button type="button" className={`ce-act${onClean ? " clean" : ""}`} onClick={split} disabled={!canSplit}>
-              <span className="ce-ic">✂️</span>
+              <span className="ce-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" /></svg></span>
               <span><b>{t("Split here")}{onClean ? " ✓" : ""}</b><small>{here?.alt ? t("A remade piece can't be split. Switch it back to the original first.") : onClean ? t("Good spot: it is quiet here, so the cut will feel natural.") : t("Cuts the video in two at the gold line, at {time}.", { time: fmt(now) })}</small></span>
             </button>
             {fixable > 0 && (
               <button type="button" className="ce-act" onClick={smoothAll}>
-                <span className="ce-ic">🌊</span>
+                <span className="ce-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="11" height="12" rx="2.5" /><rect x="10" y="6" width="11" height="12" rx="2.5" /></svg></span>
                 <span><b>{t("Smooth the bumpy joins")}</b><small>{t("Blends {n} rough cuts so they flow. Free.", { n: fixable })}</small></span>
               </button>
             )}
@@ -445,24 +444,24 @@ export default function CutEditor() {
                 <b>{t("Edits being made")}{nWait ? ` · ${nWait}` : ""}</b>
                 {Object.entries(waits).map(([k, w]) => { const i = idxOf(k); return (
                   <div key={k} className="ce-job">
-                    <button type="button" onClick={() => jump(i)}><i style={prep && i >= 0 ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{i >= 0 ? t("Piece {n}", { n: i + 1 }) : fmt(w.a)}</b><small>{w.words}</small></span></button>
+                    <button type="button" onClick={() => jump(i)}><i style={prep && i >= 0 ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{i >= 0 ? t("Scene {n}", { n: i + 1 }) : fmt(w.a)}</b><small>{w.words}</small></span></button>
                     <em className="ce-spin" aria-hidden="true" />
                     <button type="button" className="ce-jobx" onClick={() => cancelEdit(k)} aria-label={t("Cancel this edit")} title={t("Cancel this edit")}>✕</button>
                   </div>); })}
                 {fresh.map((k) => { const i = idxOf(k); return i < 0 ? null : (
                   <div key={k} className="ce-job ready">
-                    <button type="button" onClick={() => jump(i)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{t("Piece {n}", { n: i + 1 })}</b><small>{t("New take ready. Tap to look.")}</small></span></button>
+                    <button type="button" onClick={() => jump(i)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{t("Scene {n}", { n: i + 1 })}</b><small>{t("New take ready. Tap to look.")}</small></span></button>
                   </div>); })}
               </div>
             )}
-            <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any piece of the film to delete it{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
-            {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
+            <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any scene to take it out{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
+            {d.hasShots && <a className="ce-act" href={`/web/filmedit/${d.id}`}><span className="ce-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500M17 4.500a3.500 3.500 0 0 1 0 7M18.500 14.800c1.700.700 2.700 2.400 3 5.200" /></svg></span><span><b>{t("Swap an actor or retake a scene")}</b><small>{t("Opens the film's scene board.")}</small></span></a>}
           </>) : (<>
             <div className="ce-grabbed">
               <i style={prep && !grabbed.add ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 54) } : undefined} />
-              <span><b>{grabbed.add ? t("Added clip") : t("Piece {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt && !grabbed.add ? ` · ${t("remade")}` : ""}</small></span>
-              <button type="button" className="ce-del" onClick={() => setSheet({ k: "del" })} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
-              <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>✕</button>
+              <span><b>{grabbed.add ? t("Added clip") : t("Scene {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt && !grabbed.add ? ` · ${t("remade")}` : ""}</small></span>
+              <button type="button" className="ce-del" onClick={() => setSheet({ k: "del" })} disabled={pieces.length < 2}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>{t("Delete")}</button>
+              <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>{t("Done")}</button>
             </div>
             {d.canFix && !grabbed.add && (
               <div className="ce-magic">
@@ -470,8 +469,8 @@ export default function CutEditor() {
                 {takes.length > 0 && (<>
                   <p className="ce-multi">{fresh.includes(keyOf(grabbed)) ? t("Your new take is ready. Tap it to use it.") : t("This scene has multiple options. Tap one to use it.")}</p>
                   <div className="ce-stack" role="group" aria-label={t("Takes")}>
-                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => useTake(null)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 50) } : undefined} /><span>{t("Original")}</span></button>
-                    {takes.map((x, n) => <button type="button" key={x.url} className={grabbed.alt === x.url ? "on" : ""} title={x.words} onClick={() => useTake(x.url)}><video src={`${x.url}#t=0.6`} preload="metadata" muted playsInline /><span>{t("Take {n}", { n: n + 2 })}</span></button>)}
+                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => useTake(null)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 42) } : undefined} /><span>{t("Original")}</span></button>
+                    {takes.map((x, n) => <button type="button" key={x.url} className={grabbed.alt === x.url ? "on" : ""} title={x.words} onClick={() => useTake(x.url)}><video src={`${x.url}#t=0.6`} preload="metadata" muted playsInline style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 42) } : undefined} /><span>{t("Take {n}", { n: n + 2 })}</span></button>)}
                   </div>
                 </>)}
                 {wh ? (
@@ -479,9 +478,9 @@ export default function CutEditor() {
                 ) : tooLong ? (
                   <p className="ce-hint">{t("Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[eng].max })}</p>
                 ) : (<>
-                  <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={2} />
+                  <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={takes.length ? 1 : 2} />
                   <div className="ce-gorow">
-                    <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
+                    <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                     <div className="ce-seg ce-engs" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
                   </div>
                 </>)}
@@ -497,6 +496,7 @@ export default function CutEditor() {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff">{playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}</svg>
             </button>
             <span className="ce-time">{fmt(now)} <i>/ {fmt(total)}</i></span>
+            <span className="ce-where">{t("Scene {n} of {total}", { n: pos.i + 1, total: pieces.length })}</span>
             <span className="ce-meter" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => <i key={k} className={`${lv * 10 > k + 0.2 ? "on" : ""}${k > 8 ? " h" : k > 6 ? " w" : ""}`} style={{ height: 7 + k * 1.7 }} />)}</span>
             <div className="ce-overwrap">
               <div className="ce-over" onPointerDown={overDrag} onPointerMove={overDrag} role="slider" aria-label={t("Whole video. Drag to jump.")} aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)} tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowRight") goTo(Math.min(total - 0.05, now + 1)); if (e.key === "ArrowLeft") goTo(Math.max(0, now - 1)); }}>
@@ -510,18 +510,18 @@ export default function CutEditor() {
             <div className="ce-head"><span className="ce-grip" onPointerDown={laneDown(1)} title={t("Drag to scrub")} /></div>
             <div className="ce-scroll" ref={sc} onScroll={onScroll} onPointerDown={laneDown(-1)} onWheel={onWheel} onTouchStart={() => { if (run.current) halt(); }}>
               <div className="ce-track">
-                <button type="button" className="ce-plus s" onClick={() => openAdd(0)} aria-label={t("Add a clip")} title={t("Add a clip")}>＋</button>
+                <button type="button" className="ce-plus s" onClick={() => openAdd(0)} aria-label={t("Add a clip")} title={t("Add a clip")}><b>＋</b><small>{t("Add")}</small></button>
                 {pieces.map((p, i) => (
                   <span key={i} className="ce-cell">
-                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={!p.add && fresh.includes(keyOf(p))} opts={p.add ? 0 : (alts.get(keyOf(p)) || []).length + ((alts.get(keyOf(p)) || []).length ? 1 : 0)} busy={!p.add && !!waits[keyOf(p)]} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} onTrim={onTrim} />
+                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={!p.add && fresh.includes(keyOf(p))} opts={p.add ? 0 : (alts.get(keyOf(p)) || []).length + ((alts.get(keyOf(p)) || []).length ? 1 : 0)} optsLabel={t("{n} options", { n: p.add ? 0 : (alts.get(keyOf(p)) || []).length + 1 })} busy={!p.add && !!waits[keyOf(p)]} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} onTrim={onTrim} />
                     {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => { if (!dragged.current) setSheet({ k: "join", i }); }} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
                   </span>
                 ))}
-                <button type="button" className="ce-plus e" onClick={() => openAdd(pieces.length)} aria-label={t("Add a clip")} title={t("Add a clip")}>＋</button>
+                <button type="button" className="ce-plus e" onClick={() => openAdd(pieces.length)} aria-label={t("Add a clip")} title={t("Add a clip")}><b>＋</b><small>{t("Add")}</small></button>
               </div>
             </div>
           </div>
-          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span>{nWait > 0 && <button type="button" className="ce-mk" onClick={() => setSel(-1)}>✨ {t("{n} edits being made", { n: nWait })}</button>}<span className="ce-cnt">{pieces.length} {t("pieces")}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
+          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span>{nWait > 0 && <button type="button" className="ce-mk" onClick={() => setSel(-1)}>✨ {t("{n} edits being made", { n: nWait })}</button>}<span className="ce-cnt">{t("{n} scenes", { n: pieces.length })}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
         </section>
       </>)}
 
@@ -575,23 +575,24 @@ const CSS = `
 .ce-rnd{width:44px;height:44px;border-radius:99px;background:var(--card)!important;box-shadow:0 0 0 1.5px var(--line);display:grid!important;place-items:center;color:var(--ink)!important;padding:0!important}
 .ce-rnd:disabled{opacity:.35}
 .ce-save{min-height:44px;padding:0 22px!important;border-radius:99px;background:linear-gradient(100deg,var(--green2),var(--green))!important;color:#fff!important;font:800 15px Poppins,system-ui,sans-serif;box-shadow:0 8px 18px -10px rgba(12,122,70,.9)}
-.ce-save:disabled{opacity:.4;box-shadow:none}
+.ce-save:disabled{background:#E1E6DA!important;color:#8B978D!important;box-shadow:none}
 .ce-load{margin:8vh auto 0;width:min(520px,100%);padding:26px 22px 22px;border-radius:26px;background:var(--card);box-shadow:0 0 0 1.5px var(--line),0 26px 44px -34px rgba(20,32,26,.5);text-align:center}
 .ce-load-t{margin:14px 0 2px;font:800 19px Poppins,system-ui,sans-serif}
 .ce-load-s{margin:0;color:var(--soft);font-size:14px}
-.ce-view{position:relative;border-radius:22px;overflow:hidden;background:#0c120f;height:34vh;min-height:180px;box-shadow:0 22px 40px -28px rgba(20,32,26,.7),0 0 0 1px rgba(20,32,26,.12)}
+.ce-view{position:relative;border-radius:22px;overflow:hidden;background:#0c120f;width:min(100%,calc(38vh*var(--arn,1.78)));aspect-ratio:var(--arn,1.78);margin:0 auto;box-shadow:0 22px 40px -28px rgba(20,32,26,.7),0 0 0 1px rgba(20,32,26,.12)}
 .ce-view video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;cursor:pointer;background:#0c120f}
 .ce-view .ce-alt{pointer-events:none;transition:opacity .12s}
-.ce-pill{position:absolute;left:11px;top:11px;padding:5px 11px;border-radius:99px;background:rgba(16,26,21,.78);color:#fff;font-weight:700;font-size:12px}
+.ce-where{padding:4px 11px;border-radius:99px;background:var(--tint);color:var(--green);font-weight:700;font-size:12.5px;white-space:nowrap}
 /* THE PANEL: what you can do right now, in words */
 .ce-panel{order:3;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:var(--card);box-shadow:0 0 0 1.5px var(--line)}
 .ce-panel h2{margin:0;font:800 20px/1.2 Poppins,system-ui,sans-serif}
 .ce-lead{margin:-4px 0 2px;color:var(--soft);font-size:14px}
-.ce-act{display:flex!important;align-items:center;gap:12px;text-align:left;width:100%;min-height:64px;padding:10px 14px!important;border-radius:18px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);color:var(--ink)!important;transition:transform .12s,box-shadow .12s}
+.ce-act{display:flex!important;align-items:center;gap:12px;text-align:left;width:100%;min-height:58px;padding:8px 12px!important;border-radius:18px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);color:var(--ink)!important;transition:transform .12s,box-shadow .12s}
 .ce-act:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 0 2px var(--green),0 10px 18px -14px rgba(12,122,70,.8)}
-.ce-act:disabled{opacity:.5}
-.ce-act.clean{box-shadow:0 0 0 2.5px var(--gold);background:#FFFBEA!important}
-.ce-ic{width:44px;height:44px;border-radius:14px;background:var(--tint);display:grid;place-items:center;font-size:21px;flex:none}
+.ce-act:disabled{opacity:1;background:#F4F6EF!important;color:#8B978D!important}.ce-act:disabled small{color:#9AA59C}.ce-act:disabled .ce-ic{background:#E9EDE2;color:#9AA59C}
+a.ce-act{text-decoration:none}
+.ce-act.clean{box-shadow:0 0 0 1.5px var(--line),inset 4px 0 0 var(--green2)}
+.ce-ic{width:44px;height:44px;border-radius:14px;background:var(--tint);color:var(--green);display:grid;place-items:center;flex:none}
 .ce-act b{display:block;font:700 16px Poppins,system-ui,sans-serif}.ce-act small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
 .ce-tip{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--tint);font-size:13.5px;color:var(--ink)}
 .ce-tip img{width:34px;height:34px;image-rendering:pixelated;flex:none}
@@ -603,9 +604,9 @@ const CSS = `
 .ce-grabbed i{width:62px;height:44px;border-radius:12px;background-size:auto 100%;background-repeat:no-repeat;background-color:#223;box-shadow:0 0 0 3px var(--gold);flex:none}
 .ce-grabbed b{display:block;font:800 17px/1.15 Poppins,system-ui,sans-serif}.ce-grabbed small{color:var(--soft);font-size:13.5px}
 .ce-grabbed span{flex:1;min-width:0}
-.ce-x{width:44px;height:44px;border-radius:99px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);font-size:15px;color:var(--soft)!important;padding:0!important}
-.ce-magic{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
-.ce-magic label{font:800 14.5px/1.25 Poppins,system-ui,sans-serif}
+.ce-x{min-height:40px;padding:0 16px!important;border-radius:99px;background:var(--tint)!important;color:var(--green)!important;font-weight:700;font-size:14px}
+.ce-magic{display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
+.ce-magic label{font:800 14.5px/1.25 Poppins,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
 .ce-eng{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:var(--soft)}.ce-eng .ce-seg{flex:0 0 170px;margin-left:auto;background:rgba(20,32,26,.06)}.ce-eng .ce-seg button{min-height:32px;font-size:13px}
 .ce-takes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 6px}.ce-takes button{flex:none;min-height:40px;padding:0 14px!important;border-radius:12px;font-weight:700;font-size:13.5px;background:#fff!important;color:var(--soft)!important;box-shadow:0 0 0 1.5px var(--line);white-space:nowrap}.ce-takes button.on{color:var(--green)!important;box-shadow:0 0 0 2px var(--green)}
@@ -614,20 +615,24 @@ const CSS = `
 .ce-col{position:relative}
 .ce-trim{position:absolute;top:20px;height:var(--ce-h);width:24px;cursor:ew-resize;touch-action:none;z-index:7}
 .ce-trim::after{content:"";position:absolute;top:20%;bottom:20%;width:7px;border-radius:7px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 2px 7px rgba(20,32,26,.45)}
-.ce-trim.a{left:-12px}.ce-trim.a::after{left:8px}.ce-trim.b{right:-12px}.ce-trim.b::after{right:8px}
+.ce-trim.a{left:-6px}.ce-trim.a::after{left:9px}.ce-trim.b{right:-6px}.ce-trim.b::after{right:9px}
 .ce-col.stack .ce-pic{box-shadow:0 -5px 0 -2px #AEBFB1,0 -10px 0 -5px #CBD8CD,0 2px 6px -2px rgba(20,32,26,.35)}
-.ce-opts{position:absolute;right:6px;bottom:6px;padding:1px 7px;border-radius:99px;background:rgba(12,18,15,.78);color:#fff;font:700 11px Inter,system-ui,sans-serif}
+.ce-col.on.stack .ce-pic{box-shadow:0 0 0 3.5px var(--gold),0 -8px 0 -1px #E2C36B,0 -13px 0 -5px #EBD9A2,0 6px 16px -4px rgba(185,138,18,.7)}
+.ce-opts{position:absolute;right:6px;bottom:6px;white-space:nowrap;padding:2px 8px;border-radius:99px;background:rgba(12,18,15,.78);color:#fff;font:700 11px Inter,system-ui,sans-serif}
 .ce-busy{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:99px;background:rgba(255,248,221,.94);display:grid;place-items:center;font-size:15px;box-shadow:0 0 0 2px var(--gold);animation:ce-bz 1.4s ease-in-out infinite}
 @keyframes ce-bz{50%{transform:scale(1.18)}}
-.ce-multi{margin:0;font-weight:700;font-size:13.5px;color:var(--ink)}
-.ce-stack{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding:4px 3px 6px}
+.ce-multi{margin:0;font-weight:600;font-size:12.5px;color:var(--soft)}
+.ce-stack{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding:4px 3px 2px}
 .ce-stack button{flex:none;display:grid!important;gap:3px;padding:0!important;background:none!important;color:var(--soft)!important;font-weight:700;font-size:12px;text-align:center}
-.ce-stack i,.ce-stack video{display:block;width:84px;height:50px;border-radius:11px;background-color:#223;background-size:auto 100%;background-repeat:no-repeat;object-fit:cover;box-shadow:0 0 0 1.5px var(--line),0 3px 0 -1px #CBD8CD}
+.ce-stack i,.ce-stack video{display:block;width:72px;height:42px;border-radius:11px;background-color:#223;background-size:auto 100%;background-repeat:no-repeat;object-fit:cover;box-shadow:0 0 0 1.5px var(--line),0 3px 0 -1px #CBD8CD}
 .ce-stack button.on{color:var(--green)!important}.ce-stack button.on i,.ce-stack button.on video{box-shadow:0 0 0 3px var(--gold),0 6px 12px -6px rgba(185,138,18,.8)}
 .ce-gorow{display:flex;gap:8px;align-items:stretch}.ce-gorow .ce-go{flex:1;min-width:0}
-.ce-engs{flex:0 0 86px;flex-direction:column;background:rgba(20,32,26,.06)}.ce-engs button{min-height:24px;font-size:12.5px}
+.ce-gorow{flex-direction:row-reverse}.ce-engs{flex:0 0 124px;background:rgba(20,32,26,.06)}.ce-engs button{min-height:0;font-size:13px}
 .ce-tray{order:-1;display:grid;gap:6px;padding:10px;border-radius:16px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 1.5px var(--gold)}
 .ce-tray>b{font:800 14px Poppins,system-ui,sans-serif}
+.ce-panel:has(.ce-tray) h2,.ce-panel:has(.ce-tray) .ce-lead,.ce-panel:has(.ce-tray) .ce-tip,.ce-panel:has(.ce-tray) .ce-act small{display:none}
+.ce-panel:has(.ce-tray) .ce-act{min-height:48px;padding:4px 10px!important}.ce-panel:has(.ce-tray) .ce-ic{width:36px;height:36px;border-radius:12px}
+.ce-tray{padding:8px 10px!important;gap:2px!important}
 .ce-job{display:flex;align-items:center;gap:8px}
 .ce-job>button:first-child{flex:1;min-width:0;display:flex!important;align-items:center;gap:9px;padding:0!important;background:none!important;text-align:left;color:var(--ink)!important;min-height:44px}
 .ce-job i{flex:none;width:56px;height:40px;border-radius:9px;background-color:#223;background-size:auto 100%;background-repeat:no-repeat}
@@ -638,8 +643,9 @@ const CSS = `
 .ce-jobx{flex:none;width:34px;height:34px;border-radius:99px;background:#FFF3F0!important;color:#A3271C!important;padding:0!important;font-weight:700}
 .ce-mk{min-height:28px;padding:0 11px!important;border-radius:99px;background:#FFF3C4!important;color:#5d4504!important;font-weight:700;font-size:12px;margin-left:auto}
 .ce-addt{display:grid!important;place-items:center;height:var(--ce-h);background:linear-gradient(140deg,#1d4a35,#0f2e21);color:#eaf6ee;font-style:normal;font-weight:700;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 26px;box-sizing:border-box}
-.ce-plus{flex:none;align-self:center;width:44px;height:44px;border-radius:99px;background:#fff!important;color:var(--green)!important;font-size:24px;font-weight:700;box-shadow:0 0 0 1.5px var(--line),0 4px 10px -6px rgba(20,32,26,.5);padding:0!important;display:grid!important;place-items:center}
-.ce-plus.s{margin:0 10px 0 -54px}.ce-plus.e{margin:0 -54px 0 10px}
+.ce-plus b{display:block;font-size:20px;line-height:18px}.ce-plus small{display:block;font-size:9.5px;font-weight:700;line-height:11px}
+.ce-plus{flex:none;align-self:center;width:44px;height:44px;border-radius:15px;background:#fff!important;color:var(--green)!important;box-shadow:0 0 0 1.5px var(--line),0 4px 10px -6px rgba(20,32,26,.5);padding:0!important;display:grid!important;place-items:center}
+.ce-plus{place-content:center}.ce-plus.s{margin:0 12px 0 -56px}.ce-plus.e{margin:0 -56px 0 12px}
 .ce-clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:46vh;overflow:auto;padding:2px}
 .ce-clips button{display:grid!important;gap:5px;padding:0!important;background:none!important;text-align:left;color:var(--ink)!important;font-weight:600;font-size:12.5px}
 .ce-clips img,.ce-clips i{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--lane);display:grid;place-items:center;font-style:normal;font-size:26px}
@@ -651,7 +657,7 @@ const CSS = `
 .ce-seg{flex:1;display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--lane)}
 .ce-seg button{flex:1;min-height:40px;border-radius:11px;font-weight:700;font-size:13.5px;color:var(--soft)!important;padding:0 4px!important;white-space:nowrap}
 .ce-seg button.on{background:#fff!important;color:var(--green)!important;box-shadow:0 1px 3px rgba(20,32,26,.18),0 0 0 1.5px var(--green)}
-.ce-del{min-height:44px;border-radius:14px;color:#A3271C!important;font-weight:700;font-size:14.5px;background:#FFF3F0!important;padding:0 14px!important}
+.ce-del{min-height:40px;display:inline-flex!important;align-items:center;gap:6px;border-radius:99px;color:#A3271C!important;font-weight:700;font-size:14px;background:none!important;padding:0 10px!important}.ce-del:hover{background:#FFF3F0!important}
 .ce-del:disabled{opacity:.4}
 /* THE FILM: the whole of it on one bar, and the stretch around the gold line large beneath */
 .ce-tl{order:2;border-radius:22px;background:var(--card);box-shadow:0 0 0 1.5px var(--line);padding:12px 0 10px;overflow:hidden}
@@ -667,7 +673,9 @@ const CSS = `
 .ce-over i.on{box-shadow:0 0 0 2.5px var(--gold);opacity:1;z-index:1}
 .ce-over b{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;border-radius:4px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(20,32,26,.45);pointer-events:none;z-index:2}
 .ce-overlab{font-size:11.5px;font-weight:600;color:#7C8A80}
-.ce-lane{position:relative;background:var(--lane);padding:6px 0 8px}
+.ce-lane{position:relative;background:var(--lane);padding:6px 0 24px}
+.ce-lane::before,.ce-lane::after{content:"";position:absolute;top:0;bottom:0;width:34px;z-index:5;pointer-events:none}
+.ce-lane::before{left:0;background:linear-gradient(90deg,var(--lane),rgba(238,242,230,0))}.ce-lane::after{right:0;background:linear-gradient(270deg,var(--lane),rgba(238,242,230,0))}
 .ce-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab}.ce-scroll::-webkit-scrollbar{display:none}
 .ce-scroll:active{cursor:grabbing}
 .ce-track{display:flex;align-items:stretch;padding:0 82% 0 18%;width:max-content;user-select:none}
@@ -675,23 +683,24 @@ const CSS = `
 .ce-col{position:relative;flex:none;display:grid!important;grid-template-rows:16px var(--ce-h) 28px;gap:4px;padding:0!important;text-align:left;border-radius:0!important;min-height:0!important;cursor:inherit!important}
 .ce-rul{position:relative;display:block;font-weight:700;font-size:10px;color:#7C8A80}
 .ce-rul u{position:absolute;top:0;text-decoration:none;padding-left:4px;border-left:1.5px solid #C2CBBD;height:14px;line-height:11px}
-.ce-rul s{position:absolute;bottom:-3px;margin-left:-5px;border:5px solid transparent;border-top:7px solid var(--gold2)}
+.ce-rul s{position:absolute;bottom:-10px;margin-left:-4px;border:4px solid transparent;border-top:6px solid var(--gold);z-index:5;filter:drop-shadow(0 1px 1px rgba(20,32,26,.5))}
 .ce-pic{position:relative;display:flex;border-radius:12px;overflow:hidden;background:#223;box-shadow:0 2px 6px -2px rgba(20,32,26,.35)}
 .ce-pic i{display:block;height:100%;background-size:auto 100%;background-repeat:no-repeat;flex:none;pointer-events:none}
+.ce-col.on .ce-pic em{left:20px}
 .ce-pic em{position:absolute;left:6px;top:6px;font-weight:700;font-size:10.5px;font-style:normal;background:rgba(16,26,21,.78);color:#fff;padding:1px 7px;border-radius:99px;z-index:4}
 .ce-col.alt .ce-pic em{background:var(--gold);color:#2c2100}
 .ce-col.on .ce-pic{box-shadow:0 0 0 3.5px var(--gold),0 6px 16px -4px rgba(185,138,18,.7)}
-.ce-snd{display:block;border-radius:8px;background:#fff;overflow:hidden}.ce-snd canvas{display:block;width:100%;height:28px}
-.ce-join{position:relative;flex:none;width:20px;display:grid!important;grid-template-rows:16px var(--ce-h) 1fr;gap:4px;z-index:5;padding:0!important;min-height:0!important}
+.ce-snd{display:block;overflow:hidden}.ce-snd canvas{display:block;width:100%;height:28px}
+.ce-join{position:relative;flex:none;width:28px;display:grid!important;grid-template-rows:16px var(--ce-h) 1fr;gap:4px;z-index:5;padding:0!important;min-height:0!important}
 .ce-join::after{content:"";position:absolute;inset:0 -10px}
-.ce-join span{grid-row:2;align-self:center;justify-self:center;width:15px;height:15px;border-radius:5px;transform:rotate(45deg);background:var(--green2);box-shadow:0 0 0 2.5px var(--lane)}
+.ce-join span{grid-row:2;align-self:center;justify-self:center;width:12px;height:12px;border-radius:4px;transform:rotate(45deg);background:var(--green2);box-shadow:0 0 0 2.5px var(--lane)}
 .ce-join.bumpy span{background:var(--amber);box-shadow:0 0 0 2.5px var(--lane),0 0 10px rgba(240,138,36,.9);animation:ce-pu 1.6s ease-in-out infinite}
 .ce-join.blend span{background:linear-gradient(135deg,var(--green2),var(--gold))}
 @keyframes ce-pu{50%{transform:rotate(45deg) scale(1.25)}}
-.ce-head{position:absolute;left:18%;top:2px;bottom:2px;width:3px;margin-left:-1.5px;background:var(--gold2);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1.5px #fff}
-.ce-grip{position:absolute;left:-13px;top:-2px;width:29px;height:22px;border-radius:8px 8px 12px 12px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 3px 8px rgba(20,32,26,.4);pointer-events:auto;cursor:ew-resize;touch-action:none}
-.ce-grip::after{content:"";position:absolute;left:9px;right:9px;top:6px;height:9px;border-left:2px solid #7a5a06;border-right:2px solid #7a5a06}
-.ce-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 14px 0;font-weight:600;font-size:11.5px;color:#66756B}
+.ce-head{position:absolute;left:18%;top:2px;bottom:6px;width:3px;margin-left:-1.5px;background:var(--gold2);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1.5px #fff}
+.ce-grip{position:absolute;left:-13px;bottom:-4px;width:29px;height:20px;border-radius:12px 12px 8px 8px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 3px 8px rgba(20,32,26,.4);pointer-events:auto;cursor:ew-resize;touch-action:none}
+.ce-grip::after{content:"";position:absolute;left:9px;right:9px;top:5px;height:9px;border-left:2px solid #7a5a06;border-right:2px solid #7a5a06}
+.ce-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:8px 14px 0;font-weight:600;font-size:12.5px;color:#5C6A61}
 .ce-key i{display:inline-block;width:9px;height:9px;border-radius:3px;transform:rotate(45deg);margin-right:7px;background:var(--green2)}
 .ce-key i.b{background:var(--amber)}.ce-key i.t{transform:none;width:0;height:0;border-radius:0;background:none;border:5px solid transparent;border-top:7px solid var(--gold2);vertical-align:-5px;margin-right:5px}
 .ce-cnt{margin-left:auto;color:var(--ink);font-weight:700}
@@ -702,22 +711,27 @@ const CSS = `
 .ce-sheet h2{margin:0 0 3px;font:800 21px Poppins,system-ui,sans-serif}
 .ce-sheet p{margin:0 0 12px;color:var(--soft);font-size:14.5px}
 .ce-go{width:100%;min-height:54px;border-radius:16px;background:linear-gradient(100deg,var(--green2) 30%,var(--green))!important;color:#fff!important;font:800 16.5px Poppins,system-ui,sans-serif;box-shadow:0 12px 22px -12px rgba(12,122,70,.95);padding:6px 12px!important}
-.ce-go:disabled{opacity:.45;box-shadow:none}
-.ce-go small{display:block;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.92}
+.ce-go:disabled{background:#E1E6DA!important;color:#8B978D!important;box-shadow:none}
+.ce-go small{display:block;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ce-magic .ce-go{min-height:48px}
 .ce-go.bad{background:linear-gradient(100deg,#C5382B,#A3271C)!important;box-shadow:0 12px 22px -12px rgba(163,39,28,.9);margin-bottom:8px}
 .ce-go.ghost{background:#fff!important;color:var(--ink)!important;box-shadow:0 0 0 1.5px var(--line)}
 @media(min-width:900px){
-  .ce{display:grid;grid-template-columns:minmax(0,1fr) 412px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}
+  .ce{display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,36%,500px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}
   .ce.ce-loading{display:flex}
   .ce-top{grid-area:top}.ce-top h1{font-size:22px}
-  .ce-view{grid-area:view;height:auto;min-height:0}
-  .ce-panel{grid-area:panel;overflow-y:auto;min-height:0}
+  .ce-view{grid-area:view;height:100%;width:auto;max-width:100%;min-height:0;justify-self:center;margin:0}
+  .ce-panel{grid-area:panel;overflow-y:auto;min-height:0;scrollbar-width:thin;padding:12px}
   .ce-tl{grid-area:tl}
   .ce-overwrap{flex:1 1 0}
   .ce-sheet{left:50%;right:auto;bottom:auto;top:22vh;width:430px;margin-left:-215px;border-radius:26px;box-shadow:0 30px 60px -30px rgba(20,32,26,.8)}
   .ce-grab{display:none}
 }
+/* A SHORT LAPTOP SCREEN: the legend and the bar's caption give their room to the film and its controls, so nothing in the panel is cut off */
+@media(min-width:900px) and (max-height:700px){.ce{gap:8px;padding-top:6px;padding-bottom:6px}.ce-key,.ce-overlab{display:none}.ce-tl{padding:8px 0 0}.ce-lane{border-radius:0 0 22px 22px}.ce-panel{padding:10px;gap:8px}.ce-magic{padding:8px 10px;gap:6px}.ce-stack i,.ce-stack video{width:64px;height:37px}.ce-grabbed i{width:54px;height:38px}.ce-magic .ce-go{min-height:44px}.ce-top h1{font-size:19px}.ce-rnd,.ce-save{min-height:40px;height:40px}.ce-rnd{width:40px}}
 /* ON A PHONE: the legend gives its room to the film strip, and a grabbed piece pulls its controls up into view under a shorter film */
-@media(max-width:899px){.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{height:24vh;min-height:150px}}
+@media(max-width:899px){.ce-magic label{white-space:normal}.ce-bar{gap:8px}.ce-play{width:46px;height:46px}.ce-time{font-size:16px}.ce-where{padding:3px 9px;font-size:12px}.ce-meter{gap:2px}.ce-meter i{width:4px}.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{width:min(100%,calc(24vh*var(--arn,1.78)))}}
+/* the site's floating Helpurr would sit on the strip's corner; on a computer the editor keeps its own Helpurr in the panel */
+@media(min-width:900px){body:has(main.ce) .mm-fab{display:none}}
 @media(prefers-reduced-motion:reduce){.ce-join.bumpy span,.ce-sheet{animation:none}.ce-act{transition:none}}
 `;

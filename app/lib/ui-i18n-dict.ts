@@ -9,6 +9,12 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Scene {n} of {total}": "Escena {n} de {total}",
+  "Slide the film to a moment, then tap a scene to change it.": "Desliza la película hasta un momento y toca una escena para cambiarla.",
+  "Tap any scene to take it out{fix}.": "Toca cualquier escena para quitarla{fix}.",
+  "Opens the film's scene board.": "Abre el tablero de escenas de la película.",
+  "Free for now ({n} tokens later)": "Gratis por ahora ({n} tokens después)",
+  "{n} options": "{n} opciones",
   "Take this clip out of the film?": "¿Quitar este clip de la película?",
   "Take scene {n} out of the film?": "¿Quitar la escena {n} de la película?",
   "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "La película queda {s} segundos más corta y las escenas de alrededor se juntan. No se pierde nada: Deshacer la devuelve al instante y tu video original nunca se toca.",
@@ -5077,6 +5083,12 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Scene {n} of {total}": "Scène {n} sur {total}",
+  "Slide the film to a moment, then tap a scene to change it.": "Faites glisser le film jusqu'à un moment, puis touchez une scène pour la modifier.",
+  "Tap any scene to take it out{fix}.": "Touchez une scène pour la retirer{fix}.",
+  "Opens the film's scene board.": "Ouvre le tableau des scènes du film.",
+  "Free for now ({n} tokens later)": "Gratuit pour l'instant ({n} jetons ensuite)",
+  "{n} options": "{n} options",
   "Take this clip out of the film?": "Retirer ce clip du film ?",
   "Take scene {n} out of the film?": "Retirer la scène {n} du film ?",
   "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "Le film raccourcit de {s} secondes et les scènes voisines se rejoignent. Rien n'est perdu : Annuler la ramène aussitôt, et votre vidéo d'origine n'est jamais modifiée.",
@@ -10128,6 +10140,12 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Scene {n} of {total}": "Szene {n} von {total}",
+  "Slide the film to a moment, then tap a scene to change it.": "Schieb den Film zu einem Moment und tippe dann eine Szene an, um sie zu ändern.",
+  "Tap any scene to take it out{fix}.": "Tippe eine Szene an, um sie herauszunehmen{fix}.",
+  "Opens the film's scene board.": "Öffnet das Szenenbrett des Films.",
+  "Free for now ({n} tokens later)": "Vorerst kostenlos (später {n} Tokens)",
+  "{n} options": "{n} Optionen",
   "Take this clip out of the film?": "Diesen Clip aus dem Film nehmen?",
   "Take scene {n} out of the film?": "Szene {n} aus dem Film nehmen?",
   "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "Der Film wird {s} Sekunden kürzer und die Szenen daneben rücken zusammen. Nichts geht verloren: Rückgängig holt sie sofort zurück, und dein Originalvideo bleibt unberührt.",
@@ -15187,6 +15205,12 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Scene {n} of {total}": "第 {n} / {total} 个场景",
+  "Slide the film to a moment, then tap a scene to change it.": "把影片滑到某个时刻，再点一个场景来修改它。",
+  "Tap any scene to take it out{fix}.": "点任意场景即可把它拿掉{fix}。",
+  "Opens the film's scene board.": "打开影片的场景板。",
+  "Free for now ({n} tokens later)": "暂时免费（之后 {n} 代币）",
+  "{n} options": "{n} 个版本",
   "Take this clip out of the film?": "把这个片段从影片中拿掉？",
   "Take scene {n} out of the film?": "把第 {n} 个场景从影片中拿掉？",
   "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "影片会缩短 {s} 秒，前后的场景会接在一起。不会丢失任何内容：撤销即可立刻恢复，原视频也不会被改动。",
@@ -20298,6 +20322,12 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Scene {n} of {total}": "منظر {n} از {total}",
+  "Slide the film to a moment, then tap a scene to change it.": "فلم کو کسی لمحے تک سرکائیں، پھر کسی منظر کو بدلنے کے لیے اسے چھوئیں۔",
+  "Tap any scene to take it out{fix}.": "کسی بھی منظر کو چھو کر اسے نکالیں{fix}۔",
+  "Opens the film's scene board.": "فلم کا سین بورڈ کھولتا ہے۔",
+  "Free for now ({n} tokens later)": "فی الحال مفت (بعد میں {n} ٹوکن)",
+  "{n} options": "{n} آپشن",
   "Take this clip out of the film?": "یہ کلپ فلم سے نکال دیں؟",
   "Take scene {n} out of the film?": "منظر {n} فلم سے نکال دیں؟",
   "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "فلم {s} سیکنڈ چھوٹی ہو جائے گی اور آس پاس کے مناظر جڑ جائیں گے۔ کچھ ضائع نہیں ہوتا: واپس کریں سے یہ فوراً لوٹ آتا ہے، اور آپ کی اصل ویڈیو کو کبھی نہیں چھوا جاتا۔",
