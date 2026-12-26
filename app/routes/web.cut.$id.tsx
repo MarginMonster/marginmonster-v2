@@ -181,7 +181,7 @@ export default function CutEditor() {
   const [pieces, setPieces] = useState<CutPiece[]>([]);
   const [sel, setSel] = useState(-1);
   const [hist, setHist] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "save" } | { k: "add"; at: number }>(null);
+  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "save" } | { k: "add"; at: number } | { k: "del" }>(null);
   const lib = useFetcher<{ clips: Array<{ id: string; title: string; url: string; poster: string | null }> }>();
   const [big, setBig] = useState(false);
   const [pos, setPos] = useState({ i: 0, src: 0 });
@@ -461,7 +461,7 @@ export default function CutEditor() {
             <div className="ce-grabbed">
               <i style={prep && !grabbed.add ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 54) } : undefined} />
               <span><b>{grabbed.add ? t("Added clip") : t("Piece {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt && !grabbed.add ? ` · ${t("remade")}` : ""}</small></span>
-              <button type="button" className="ce-del" onClick={del} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
+              <button type="button" className="ce-del" onClick={() => setSheet({ k: "del" })} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
               <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>✕</button>
             </div>
             {d.canFix && !grabbed.add && (
@@ -538,6 +538,13 @@ export default function CutEditor() {
               : <p className="ce-hint">{t("These pieces are too short to blend.")}</p>}
             <button type="button" className="ce-go ghost" onClick={() => openAdd(i + 1)}>＋ {t("Add a clip here")}</button>
           </>); })()}
+          {sheet.k === "del" && grabbed && (<>
+            {/* TWO STEPS to take a scene out (the owner 12-26: "on any scene deletion thing there needs to be a two step") */}
+            <h2>{grabbed.add ? t("Take this clip out of the film?") : t("Take scene {n} out of the film?", { n: sel + 1 })}</h2>
+            <p>{t("The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.", { s: pieceSeconds(grabbed).toFixed(1) })}</p>
+            <button type="button" className="ce-go bad" onClick={() => { del(); setSheet(null); }}>{t("Yes, take it out")}</button>
+            <button type="button" className="ce-go ghost" onClick={() => setSheet(null)}>{t("Keep it in")}</button>
+          </>)}
           {sheet.k === "add" && (<>
             <h2>{t("Add a clip")}</h2>
             <p>{t("Pick one of your videos. It goes in right here, and you can trim it after.")}</p>
@@ -697,6 +704,7 @@ const CSS = `
 .ce-go{width:100%;min-height:54px;border-radius:16px;background:linear-gradient(100deg,var(--green2) 30%,var(--green))!important;color:#fff!important;font:800 16.5px Poppins,system-ui,sans-serif;box-shadow:0 12px 22px -12px rgba(12,122,70,.95);padding:6px 12px!important}
 .ce-go:disabled{opacity:.45;box-shadow:none}
 .ce-go small{display:block;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.92}
+.ce-go.bad{background:linear-gradient(100deg,#C5382B,#A3271C)!important;box-shadow:0 12px 22px -12px rgba(163,39,28,.9);margin-bottom:8px}
 .ce-go.ghost{background:#fff!important;color:var(--ink)!important;box-shadow:0 0 0 1.5px var(--line)}
 @media(min-width:900px){
   .ce{display:grid;grid-template-columns:minmax(0,1fr) 412px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}

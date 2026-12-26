@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Take this clip out of the film?": "¿Quitar este clip de la película?",
+  "Take scene {n} out of the film?": "¿Quitar la escena {n} de la película?",
+  "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "La película queda {s} segundos más corta y las escenas de alrededor se juntan. No se pierde nada: Deshacer la devuelve al instante y tu video original nunca se toca.",
+  "Yes, take it out": "Sí, quitarla",
+  "Keep it in": "Dejarla",
   "Six edits are already being made. Wait for one to finish.": "Ya se están haciendo seis ediciones. Espera a que termine una.",
   "Edits being made": "Ediciones en curso",
   "New take ready. Tap to look.": "Nueva toma lista. Toca para verla.",
@@ -5072,6 +5077,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Take this clip out of the film?": "Retirer ce clip du film ?",
+  "Take scene {n} out of the film?": "Retirer la scène {n} du film ?",
+  "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "Le film raccourcit de {s} secondes et les scènes voisines se rejoignent. Rien n'est perdu : Annuler la ramène aussitôt, et votre vidéo d'origine n'est jamais modifiée.",
+  "Yes, take it out": "Oui, la retirer",
+  "Keep it in": "La garder",
   "Six edits are already being made. Wait for one to finish.": "Six modifications sont déjà en cours. Attendez qu'une se termine.",
   "Edits being made": "Modifications en cours",
   "New take ready. Tap to look.": "Nouvelle prise prête. Touchez pour voir.",
@@ -10118,6 +10128,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Take this clip out of the film?": "Diesen Clip aus dem Film nehmen?",
+  "Take scene {n} out of the film?": "Szene {n} aus dem Film nehmen?",
+  "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "Der Film wird {s} Sekunden kürzer und die Szenen daneben rücken zusammen. Nichts geht verloren: Rückgängig holt sie sofort zurück, und dein Originalvideo bleibt unberührt.",
+  "Yes, take it out": "Ja, herausnehmen",
+  "Keep it in": "Drin lassen",
   "Six edits are already being made. Wait for one to finish.": "Es werden bereits sechs Änderungen erstellt. Warte, bis eine fertig ist.",
   "Edits being made": "Änderungen in Arbeit",
   "New take ready. Tap to look.": "Neuer Take fertig. Zum Ansehen tippen.",
@@ -15172,6 +15187,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Take this clip out of the film?": "把这个片段从影片中拿掉？",
+  "Take scene {n} out of the film?": "把第 {n} 个场景从影片中拿掉？",
+  "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "影片会缩短 {s} 秒，前后的场景会接在一起。不会丢失任何内容：撤销即可立刻恢复，原视频也不会被改动。",
+  "Yes, take it out": "是的，拿掉",
+  "Keep it in": "保留",
   "Six edits are already being made. Wait for one to finish.": "已有六个修改正在制作。请等其中一个完成。",
   "Edits being made": "正在制作的修改",
   "New take ready. Tap to look.": "新版本已完成。点一下查看。",
@@ -20278,6 +20298,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Take this clip out of the film?": "یہ کلپ فلم سے نکال دیں؟",
+  "Take scene {n} out of the film?": "منظر {n} فلم سے نکال دیں؟",
+  "The film gets {s} seconds shorter and the scenes around it close up. Nothing is lost: Undo brings it straight back, and your original video is never touched.": "فلم {s} سیکنڈ چھوٹی ہو جائے گی اور آس پاس کے مناظر جڑ جائیں گے۔ کچھ ضائع نہیں ہوتا: واپس کریں سے یہ فوراً لوٹ آتا ہے، اور آپ کی اصل ویڈیو کو کبھی نہیں چھوا جاتا۔",
+  "Yes, take it out": "ہاں، نکال دیں",
+  "Keep it in": "رہنے دیں",
   "Six edits are already being made. Wait for one to finish.": "چھ ترامیم پہلے ہی بن رہی ہیں۔ ایک کے مکمل ہونے کا انتظار کریں۔",
   "Edits being made": "بنتی ہوئی ترامیم",
   "New take ready. Tap to look.": "نیا ٹیک تیار ہے۔ دیکھنے کے لیے چھوئیں۔",
