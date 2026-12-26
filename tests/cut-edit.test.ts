@@ -1,7 +1,7 @@
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fixWindow, fixTokens, fixWords, fixAsk, altOk, altPath } from "../app/lib/cut-edit.ts";
+import { fixWindow, fixTokens, fixWords, fixAsk, fixEngineOf, FIX_ENGINES, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
 test("a cut is made safe: clamped to the video, slivers dropped, only known speeds", () => {
@@ -65,12 +65,19 @@ test("a remade stretch rides in the cut as one of OUR clips only, read on its ow
   assert.deepEqual(steps[1], { kind: "blend", tail: { a: 3.7, b: 4, speed: 1, mute: false }, head: { a: 0, b: 0.3, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
   assert.deepEqual(steps[2], { kind: "part", part: { a: 0.3, b: 4, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
 });
-test("describe an edit: a short stretch is sent with what follows it, priced by what the engine reads, the words made safe", () => {
-  assert.deepEqual(fixWindow(10, 12, 60), { a: 10, b: 13.05, lead: 0 });
+test("describe an edit: a short stretch is sent with what follows it (each engine's own shortest), priced at the film's rate, the words made safe", () => {
+  assert.deepEqual(fixWindow(10, 11, 60), { a: 10, b: 12.05, lead: 0 });
+  assert.deepEqual(fixWindow(10, 12, 60, "kling"), { a: 10, b: 13.05, lead: 0 });
   assert.deepEqual(fixWindow(10, 18, 60), { a: 10, b: 18, lead: 0 });
-  assert.deepEqual(fixWindow(58.5, 60, 60), { a: 56.95, b: 60, lead: 1.55 });
-  assert.equal(fixTokens(10, 12, 60), 25);
-  assert.equal(fixTokens(10, 20, 60), 80);
+  assert.deepEqual(fixWindow(58.5, 60, 60, "kling"), { a: 56.95, b: 60, lead: 1.55 });
+  assert.equal(fixTokens(10, 12), 25);
+  assert.equal(fixTokens(10, 14), 40);
+  assert.equal(fixTokens(10, 20), 100);
+  assert.equal(fixEngineOf("kling"), "kling"); assert.equal(fixEngineOf("anything"), "wan");
+  assert.ok(FIX_ENGINES.wan.max === 10 && FIX_ENGINES.kling.max === 15);
   assert.equal(fixWords("  make  him @Video2 smile\n"), "make him Video2 smile");
-  assert.match(fixAsk("he smiles"), /^Edit @Video1: he smiles\. Change only that\./);
+  assert.match(fixAsk("he smiles", "kling"), /^Edit @Video1: he smiles\. Change only that\./);
+  assert.match(fixAsk("he smiles"), /^he smiles\. Change only that\./);
+  assert.doesNotMatch(fixAsk("he smiles"), /@Video/);
+
 });

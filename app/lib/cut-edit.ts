@@ -135,17 +135,24 @@ export const partVideoFilter = (p: CutPart, fps: number): string => [p.speed !==
  * video"): the grabbed stretch is sent to the video editor engine with the maker's words and comes back as a clip of
  * the same length that takes its place. The engine reads 3 to 30 seconds, so a short stretch is sent with what
  * follows it and the answer is cut back to the stretch. ── */
-export const FIX_MIN_S = 3.05;
-export const FIX_MAX_S = 15;
+/** THE EDIT ENGINES (the owner 12-26: Wan first "just for cheapness", and the choice offered "extremely slim and simple… the
+ *  feel of more control"). Each reads a stretch between its own shortest and longest; both keep the sound that was filmed. */
+export type FixEngine = "wan" | "kling";
+export const FIX_ENGINES: Readonly<Record<FixEngine, { name: string; min: number; max: number }>> = { wan: { name: "Wan", min: 2.05, max: 10 }, kling: { name: "Kling", min: 3.05, max: 15 } };
+export const fixEngineOf = (x: unknown): FixEngine => (x === "kling" ? "kling" : "wan");
 export const FIX_WORDS_MAX = 300;
 /** what is sent: the stretch, widened to the engine's shortest read. `lead` = how far into the answer the stretch starts. */
-export function fixWindow(a: number, b: number, dur: number): { a: number; b: number; lead: number } {
-  let x = a, y = Math.max(b, a + FIX_MIN_S);
-  if (y > dur) { y = dur; x = Math.max(0, Math.min(a, y - FIX_MIN_S)); }
+export function fixWindow(a: number, b: number, dur: number, engine: FixEngine = "wan"): { a: number; b: number; lead: number } {
+  const min = FIX_ENGINES[engine].min;
+  let x = a, y = Math.max(b, a + min);
+  if (y > dur) { y = dur; x = Math.max(0, Math.min(a, y - min)); }
   return { a: r3(x), b: r3(y), lead: r3(a - x) };
 }
-/** tokens for one edit: 8 a second of what the engine reads (it bills the seconds in AND out), in fives, never under 25 */
-export const fixTokens = (a: number, b: number, dur: number): number => { const w = fixWindow(a, b, dur); return Math.max(25, Math.ceil(((w.b - w.a) * 8) / 5) * 5); };
+/** tokens for one edit (his call 12-26): ten a second of the piece, the acted film's own rate, in fives, never under 25. The same on either engine. */
+export const FIX_TOKENS_PER_S = 10;
+export const fixTokens = (a: number, b: number): number => Math.max(25, Math.ceil(((b - a) * FIX_TOKENS_PER_S) / 5) * 5);
 export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u0000-\u001f@]/g, " ").replace(/\s+/g, " ").trim().slice(0, FIX_WORDS_MAX);
-/** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed */
-export const fixAsk = (words: string): string => `Edit @Video1: ${words}. Change only that. Keep everything else exactly as it is in @Video1: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`;
+/** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed (Kling names the clip @Video1; Wan is simply told) */
+export const fixAsk = (words: string, engine: FixEngine = "wan"): string => engine === "kling"
+  ? `Edit @Video1: ${words}. Change only that. Keep everything else exactly as it is in @Video1: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`
+  : `${words}. Change only that. Keep everything else in the video exactly as it is: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`;

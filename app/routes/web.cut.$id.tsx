@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, CUT_MIN_S, CUT_SPEEDS, FIX_MAX_S, FIX_WORDS_MAX, type CutPiece } from "../lib/cut-edit";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, fixEngineOf, CUT_MIN_S, CUT_SPEEDS, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -75,13 +75,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (!canFix) return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
     const x = Number(form.get("a")), y = Math.min(dur, Number(form.get("b"))), words = fixWords(form.get("prompt"));
     if (!(dur > 0) || !(x >= 0) || !(y - x >= CUT_MIN_S)) return json({ error: tr(lang, "That cut could not be read. Try again.") });
-    if (y - x > FIX_MAX_S + 0.01) return json({ error: tr(lang, "Split this piece to 15 seconds or less first.") });
+    const engine = fixEngineOf(form.get("engine"));
+    if (y - x > FIX_ENGINES[engine].max + 0.01) return json({ error: tr(lang, "Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[engine].max }) });
     if (words.length < 3) return json({ error: tr(lang, "Say what should change.") });
     const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"fix"' } } });
     if (making >= 2) return json({ error: tr(lang, "Two edits are already being made. Wait for one to finish.") });
     // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
     cost = 0;
-    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words }), title: `${title} (edit)`, cutOf: a.id };
+    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine }), title: `${title} (edit)`, cutOf: a.id };
   } else {
     const pieces = cleanEdl(form.get("edl"), dur);
     if (!Array.isArray(pieces)) return json({ error: tr(lang, pieces.error) });
@@ -159,6 +160,7 @@ export default function CutEditor() {
   const [words, setWords] = useState("");
   const [wait, setWait] = useState<null | { key: string; at: number; had: string }>(null);
   const [fixNote, setFixNote] = useState("");
+  const [eng, setEng] = useState<FixEngine>("wan");
   const [pct, setPct] = useState(6);
   const [tall, setTall] = useState(0);
   const v = useRef<HTMLVideoElement>(null), av = useRef<HTMLVideoElement>(null), sc = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
@@ -293,12 +295,12 @@ export default function CutEditor() {
   const grabbed = sel >= 0 ? pieces[sel] : null;
   const J = sheet?.k === "join" ? joins[sheet.i] : null;
   const fixOf = grabbed ? alts.get(keyOf(grabbed)) : undefined;
-  const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_MAX_S + 0.01;
+  const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_ENGINES[eng].max + 0.01;
   const waitingHere = !!grabbed && !!wait && wait.key === keyOf(grabbed);
   const makeEdit = () => {
     if (!grabbed || wait || words.trim().length < 3) return;
     setFixNote(""); setWait({ key: keyOf(grabbed), at: Date.now() - 5000, had: fixOf?.url || "" });
-    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words }, { method: "post" });
+    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng }, { method: "post" });
   };
   const thumbX = (p: CutPiece, h: number) => (prep ? -Math.min(prep.tiles - 1, Math.floor((p.a + Math.min(0.5, (p.b - p.a) / 2)) / prep.per)) * prep.tileW * (h / prep.tileH) : 0);
 
@@ -370,11 +372,16 @@ export default function CutEditor() {
                 {waitingHere ? (
                   <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - (wait?.at || 0)) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span></div>
                 ) : tooLong ? (
-                  <p className="ce-hint">{t("Split this piece to 15 seconds or less first.")}</p>
+                  <p className="ce-hint">{t("Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[eng].max })}</p>
                 ) : (<>
                   <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={2} />
-                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{fixOf ? t("Make another edit") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: prep ? fixTokens(grabbed.a, grabbed.b, prep.dur) : 0 })}</small></button>
+                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{fixOf ? t("Make another edit") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                 </>)}
+                {!waitingHere && (
+                  <div className="ce-eng"><span>{t("Made by")}</span>
+                    <div className="ce-seg" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
+                  </div>
+                )}
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
             )}
@@ -489,6 +496,7 @@ const CSS = `
 .ce-magic{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
 .ce-magic label{font:800 15.5px/1.25 Poppins,system-ui,sans-serif}
 .ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
+.ce-eng{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:var(--soft)}.ce-eng .ce-seg{flex:0 0 170px;margin-left:auto;background:rgba(20,32,26,.06)}.ce-eng .ce-seg button{min-height:32px;font-size:13px}
 .ce-making{display:grid;gap:4px;font-size:13.5px;color:var(--soft);text-align:center}
 .ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}
 .ce-row{display:flex;align-items:center;gap:10px}

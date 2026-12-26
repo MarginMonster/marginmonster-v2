@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Made by": "Hecho con",
+  "Split this piece to {n} seconds or less first.": "Primero divide este trozo en {n} segundos o menos.",
   "Split this piece to 15 seconds or less first.": "Primero divide este trozo en 15 segundos o menos.",
   "Say what should change.": "Di qué debe cambiar.",
   "Two edits are already being made. Wait for one to finish.": "Ya se están haciendo dos ediciones. Espera a que termine una.",
@@ -5048,6 +5050,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Made by": "Fait avec",
+  "Split this piece to {n} seconds or less first.": "Coupez d'abord ce morceau à {n} secondes ou moins.",
   "Split this piece to 15 seconds or less first.": "Coupez d'abord ce morceau à 15 secondes ou moins.",
   "Say what should change.": "Dites ce qui doit changer.",
   "Two edits are already being made. Wait for one to finish.": "Deux modifications sont déjà en cours. Attendez qu'une se termine.",
@@ -10070,6 +10074,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Made by": "Erstellt mit",
+  "Split this piece to {n} seconds or less first.": "Teile dieses Stück zuerst auf {n} Sekunden oder weniger.",
   "Split this piece to 15 seconds or less first.": "Teile dieses Stück zuerst auf 15 Sekunden oder weniger.",
   "Say what should change.": "Sag, was sich ändern soll.",
   "Two edits are already being made. Wait for one to finish.": "Es werden bereits zwei Änderungen erstellt. Warte, bis eine fertig ist.",
@@ -15100,6 +15106,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Made by": "制作引擎",
+  "Split this piece to {n} seconds or less first.": "请先把这一段分割到 {n} 秒以内。",
   "Split this piece to 15 seconds or less first.": "请先把这一段分割到 15 秒以内。",
   "Say what should change.": "请说明要改什么。",
   "Two edits are already being made. Wait for one to finish.": "已有两个修改正在制作。请等其中一个完成。",
@@ -20182,6 +20190,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Made by": "بنانے والا",
+  "Split this piece to {n} seconds or less first.": "پہلے اس ٹکڑے کو {n} سیکنڈ یا اس سے کم میں تقسیم کریں۔",
   "Split this piece to 15 seconds or less first.": "پہلے اس ٹکڑے کو 15 سیکنڈ یا اس سے کم میں تقسیم کریں۔",
   "Say what should change.": "بتائیں کہ کیا بدلنا ہے۔",
   "Two edits are already being made. Wait for one to finish.": "دو ترامیم پہلے ہی بن رہی ہیں۔ ایک کے مکمل ہونے کا انتظار کریں۔",
