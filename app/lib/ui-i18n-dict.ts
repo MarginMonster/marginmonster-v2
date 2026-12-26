@@ -9,6 +9,12 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Six edits are already being made. Wait for one to finish.": "Ya se están haciendo seis ediciones. Espera a que termine una.",
+  "Edits being made": "Ediciones en curso",
+  "New take ready. Tap to look.": "Nueva toma lista. Toca para verla.",
+  "This scene has multiple options. Tap one to use it.": "Esta escena tiene varias opciones. Toca una para usarla.",
+  "Free while we test it ({n} tokens later).": "Gratis mientras lo probamos ({n} tokens después).",
+  "{n} edits being made": "{n} ediciones en curso",
   "Add a clip": "Añadir un clip",
   "Add a clip here": "Añadir un clip aquí",
   "Pick one of your videos. It goes in right here, and you can trim it after.": "Elige uno de tus videos. Entra justo aquí y luego puedes recortarlo.",
@@ -5066,6 +5072,12 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Six edits are already being made. Wait for one to finish.": "Six modifications sont déjà en cours. Attendez qu'une se termine.",
+  "Edits being made": "Modifications en cours",
+  "New take ready. Tap to look.": "Nouvelle prise prête. Touchez pour voir.",
+  "This scene has multiple options. Tap one to use it.": "Cette scène a plusieurs options. Touchez-en une pour l'utiliser.",
+  "Free while we test it ({n} tokens later).": "Gratuit pendant nos tests ({n} jetons ensuite).",
+  "{n} edits being made": "{n} modifications en cours",
   "Add a clip": "Ajouter un clip",
   "Add a clip here": "Ajouter un clip ici",
   "Pick one of your videos. It goes in right here, and you can trim it after.": "Choisissez une de vos vidéos. Elle s'insère ici, et vous pourrez la raccourcir ensuite.",
@@ -10106,6 +10118,12 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Six edits are already being made. Wait for one to finish.": "Es werden bereits sechs Änderungen erstellt. Warte, bis eine fertig ist.",
+  "Edits being made": "Änderungen in Arbeit",
+  "New take ready. Tap to look.": "Neuer Take fertig. Zum Ansehen tippen.",
+  "This scene has multiple options. Tap one to use it.": "Diese Szene hat mehrere Optionen. Tippe eine an, um sie zu verwenden.",
+  "Free while we test it ({n} tokens later).": "Kostenlos, solange wir testen (später {n} Tokens).",
+  "{n} edits being made": "{n} Änderungen in Arbeit",
   "Add a clip": "Clip hinzufügen",
   "Add a clip here": "Hier einen Clip hinzufügen",
   "Pick one of your videos. It goes in right here, and you can trim it after.": "Wähle eines deiner Videos. Es wird genau hier eingefügt, danach kannst du es kürzen.",
@@ -15154,6 +15172,12 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Six edits are already being made. Wait for one to finish.": "已有六个修改正在制作。请等其中一个完成。",
+  "Edits being made": "正在制作的修改",
+  "New take ready. Tap to look.": "新版本已完成。点一下查看。",
+  "This scene has multiple options. Tap one to use it.": "这个场景有多个版本。点一个即可使用。",
+  "Free while we test it ({n} tokens later).": "测试期间免费（之后 {n} 代币）。",
+  "{n} edits being made": "{n} 个修改制作中",
   "Add a clip": "添加片段",
   "Add a clip here": "在这里添加片段",
   "Pick one of your videos. It goes in right here, and you can trim it after.": "选一个你的视频。它会放在这里，之后可以再修剪。",
@@ -20254,6 +20278,12 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Six edits are already being made. Wait for one to finish.": "چھ ترامیم پہلے ہی بن رہی ہیں۔ ایک کے مکمل ہونے کا انتظار کریں۔",
+  "Edits being made": "بنتی ہوئی ترامیم",
+  "New take ready. Tap to look.": "نیا ٹیک تیار ہے۔ دیکھنے کے لیے چھوئیں۔",
+  "This scene has multiple options. Tap one to use it.": "اس منظر کے کئی آپشن ہیں۔ استعمال کے لیے کسی ایک کو چھوئیں۔",
+  "Free while we test it ({n} tokens later).": "آزمائش کے دوران مفت (بعد میں {n} ٹوکن)۔",
+  "{n} edits being made": "{n} ترامیم بن رہی ہیں",
   "Add a clip": "کلپ شامل کریں",
   "Add a clip here": "یہاں کلپ شامل کریں",
   "Pick one of your videos. It goes in right here, and you can trim it after.": "اپنی کوئی ویڈیو چنیں۔ یہ یہیں لگے گی، اور بعد میں آپ اسے تراش سکتے ہیں۔",

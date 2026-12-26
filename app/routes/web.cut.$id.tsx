@@ -66,9 +66,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       } catch { /* not one of ours */ }
     }
     const mine = { shopId: shop.id, type: "EDIT_VIDEO" as const, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }] };
-    const pending = await db.job.count({ where: { ...mine, status: { in: ["PENDING", "IN_PROGRESS"] } } });
-    const bad = await db.job.findFirst({ where: { ...mine, status: "FAILED" }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } });
-    return json({ fixes, pending, failedAt: bad ? bad.updatedAt.getTime() : 0 });
+    // every edit of this video still being made, and the ones that failed lately, each with its stretch: the page shows them TOGETHER and knows which is which
+    const live = await db.job.findMany({ where: { ...mine, status: { in: ["PENDING", "IN_PROGRESS"] } }, orderBy: { createdAt: "asc" }, take: 12, select: { payload: true, createdAt: true } });
+    const dead = await db.job.findMany({ where: { ...mine, status: "FAILED" }, orderBy: { updatedAt: "desc" }, take: 12, select: { payload: true, updatedAt: true } });
+    const stretch = (payload: string, at: Date) => { try { const p = JSON.parse(payload); return typeof p.startSec === "number" && typeof p.endSec === "number" ? { a: p.startSec as number, b: p.endSec as number, words: String(p.captionText || ""), at: at.getTime() } : null; } catch { return null; } };
+    return json({ fixes, making: live.map((j) => stretch(j.payload, j.createdAt)).filter(Boolean), fails: dead.map((j) => stretch(j.payload, j.updatedAt)).filter(Boolean) });
   }
   return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix });
 }
@@ -81,7 +83,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === "cancel") {
     // THE MAKER CALLED IT OFF (the owner 12-26: "I described an edit, but I did it on the wrong scene. I can't cancel"). The job is closed; a take the engine had already begun may still land later as one more take.
     if (!canFix) return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
-    await db.job.updateMany({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }] }, data: { status: "FAILED", lastError: "cancelled by the maker" } });
+    const cx = Math.round(Number(form.get("a")) * 1000) / 1000, cy = Math.round(Number(form.get("b")) * 1000) / 1000;
+    const which = Number.isFinite(cx) && Number.isFinite(cy) && cy > cx ? [{ payload: { contains: `"startSec":${JSON.stringify(cx)},"endSec":${JSON.stringify(cy)}` } }] : [];
+    await db.job.updateMany({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }, ...which] }, data: { status: "FAILED", lastError: "cancelled by the maker" } });
     return json({ ok: true, did: "cancel", now: Date.now() });
   }
   if (intent !== "save" && intent !== "fix") return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
@@ -99,7 +103,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (y - x > FIX_ENGINES[engine].max + 0.01) return json({ error: tr(lang, "Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[engine].max }) });
     if (words.length < 3) return json({ error: tr(lang, "Say what should change.") });
     const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"fix"' } } });
-    if (making >= 2) return json({ error: tr(lang, "Two edits are already being made. Wait for one to finish.") });
+    // (the owner 12-26: "run many edits at the same time for quick video editing"; they share the render lane's seats, so three run side by side and the rest line up)
+    if (making >= 6) return json({ error: tr(lang, "Six edits are already being made. Wait for one to finish.") });
     // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
     cost = 0;
     payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine }), title: `${title} (edit)`, cutOf: a.id };
@@ -132,9 +137,11 @@ const JW = 20; // the room a join's diamond takes between two pieces
 
 type Geo = { H: number; PPS: number; TW: number };
 type Fix = { a: number; b: number; url: string; words: string };
+type Mk = { a: number; b: number; words: string; at: number };
+type Wait = { a: number; b: number; at: number; had: number; words: string };
 const keyOf = (p: { a: number; b: number }) => `${p.a.toFixed(2)}-${p.b.toFixed(2)}`;
 
-const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, prep, spots, onPick, onTrim }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; onTrim: (i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => void; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
+const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, busy, start, geo, prep, spots, onPick, onTrim }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; opts: number; busy: boolean; onTrim: (i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => void; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const W = (p.b - p.a) * geo.PPS, s = speedOf(p);
   useEffect(() => {
@@ -149,14 +156,14 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, pre
   const ticks: number[] = [];
   for (let t = Math.ceil(start / 2) * 2; t < start + pieceSeconds(p) - 0.4; t += 2) ticks.push(t);
   return (
-    <button type="button" className={`ce-col${on ? " on" : ""}${p.alt && !p.add ? " alt" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
+    <button type="button" className={`ce-col${on ? " on" : ""}${p.alt && !p.add ? " alt" : ""}${opts > 1 ? " stack" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
       <span className="ce-rul">
         {ticks.map((t) => <u key={t} style={{ left: (t - start) * s * geo.PPS }}>{fmt(t)}</u>)}
         {!p.mute && !p.alt && !p.add && spots.filter((k) => k > p.a + CUT_MIN_S && k < p.b - CUT_MIN_S).map((k) => <s key={k} style={{ left: (k - p.a) * geo.PPS }} />)}
       </span>
       <span className="ce-pic">
         {p.add ? <i className="ce-addt" style={{ width: W }}>🎬 {p.name || ""}</i> : tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{fresh && <b className="ce-new" />}
+        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{opts > 1 && <b className="ce-opts">⧉ {opts}</b>}{busy && <b className="ce-busy">✨</b>}{fresh && <b className="ce-new" />}
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
       {on && (!p.alt || p.add) && (["a", "b"] as const).map((sd) => <span key={sd} className={`ce-trim ${sd}`} onPointerDown={(e) => onTrim(i, sd, e)} onPointerMove={(e) => onTrim(i, sd, e)} onPointerUp={(e) => onTrim(i, sd, e)} onPointerCancel={(e) => onTrim(i, sd, e)} onClick={(e) => e.stopPropagation()} />)}
@@ -170,7 +177,7 @@ export default function CutEditor() {
   const look = useFetcher<{ prep: CutPrep | null }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
   const ask = useFetcher<{ ok?: boolean; error?: string; now?: number }>();
-  const made = useFetcher<{ fixes: Fix[]; pending: number; failedAt: number }>();
+  const made = useFetcher<{ fixes: Fix[]; making: Mk[]; fails: Mk[] }>();
   const [pieces, setPieces] = useState<CutPiece[]>([]);
   const [sel, setSel] = useState(-1);
   const [hist, setHist] = useState<string[]>([]);
@@ -180,7 +187,8 @@ export default function CutEditor() {
   const [pos, setPos] = useState({ i: 0, src: 0 });
   const [playing, setPlaying] = useState(false);
   const [words, setWords] = useState("");
-  const [wait, setWait] = useState<null | { key: string; at: number; had: number; words: string }>(null);
+  const [waits, setWaits] = useState<Record<string, Wait>>({});
+  const lastKey = useRef("");
   const [fresh, setFresh] = useState<string[]>([]);
   const [fixNote, setFixNote] = useState("");
   const [eng, setEng] = useState<FixEngine>("wan");
@@ -203,17 +211,26 @@ export default function CutEditor() {
   }, []);
   // the edits already described for this video; asked again every few seconds while one is being made
   useEffect(() => { if (d.canFix) made.load(`/web/cut/${d.id}?fixes=1`); }, [d.id, d.canFix]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!wait) return; const id = window.setInterval(() => { if (made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, 6000); return () => window.clearInterval(id); }, [wait, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nWait = Object.keys(waits).length;
+  useEffect(() => { if (!nWait) return; const id = window.setInterval(() => { if (made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, 6000); return () => window.clearInterval(id); }, [nWait, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // every edit made for a stretch is kept as a TAKE of it, oldest first; the original is take 1
   const alts = useMemo(() => { const m = new Map<string, Fix[]>(); for (const f of made.data?.fixes || []) m.set(keyOf(f), [...(m.get(keyOf(f)) || []), f]); return m; }, [made.data]);
+  // SEVERAL EDITS AT ONCE: each is waited for by its own stretch. The server's list brings back the ones begun before a reload;
+  // a new take is ADDED under its piece and waits to be chosen (the owner 12-26: "should stack under… and not replace the scene")
   useEffect(() => {
-    if (!wait || !made.data) return;
-    const got = alts.get(wait.key) || [];
-    // a new take is ADDED under its piece and waits to be chosen (the owner 12-26: "should stack under… and not replace the scene you edited")
-    if (got.length > wait.had) { setFresh((x) => [...x.filter((k) => k !== wait.key), wait.key]); setWait(null); setFixNote(""); setWords(""); }
-    else if (made.data.failedAt > wait.at && !made.data.pending) { setWait(null); setFixNote(t("That edit didn't come through. Nothing was charged. Try different words.")); }
+    if (!made.data) return;
+    const live = new Map((made.data.making || []).map((m) => [keyOf(m), m] as const)), next = { ...waits }, ready: string[] = [];
+    let failed = false, changed = false;
+    for (const [k, m] of live) if (!next[k]) { next[k] = { a: m.a, b: m.b, at: m.at, had: (alts.get(k) || []).length, words: m.words }; changed = true; }
+    for (const k of Object.keys(next)) {
+      if ((alts.get(k) || []).length > next[k].had) { ready.push(k); delete next[k]; changed = true; }
+      else if (!live.has(k) && (made.data.fails || []).some((x) => keyOf(x) === k && x.at > next[k].at)) { delete next[k]; failed = true; changed = true; }
+    }
+    if (changed) setWaits(next);
+    if (ready.length) setFresh((x) => [...x.filter((k) => !ready.includes(k)), ...ready]);
+    if (failed) setFixNote(t("That edit didn't come through. Nothing was charged. Try different words."));
   }, [made.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ask.state !== "idle" || !ask.data) return; if (ask.data.error) { setWait(null); setFixNote(ask.data.error); } }, [ask.state, ask.data]);
+  useEffect(() => { if (ask.state !== "idle" || !ask.data) return; if (ask.data.error) { const k = lastKey.current; setWaits((w) => { const n = { ...w }; delete n[k]; return n; }); setFixNote(ask.data.error); } else if (ask.data.ok && made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, [ask.state, ask.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const geo = useMemo<Geo>(() => { const H = big ? 84 : 72; return { H, PPS: big ? 62 : 70, TW: prep ? prep.tileW * (H / prep.tileH) : 100 }; }, [big, prep]);
   const spots = useMemo(() => (prep ? cleanSpots(prep.levels) : []), [prep]);
@@ -362,13 +379,17 @@ export default function CutEditor() {
   const takes = grabbed && !grabbed.add ? alts.get(keyOf(grabbed)) || [] : [];
   const takeOf = (p: CutPiece) => { if (p.add) return ""; const n = (alts.get(keyOf(p)) || []).findIndex((x) => x.url === p.alt); return n < 0 ? "" : ` · ${t("take {n}", { n: n + 2 })}`; };
   const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_ENGINES[eng].max + 0.01;
-  const waitingHere = !!grabbed && !!wait && wait.key === keyOf(grabbed);
+  const wh = grabbed && !grabbed.add ? waits[keyOf(grabbed)] : undefined, waitingHere = !!wh;
   const makeEdit = () => {
-    if (!grabbed || wait || words.trim().length < 3) return;
-    setFixNote(""); setWait({ key: keyOf(grabbed), at: Date.now() - 5000, had: takes.length, words: words.trim() });
+    if (!grabbed || waitingHere || nWait >= 6 || words.trim().length < 3) return;
+    const k = keyOf(grabbed); lastKey.current = k; setFixNote("");
+    setWaits((w) => ({ ...w, [k]: { a: grabbed.a, b: grabbed.b, at: Date.now() - 5000, had: takes.length, words: words.trim() } }));
     ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng }, { method: "post" });
+    setWords("");
   };
-  const cancelEdit = () => { if (!wait) return; setWords(wait.words); setWait(null); setFixNote(t("Edit cancelled.")); ask.submit({ intent: "cancel" }, { method: "post" }); };
+  const cancelEdit = (k: string) => { const w = waits[k]; if (!w) return; if (grabbed && keyOf(grabbed) === k) setWords(w.words); setWaits((x) => { const n = { ...x }; delete n[k]; return n; }); setFixNote(t("Edit cancelled.")); ask.submit({ intent: "cancel", a: String(w.a), b: String(w.b) }, { method: "post" }); };
+  const idxOf = (k: string) => pieces.findIndex((p) => !p.add && keyOf(p) === k);
+  const jump = (i: number) => { if (i < 0) return; setSel(i); goTo(starts[i] + 0.02); };
   const useTake = (url: string | null) => { if (sel < 0 || !grabbed) return; const k = keyOf(grabbed); setFresh((x) => x.filter((y) => y !== k)); if ((grabbed.alt || null) === url) return; edit(sel, (n) => { if (url) n.alt = url; else delete n.alt; }); };
   const thumbX = (p: CutPiece, h: number) => (prep ? -Math.min(prep.tiles - 1, Math.floor((p.a + Math.min(0.5, (p.b - p.a) / 2)) / prep.per)) * prep.tileW * (h / prep.tileH) : 0);
 
@@ -419,6 +440,21 @@ export default function CutEditor() {
                 <span><b>{t("Smooth the bumpy joins")}</b><small>{t("Blends {n} rough cuts so they flow. Free.", { n: fixable })}</small></span>
               </button>
             )}
+            {(nWait > 0 || fresh.some((k) => idxOf(k) >= 0)) && (
+              <div className="ce-tray">
+                <b>{t("Edits being made")}{nWait ? ` · ${nWait}` : ""}</b>
+                {Object.entries(waits).map(([k, w]) => { const i = idxOf(k); return (
+                  <div key={k} className="ce-job">
+                    <button type="button" onClick={() => jump(i)}><i style={prep && i >= 0 ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{i >= 0 ? t("Piece {n}", { n: i + 1 }) : fmt(w.a)}</b><small>{w.words}</small></span></button>
+                    <em className="ce-spin" aria-hidden="true" />
+                    <button type="button" className="ce-jobx" onClick={() => cancelEdit(k)} aria-label={t("Cancel this edit")} title={t("Cancel this edit")}>✕</button>
+                  </div>); })}
+                {fresh.map((k) => { const i = idxOf(k); return i < 0 ? null : (
+                  <div key={k} className="ce-job ready">
+                    <button type="button" onClick={() => jump(i)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(pieces[i], 40) } : undefined} /><span><b>{t("Piece {n}", { n: i + 1 })}</b><small>{t("New take ready. Tap to look.")}</small></span></button>
+                  </div>); })}
+              </div>
+            )}
             <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any piece of the film to delete it{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
             {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
           </>) : (<>
@@ -428,30 +464,27 @@ export default function CutEditor() {
               <button type="button" className="ce-del" onClick={del} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
               <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>✕</button>
             </div>
-            {(!grabbed.alt || grabbed.add) && <p className="ce-hint">↔ {t("Drag the gold edges of the card to trim it.")}</p>}
             {d.canFix && !grabbed.add && (
               <div className="ce-magic">
                 <label htmlFor="ce-words">✨ {t("Describe an edit and we'll handle the rest")}</label>
-                {takes.length > 0 && (
-                  <div className="ce-takes" role="group" aria-label={t("Takes")}>
-                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => useTake(null)}>{t("Original")}</button>
-                    {takes.map((x, n) => <button type="button" key={x.url} className={grabbed.alt === x.url ? "on" : ""} title={x.words} onClick={() => useTake(x.url)}>{t("Take {n}", { n: n + 2 })}</button>)}
+                {takes.length > 0 && (<>
+                  <p className="ce-multi">{fresh.includes(keyOf(grabbed)) ? t("Your new take is ready. Tap it to use it.") : t("This scene has multiple options. Tap one to use it.")}</p>
+                  <div className="ce-stack" role="group" aria-label={t("Takes")}>
+                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => useTake(null)}><i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 50) } : undefined} /><span>{t("Original")}</span></button>
+                    {takes.map((x, n) => <button type="button" key={x.url} className={grabbed.alt === x.url ? "on" : ""} title={x.words} onClick={() => useTake(x.url)}><video src={`${x.url}#t=0.6`} preload="metadata" muted playsInline /><span>{t("Take {n}", { n: n + 2 })}</span></button>)}
                   </div>
-                )}
-                {takes.length > 0 && <p className="ce-hint">{fresh.includes(keyOf(grabbed)) ? t("Your new take is ready. Tap it to use it.") : grabbed.alt ? takes.find((x) => x.url === grabbed.alt)?.words || "" : t("Tap a take to use it in place of the original.")}</p>}
-                {waitingHere ? (
-                  <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - (wait?.at || 0)) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span><q>{wait?.words}</q><button type="button" className="ce-cancel" onClick={cancelEdit}>{t("Cancel this edit")}</button></div>
+                </>)}
+                {wh ? (
+                  <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - wh.at) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span><q>{wh.words}</q><button type="button" className="ce-cancel" onClick={() => cancelEdit(keyOf(grabbed))}>{t("Cancel this edit")}</button></div>
                 ) : tooLong ? (
                   <p className="ce-hint">{t("Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[eng].max })}</p>
                 ) : (<>
                   <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={2} />
-                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
-                </>)}
-                {!waitingHere && (
-                  <div className="ce-eng"><span>{t("Made by")}</span>
-                    <div className="ce-seg" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
+                  <div className="ce-gorow">
+                    <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free while we test it ({n} tokens later).", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
+                    <div className="ce-seg ce-engs" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
                   </div>
-                )}
+                </>)}
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
             )}
@@ -479,8 +512,8 @@ export default function CutEditor() {
               <div className="ce-track">
                 <button type="button" className="ce-plus s" onClick={() => openAdd(0)} aria-label={t("Add a clip")} title={t("Add a clip")}>＋</button>
                 {pieces.map((p, i) => (
-                  <span key={`${keyOf(p)}-${i}`} className="ce-cell">
-                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={fresh.includes(keyOf(p))} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} onTrim={onTrim} />
+                  <span key={i} className="ce-cell">
+                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={!p.add && fresh.includes(keyOf(p))} opts={p.add ? 0 : (alts.get(keyOf(p)) || []).length + ((alts.get(keyOf(p)) || []).length ? 1 : 0)} busy={!p.add && !!waits[keyOf(p)]} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} onTrim={onTrim} />
                     {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => { if (!dragged.current) setSheet({ k: "join", i }); }} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
                   </span>
                 ))}
@@ -488,7 +521,7 @@ export default function CutEditor() {
               </div>
             </div>
           </div>
-          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span><span className="ce-cnt">{pieces.length} {t("pieces")}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
+          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span>{nWait > 0 && <button type="button" className="ce-mk" onClick={() => setSel(-1)}>✨ {t("{n} edits being made", { n: nWait })}</button>}<span className="ce-cnt">{pieces.length} {t("pieces")}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
         </section>
       </>)}
 
@@ -560,21 +593,43 @@ const CSS = `
 .ce-note.good{background:#FFFBEA;box-shadow:0 0 0 2px var(--gold)}
 .ce-note b{display:block;font:700 15px Poppins,system-ui,sans-serif}.ce-note span{font-size:13.5px;color:var(--soft)}.ce-note a{color:var(--green);font-weight:700}
 .ce-grabbed{display:flex;align-items:center;gap:11px}
-.ce-grabbed i{width:74px;height:54px;border-radius:12px;background-size:auto 100%;background-repeat:no-repeat;background-color:#223;box-shadow:0 0 0 3px var(--gold);flex:none}
-.ce-grabbed b{display:block;font:800 19px/1.15 Poppins,system-ui,sans-serif}.ce-grabbed small{color:var(--soft);font-size:13.5px}
+.ce-grabbed i{width:62px;height:44px;border-radius:12px;background-size:auto 100%;background-repeat:no-repeat;background-color:#223;box-shadow:0 0 0 3px var(--gold);flex:none}
+.ce-grabbed b{display:block;font:800 17px/1.15 Poppins,system-ui,sans-serif}.ce-grabbed small{color:var(--soft);font-size:13.5px}
 .ce-grabbed span{flex:1;min-width:0}
 .ce-x{width:44px;height:44px;border-radius:99px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);font-size:15px;color:var(--soft)!important;padding:0!important}
 .ce-magic{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
-.ce-magic label{font:800 15.5px/1.25 Poppins,system-ui,sans-serif}
+.ce-magic label{font:800 14.5px/1.25 Poppins,system-ui,sans-serif}
 .ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
 .ce-eng{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:var(--soft)}.ce-eng .ce-seg{flex:0 0 170px;margin-left:auto;background:rgba(20,32,26,.06)}.ce-eng .ce-seg button{min-height:32px;font-size:13px}
 .ce-takes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 6px}.ce-takes button{flex:none;min-height:40px;padding:0 14px!important;border-radius:12px;font-weight:700;font-size:13.5px;background:#fff!important;color:var(--soft)!important;box-shadow:0 0 0 1.5px var(--line);white-space:nowrap}.ce-takes button.on{color:var(--green)!important;box-shadow:0 0 0 2px var(--green)}
-.ce-making q{font-style:italic;color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}.ce-cancel{justify-self:center;min-height:40px;padding:0 16px!important;border-radius:12px;background:#FFF3F0!important;color:#A3271C!important;font-weight:700;font-size:13.5px}
+.ce-making q{font-style:italic;color:var(--ink);font-size:13px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ce-cancel{justify-self:center;min-height:34px;padding:0 16px!important;border-radius:12px;background:#FFF3F0!important;color:#A3271C!important;font-weight:700;font-size:13.5px}
 .ce-new{position:absolute;right:6px;top:6px;width:11px;height:11px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 2px #fff;animation:ce-pu 1.2s infinite}
 .ce-col{position:relative}
-.ce-trim{position:absolute;top:20px;height:var(--ce-h);width:16px;background:var(--gold);cursor:ew-resize;touch-action:none;z-index:4;box-shadow:0 0 0 1.5px #fff}
-.ce-trim::after{content:"";position:absolute;left:6px;top:30%;bottom:30%;width:4px;border-left:1.5px solid #5d4504;border-right:1.5px solid #5d4504}
-.ce-trim.a{left:-4px;border-radius:10px 3px 3px 10px}.ce-trim.b{right:-4px;border-radius:3px 10px 10px 3px}
+.ce-trim{position:absolute;top:20px;height:var(--ce-h);width:24px;cursor:ew-resize;touch-action:none;z-index:7}
+.ce-trim::after{content:"";position:absolute;top:20%;bottom:20%;width:7px;border-radius:7px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 2px 7px rgba(20,32,26,.45)}
+.ce-trim.a{left:-12px}.ce-trim.a::after{left:8px}.ce-trim.b{right:-12px}.ce-trim.b::after{right:8px}
+.ce-col.stack .ce-pic{box-shadow:0 -5px 0 -2px #AEBFB1,0 -10px 0 -5px #CBD8CD,0 2px 6px -2px rgba(20,32,26,.35)}
+.ce-opts{position:absolute;right:6px;bottom:6px;padding:1px 7px;border-radius:99px;background:rgba(12,18,15,.78);color:#fff;font:700 11px Inter,system-ui,sans-serif}
+.ce-busy{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:99px;background:rgba(255,248,221,.94);display:grid;place-items:center;font-size:15px;box-shadow:0 0 0 2px var(--gold);animation:ce-bz 1.4s ease-in-out infinite}
+@keyframes ce-bz{50%{transform:scale(1.18)}}
+.ce-multi{margin:0;font-weight:700;font-size:13.5px;color:var(--ink)}
+.ce-stack{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding:4px 3px 6px}
+.ce-stack button{flex:none;display:grid!important;gap:3px;padding:0!important;background:none!important;color:var(--soft)!important;font-weight:700;font-size:12px;text-align:center}
+.ce-stack i,.ce-stack video{display:block;width:84px;height:50px;border-radius:11px;background-color:#223;background-size:auto 100%;background-repeat:no-repeat;object-fit:cover;box-shadow:0 0 0 1.5px var(--line),0 3px 0 -1px #CBD8CD}
+.ce-stack button.on{color:var(--green)!important}.ce-stack button.on i,.ce-stack button.on video{box-shadow:0 0 0 3px var(--gold),0 6px 12px -6px rgba(185,138,18,.8)}
+.ce-gorow{display:flex;gap:8px;align-items:stretch}.ce-gorow .ce-go{flex:1;min-width:0}
+.ce-engs{flex:0 0 86px;flex-direction:column;background:rgba(20,32,26,.06)}.ce-engs button{min-height:24px;font-size:12.5px}
+.ce-tray{order:-1;display:grid;gap:6px;padding:10px;border-radius:16px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 1.5px var(--gold)}
+.ce-tray>b{font:800 14px Poppins,system-ui,sans-serif}
+.ce-job{display:flex;align-items:center;gap:8px}
+.ce-job>button:first-child{flex:1;min-width:0;display:flex!important;align-items:center;gap:9px;padding:0!important;background:none!important;text-align:left;color:var(--ink)!important;min-height:44px}
+.ce-job i{flex:none;width:56px;height:40px;border-radius:9px;background-color:#223;background-size:auto 100%;background-repeat:no-repeat}
+.ce-job span{min-width:0}.ce-job span b{display:block;font-size:13.5px}.ce-job small{display:block;color:var(--soft);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ce-job.ready span b::after{content:" ●";color:var(--gold)}
+.ce-spin{flex:none;width:18px;height:18px;border-radius:99px;border:3px solid rgba(185,138,18,.25);border-top-color:var(--gold);animation:ce-sp 1s linear infinite}
+@keyframes ce-sp{to{transform:rotate(360deg)}}
+.ce-jobx{flex:none;width:34px;height:34px;border-radius:99px;background:#FFF3F0!important;color:#A3271C!important;padding:0!important;font-weight:700}
+.ce-mk{min-height:28px;padding:0 11px!important;border-radius:99px;background:#FFF3C4!important;color:#5d4504!important;font-weight:700;font-size:12px;margin-left:auto}
 .ce-addt{display:grid!important;place-items:center;height:var(--ce-h);background:linear-gradient(140deg,#1d4a35,#0f2e21);color:#eaf6ee;font-style:normal;font-weight:700;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 26px;box-sizing:border-box}
 .ce-plus{flex:none;align-self:center;width:44px;height:44px;border-radius:99px;background:#fff!important;color:var(--green)!important;font-size:24px;font-weight:700;box-shadow:0 0 0 1.5px var(--line),0 4px 10px -6px rgba(20,32,26,.5);padding:0!important;display:grid!important;place-items:center}
 .ce-plus.s{margin:0 10px 0 -54px}.ce-plus.e{margin:0 -54px 0 10px}
@@ -644,7 +699,7 @@ const CSS = `
 .ce-go small{display:block;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.92}
 .ce-go.ghost{background:#fff!important;color:var(--ink)!important;box-shadow:0 0 0 1.5px var(--line)}
 @media(min-width:900px){
-  .ce{display:grid;grid-template-columns:minmax(0,1fr) 392px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}
+  .ce{display:grid;grid-template-columns:minmax(0,1fr) 412px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}
   .ce.ce-loading{display:flex}
   .ce-top{grid-area:top}.ce-top h1{font-size:22px}
   .ce-view{grid-area:view;height:auto;min-height:0}
