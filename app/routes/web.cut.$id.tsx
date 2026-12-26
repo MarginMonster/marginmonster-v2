@@ -394,7 +394,7 @@ export default function CutEditor() {
   const thumbX = (p: CutPiece, h: number) => (prep ? -Math.min(prep.tiles - 1, Math.floor((p.a + Math.min(0.5, (p.b - p.a) / 2)) / prep.per)) * prep.tileW * (h / prep.tileH) : 0);
 
   return (
-    <main className={`ce${prep ? "" : " ce-loading"}`} ref={root} style={tall && prep ? { height: tall } : undefined}>
+    <main className={`ce${prep ? "" : " ce-loading"}${sel >= 0 ? " sel" : ""}`} ref={root} style={tall && prep ? { height: tall } : undefined}>
       <style>{HELPURR_CSS + CSS}</style>
       <header className="ce-top">
         <a href="/web/archive">‹ {t("Archive")}</a>
@@ -709,5 +709,7 @@ const CSS = `
   .ce-sheet{left:50%;right:auto;bottom:auto;top:22vh;width:430px;margin-left:-215px;border-radius:26px;box-shadow:0 30px 60px -30px rgba(20,32,26,.8)}
   .ce-grab{display:none}
 }
+/* ON A PHONE: the legend gives its room to the film strip, and a grabbed piece pulls its controls up into view under a shorter film */
+@media(max-width:899px){.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{height:24vh;min-height:150px}}
 @media(prefers-reduced-motion:reduce){.ce-join.bumpy span,.ce-sheet{animation:none}.ce-act{transition:none}}
 `;

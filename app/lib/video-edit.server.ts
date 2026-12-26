@@ -370,9 +370,11 @@ async function fixClip(params: EditVideoParams): Promise<string> {
     if (!(a >= 0) || !(b - a >= CUT_MIN_S) || b - a > FIX_ENGINES[engine].max + 0.01 || words.length < 3) throw new Error("[video-edit] fix: needs a stretch the engine can read and the words for the edit");
     // AN EDIT OF A TAKE starts from that take, not from the film (the owner 12-26: "edited the take 2, and it used take one as the
     // reference clip instead of the selected take 2"). A take is the stretch itself on its own clock, so it is sent whole; one too
-    // short for the engine to read falls back to the film's stretch, widened.
-    const from = altOk(altPath(o.from)) && b - a >= FIX_ENGINES[engine].min ? altPath(o.from) : "";
-    const w = from ? { a: 0, b: Math.round((b - a) * 1000) / 1000, lead: 0 } : fixWindow(a, b, dur, engine);
+    // short for the engine to read is given FILLER (its last picture held, silence under it) and cut back to its length after.
+    // His rule, 12-26: "No exception… Any scene selected, gets edited." It never falls back to another clip.
+    const from = altOk(altPath(o.from)) ? altPath(o.from) : "";
+    const pad = from ? Math.max(0, Math.round((FIX_ENGINES[engine].min - (b - a)) * 1000) / 1000) : 0;
+    const w = from ? { a: 0, b: Math.round((b - a + pad) * 1000) / 1000, lead: 0 } : fixWindow(a, b, dur, engine);
     const cutFrom = from ? await materializeSource(from, tmpDir) : src;
     const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}|${engine}|${from}`).digest("hex").slice(0, 20);
     const mark = path.join(rendersDir(), `cutfix-${key}.json`), sendName = `cutsend-${key}.mp4`, sendPath = path.join(rendersDir(), sendName);
@@ -383,7 +385,8 @@ async function fixClip(params: EditVideoParams): Promise<string> {
       if (!base) throw new Error("[video-edit] fix: no public address to hand the clip to the engine");
       // the stretch as its own clip the engine can fetch (it wants each side 700 px or more)
       const dims = probeVideoDims(cutFrom), small = Math.min(dims?.w || 720, dims?.h || 1280);
-      const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), "-t", (w.b - w.a).toFixed(3), "-i", cutFrom, ...(small < 704 ? ["-vf", `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2`] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
+      const vf = [small < 704 ? `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2` : "", pad > 0 ? `tpad=stop_mode=clone:stop_duration=${pad.toFixed(3)}` : ""].filter(Boolean);
+      const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), ...(pad > 0 ? [] : ["-t", (w.b - w.a).toFixed(3)]), "-i", cutFrom, ...(vf.length ? ["-vf", vf.join(",")] : []), ...(pad > 0 ? ["-af", `apad=pad_dur=${pad.toFixed(3)}`, "-t", (w.b - w.a).toFixed(3)] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
       if (send.status !== 0 || !fs.existsSync(sendPath)) throw new Error(`[video-edit] fix: could not cut the stretch: ${String(send.stderr || "").slice(-200)}`);
       const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), audio_setting: "origin", resolution: "1080p" }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
