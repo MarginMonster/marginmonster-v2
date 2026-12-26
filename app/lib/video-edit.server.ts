@@ -33,7 +33,8 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { altOk, altPath, fixWantsText, fixWantsSound, fixBig, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { readEdit } from "./edit-reader.server";
+import { altOk, altPath, fixWantsText, fixBig, editPlanFallback, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -390,8 +391,18 @@ async function fixClip(params: EditVideoParams): Promise<string> {
       if (send.status !== 0 || !fs.existsSync(sendPath)) throw new Error(`[video-edit] fix: could not cut the stretch: ${String(send.stderr || "").slice(-200)}`);
       // WRITING: the picture model draws one frame of the stretch with the words spelled as asked, and Wan is handed it as the look to
       // reach. Anything going wrong here is not a reason to fail the edit: it goes on without the picture.
+      // THE EDIT IS READ FIRST (the owner 12-26: "it should accurately understand request"): small fix or big change, whether the
+      // sound or any writing changes, and the request made literal — from the words and a frame of the scene. No toggle.
+      let plan = editPlanFallback(words, big);
+      try {
+        const lookName = `cutlook-${key}.jpg`;
+        const fr = await runFfmpeg(["-y", "-ss", ((w.b - w.a) / 2).toFixed(3), "-i", sendPath, "-frames:v", "1", "-vf", "scale='min(1024,iw)':-2", "-q:v", "4", path.join(rendersDir(), lookName)]);
+        plan = await readEdit(words, b - a, fr.status === 0 ? `${base}/renders/${lookName}` : "", plan);
+        try { fs.rmSync(path.join(rendersDir(), lookName), { force: true }); } catch { /* best-effort */ }
+      } catch (e) { console.warn(`[video-edit] fix: the edit was not read (${e instanceof Error ? e.message.slice(0, 120) : e})`); }
+      console.log(`[video-edit] fix read (${plan.read ? "writer" : "rules"}): ${plan.big ? "BIG" : "small"}${plan.sound ? " +sound" : ""}${plan.text ? " +writing" : ""} · "${plan.change.slice(0, 200)}"`);
       let refUrl = "";
-      if (engine === "wan" && fixWantsText(words)) {
+      if (engine === "wan" && plan.text) {
         try {
           const refIn = `cutref-${key}-in.jpg`;
           const fr = await runFfmpeg(["-y", "-ss", ((w.b - w.a) / 2).toFixed(3), "-i", sendPath, "-frames:v", "1", "-q:v", "2", path.join(rendersDir(), refIn)]);
@@ -403,7 +414,7 @@ async function fixClip(params: EditVideoParams): Promise<string> {
           }
         } catch (e) { console.warn(`[video-edit] fix: the writing could not be drawn first: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
       }
-      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine, big), keep_audio: !(big || fixWantsSound(words)), resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine, big) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: big || fixWantsSound(words) ? "auto" : "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
+      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(plan.change, engine, plan.big), keep_audio: !plan.sound, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(plan.change, engine, plan.big) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: plan.sound ? "auto" : "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
       requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
       if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");

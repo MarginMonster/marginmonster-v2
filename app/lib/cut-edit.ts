@@ -168,6 +168,22 @@ export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u
  *  whole scene still but the one thing named. A BIG change remakes the scene to the words — new action, framing and timing are
  *  allowed — and keeps only who is in it and where, unless the words change those too. The same order that makes a small fix
  *  exact ("change only that, keep everything else") is what stops a big one from happening, so they are not one prompt. */
+/** What the edit reader made of a request: the size of the edit, whether sound or writing changes, and the literal instruction.
+ *  `read` is false when this is only the word-matching fallback. */
+export type EditPlan = { big: boolean; sound: boolean; text: boolean; change: string; read: boolean };
+export const editPlanFallback = (words: string, big = false): EditPlan => ({ big, sound: big || fixWantsSound(words), text: fixWantsText(words), change: words, read: false });
+/** The reader's answer, held to what can be trusted: an instruction that is missing, tiny or absurdly long is not used, and a
+ *  spoken or written line the maker put in quotes must still be in it word for word — or their own words go to the engine. */
+export function editPlanOf(raw: string, fallback: EditPlan): EditPlan {
+  let j: { size?: unknown; sound?: unknown; writing?: unknown; instruction?: unknown } = {};
+  try { j = JSON.parse((String(raw).match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch { return fallback; }
+  if (j.size !== "small" && j.size !== "big") return fallback;
+  const big = j.size === "big", ins = String(j.instruction || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+  const quoted = [...fallback.change.matchAll(/["“]([^"“”]{3,})["”]/g)].map((m) => m[1].trim().toLowerCase());
+  const low = ins.toLowerCase();
+  const kept = ins.length >= 8 && ins.length <= 700 && quoted.every((q) => low.includes(q));
+  return { big, sound: big || j.sound === true, text: j.writing === true, change: kept ? ins : fallback.change, read: true };
+}
 export const fixBig = (v: unknown): boolean => v === true || v === "1" || v === "big";
 const fixAskBig = (words: string, engine: FixEngine): string => `${engine === "kling" ? "Remake @Video1 like this" : "Remake this scene like this"}: ${words}. Follow that fully and exactly, even where it means new action, new framing, new timing or new sound. Keep the same people with the same faces, hair and clothes, and the same place and light, except where the words above change them.`;
 export const fixAsk = (words: string, engine: FixEngine = "wan", big = false): string => big ? fixAskBig(words, engine) : engine === "kling"

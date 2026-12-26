@@ -2,7 +2,7 @@ import fs from "node:fs";
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fixWantsText, fixWantsSound } from "../app/lib/cut-edit.ts";
+import { fixWantsText, fixWantsSound, editPlanOf, editPlanFallback } from "../app/lib/cut-edit.ts";
 import { fixWindow, fixTokens, fixWords, fixAsk, fixEngineOf, FIX_ENGINES, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
@@ -77,8 +77,18 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   assert.ok(fixWantsSound("He needs to look slightly confused and ask \"What would that mean?\" he is holding nothing"), "his own words, 12-26");
   assert.ok(fixWantsSound("change her line to I never loved you") && fixWantsSound("no music in this scene"));
   assert.ok(!fixWantsSound('the sign says "OPEN"') && !fixWantsSound("he looks at the door before he speaks") && !fixWantsSound("she smiles"));
-  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: big || fixWantsSound(words) ? "auto" : "origin"'));
-  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes("keep_audio: !(big || fixWantsSound(words))"), "Kling too (the owner 12-26)");
+  const srv = fs.readFileSync("app/lib/video-edit.server.ts", "utf8");
+  assert.ok(srv.includes('audio_setting: plan.sound ? "auto" : "origin"') && srv.includes("keep_audio: !plan.sound"), "both engines, from the read plan");
+  // THE EDIT READER decides, not a toggle (the owner 12-26); its answer is held to the maker's own quoted lines
+  const fb = editPlanFallback('he asks "Does it really say that?" he is holding nothing');
+  assert.ok(fb.sound && !fb.big && !fb.read);
+  const ok = editPlanOf('{"size":"small","sound":true,"writing":false,"instruction":"The bearded man in the plaid shirt looks confused and asks \\"Does it really say that?\\" His hands are empty."}', fb);
+  assert.ok(ok.read && !ok.big && ok.sound && /^The bearded man/.test(ok.change) && !/\.$/.test(ok.change));
+  const lost = editPlanOf('{"size":"big","sound":false,"writing":false,"instruction":"The man asks whether it truly says so."}', fb);
+  assert.ok(lost.big && lost.sound && lost.change === fb.change, "a quoted line that was reworded is not used; a big change may always re-voice");
+  assert.deepEqual(editPlanOf("no json here", fb), fb);
+  assert.deepEqual(editPlanOf('{"size":"huge","instruction":"x"}', fb), fb);
+  assert.ok(!fs.readFileSync("app/routes/web.cut.$id.tsx", "utf8").includes("ce-size"), "no toggle");
 });
 
 test("an added clip keeps its own clock, even trimmed and longer than the film", () => {
