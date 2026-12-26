@@ -1,7 +1,8 @@
+import fs from "node:fs";
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fixWantsText } from "../app/lib/cut-edit.ts";
+import { fixWantsText, fixWantsSound } from "../app/lib/cut-edit.ts";
 import { fixWindow, fixTokens, fixWords, fixAsk, fixEngineOf, FIX_ENGINES, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
@@ -71,6 +72,11 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   assert.ok(fixWantsText('the sign says "OPEN"'));
   assert.ok(!fixWantsText("he looks at the door before he speaks"));
   assert.ok(!fixWantsText("she doesn't smile, he's holding nothing"));
+  // what is HEARD is its own kind of edit: the engine is let off keeping the old sound, and no picture is drawn for it
+  assert.ok(fixWantsSound('he says "Get out of my house" instead') && !fixWantsText('he says "Get out of my house" instead'));
+  assert.ok(fixWantsSound("change her line to I never loved you") && fixWantsSound("no music in this scene"));
+  assert.ok(!fixWantsSound('the sign says "OPEN"') && !fixWantsSound("he looks at the door before he speaks") && !fixWantsSound("she smiles"));
+  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: fixWantsSound(words) ? "auto" : "origin"'));
 });
 
 test("an added clip keeps its own clock, even trimmed and longer than the film", () => {

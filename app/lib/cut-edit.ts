@@ -155,7 +155,13 @@ export const FIX_TOKENS_PER_S = 10;
 export const fixTokens = (a: number, b: number): number => Math.max(25, Math.ceil(((b - a) * FIX_TOKENS_PER_S) / 5) * 5);
 /** DOES THE EDIT ASK FOR WRITING? Video engines cannot spell (the owner's book page, 12-26, failed on both). Such an edit is first
  *  drawn as ONE picture by the model that can write, and that picture is handed to the video engine as what the result must look like. */
-export const fixWantsText = (words: string): boolean => /["“”]|\b(say|says|saying|read|reads|reading|text|written|write|writes|writing|handwrit\w*|words?|sign|label|title|caption|letters?|spell\w*|crayon)\b/i.test(words);
+const FIX_WRITING = /\b(read|reads|reading|text|written|write|writes|writing|handwrit\w*|sign|label|title|caption|letters?|spell\w*|crayon)\b/i;
+const FIX_SPEECH = /\b(say|says|said|saying|tell|tells|whisper\w*|shout\w*|yell\w*|scream\w*|dialogue|dialog|lines?|voice\w*|sound\w*|audio|music|sing\w*|silen\w*|quiet\w*|loud\w*|mute\w*)\b/i;
+/** An edit to what is HEARD (a line of dialogue, a voice, the music). The owner 12-26: "I tried to change dialogue in scene but it
+ *  didn't change" — every edit was sent with the order to keep the original sound, so no engine could. Writing on a thing
+ *  ("the sign says OPEN") is a picture edit and is not this. */
+export const fixWantsSound = (words: string): boolean => FIX_SPEECH.test(words) && !FIX_WRITING.test(words);
+export const fixWantsText = (words: string): boolean => FIX_WRITING.test(words) || (/["“”]/.test(words) && !fixWantsSound(words));
 export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u0000-\u001f@]/g, " ").replace(/\s+/g, " ").trim().slice(0, FIX_WORDS_MAX);
 /** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed (Kling names the clip @Video1; Wan is simply told) */
 export const fixAsk = (words: string, engine: FixEngine = "wan"): string => engine === "kling"

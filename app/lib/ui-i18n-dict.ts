@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Esto cambia el sonido, así que la escena se vuelve a doblar. La voz puede no coincidir con el resto de la película.",
+  "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling conserva el sonido de la escena. Elige Wan para cambiar lo que se dice.",
   "1 edit being made": "1 edición en curso",
   "Scene {n} of {total}": "Escena {n} de {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Desliza la película hasta un momento y toca una escena para cambiarla.",
@@ -5084,6 +5086,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Cela change le son : la scène est donc revoicée. La voix peut ne pas correspondre au reste du film.",
+  "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling garde le son de la scène. Choisissez Wan pour changer ce qui est dit.",
   "1 edit being made": "1 modification en cours",
   "Scene {n} of {total}": "Scène {n} sur {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Faites glisser le film jusqu'à un moment, puis touchez une scène pour la modifier.",
@@ -10142,6 +10146,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Das ändert den Ton, also wird die Szene neu vertont. Die Stimme passt vielleicht nicht zum Rest des Films.",
+  "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling behält den Ton der Szene. Wähle Wan, um das Gesagte zu ändern.",
   "1 edit being made": "1 Bearbeitung läuft",
   "Scene {n} of {total}": "Szene {n} von {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Schieb den Film zu einem Moment und tippe dann eine Szene an, um sie zu ändern.",
@@ -15208,6 +15214,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "这会改变声音，所以该场景会重新配音。声音可能与影片其余部分不一致。",
+  "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling 会保留场景的声音。要修改台词请选 Wan。",
   "1 edit being made": "正在制作 1 个修改",
   "Scene {n} of {total}": "第 {n} / {total} 个场景",
   "Slide the film to a moment, then tap a scene to change it.": "把影片滑到某个时刻，再点一个场景来修改它。",
@@ -20326,6 +20334,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "اس سے آواز بدلتی ہے، اس لیے منظر کی آواز دوبارہ بنتی ہے۔ آواز باقی فلم سے مختلف ہو سکتی ہے۔",
+  "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling منظر کی آواز برقرار رکھتا ہے۔ بات بدلنے کے لیے Wan چنیں۔",
   "1 edit being made": "1 ترمیم بن رہی ہے",
   "Scene {n} of {total}": "منظر {n} از {total}",
   "Slide the film to a moment, then tap a scene to change it.": "فلم کو کسی لمحے تک سرکائیں، پھر کسی منظر کو بدلنے کے لیے اسے چھوئیں۔",

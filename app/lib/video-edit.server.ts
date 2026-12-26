@@ -33,7 +33,7 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { altOk, altPath, fixWantsText, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, fixWantsText, fixWantsSound, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -403,7 +403,7 @@ async function fixClip(params: EditVideoParams): Promise<string> {
           }
         } catch (e) { console.warn(`[video-edit] fix: the writing could not be drawn first: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
       }
-      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
+      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: true, resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: fixWantsSound(words) ? "auto" : "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
       requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
       if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");
