@@ -3,7 +3,7 @@
  * speed, heard or muted, and either cut straight to the next piece or BLENDED into it. Nothing here touches a file:
  * the page uses these to draw and to check, the worker (video-edit.server.ts → "cut") to plan its ffmpeg steps. */
 
-export type CutPiece = { a: number; b: number; speed?: number; mute?: boolean; /** melts into the NEXT piece */ blend?: boolean; /** this stretch REMADE from the maker's words (a clip of ours, as long as the stretch): shown in its place */ alt?: string };
+export type CutPiece = { a: number; b: number; /** a clip ADDED from the maker's Archive (the owner 12-26: "add clips in between splits and before and after film"): alt is its file, a..b are on ITS clock, len is its whole length */ add?: boolean; name?: string; len?: number; speed?: number; mute?: boolean; /** melts into the NEXT piece */ blend?: boolean; /** this stretch REMADE from the maker's words (a clip of ours, as long as the stretch): shown in its place */ alt?: string };
 /** a remade clip is one of our own finished files, never an address from outside */
 export const altOk = (u: unknown): u is string => typeof u === "string" && /^\/renders\/[A-Za-z0-9_-]+\.mp4$/.test(u);
 export const altPath = (u: unknown): string => { const m = typeof u === "string" ? u.match(/\/renders\/[A-Za-z0-9_-]+\.mp4(?=$|[?#])/) : null; return m ? m[0] : ""; };
@@ -39,7 +39,8 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
   if (!(dur > 0)) return { error: "That video could not be measured." };
   const out: CutPiece[] = [];
   for (const x of list as Array<Record<string, unknown>>) {
-    const a = Math.max(0, Number(x?.a)), b = Math.min(dur, Number(x?.b));
+    const add = x?.add === true && altOk(altPath(x?.alt));
+    const a = Math.max(0, Number(x?.a)), b = Math.min(add ? CUT_MAX_SOURCE_S : dur, Number(x?.b));
     if (!Number.isFinite(a) || !Number.isFinite(b)) return { error: "That cut could not be read. Try again." };
     if (b - a < CUT_MIN_S - 0.001) continue; // a sliver: dropped, never an error
     const p: CutPiece = { a: r3(a), b: r3(b) };
@@ -48,6 +49,7 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
     if (x?.mute === true) p.mute = true;
     if (x?.blend === true) p.blend = true;
     if (altOk(altPath(x?.alt))) p.alt = altPath(x?.alt);
+    if (add) { p.add = true; if (typeof x.name === "string") p.name = x.name.slice(0, 60); if (Number(x.len) > 0) p.len = r3(Number(x.len)); }
     out.push(p);
   }
   if (!out.length) return { error: "Keep at least one piece." };
@@ -118,7 +120,7 @@ export function cutPlan(pieces: CutPiece[]): CutStep[] {
     const blendIn = i > 0 && !!pieces[i - 1].blend && canBlend(pieces[i - 1], p);
     const blendOut = !!p.blend && canBlend(p, pieces[i + 1]);
     const a = r3(p.a + (blendIn ? BLEND_S * s : 0)), b = r3(p.b - (blendOut ? BLEND_S * s : 0));
-    const on = (q: CutPiece, x: number, y: number, sp: number, m: boolean): CutPart => (q.alt ? { a: r3(x - q.a), b: r3(y - q.a), speed: sp, mute: m, src: q.alt } : { a: x, b: y, speed: sp, mute: m });
+    const on = (q: CutPiece, x: number, y: number, sp: number, m: boolean): CutPart => (q.alt ? { a: q.add ? x : r3(x - q.a), b: q.add ? y : r3(y - q.a), speed: sp, mute: m, src: q.alt } : { a: x, b: y, speed: sp, mute: m });
     steps.push({ kind: "part", part: on(p, a, b, s, mute) });
     if (blendOut) {
       const n = pieces[i + 1], ns = speedOf(n);

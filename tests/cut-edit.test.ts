@@ -65,6 +65,15 @@ test("a remade stretch rides in the cut as one of OUR clips only, read on its ow
   assert.deepEqual(steps[1], { kind: "blend", tail: { a: 3.7, b: 4, speed: 1, mute: false }, head: { a: 0, b: 0.3, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
   assert.deepEqual(steps[2], { kind: "part", part: { a: 0.3, b: 4, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
 });
+test("an added clip keeps its own clock, even trimmed and longer than the film", () => {
+  const got = cleanEdl([{ a: 0, b: 5 }, { a: 2, b: 40, alt: "/renders/clip-1.mp4", add: true, name: "Clip", len: 44 }], 20);
+  assert.ok(Array.isArray(got));
+  const ps = got as Array<{ a: number; b: number; add?: boolean; len?: number }>;
+  assert.equal(ps[1].b, 40); assert.equal(ps[1].add, true); assert.equal(ps[1].len, 44);
+  const part = cutPlan(got as never)[1] as { kind: string; part: { a: number; b: number; src?: string } };
+  assert.deepEqual([part.part.a, part.part.b, part.part.src], [2, 40, "/renders/clip-1.mp4"]);
+});
+
 test("describe an edit: a short stretch is sent with what follows it (each engine's own shortest), priced at the film's rate, the words made safe", () => {
   assert.deepEqual(fixWindow(10, 11, 60), { a: 10, b: 12.05, lead: 0 });
   assert.deepEqual(fixWindow(10, 12, 60, "kling"), { a: 10, b: 13.05, lead: 0 });

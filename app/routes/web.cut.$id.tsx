@@ -41,6 +41,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     try { const { cutPrep } = await import("../lib/cut-prep.server"); return json({ prep: await cutPrep(videoUrl) }); }
     catch (e) { console.error(`[cut] first look failed: ${e instanceof Error ? e.message.slice(0, 300) : e}`); return json({ prep: null }); }
   }
+  // THE MAKER'S OTHER VIDEOS, to add into this one
+  if (q.get("clips") === "1") {
+    const { posterOf } = await import("../lib/story-poster");
+    const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", id: { not: a.id } }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, title: true, bodyJson: true, metaJson: true } });
+    const clips: Array<{ id: string; title: string; url: string; poster: string | null }> = [];
+    for (const r of rows) {
+      try {
+        if ((r.metaJson || "").includes('"editOp":"fix"')) continue;
+        const url = altPath(JSON.parse(r.bodyJson || "{}").videoUrl);
+        if (url && url !== altPath(videoUrl)) clips.push({ id: r.id, title: (r.title || "Video").slice(0, 60), url, poster: posterOf(r.metaJson) || null });
+      } catch { /* not a video of ours */ }
+    }
+    return json({ clips: clips.slice(0, 40) });
+  }
   // THE EDITS DESCRIBED so far for this video (each is a piece in the Archive that remembers its stretch), and whether one is being made
   if (q.get("fixes") === "1") {
     const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", metaJson: { contains: '"editOp":"fix"' } }, orderBy: { createdAt: "asc" }, take: 200, select: { bodyJson: true, metaJson: true } });
@@ -120,7 +134,7 @@ type Geo = { H: number; PPS: number; TW: number };
 type Fix = { a: number; b: number; url: string; words: string };
 const keyOf = (p: { a: number; b: number }) => `${p.a.toFixed(2)}-${p.b.toFixed(2)}`;
 
-const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, prep, spots, onPick }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
+const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, prep, spots, onPick, onTrim }: { p: CutPiece; i: number; on: boolean; take: string; fresh: boolean; onTrim: (i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => void; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const W = (p.b - p.a) * geo.PPS, s = speedOf(p);
   useEffect(() => {
@@ -128,23 +142,24 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, start, geo, pre
     const R = Math.min(2, window.devicePixelRatio || 1); c.width = Math.max(1, Math.round(W * R)); c.height = 28 * R;
     const g = c.getContext("2d"); if (!g) return;
     g.scale(R, R); g.clearRect(0, 0, W, 28); g.fillStyle = p.mute ? "#C5CEC2" : on ? "#D29A0B" : "#12A85E";
-    for (let x = 1; x < W - 2; x += 4) { const h = Math.max(2, levelAt(prep.levels, p.a + x / geo.PPS) * 24); g.fillRect(x, 14 - h / 2, 2.4, h); }
-  }, [W, on, p.a, p.mute, geo.PPS, prep.levels]);
+    for (let x = 1; x < W - 2; x += 4) { const h = p.add ? 5 : Math.max(2, levelAt(prep.levels, p.a + x / geo.PPS) * 24); g.fillRect(x, 14 - h / 2, 2.4, h); }
+  }, [W, on, p.a, p.mute, p.add, geo.PPS, prep.levels]);
   const tiles: Array<{ w: number; x: number }> = [];
   for (let x = 0; x < W - 0.5; x += geo.TW) tiles.push({ w: Math.min(geo.TW, W - x), x: -Math.min(prep.tiles - 1, Math.floor((p.a + x / geo.PPS) / prep.per)) * geo.TW });
   const ticks: number[] = [];
   for (let t = Math.ceil(start / 2) * 2; t < start + pieceSeconds(p) - 0.4; t += 2) ticks.push(t);
   return (
-    <button type="button" className={`ce-col${on ? " on" : ""}${p.alt ? " alt" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
+    <button type="button" className={`ce-col${on ? " on" : ""}${p.alt && !p.add ? " alt" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
       <span className="ce-rul">
         {ticks.map((t) => <u key={t} style={{ left: (t - start) * s * geo.PPS }}>{fmt(t)}</u>)}
-        {!p.mute && !p.alt && spots.filter((k) => k > p.a + CUT_MIN_S && k < p.b - CUT_MIN_S).map((k) => <s key={k} style={{ left: (k - p.a) * geo.PPS }} />)}
+        {!p.mute && !p.alt && !p.add && spots.filter((k) => k > p.a + CUT_MIN_S && k < p.b - CUT_MIN_S).map((k) => <s key={k} style={{ left: (k - p.a) * geo.PPS }} />)}
       </span>
       <span className="ce-pic">
-        {tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{p.alt ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{fresh && <b className="ce-new" />}
+        {p.add ? <i className="ce-addt" style={{ width: W }}>🎬 {p.name || ""}</i> : tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
+        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{fresh && <b className="ce-new" />}
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
+      {on && (!p.alt || p.add) && (["a", "b"] as const).map((sd) => <span key={sd} className={`ce-trim ${sd}`} onPointerDown={(e) => onTrim(i, sd, e)} onPointerMove={(e) => onTrim(i, sd, e)} onPointerUp={(e) => onTrim(i, sd, e)} onPointerCancel={(e) => onTrim(i, sd, e)} onClick={(e) => e.stopPropagation()} />)}
     </button>
   );
 });
@@ -159,7 +174,8 @@ export default function CutEditor() {
   const [pieces, setPieces] = useState<CutPiece[]>([]);
   const [sel, setSel] = useState(-1);
   const [hist, setHist] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "save" }>(null);
+  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "save" } | { k: "add"; at: number }>(null);
+  const lib = useFetcher<{ clips: Array<{ id: string; title: string; url: string; poster: string | null }> }>();
   const [big, setBig] = useState(false);
   const [pos, setPos] = useState({ i: 0, src: 0 });
   const [playing, setPlaying] = useState(false);
@@ -212,7 +228,7 @@ export default function CutEditor() {
     if (!p?.alt) { if (o.style.opacity !== "0") { o.style.opacity = "0"; o.pause(); } return; }
     if (o.getAttribute("src") !== p.alt) o.setAttribute("src", p.alt);
     o.style.opacity = "1";
-    const want = Math.max(0, src - p.a);
+    const want = p.add ? src : Math.max(0, src - p.a);
     if (Math.abs(o.currentTime - want) > 0.05) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
     if (!o.paused) o.pause();
   };
@@ -225,7 +241,7 @@ export default function CutEditor() {
     if (c.alt && o) {
       if (o.getAttribute("src") !== c.alt) o.setAttribute("src", c.alt);
       o.style.opacity = "1"; o.muted = !!c.mute; o.playbackRate = speedOf(c);
-      const want = Math.max(0, src - c.a); if (Math.abs(o.currentTime - want) > 0.08) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
+      const want = c.add ? src : Math.max(0, src - c.a); if (Math.abs(o.currentTime - want) > 0.08) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
       el.pause(); altOn.current = i; void o.play().catch(() => {});
     } else {
       altOn.current = -1; if (o) { o.style.opacity = "0"; o.pause(); }
@@ -250,7 +266,7 @@ export default function CutEditor() {
       const el = v.current, o = av.current, ps = pcs.current;
       if (el && run.current && ps.length) {
         const i = Math.min(cur.current, ps.length - 1), c = ps[i], onAlt = altOn.current === i && !!o;
-        const t = onAlt && o ? c.a + o.currentTime : el.currentTime;
+        const t = onAlt && o ? (c.add ? 0 : c.a) + o.currentTime : el.currentTime;
         if ((onAlt && o && o.ended) || t >= c.b - 0.04) { if (i + 1 < ps.length) enter(i + 1, ps[i + 1].a); else halt(); }
         else if (sc.current) { auto.current = true; sc.current.scrollLeft = xOf(i, Math.max(c.a, Math.min(c.b, t))); requestAnimationFrame(() => { auto.current = false; }); }
       }
@@ -292,6 +308,34 @@ export default function CutEditor() {
   }, []);
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => { if (run.current) halt(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && sc.current) sc.current.scrollLeft += e.deltaY; };
 
+  // ADD A CLIP: one of the maker's own videos goes in whole at a join, or before or after the film; it can then be trimmed like any piece
+  const openAdd = (at: number) => { if (dragged.current) return; if (!lib.data && lib.state === "idle") lib.load(`/web/cut/${d.id}?clips=1`); setSheet({ k: "add", at }); };
+  const addClip = (c: { title: string; url: string }, at: number) => {
+    setSheet(null);
+    const el = document.createElement("video"); el.preload = "metadata";
+    el.onloadedmetadata = () => {
+      const len = Math.round(Math.min(300, el.duration || 0) * 1000) / 1000; if (!(len > CUT_MIN_S)) return;
+      const ps = pcs.current; setHist((h) => [...h.slice(-39), JSON.stringify(ps)]);
+      const before = ps.slice(0, at).map((p) => ({ ...p })); if (before.length) delete before[before.length - 1].blend;
+      setPieces([...before, { a: 0, b: len, alt: c.url, add: true, name: c.title, len }, ...ps.slice(at)]); setSel(at);
+    };
+    el.src = c.url;
+  };
+  // TRIM: the grabbed card's gold edges are pulled to shorten or lengthen it (the owner 12-26: "trim clips by adjusting width of the cards")
+  const ppsR = useRef(geo.PPS), durR = useRef(0); ppsR.current = geo.PPS; durR.current = prep?.dur || 0;
+  const trimR = useRef<null | { i: number; side: "a" | "b"; x: number; a: number; b: number }>(null);
+  const onTrim = useCallback((i: number, side: "a" | "b", e: React.PointerEvent<HTMLElement>) => {
+    const ps = pcs.current, p = ps[i]; if (!p) return;
+    if (e.type === "pointerdown") { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); run.current = false; v.current?.pause(); av.current?.pause(); setPlaying(false); dragged.current = true; setHist((h) => [...h.slice(-39), JSON.stringify(ps)]); trimR.current = { i, side, x: e.clientX, a: p.a, b: p.b }; return; }
+    const g = trimR.current; if (!g || g.i !== i || g.side !== side) return;
+    if (e.type !== "pointermove") { trimR.current = null; window.setTimeout(() => { dragged.current = false; }, 0); return; }
+    const ds = (e.clientX - g.x) / ppsR.current, max = p.add ? p.len || p.b : durR.current, n = { ...p };
+    if (side === "a") n.a = Math.round(Math.max(0, Math.min(g.b - CUT_MIN_S, g.a + ds)) * 1000) / 1000;
+    else n.b = Math.round(Math.max(g.a + CUT_MIN_S, Math.min(max, g.b + ds)) * 1000) / 1000;
+    delete n.blend;
+    setPieces(ps.map((q, k) => (k === i ? n : q)));
+  }, []);
+
   const push = () => setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]);
   const change = (next: CutPiece[]) => { push(); setPieces(next); setSel(-1); };
   const edit = (i: number, f: (p: CutPiece) => void) => { push(); setPieces(pieces.map((p, k) => { if (k !== i) return p; const n = { ...p }; f(n); return n; })); };
@@ -315,8 +359,8 @@ export default function CutEditor() {
   const now = (starts[pos.i] || 0) + (here ? (pos.src - here.a) / speedOf(here) : 0);
   const grabbed = sel >= 0 ? pieces[sel] : null;
   const J = sheet?.k === "join" ? joins[sheet.i] : null;
-  const takes = grabbed ? alts.get(keyOf(grabbed)) || [] : [];
-  const takeOf = (p: CutPiece) => { const n = (alts.get(keyOf(p)) || []).findIndex((x) => x.url === p.alt); return n < 0 ? "" : ` · ${t("take {n}", { n: n + 2 })}`; };
+  const takes = grabbed && !grabbed.add ? alts.get(keyOf(grabbed)) || [] : [];
+  const takeOf = (p: CutPiece) => { if (p.add) return ""; const n = (alts.get(keyOf(p)) || []).findIndex((x) => x.url === p.alt); return n < 0 ? "" : ` · ${t("take {n}", { n: n + 2 })}`; };
   const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_ENGINES[eng].max + 0.01;
   const waitingHere = !!grabbed && !!wait && wait.key === keyOf(grabbed);
   const makeEdit = () => {
@@ -379,12 +423,13 @@ export default function CutEditor() {
             {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
           </>) : (<>
             <div className="ce-grabbed">
-              <i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 54) } : undefined} />
-              <span><b>{t("Piece {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt ? ` · ${t("remade")}` : ""}</small></span>
+              <i style={prep && !grabbed.add ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 54) } : undefined} />
+              <span><b>{grabbed.add ? t("Added clip") : t("Piece {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt && !grabbed.add ? ` · ${t("remade")}` : ""}</small></span>
               <button type="button" className="ce-del" onClick={del} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
               <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>✕</button>
             </div>
-            {d.canFix && (
+            {(!grabbed.alt || grabbed.add) && <p className="ce-hint">↔ {t("Drag the gold edges of the card to trim it.")}</p>}
+            {d.canFix && !grabbed.add && (
               <div className="ce-magic">
                 <label htmlFor="ce-words">✨ {t("Describe an edit and we'll handle the rest")}</label>
                 {takes.length > 0 && (
@@ -422,7 +467,7 @@ export default function CutEditor() {
             <span className="ce-meter" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => <i key={k} className={`${lv * 10 > k + 0.2 ? "on" : ""}${k > 8 ? " h" : k > 6 ? " w" : ""}`} style={{ height: 7 + k * 1.7 }} />)}</span>
             <div className="ce-overwrap">
               <div className="ce-over" onPointerDown={overDrag} onPointerMove={overDrag} role="slider" aria-label={t("Whole video. Drag to jump.")} aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)} tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowRight") goTo(Math.min(total - 0.05, now + 1)); if (e.key === "ArrowLeft") goTo(Math.max(0, now - 1)); }}>
-                {pieces.map((p, i) => <i key={`${keyOf(p)}-${i}`} className={i === sel ? "on" : ""} style={{ flexGrow: pieceSeconds(p), backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(p, 30) }} />)}
+                {pieces.map((p, i) => <i key={`${keyOf(p)}-${i}`} className={i === sel ? "on" : ""} style={p.add ? { flexGrow: pieceSeconds(p), background: "#1d4a35" } : { flexGrow: pieceSeconds(p), backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(p, 30) }} />)}
                 <b style={{ left: `${total > 0 ? (now / total) * 100 : 0}%` }} />
               </div>
               <span className="ce-overlab">{t("Whole video. Drag to jump.")}</span>
@@ -432,12 +477,14 @@ export default function CutEditor() {
             <div className="ce-head"><span className="ce-grip" onPointerDown={laneDown(1)} title={t("Drag to scrub")} /></div>
             <div className="ce-scroll" ref={sc} onScroll={onScroll} onPointerDown={laneDown(-1)} onWheel={onWheel} onTouchStart={() => { if (run.current) halt(); }}>
               <div className="ce-track">
+                <button type="button" className="ce-plus s" onClick={() => openAdd(0)} aria-label={t("Add a clip")} title={t("Add a clip")}>＋</button>
                 {pieces.map((p, i) => (
                   <span key={`${keyOf(p)}-${i}`} className="ce-cell">
-                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={fresh.includes(keyOf(p))} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} />
+                    <PieceCol p={p} i={i} on={i === sel} take={takeOf(p)} fresh={fresh.includes(keyOf(p))} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} onTrim={onTrim} />
                     {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => { if (!dragged.current) setSheet({ k: "join", i }); }} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
                   </span>
                 ))}
+                <button type="button" className="ce-plus e" onClick={() => openAdd(pieces.length)} aria-label={t("Add a clip")} title={t("Add a clip")}>＋</button>
               </div>
             </div>
           </div>
@@ -456,7 +503,15 @@ export default function CutEditor() {
               ? <button type="button" className="ce-go ghost" onClick={() => setBlend(i, false)}>{t("Make it a straight cut again")}</button>
               : ok ? <button type="button" className="ce-go" onClick={() => setBlend(i, true)}>{t("Blend them together")}<small>{t("Free. Picture and sound melt across the cut.")}</small></button>
               : <p className="ce-hint">{t("These pieces are too short to blend.")}</p>}
+            <button type="button" className="ce-go ghost" onClick={() => openAdd(i + 1)}>＋ {t("Add a clip here")}</button>
           </>); })()}
+          {sheet.k === "add" && (<>
+            <h2>{t("Add a clip")}</h2>
+            <p>{t("Pick one of your videos. It goes in right here, and you can trim it after.")}</p>
+            {!lib.data ? <p className="ce-hint">{t("Loading your videos…")}</p> : !lib.data.clips.length ? <p className="ce-hint">{t("No other videos in your Archive yet.")}</p> : (
+              <div className="ce-clips">{lib.data.clips.map((c) => <button type="button" key={c.id} onClick={() => addClip(c, sheet.at)}>{c.poster ? <img src={c.poster} alt="" loading="lazy" /> : <i>🎬</i>}<span>{c.title}</span></button>)}</div>
+            )}
+          </>)}
           {sheet.k === "save" && (<>
             <h2>{t("Save this cut?")}</h2>
             <p>{t("It is saved as a new video, {len} long. Your original stays exactly as it was.", { len: fmt(total) })}</p>
@@ -516,6 +571,17 @@ const CSS = `
 .ce-takes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 6px}.ce-takes button{flex:none;min-height:40px;padding:0 14px!important;border-radius:12px;font-weight:700;font-size:13.5px;background:#fff!important;color:var(--soft)!important;box-shadow:0 0 0 1.5px var(--line);white-space:nowrap}.ce-takes button.on{color:var(--green)!important;box-shadow:0 0 0 2px var(--green)}
 .ce-making q{font-style:italic;color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}.ce-cancel{justify-self:center;min-height:40px;padding:0 16px!important;border-radius:12px;background:#FFF3F0!important;color:#A3271C!important;font-weight:700;font-size:13.5px}
 .ce-new{position:absolute;right:6px;top:6px;width:11px;height:11px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 2px #fff;animation:ce-pu 1.2s infinite}
+.ce-col{position:relative}
+.ce-trim{position:absolute;top:20px;height:var(--ce-h);width:16px;background:var(--gold);cursor:ew-resize;touch-action:none;z-index:4;box-shadow:0 0 0 1.5px #fff}
+.ce-trim::after{content:"";position:absolute;left:6px;top:30%;bottom:30%;width:4px;border-left:1.5px solid #5d4504;border-right:1.5px solid #5d4504}
+.ce-trim.a{left:-4px;border-radius:10px 3px 3px 10px}.ce-trim.b{right:-4px;border-radius:3px 10px 10px 3px}
+.ce-addt{display:grid!important;place-items:center;height:var(--ce-h);background:linear-gradient(140deg,#1d4a35,#0f2e21);color:#eaf6ee;font-style:normal;font-weight:700;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 26px;box-sizing:border-box}
+.ce-plus{flex:none;align-self:center;width:44px;height:44px;border-radius:99px;background:#fff!important;color:var(--green)!important;font-size:24px;font-weight:700;box-shadow:0 0 0 1.5px var(--line),0 4px 10px -6px rgba(20,32,26,.5);padding:0!important;display:grid!important;place-items:center}
+.ce-plus.s{margin:0 10px 0 -54px}.ce-plus.e{margin:0 -54px 0 10px}
+.ce-clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:46vh;overflow:auto;padding:2px}
+.ce-clips button{display:grid!important;gap:5px;padding:0!important;background:none!important;text-align:left;color:var(--ink)!important;font-weight:600;font-size:12.5px}
+.ce-clips img,.ce-clips i{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--lane);display:grid;place-items:center;font-style:normal;font-size:26px}
+.ce-clips span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ce-making{display:grid;gap:4px;font-size:13.5px;color:var(--soft);text-align:center}
 .ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}
 .ce-row{display:flex;align-items:center;gap:10px}

@@ -9,6 +9,13 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Add a clip": "Añadir un clip",
+  "Add a clip here": "Añadir un clip aquí",
+  "Pick one of your videos. It goes in right here, and you can trim it after.": "Elige uno de tus videos. Entra justo aquí y luego puedes recortarlo.",
+  "Loading your videos…": "Cargando tus videos…",
+  "No other videos in your Archive yet.": "Aún no hay otros videos en tu Archivo.",
+  "Drag the gold edges of the card to trim it.": "Arrastra los bordes dorados de la tarjeta para recortarla.",
+  "Added clip": "Clip añadido",
   "take {n}": "toma {n}",
   "Take {n}": "Toma {n}",
   "Takes": "Tomas",
@@ -5059,6 +5066,13 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Add a clip": "Ajouter un clip",
+  "Add a clip here": "Ajouter un clip ici",
+  "Pick one of your videos. It goes in right here, and you can trim it after.": "Choisissez une de vos vidéos. Elle s'insère ici, et vous pourrez la raccourcir ensuite.",
+  "Loading your videos…": "Chargement de vos vidéos…",
+  "No other videos in your Archive yet.": "Pas encore d'autres vidéos dans vos Archives.",
+  "Drag the gold edges of the card to trim it.": "Faites glisser les bords dorés de la carte pour la raccourcir.",
+  "Added clip": "Clip ajouté",
   "take {n}": "prise {n}",
   "Take {n}": "Prise {n}",
   "Takes": "Prises",
@@ -10092,6 +10106,13 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Add a clip": "Clip hinzufügen",
+  "Add a clip here": "Hier einen Clip hinzufügen",
+  "Pick one of your videos. It goes in right here, and you can trim it after.": "Wähle eines deiner Videos. Es wird genau hier eingefügt, danach kannst du es kürzen.",
+  "Loading your videos…": "Deine Videos werden geladen…",
+  "No other videos in your Archive yet.": "Noch keine anderen Videos in deinem Archiv.",
+  "Drag the gold edges of the card to trim it.": "Zieh an den goldenen Kanten der Karte, um sie zu kürzen.",
+  "Added clip": "Hinzugefügter Clip",
   "take {n}": "Take {n}",
   "Take {n}": "Take {n}",
   "Takes": "Takes",
@@ -15133,6 +15154,13 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Add a clip": "添加片段",
+  "Add a clip here": "在这里添加片段",
+  "Pick one of your videos. It goes in right here, and you can trim it after.": "选一个你的视频。它会放在这里，之后可以再修剪。",
+  "Loading your videos…": "正在加载你的视频…",
+  "No other videos in your Archive yet.": "你的档案里还没有其他视频。",
+  "Drag the gold edges of the card to trim it.": "拖动卡片的金色边缘即可修剪。",
+  "Added clip": "已添加的片段",
   "take {n}": "第 {n} 版",
   "Take {n}": "第 {n} 版",
   "Takes": "版本",
@@ -20226,6 +20254,13 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Add a clip": "کلپ شامل کریں",
+  "Add a clip here": "یہاں کلپ شامل کریں",
+  "Pick one of your videos. It goes in right here, and you can trim it after.": "اپنی کوئی ویڈیو چنیں۔ یہ یہیں لگے گی، اور بعد میں آپ اسے تراش سکتے ہیں۔",
+  "Loading your videos…": "آپ کی ویڈیوز لوڈ ہو رہی ہیں…",
+  "No other videos in your Archive yet.": "آپ کے آرکائیو میں ابھی کوئی اور ویڈیو نہیں۔",
+  "Drag the gold edges of the card to trim it.": "کارڈ کے سنہری کنارے کھینچ کر اسے تراشیں۔",
+  "Added clip": "شامل کردہ کلپ",
   "take {n}": "ٹیک {n}",
   "Take {n}": "ٹیک {n}",
   "Takes": "ٹیکس",
