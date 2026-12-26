@@ -3984,7 +3984,9 @@ export default function WebArchive() {
                         <ShareLink key={`${viewer.id}-share`} assetId={viewer.id} title={viewer.title} token={viewer.shareToken} />
                       </div>
                     )}
-                    {viewer.hasShots && viewer.media && <a className="wa-vbtn ghost" href={`/web/filmedit/${viewer.id}`} title={t("Open the shot timeline — preview and edit each shot")}><Ico n="video" /> {t("Edit shots")}</a>}
+                    {/* EVERY video opens in the editor (web.cut.$id.tsx — the owner 12-26: "not all videos have the edit option"); a film
+                        with scenes reaches its actor swap from inside it */}
+                    {viewer.isVideo && viewer.media && <a className="wa-vbtn ghost" href={`/web/cut/${viewer.id}`} title={t("Open the editor: split, speed, mute, blend the joins")}><Ico n="video" /> {t("Edit")}</a>}
                     {/* A narrated story's WORDS can be changed and the story told again with the same pictures:
                         it opens in the Movie Maker's own storyboard (story-edit.ts) and lands as a new piece. */}
                     {viewer.tellIn && viewer.media && !viewer.expired && <a className="wa-vbtn ghost" href={`/web/film?edit=${viewer.id}`} title={t("Change the words — it is told again with the same pictures")}><Ico n="sliders" /> {t("Edit story")}</a>}

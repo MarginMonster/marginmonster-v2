@@ -2248,7 +2248,8 @@ async function runJob(
       // downgrade between enqueue and run must not slip a locked path through.
       // The enqueue side (web.studio videoedit) asserts "creatorvideo"; a throw
       // here terminal-fails the job → refundPrepaidOnce returns the tokens.
-      {
+      // (a CUT of a video they already made, web.cut.$id.tsx, is open to every plan: it is their own piece, trimmed)
+      if (payload.editOp !== "cut") {
         const { assertCapability } = await import("./capabilities.server");
         assertCapability(shop.activePlan, "creatorvideo");
       }
@@ -2260,6 +2261,7 @@ async function runJob(
         endSec: typeof payload.endSec === "number" ? payload.endSec : undefined,
         captionText: typeof payload.captionText === "string" ? payload.captionText : undefined,
         speed: typeof payload.speed === "number" ? payload.speed : undefined,
+        edl: typeof payload.edl === "string" ? payload.edl : undefined,
       });
       // Same Asset shape a casual video gets (video-generation.server.ts): a
       // VIDEO_AD with videoUrl in bodyJson so the Gallery + remix read it like

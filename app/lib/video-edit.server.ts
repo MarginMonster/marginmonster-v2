@@ -33,8 +33,9 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
+import { cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, type CutPart } from "./cut-edit";
 
-export type VideoEditOp = "trim" | "caption" | "speed";
+export type VideoEditOp = "trim" | "caption" | "speed" | "cut";
 
 export interface EditVideoParams {
   sourceVideoUrl: string; // uploaded source video public URL (or /uploads/<name>)
@@ -43,6 +44,7 @@ export interface EditVideoParams {
   endSec?: number; // trim end
   captionText?: string; // caption to burn in
   speed?: number; // playback multiplier (0.5 = slower, 2 = faster)
+  edl?: unknown; // op "cut": the pieces of the source to keep, in order (cut-edit.ts → CutPiece[])
 }
 
 const rendersDir = () => path.join(process.cwd(), "data", "renders");
@@ -65,8 +67,15 @@ function localUploadName(url: string): string | null {
  *  on-disk upload (data/renders/uploads/<name>); falls back to streaming a
  *  remote URL into the temp dir via the shared, timeout-guarded `download`
  *  helper. Throws a clear Error if neither yields readable bytes. */
-async function materializeSource(url: string, tmpDir: string): Promise<string> {
+export async function materializeSource(url: string, tmpDir: string): Promise<string> {
   if (!url || typeof url !== "string") throw new Error("[video-edit] sourceVideoUrl is required");
+  // one of OUR finished videos (/renders/<name>, with or without our own host in front): read it where it lies
+  const mine = url.match(/\/renders\/([A-Za-z0-9_-]+\.mp4)(?:[?#]|$)/);
+  if (mine) {
+    const onDisk = path.join(rendersDir(), mine[1]);
+    try { const st = fs.statSync(onDisk); if (st.isFile() && st.size > 0) return onDisk; } catch { /* not on this disk: fetched below */ }
+    if (!/^https?:\/\//i.test(url)) { const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""); if (base) url = `${base}/renders/${mine[1]}`; }
+  }
 
   const name = localUploadName(url);
   if (name) {
@@ -173,6 +182,7 @@ function encodeTail(outPath: string): string[] {
  */
 export async function editVideo(params: EditVideoParams): Promise<string> {
   const { op } = params;
+  if (op === "cut") return cutVideo(params);
   if (op !== "trim" && op !== "caption" && op !== "speed") {
     throw new Error(`[video-edit] unknown op: ${String(op)}`);
   }
@@ -274,6 +284,60 @@ export async function editVideo(params: EditVideoParams): Promise<string> {
     throw e instanceof Error ? e : new Error(`[video-edit] ${String(e)}`);
   } finally {
     captionCleanup();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* best-effort */ }
+  }
+}
+
+/** THE CUT EDITOR's render (web.cut.$id.tsx; the rules are cut-edit.ts). The kept pieces are each cut from the source
+ *  on their own, ONE small ffmpeg run at a time (one decoder open, never the whole row at once: a twelve-scene cut
+ *  with every input open is what ran the server out of memory on 11-25), a blend is the end of one piece melted with
+ *  the start of the next, and the row is then joined in order and encoded once like every other finished video. */
+async function cutVideo(params: EditVideoParams): Promise<string> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vcut-"));
+  fs.mkdirSync(rendersDir(), { recursive: true });
+  const fileName = `vid-${Date.now()}-${crypto.randomBytes(9).toString("hex")}.mp4`;
+  const outPath = path.join(rendersDir(), fileName);
+  try {
+    const src = await materializeSource(params.sourceVideoUrl, tmpDir);
+    const pieces = cleanEdl(params.edl, ffprobeDuration(src));
+    if (!Array.isArray(pieces)) throw new Error(`[video-edit] cut: ${pieces.error}`);
+    const info = String((await runFfmpeg(["-hide_banner", "-i", src])).stderr || "");
+    const hasAudio = /Stream #\d+:\d+.*Audio:/.test(info);
+    const fps = Math.max(12, Math.min(60, Math.round(Number((info.match(/(\d+(?:\.\d+)?) fps/) || [])[1]) || 30)));
+    const enc = (out: string) => ["-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out];
+    const must = async (args: string[], out: string, what: string) => {
+      const run = await runFfmpeg(args);
+      if (run.status !== 0 || !fs.existsSync(out) || !fs.statSync(out).size) throw new Error(`[video-edit] cut: ${what} failed: ${String(run.stderr || "").slice(-300)}`);
+    };
+    let n = 0;
+    const cutPart = async (p: CutPart): Promise<string> => {
+      const out = path.join(tmpDir, `p${n++}.mp4`), d = p.b - p.a;
+      const args = ["-y", "-ss", p.a.toFixed(3), "-t", d.toFixed(3), "-i", src];
+      if (!hasAudio) args.push("-f", "lavfi", "-t", (d / p.speed).toFixed(3), "-i", "anullsrc=r=44100:cl=stereo");
+      args.push("-vf", partVideoFilter(p, fps));
+      if (hasAudio) args.push("-af", partAudioFilter(p)); else args.push("-map", "0:v:0", "-map", "1:a:0", "-shortest");
+      await must([...args, ...enc(out)], out, "a piece");
+      return out;
+    };
+    const row: string[] = [];
+    for (const step of cutPlan(pieces)) {
+      if (step.kind === "part") { if (step.part.b - step.part.a >= 0.05) row.push(await cutPart(step.part)); continue; }
+      const tail = await cutPart(step.tail), head = await cutPart(step.head), out = path.join(tmpDir, `b${n++}.mp4`);
+      // (the melt is a touch shorter than the overlap: a piece cut to whole frames can come out a frame short)
+      const d = (BLEND_S - 0.06).toFixed(2);
+      await must(["-y", "-i", tail, "-i", head, "-filter_complex", `[0:v][1:v]xfade=transition=fade:duration=${d}:offset=0[v];[0:a][1:a]acrossfade=d=${d}[a]`, "-map", "[v]", "-map", "[a]", "-shortest", ...enc(out)], out, "a blend");
+      row.push(out);
+    }
+    if (!row.length) throw new Error("[video-edit] cut: nothing left to keep");
+    const list = path.join(tmpDir, "row.txt");
+    fs.writeFileSync(list, row.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
+    await must(["-y", "-f", "concat", "-safe", "0", "-i", list, ...encodeTail(outPath)], outPath, "the join");
+    assertPlayableVideo(outPath, 0.2);
+    return await storeResult(outPath, fileName);
+  } catch (e) {
+    try { fs.rmSync(outPath, { force: true }); } catch { /* nothing to remove */ }
+    throw e instanceof Error ? e : new Error(`[video-edit] ${String(e)}`);
+  } finally {
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* best-effort */ }
   }
 }

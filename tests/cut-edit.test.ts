@@ -1,0 +1,55 @@
+/* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
+
+test("a cut is made safe: clamped to the video, slivers dropped, only known speeds", () => {
+  const got = cleanEdl(JSON.stringify([{ a: -1, b: 4 }, { a: 4, b: 4.1 }, { a: 5, b: 99, speed: 2, mute: true }, { a: 6, b: 8, speed: 7 }]), 10);
+  assert.deepEqual(got, [{ a: 0, b: 4 }, { a: 5, b: 10, speed: 2, mute: true }, { a: 6, b: 8 }]);
+  assert.ok("error" in (cleanEdl("nope", 10) as object));
+  assert.ok("error" in (cleanEdl([], 10) as object));
+  assert.ok("error" in (cleanEdl([{ a: 1, b: 1.1 }], 10) as object));
+  assert.ok("error" in (cleanEdl(Array.from({ length: CUT_MAX_PIECES + 1 }, (_, i) => ({ a: i, b: i + 1 })), 500) as object));
+});
+test("a blend needs room on both sides, and shortens the cut by its overlap", () => {
+  assert.equal(canBlend({ a: 0, b: 3 }, { a: 3, b: 6 }), true);
+  assert.equal(canBlend({ a: 0, b: 0.5 }, { a: 3, b: 6 }), false);
+  assert.equal(canBlend({ a: 0, b: 3 }, undefined), false);
+  assert.equal(cutSeconds([{ a: 0, b: 3, blend: true }, { a: 3, b: 6 }]), 6 - BLEND_S);
+  assert.equal(cutSeconds([{ a: 0, b: 4, speed: 2 }, { a: 4, b: 6 }]), 4);
+  const kept = cleanEdl([{ a: 0, b: 0.5, blend: true }, { a: 3, b: 6, blend: true }], 10) as Array<{ blend?: boolean }>;
+  assert.ok(kept.every((p) => !p.blend), "a blend with no room, or on the last piece, is dropped");
+});
+test("the video as it was is not a cut worth saving", () => {
+  assert.equal(isUntouched([{ a: 0, b: 4 }, { a: 4, b: 10 }], 10), true);
+  assert.equal(isUntouched([{ a: 0, b: 4 }, { a: 5, b: 10 }], 10), false);
+  assert.equal(isUntouched([{ a: 0, b: 4, mute: true }, { a: 4, b: 10 }], 10), false);
+  assert.equal(isUntouched([{ a: 0, b: 9 }], 10), false);
+});
+test("a video opens as its own cuts, slivers folded in", () => {
+  assert.deepEqual(piecesFromCuts([3.5, 3.7, 7, 9.8], 10), [{ a: 0, b: 3.5 }, { a: 3.5, b: 7 }, { a: 7, b: 10 }]);
+  assert.deepEqual(piecesFromCuts([], 10), [{ a: 0, b: 10 }]);
+});
+test("clean places to cut are the middles of the quiet stretches, never the very start or end", () => {
+  const lv = [0, 0, 0, 0, 0, .8, .8, .8, 0, 0, 0, 0, 0, 0, .8, .8, 0, .8, 0, 0, 0, 0, 0];
+  assert.deepEqual(cleanSpots(lv), [1.1]);
+});
+test("a join is bumpy when a piece is missing between, or the cut lands in talk; blended when the maker blended it", () => {
+  const loud = Array.from({ length: 100 }, () => 0.8), quiet = Array.from({ length: 100 }, () => 0);
+  assert.deepEqual(joinOf({ a: 0, b: 3 }, { a: 3, b: 6 }, quiet), { kind: "smooth", why: "" });
+  assert.deepEqual(joinOf({ a: 0, b: 3 }, { a: 3, b: 6 }, loud), { kind: "bumpy", why: "talk" });
+  assert.deepEqual(joinOf({ a: 0, b: 3 }, { a: 4, b: 7 }, quiet), { kind: "bumpy", why: "jump" });
+  assert.deepEqual(joinOf({ a: 0, b: 3, blend: true }, { a: 4, b: 7 }, loud), { kind: "blend", why: "" });
+  assert.deepEqual(joinOf({ a: 0, b: 3 }, { a: 3, b: 6 }, []), { kind: "smooth", why: "" });
+});
+test("the worker's steps: a blend takes its overlap off the pieces on either side, so nothing shows twice", () => {
+  const steps = cutPlan([{ a: 0, b: 3, blend: true }, { a: 5, b: 9, speed: 2, mute: true }, { a: 9, b: 10 }]);
+  assert.deepEqual(steps, [
+    { kind: "part", part: { a: 0, b: 2.7, speed: 1, mute: false } },
+    { kind: "blend", tail: { a: 2.7, b: 3, speed: 1, mute: false }, head: { a: 5, b: 5.6, speed: 2, mute: true } },
+    { kind: "part", part: { a: 5.6, b: 9, speed: 2, mute: true } },
+    { kind: "part", part: { a: 9, b: 10, speed: 1, mute: false } },
+  ]);
+  assert.equal(partAudioFilter({ a: 0, b: 1, speed: 2, mute: true }), "atempo=2,volume=0,aresample=44100,aformat=channel_layouts=stereo");
+  assert.equal(partVideoFilter({ a: 0, b: 1, speed: 0.5, mute: false }, 24), "setpts=PTS/0.5,fps=24,format=yuv420p,setsar=1");
+});
