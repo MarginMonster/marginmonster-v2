@@ -3,7 +3,10 @@
  * speed, heard or muted, and either cut straight to the next piece or BLENDED into it. Nothing here touches a file:
  * the page uses these to draw and to check, the worker (video-edit.server.ts → "cut") to plan its ffmpeg steps. */
 
-export type CutPiece = { a: number; b: number; speed?: number; mute?: boolean; /** melts into the NEXT piece */ blend?: boolean };
+export type CutPiece = { a: number; b: number; speed?: number; mute?: boolean; /** melts into the NEXT piece */ blend?: boolean; /** this stretch REMADE from the maker's words (a clip of ours, as long as the stretch): shown in its place */ alt?: string };
+/** a remade clip is one of our own finished files, never an address from outside */
+export const altOk = (u: unknown): u is string => typeof u === "string" && /^\/renders\/[A-Za-z0-9_-]+\.mp4$/.test(u);
+export const altPath = (u: unknown): string => { const m = typeof u === "string" ? u.match(/\/renders\/[A-Za-z0-9_-]+\.mp4(?=$|[?#])/) : null; return m ? m[0] : ""; };
 
 export const CUT_MAX_PIECES = 60;
 /** the shortest piece worth keeping: under this a split is a slip of the thumb */
@@ -44,6 +47,7 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
     if ((CUT_SPEEDS as readonly number[]).includes(s) && s !== 1) p.speed = s;
     if (x?.mute === true) p.mute = true;
     if (x?.blend === true) p.blend = true;
+    if (altOk(altPath(x?.alt))) p.alt = altPath(x?.alt);
     out.push(p);
   }
   if (!out.length) return { error: "Keep at least one piece." };
@@ -54,7 +58,7 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
 /** Has anything been changed? One whole, plain piece is the video as it was: saving it would be a copy for nothing. */
 export function isUntouched(pieces: CutPiece[], dur: number): boolean {
   let at = 0;
-  for (const p of pieces) { if (Math.abs(p.a - at) > 0.05 || speedOf(p) !== 1 || p.mute || p.blend) return false; at = p.b; }
+  for (const p of pieces) { if (Math.abs(p.a - at) > 0.05 || speedOf(p) !== 1 || p.mute || p.blend || p.alt) return false; at = p.b; }
   return Math.abs(at - dur) <= 0.05;
 }
 
@@ -102,7 +106,8 @@ export function joinOf(p: CutPiece, next: CutPiece, levels: number[]): { kind: J
 }
 
 /* ── THE WORKER'S PLAN: the cut as steps one ffmpeg run each can do, in order ── */
-export type CutPart = { a: number; b: number; speed: number; mute: boolean };
+/** `src` set = this part is read from a REMADE clip, whose own clock starts at the piece's start (a and b are already on that clock) */
+export type CutPart = { a: number; b: number; speed: number; mute: boolean; src?: string };
 export type CutStep = { kind: "part"; part: CutPart } | { kind: "blend"; tail: CutPart; head: CutPart };
 /** Each piece becomes a PART; a blend becomes the end of one piece melted with the start of the next, and those
  *  two stretches come off the parts on either side, so no moment is shown twice. */
@@ -113,10 +118,11 @@ export function cutPlan(pieces: CutPiece[]): CutStep[] {
     const blendIn = i > 0 && !!pieces[i - 1].blend && canBlend(pieces[i - 1], p);
     const blendOut = !!p.blend && canBlend(p, pieces[i + 1]);
     const a = r3(p.a + (blendIn ? BLEND_S * s : 0)), b = r3(p.b - (blendOut ? BLEND_S * s : 0));
-    steps.push({ kind: "part", part: { a, b, speed: s, mute } });
+    const on = (q: CutPiece, x: number, y: number, sp: number, m: boolean): CutPart => (q.alt ? { a: r3(x - q.a), b: r3(y - q.a), speed: sp, mute: m, src: q.alt } : { a: x, b: y, speed: sp, mute: m });
+    steps.push({ kind: "part", part: on(p, a, b, s, mute) });
     if (blendOut) {
       const n = pieces[i + 1], ns = speedOf(n);
-      steps.push({ kind: "blend", tail: { a: b, b: r3(p.b), speed: s, mute }, head: { a: r3(n.a), b: r3(n.a + BLEND_S * ns), speed: ns, mute: !!n.mute } });
+      steps.push({ kind: "blend", tail: on(p, b, r3(p.b), s, mute), head: on(n, r3(n.a), r3(n.a + BLEND_S * ns), ns, !!n.mute) });
     }
   });
   return steps;
@@ -124,3 +130,22 @@ export function cutPlan(pieces: CutPiece[]): CutStep[] {
 /** atempo takes 0.5–2 a filter; our speeds sit inside that, so one is enough */
 export const partAudioFilter = (p: CutPart): string => [p.speed !== 1 ? `atempo=${p.speed}` : "", p.mute ? "volume=0" : "", "aresample=44100", "aformat=channel_layouts=stereo"].filter(Boolean).join(",");
 export const partVideoFilter = (p: CutPart, fps: number): string => [p.speed !== 1 ? `setpts=PTS/${p.speed}` : "", `fps=${fps}`, "format=yuv420p", "setsar=1"].filter(Boolean).join(",");
+
+/* ── DESCRIBE AN EDIT (the owner 12-26: "Describe an edit and we will handle the rest… the clip returnable to the
+ * video"): the grabbed stretch is sent to the video editor engine with the maker's words and comes back as a clip of
+ * the same length that takes its place. The engine reads 3 to 30 seconds, so a short stretch is sent with what
+ * follows it and the answer is cut back to the stretch. ── */
+export const FIX_MIN_S = 3.05;
+export const FIX_MAX_S = 15;
+export const FIX_WORDS_MAX = 300;
+/** what is sent: the stretch, widened to the engine's shortest read. `lead` = how far into the answer the stretch starts. */
+export function fixWindow(a: number, b: number, dur: number): { a: number; b: number; lead: number } {
+  let x = a, y = Math.max(b, a + FIX_MIN_S);
+  if (y > dur) { y = dur; x = Math.max(0, Math.min(a, y - FIX_MIN_S)); }
+  return { a: r3(x), b: r3(y), lead: r3(a - x) };
+}
+/** tokens for one edit: 8 a second of what the engine reads (it bills the seconds in AND out), in fives, never under 25 */
+export const fixTokens = (a: number, b: number, dur: number): number => { const w = fixWindow(a, b, dur); return Math.max(25, Math.ceil(((w.b - w.a) * 8) / 5) * 5); };
+export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u0000-\u001f@]/g, " ").replace(/\s+/g, " ").trim().slice(0, FIX_WORDS_MAX);
+/** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed */
+export const fixAsk = (words: string): string => `Edit @Video1: ${words}. Change only that. Keep everything else exactly as it is in @Video1: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`;

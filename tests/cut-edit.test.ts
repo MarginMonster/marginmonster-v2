@@ -1,6 +1,7 @@
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fixWindow, fixTokens, fixWords, fixAsk, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
 test("a cut is made safe: clamped to the video, slivers dropped, only known speeds", () => {
@@ -52,4 +53,24 @@ test("the worker's steps: a blend takes its overlap off the pieces on either sid
   ]);
   assert.equal(partAudioFilter({ a: 0, b: 1, speed: 2, mute: true }), "atempo=2,volume=0,aresample=44100,aformat=channel_layouts=stereo");
   assert.equal(partVideoFilter({ a: 0, b: 1, speed: 0.5, mute: false }, 24), "setpts=PTS/0.5,fps=24,format=yuv420p,setsar=1");
+});
+test("a remade stretch rides in the cut as one of OUR clips only, read on its own clock", () => {
+  assert.equal(altOk("/renders/vid-1-ab.mp4"), true);
+  assert.equal(altOk("https://evil.example/renders/x.mp4"), false);
+  assert.equal(altPath("https://easymodeapp.com/renders/vid-1-ab.mp4"), "/renders/vid-1-ab.mp4");
+  const got = cleanEdl([{ a: 0, b: 4 }, { a: 4, b: 8, alt: "https://easymodeapp.com/renders/vid-9-zz.mp4" }, { a: 8, b: 10, alt: "http://x/y.mp4" }], 10) as Array<{ alt?: string }>;
+  assert.deepEqual(got.map((p) => p.alt), [undefined, "/renders/vid-9-zz.mp4", undefined]);
+  assert.equal(isUntouched([{ a: 0, b: 10, alt: "/renders/vid-9-zz.mp4" }], 10), false);
+  const steps = cutPlan([{ a: 0, b: 4, blend: true }, { a: 4, b: 8, alt: "/renders/vid-9-zz.mp4" }]);
+  assert.deepEqual(steps[1], { kind: "blend", tail: { a: 3.7, b: 4, speed: 1, mute: false }, head: { a: 0, b: 0.3, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
+  assert.deepEqual(steps[2], { kind: "part", part: { a: 0.3, b: 4, speed: 1, mute: false, src: "/renders/vid-9-zz.mp4" } });
+});
+test("describe an edit: a short stretch is sent with what follows it, priced by what the engine reads, the words made safe", () => {
+  assert.deepEqual(fixWindow(10, 12, 60), { a: 10, b: 13.05, lead: 0 });
+  assert.deepEqual(fixWindow(10, 18, 60), { a: 10, b: 18, lead: 0 });
+  assert.deepEqual(fixWindow(58.5, 60, 60), { a: 56.95, b: 60, lead: 1.55 });
+  assert.equal(fixTokens(10, 12, 60), 25);
+  assert.equal(fixTokens(10, 20, 60), 80);
+  assert.equal(fixWords("  make  him @Video2 smile\n"), "make him Video2 smile");
+  assert.match(fixAsk("he smiles"), /^Edit @Video1: he smiles\. Change only that\./);
 });

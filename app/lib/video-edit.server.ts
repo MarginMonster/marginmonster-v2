@@ -33,9 +33,10 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, type CutPart } from "./cut-edit";
+import { cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_MAX_S, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { falEnabled, falVideoPoll } from "./fal-video.server";
 
-export type VideoEditOp = "trim" | "caption" | "speed" | "cut";
+export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
 
 export interface EditVideoParams {
   sourceVideoUrl: string; // uploaded source video public URL (or /uploads/<name>)
@@ -183,6 +184,7 @@ function encodeTail(outPath: string): string[] {
 export async function editVideo(params: EditVideoParams): Promise<string> {
   const { op } = params;
   if (op === "cut") return cutVideo(params);
+  if (op === "fix") return fixClip(params);
   if (op !== "trim" && op !== "caption" && op !== "speed") {
     throw new Error(`[video-edit] unknown op: ${String(op)}`);
   }
@@ -302,7 +304,11 @@ async function cutVideo(params: EditVideoParams): Promise<string> {
     const pieces = cleanEdl(params.edl, ffprobeDuration(src));
     if (!Array.isArray(pieces)) throw new Error(`[video-edit] cut: ${pieces.error}`);
     const info = String((await runFfmpeg(["-hide_banner", "-i", src])).stderr || "");
-    const hasAudio = /Stream #\d+:\d+.*Audio:/.test(info);
+    const mainAudio = /Stream #\d+:\d+.*Audio:/.test(info);
+    const dims = probeVideoDims(src), W = Math.max(2, Math.round((dims?.w || 720) / 2) * 2), H = Math.max(2, Math.round((dims?.h || 1280) / 2) * 2);
+    // (a REMADE stretch is its own file: found once, asked once whether it has sound, fitted to this video's frame)
+    const alts = new Map<string, { file: string; audio: boolean }>();
+    const altOf = async (u: string) => { let a = alts.get(u); if (!a) { const file = await materializeSource(u, tmpDir); a = { file, audio: /Stream #\d+:\d+.*Audio:/.test(String((await runFfmpeg(["-hide_banner", "-i", file])).stderr || "")) }; alts.set(u, a); } return a; };
     const fps = Math.max(12, Math.min(60, Math.round(Number((info.match(/(\d+(?:\.\d+)?) fps/) || [])[1]) || 30)));
     const enc = (out: string) => ["-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out];
     const must = async (args: string[], out: string, what: string) => {
@@ -312,9 +318,10 @@ async function cutVideo(params: EditVideoParams): Promise<string> {
     let n = 0;
     const cutPart = async (p: CutPart): Promise<string> => {
       const out = path.join(tmpDir, `p${n++}.mp4`), d = p.b - p.a;
-      const args = ["-y", "-ss", p.a.toFixed(3), "-t", d.toFixed(3), "-i", src];
+      const alt = p.src ? await altOf(p.src) : null, hasAudio = alt ? alt.audio : mainAudio;
+      const args = ["-y", "-ss", p.a.toFixed(3), "-t", d.toFixed(3), "-i", alt ? alt.file : src];
       if (!hasAudio) args.push("-f", "lavfi", "-t", (d / p.speed).toFixed(3), "-i", "anullsrc=r=44100:cl=stereo");
-      args.push("-vf", partVideoFilter(p, fps));
+      args.push("-vf", (alt ? `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,` : "") + partVideoFilter(p, fps));
       if (hasAudio) args.push("-af", partAudioFilter(p)); else args.push("-map", "0:v:0", "-map", "1:a:0", "-shortest");
       await must([...args, ...enc(out)], out, "a piece");
       return out;
@@ -333,6 +340,61 @@ async function cutVideo(params: EditVideoParams): Promise<string> {
     fs.writeFileSync(list, row.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
     await must(["-y", "-f", "concat", "-safe", "0", "-i", list, ...encodeTail(outPath)], outPath, "the join");
     assertPlayableVideo(outPath, 0.2);
+    return await storeResult(outPath, fileName);
+  } catch (e) {
+    try { fs.rmSync(outPath, { force: true }); } catch { /* nothing to remove */ }
+    throw e instanceof Error ? e : new Error(`[video-edit] ${String(e)}`);
+  } finally {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* best-effort */ }
+  }
+}
+
+/** DESCRIBE AN EDIT (cut-edit.ts → fixWindow, fixAsk): one stretch of a video, sent to the video editor engine (Kling 4
+ *  edit on fal: it reads 3 to 30 seconds, keeps the sound that was filmed) with the maker's words, and brought back as
+ *  a clip exactly as long as the stretch. The engine's request id is written down BEFORE the wait, so a worker that
+ *  restarts picks the same request up again and never buys the edit twice. */
+export const FIX_ENGINE = "kling/v4/video-to-video/edit";
+async function fixClip(params: EditVideoParams): Promise<string> {
+  if (!falEnabled()) throw new Error("[video-edit] fix: the video editor engine is not set up here");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vfix-"));
+  fs.mkdirSync(rendersDir(), { recursive: true });
+  const fileName = `vid-${Date.now()}-${crypto.randomBytes(9).toString("hex")}.mp4`;
+  const outPath = path.join(rendersDir(), fileName);
+  try {
+    const src = await materializeSource(params.sourceVideoUrl, tmpDir), dur = ffprobeDuration(src);
+    let o: { a?: unknown; b?: unknown; prompt?: unknown } = {};
+    try { o = JSON.parse(String(params.edl || "{}")); } catch { /* said below */ }
+    const a = Number(o.a), b = Math.min(dur, Number(o.b)), words = fixWords(o.prompt);
+    if (!(a >= 0) || !(b - a >= CUT_MIN_S) || b - a > FIX_MAX_S + 0.01 || words.length < 3) throw new Error("[video-edit] fix: needs a stretch of up to 15 seconds and the words for the edit");
+    const w = fixWindow(a, b, dur);
+    const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}`).digest("hex").slice(0, 20);
+    const mark = path.join(rendersDir(), `cutfix-${key}.json`), sendName = `cutsend-${key}.mp4`, sendPath = path.join(rendersDir(), sendName);
+    let requestId = "";
+    try { requestId = String(JSON.parse(fs.readFileSync(mark, "utf8")).requestId || ""); } catch { /* not asked yet */ }
+    if (!requestId) {
+      const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+      if (!base) throw new Error("[video-edit] fix: no public address to hand the clip to the engine");
+      // the stretch as its own clip the engine can fetch (it wants each side 700 px or more)
+      const dims = probeVideoDims(src), small = Math.min(dims?.w || 720, dims?.h || 1280);
+      const send = await runFfmpeg(["-y", "-ss", w.a.toFixed(3), "-t", (w.b - w.a).toFixed(3), "-i", src, ...(small < 704 ? ["-vf", `scale=iw*${(704 / small).toFixed(4)}:ih*${(704 / small).toFixed(4)}:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2`] : []), "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", sendPath]);
+      if (send.status !== 0 || !fs.existsSync(sendPath)) throw new Error(`[video-edit] fix: could not cut the stretch: ${String(send.stderr || "").slice(-200)}`);
+      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words), keep_audio: true, resolution: "720p" }) });
+      if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
+      requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
+      if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");
+      fs.writeFileSync(mark, JSON.stringify({ requestId, at: Date.now() }));
+      console.log(`[video-edit] fix asked: ${requestId} · ${(w.b - w.a).toFixed(1)}s · "${words.slice(0, 80)}"`);
+    }
+    let url = "";
+    try { url = await falVideoPoll(FIX_ENGINE, requestId, 15 * 60_000); }
+    catch (e) { try { fs.rmSync(mark, { force: true }); } catch { /* gone */ } throw e; }
+    const got = path.join(tmpDir, "got.mp4");
+    await download(url, got);
+    // back to the stretch itself, on the clock the cut expects
+    const fit = await runFfmpeg(["-y", "-ss", w.lead.toFixed(3), "-t", (b - a).toFixed(3), "-i", got, ...encodeTail(outPath)]);
+    if (fit.status !== 0 || !fs.existsSync(outPath)) throw new Error(`[video-edit] fix: could not fit the answer: ${String(fit.stderr || "").slice(-200)}`);
+    assertPlayableVideo(outPath, 0.2);
+    try { fs.rmSync(sendPath, { force: true }); fs.rmSync(mark, { force: true }); } catch { /* best-effort */ }
     return await storeResult(outPath, fileName);
   } catch (e) {
     try { fs.rmSync(outPath, { force: true }); } catch { /* nothing to remove */ }

@@ -12,88 +12,130 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, CUT_MIN_S, CUT_SPEEDS, type CutPiece } from "../lib/cut-edit";
+import { isAdminEmail } from "../lib/admin.server";
+import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, fixTokens, fixWords, CUT_MIN_S, CUT_SPEEDS, FIX_MAX_S, FIX_WORDS_MAX, type CutPiece } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
 
 async function videoOf(request: Request, id: string) {
-  const { shop } = await requireWebIdentity(request);
+  const { shop, account } = await requireWebIdentity(request);
   const a = await db.asset.findFirst({ where: { id, shopId: shop.id }, select: { id: true, title: true, bodyJson: true, metaJson: true } });
   if (!a) throw new Response("Video not found", { status: 404 });
   let videoUrl = "", hasShots = false;
   try { videoUrl = String(JSON.parse(a.bodyJson || "{}").videoUrl || ""); } catch { /* no video */ }
   try { const m = JSON.parse(a.metaJson || "{}"); hasShots = Array.isArray(m.shots) && m.shots.length > 0; } catch { /* plain */ }
   if (!videoUrl) throw new Response("That piece is not a video", { status: 404 });
-  return { shop, a, videoUrl, hasShots };
+  // DESCRIBE AN EDIT sends a stretch to a video engine nobody has watched an answer from yet: the owner's door only, until one has been
+  return { shop, a, videoUrl, hasShots, canFix: isAdminEmail(account.email) };
 }
+/** how a job's payload names this video (the address as JSON writes it) */
+const inPayload = (videoUrl: string) => JSON.stringify(videoUrl).slice(1, -1);
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { a, videoUrl, hasShots } = await videoOf(request, params.id || "");
+  const { shop, a, videoUrl, hasShots, canFix } = await videoOf(request, params.id || "");
+  const q = new URL(request.url).searchParams;
   // THE FIRST LOOK (the strip, the cuts, the sound) is asked for by the page once it is up: it takes a few seconds the first time
-  if (new URL(request.url).searchParams.get("prep") === "1") {
+  if (q.get("prep") === "1") {
     try { const { cutPrep } = await import("../lib/cut-prep.server"); return json({ prep: await cutPrep(videoUrl) }); }
     catch (e) { console.error(`[cut] first look failed: ${e instanceof Error ? e.message.slice(0, 300) : e}`); return json({ prep: null }); }
   }
-  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit });
+  // THE EDITS DESCRIBED so far for this video (each is a piece in the Archive that remembers its stretch), and whether one is being made
+  if (q.get("fixes") === "1") {
+    const rows = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", metaJson: { contains: '"editOp":"fix"' } }, orderBy: { createdAt: "asc" }, take: 200, select: { bodyJson: true, metaJson: true } });
+    const fixes: Array<{ a: number; b: number; url: string; words: string }> = [];
+    for (const r of rows) {
+      try {
+        const m = JSON.parse(r.metaJson || "{}"), url = altPath(JSON.parse(r.bodyJson || "{}").videoUrl);
+        if (m.sourceVideoUrl === videoUrl && url && typeof m.startSec === "number" && typeof m.endSec === "number") fixes.push({ a: m.startSec, b: m.endSec, url, words: String(m.captionText || "") });
+      } catch { /* not one of ours */ }
+    }
+    const mine = { shopId: shop.id, type: "EDIT_VIDEO" as const, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }] };
+    const pending = await db.job.count({ where: { ...mine, status: { in: ["PENDING", "IN_PROGRESS"] } } });
+    const bad = await db.job.findFirst({ where: { ...mine, status: "FAILED" }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } });
+    return json({ fixes, pending, failedAt: bad ? bad.updatedAt.getTime() : 0 });
+  }
+  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { shop, a, videoUrl } = await videoOf(request, params.id || "");
+  const { shop, a, videoUrl, canFix } = await videoOf(request, params.id || "");
   const lang = await readUiLang(request);
   const form = await request.formData();
-  if (form.get("intent") !== "save") return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
+  const intent = String(form.get("intent") || "");
+  if (intent !== "save" && intent !== "fix") return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
   let dur = 0;
   try { const { cutPrep } = await import("../lib/cut-prep.server"); dur = (await cutPrep(videoUrl)).dur; } catch { /* said below */ }
-  const pieces = cleanEdl(form.get("edl"), dur);
-  if (!Array.isArray(pieces)) return json({ error: tr(lang, pieces.error) });
-  if (isUntouched(pieces, dur)) return json({ error: tr(lang, "Nothing has changed yet.") });
-  const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] } } });
-  if (making >= 3) return json({ error: tr(lang, "Three cuts are already being saved. Wait for one to land in your Archive.") });
   const { refundTokens, spendTokens } = await import("../lib/tokens.server");
   const { enqueueJob } = await import("../lib/job-queue.server");
-  const cost = TOKEN_COST.videoEdit;
+  const title = (a.title || "Video").slice(0, 70);
+  let cost = 0, payload: Record<string, unknown>;
+  if (intent === "fix") {
+    if (!canFix) return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
+    const x = Number(form.get("a")), y = Math.min(dur, Number(form.get("b"))), words = fixWords(form.get("prompt"));
+    if (!(dur > 0) || !(x >= 0) || !(y - x >= CUT_MIN_S)) return json({ error: tr(lang, "That cut could not be read. Try again.") });
+    if (y - x > FIX_MAX_S + 0.01) return json({ error: tr(lang, "Split this piece to 15 seconds or less first.") });
+    if (words.length < 3) return json({ error: tr(lang, "Say what should change.") });
+    const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"fix"' } } });
+    if (making >= 2) return json({ error: tr(lang, "Two edits are already being made. Wait for one to finish.") });
+    // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
+    cost = 0;
+    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words }), title: `${title} (edit)`, cutOf: a.id };
+  } else {
+    const pieces = cleanEdl(form.get("edl"), dur);
+    if (!Array.isArray(pieces)) return json({ error: tr(lang, pieces.error) });
+    if (isUntouched(pieces, dur)) return json({ error: tr(lang, "Nothing has changed yet.") });
+    const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"cut"' } } });
+    if (making >= 3) return json({ error: tr(lang, "Three cuts are already being saved. Wait for one to land in your Archive.") });
+    cost = TOKEN_COST.videoEdit;
+    payload = { sourceVideoUrl: videoUrl, editOp: "cut", edl: JSON.stringify(pieces), title: `${title} (cut)`, cutOf: a.id };
+  }
   let owed = 0, extra = 0;
   try {
-    const paid = await spendTokens(shop.id, cost); owed = cost; extra = paid.fromExtra;
-    await enqueueJob(shop.id, "EDIT_VIDEO", { sourceVideoUrl: videoUrl, editOp: "cut", edl: JSON.stringify(pieces), title: `${(a.title || "Video").slice(0, 70)} (cut)`, cutOf: a.id, prePaid: true, chargedTokens: cost, chargedFromExtra: extra });
+    if (cost > 0) { const paid = await spendTokens(shop.id, cost); owed = cost; extra = paid.fromExtra; }
+    await enqueueJob(shop.id, "EDIT_VIDEO", { ...payload, ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: extra } : {}) });
     owed = 0;
-    return json({ ok: true });
+    return json({ ok: true, did: intent, now: Date.now() });
   } catch (e) {
     if (owed > 0) { try { await refundTokens(shop.id, owed, extra); } catch { /* the owed-refund path logs inside */ } }
     if (e instanceof Error && e.name === "InsufficientTokensError") return json({ error: e.message });
     console.error("[cut] could not be queued:", e instanceof Error ? e.message : e);
-    return json({ error: tr(lang, "Couldn't save the cut. Try again in a moment.") });
+    return json({ error: tr(lang, intent === "fix" ? "Couldn't start the edit. Try again in a moment." : "Couldn't save the cut. Try again in a moment.") });
   }
 }
+
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const JW = 20; // the room a join's diamond takes between two pieces
 
 type Geo = { H: number; PPS: number; TW: number };
+type Fix = { a: number; b: number; url: string; words: string };
+const keyOf = (p: { a: number; b: number }) => `${p.a.toFixed(2)}-${p.b.toFixed(2)}`;
+
 const PieceCol = memo(function PieceCol({ p, i, on, start, geo, prep, spots, onPick }: { p: CutPiece; i: number; on: boolean; start: number; geo: Geo; prep: CutPrep; spots: number[]; onPick: (i: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const W = (p.b - p.a) * geo.PPS, s = speedOf(p);
   useEffect(() => {
     const c = cv.current; if (!c) return;
-    const R = Math.min(2, window.devicePixelRatio || 1); c.width = Math.max(1, Math.round(W * R)); c.height = 30 * R;
+    const R = Math.min(2, window.devicePixelRatio || 1); c.width = Math.max(1, Math.round(W * R)); c.height = 28 * R;
     const g = c.getContext("2d"); if (!g) return;
-    g.scale(R, R); g.clearRect(0, 0, W, 30); g.fillStyle = p.mute ? "#3A4D42" : on ? "#F2C14E" : "#8FE5B5";
-    for (let x = 1; x < W - 2; x += 4) { const h = Math.max(2, levelAt(prep.levels, p.a + x / geo.PPS) * 26); g.fillRect(x, 15 - h / 2, 2.4, h); }
+    g.scale(R, R); g.clearRect(0, 0, W, 28); g.fillStyle = p.mute ? "#C5CEC2" : on ? "#D29A0B" : "#12A85E";
+    for (let x = 1; x < W - 2; x += 4) { const h = Math.max(2, levelAt(prep.levels, p.a + x / geo.PPS) * 24); g.fillRect(x, 14 - h / 2, 2.4, h); }
   }, [W, on, p.a, p.mute, geo.PPS, prep.levels]);
   const tiles: Array<{ w: number; x: number }> = [];
   for (let x = 0; x < W - 0.5; x += geo.TW) tiles.push({ w: Math.min(geo.TW, W - x), x: -Math.min(prep.tiles - 1, Math.floor((p.a + x / geo.PPS) / prep.per)) * geo.TW });
   const ticks: number[] = [];
   for (let t = Math.ceil(start / 2) * 2; t < start + pieceSeconds(p) - 0.4; t += 2) ticks.push(t);
   return (
-    <button type="button" className={`ce-col${on ? " on" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
+    <button type="button" className={`ce-col${on ? " on" : ""}${p.alt ? " alt" : ""}`} style={{ width: W }} onClick={() => onPick(i)} aria-pressed={on} aria-label={`${i + 1}`}>
       <span className="ce-rul">
         {ticks.map((t) => <u key={t} style={{ left: (t - start) * s * geo.PPS }}>{fmt(t)}</u>)}
-        {!p.mute && spots.filter((k) => k > p.a + CUT_MIN_S && k < p.b - CUT_MIN_S).map((k) => <s key={k} style={{ left: (k - p.a) * geo.PPS }} />)}
+        {!p.mute && !p.alt && spots.filter((k) => k > p.a + CUT_MIN_S && k < p.b - CUT_MIN_S).map((k) => <s key={k} style={{ left: (k - p.a) * geo.PPS }} />)}
       </span>
       <span className="ce-pic">
         {tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{i + 1}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>
+        <em>{p.alt ? "✨ " : ""}{i + 1}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
     </button>
@@ -101,31 +143,69 @@ const PieceCol = memo(function PieceCol({ p, i, on, start, geo, prep, spots, onP
 });
 
 export default function CutEditor() {
-  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number };
+  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean };
   const t = useT();
   const look = useFetcher<{ prep: CutPrep | null }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
+  const ask = useFetcher<{ ok?: boolean; error?: string; now?: number }>();
+  const made = useFetcher<{ fixes: Fix[]; pending: number; failedAt: number }>();
   const [pieces, setPieces] = useState<CutPiece[]>([]);
   const [sel, setSel] = useState(-1);
   const [hist, setHist] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "speed" } | { k: "save" }>(null);
+  const [sheet, setSheet] = useState<null | { k: "join"; i: number } | { k: "save" }>(null);
   const [big, setBig] = useState(false);
   const [pos, setPos] = useState({ i: 0, src: 0 });
   const [playing, setPlaying] = useState(false);
-  const v = useRef<HTMLVideoElement>(null), sc = useRef<HTMLDivElement>(null), auto = useRef(false), cur = useRef(0), pcs = useRef(pieces);
+  const [words, setWords] = useState("");
+  const [wait, setWait] = useState<null | { key: string; at: number; had: string }>(null);
+  const [fixNote, setFixNote] = useState("");
+  const [pct, setPct] = useState(6);
+  const [tall, setTall] = useState(0);
+  const v = useRef<HTMLVideoElement>(null), av = useRef<HTMLVideoElement>(null), sc = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
+  const auto = useRef(false), cur = useRef(0), pcs = useRef(pieces), dragged = useRef(false);
   pcs.current = pieces;
   const prep = look.data?.prep || null, failed = look.state === "idle" && look.data != null && !look.data.prep;
 
   useEffect(() => { if (look.state === "idle" && look.data == null) look.load(`/web/cut/${d.id}?prep=1`); }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (prep) setPieces(piecesFromCuts(prep.cuts, prep.dur)); }, [prep]);
-  useEffect(() => { const m = window.matchMedia("(min-width:900px)"), f = () => setBig(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  useEffect(() => { if (prep) return; const id = window.setInterval(() => setPct((p) => Math.min(92, p + 6)), 900); return () => window.clearInterval(id); }, [prep]);
+  // ONE SCREEN on a computer: the editor is as tall as the window under the site's own bar, so the film, the controls and the strip are all in view at once
+  useEffect(() => {
+    const m = window.matchMedia("(min-width:900px)");
+    const f = () => { setBig(m.matches); const top = root.current ? root.current.getBoundingClientRect().top + window.scrollY : 80; setTall(m.matches ? Math.max(540, window.innerHeight - top - 10) : 0); };
+    f(); m.addEventListener("change", f); window.addEventListener("resize", f);
+    return () => { m.removeEventListener("change", f); window.removeEventListener("resize", f); };
+  }, []);
+  // the edits already described for this video; asked again every few seconds while one is being made
+  useEffect(() => { if (d.canFix) made.load(`/web/cut/${d.id}?fixes=1`); }, [d.id, d.canFix]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!wait) return; const id = window.setInterval(() => { if (made.state === "idle") made.load(`/web/cut/${d.id}?fixes=1`); }, 6000); return () => window.clearInterval(id); }, [wait, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alts = useMemo(() => { const m = new Map<string, Fix>(); for (const f of made.data?.fixes || []) m.set(keyOf(f), f); return m; }, [made.data]);
+  useEffect(() => {
+    if (!wait || !made.data) return;
+    const got = alts.get(wait.key);
+    if (got && got.url !== wait.had) { setPieces((ps) => ps.map((p) => (keyOf(p) === wait.key ? { ...p, alt: got.url } : p))); setWait(null); setFixNote(""); setWords(""); }
+    else if (made.data.failedAt > wait.at && !made.data.pending) { setWait(null); setFixNote(t("That edit didn't come through. Nothing was charged. Try different words.")); }
+  }, [made.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ask.state !== "idle" || !ask.data) return; if (ask.data.error) { setWait(null); setFixNote(ask.data.error); } }, [ask.state, ask.data]);
 
-  const geo = useMemo<Geo>(() => { const H = big ? 96 : 76; return { H, PPS: big ? 62 : 70, TW: prep ? prep.tileW * (H / prep.tileH) : 100 }; }, [big, prep]);
+  const geo = useMemo<Geo>(() => { const H = big ? 84 : 72; return { H, PPS: big ? 62 : 70, TW: prep ? prep.tileW * (H / prep.tileH) : 100 }; }, [big, prep]);
   const spots = useMemo(() => (prep ? cleanSpots(prep.levels) : []), [prep]);
   const starts = useMemo(() => { let s = 0; return pieces.map((p) => { const at = s; s += pieceSeconds(p); return at; }); }, [pieces]);
+  const total = cutSeconds(pieces);
   const xOf = useCallback((i: number, src: number) => { let x = 0; const ps = pcs.current; for (let k = 0; k < i; k++) x += (ps[k].b - ps[k].a) * geo.PPS + JW; return x + Math.max(0, src - (ps[i]?.a || 0)) * geo.PPS; }, [geo.PPS]);
   const posAt = useCallback((x: number) => { const ps = pcs.current; let at = 0; for (let k = 0; k < ps.length; k++) { const w = (ps[k].b - ps[k].a) * geo.PPS; if (x <= at + w + JW || k === ps.length - 1) return { i: k, src: Math.min(ps[k].b - 0.02, ps[k].a + Math.max(0, (x - at) / geo.PPS)) }; at += w + JW; } return { i: 0, src: 0 }; }, [geo.PPS]);
 
+  // a REMADE stretch plays from its own clip, laid over the film while the gold line is inside it
+  const showAlt = (p: CutPiece | undefined, src: number, run: boolean) => {
+    const o = av.current, el = v.current; if (!o) return;
+    if (!p?.alt) { if (o.style.opacity !== "0") { o.style.opacity = "0"; o.pause(); } return; }
+    if (o.getAttribute("src") !== p.alt) o.setAttribute("src", p.alt);
+    o.style.opacity = "1"; o.muted = !!p.mute; o.playbackRate = speedOf(p);
+    const want = Math.max(0, src - p.a);
+    if (Math.abs(o.currentTime - want) > (run ? 0.25 : 0.05)) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
+    if (run && o.paused) void o.play().catch(() => {}); if (!run && !o.paused) o.pause();
+    if (el) el.muted = true;
+  };
   // the film follows the strip when the maker slides it; the strip follows the film while it plays
   const onScroll = () => {
     if (!sc.current || !pcs.current.length) return;
@@ -133,6 +213,7 @@ export default function CutEditor() {
     if (auto.current) return;
     cur.current = p.i;
     const el = v.current; if (el && Math.abs(el.currentTime - p.src) > 0.05) el.currentTime = p.src;
+    showAlt(pcs.current[p.i], p.src, false);
   };
   // a change to the pieces moves what lies under the gold line: read it again (no scroll happened to say so)
   useEffect(() => { onScroll(); }, [pieces, geo.PPS]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,36 +228,61 @@ export default function CutEditor() {
           else el.pause();
         }
         el.playbackRate = speedOf(c); el.muted = !!c.mute;
+        showAlt(c, Math.max(c.a, el.currentTime), !el.paused);
         if (sc.current) { auto.current = true; sc.current.scrollLeft = xOf(cur.current, Math.max(c.a, el.currentTime)); requestAnimationFrame(() => { auto.current = false; }); }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [xOf]);
+  }, [xOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const play = () => {
     const el = v.current; if (!el || !pieces.length) return;
-    if (!el.paused) { el.pause(); return; }
+    if (!el.paused) { el.pause(); av.current?.pause(); return; }
     const last = pieces.length - 1;
     if (pos.i === last && pos.src >= pieces[last].b - 0.15) { cur.current = 0; el.currentTime = pieces[0].a; if (sc.current) sc.current.scrollLeft = 0; }
     else cur.current = pos.i;
     void el.play();
   };
+  // go to a moment of the finished cut (seconds from its start): the whole-video bar, and its gold knob, use this
+  const goTo = (sec: number) => {
+    const ps = pcs.current; let i = 0;
+    while (i < ps.length - 1 && sec >= starts[i] + pieceSeconds(ps[i])) i++;
+    const p = ps[i]; if (!p || !sc.current) return;
+    v.current?.pause();
+    sc.current.scrollLeft = xOf(i, p.a + Math.max(0, Math.min(pieceSeconds(p), sec - starts[i])) * speedOf(p));
+  };
+  const overDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
+    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    goTo(Math.max(0, Math.min(0.999, (e.clientX - r.left) / Math.max(1, r.width))) * total);
+  };
+  // with a MOUSE the strip is dragged like a phone's (and the gold line's handle the other way: pull it right to go forward); a wheel slides it too
+  const drag = useRef<null | { x: number; left: number; dir: number }>(null);
+  const laneDown = (dir: number) => (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType !== "mouse" || !sc.current) return; drag.current = { x: e.clientX, left: sc.current.scrollLeft, dir }; dragged.current = false; };
+  useEffect(() => {
+    const move = (e: PointerEvent) => { const g = drag.current; if (!g || !sc.current) return; const dx = e.clientX - g.x; if (Math.abs(dx) > 4) { dragged.current = true; v.current?.pause(); } if (dragged.current) sc.current.scrollLeft = g.left + dx * g.dir; };
+    const up = () => { if (drag.current) { drag.current = null; window.setTimeout(() => { dragged.current = false; }, 0); } };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+  }, []);
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && sc.current) sc.current.scrollLeft += e.deltaY; };
 
-  const change = (next: CutPiece[]) => { setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]); setPieces(next); setSel(-1); };
-  const pick = useCallback((i: number) => setSel((s) => (s === i ? -1 : i)), []);
+  const push = () => setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]);
+  const change = (next: CutPiece[]) => { push(); setPieces(next); setSel(-1); };
+  const edit = (i: number, f: (p: CutPiece) => void) => { push(); setPieces(pieces.map((p, k) => { if (k !== i) return p; const n = { ...p }; f(n); return n; })); };
+  const pick = useCallback((i: number) => { if (dragged.current) return; setFixNote(""); setSel((s) => (s === i ? -1 : i)); }, []);
   const here = pieces[pos.i];
-  const canSplit = !!here && pos.src - here.a >= CUT_MIN_S && here.b - pos.src >= CUT_MIN_S;
+  const canSplit = !!here && !here.alt && pos.src - here.a >= CUT_MIN_S && here.b - pos.src >= CUT_MIN_S;
   const onClean = canSplit && !here.mute && spots.some((k) => Math.abs(k - pos.src) < 0.28);
   const joins = pieces.slice(0, -1).map((p, i) => joinOf(p, pieces[i + 1], prep?.levels || []));
   const bumpy = joins.filter((j) => j.kind === "bumpy").length;
-  const fixable = pieces.some((p, i) => joins[i]?.kind === "bumpy" && canBlend(p, pieces[i + 1]));
+  const fixable = pieces.filter((p, i) => joins[i]?.kind === "bumpy" && canBlend(p, pieces[i + 1])).length;
   const split = () => { if (!canSplit) return; const p = here, first: CutPiece = { ...p, b: Math.round(pos.src * 1000) / 1000 }; delete first.blend; change([...pieces.slice(0, pos.i), first, { ...p, a: first.b }, ...pieces.slice(pos.i + 1)]); };
   const del = () => { if (sel < 0 || pieces.length < 2) return; const next = pieces.filter((_, i) => i !== sel).map((p) => ({ ...p })); if (sel > 0) delete next[sel - 1].blend; change(next); };
   const smoothAll = () => change(pieces.map((p, i) => (joins[i]?.kind === "bumpy" && canBlend(p, pieces[i + 1]) ? { ...p, blend: true } : p)));
-  const setBlend = (i: number, on: boolean) => { change(pieces.map((p, k) => { if (k !== i) return p; const n = { ...p }; if (on) n.blend = true; else delete n.blend; return n; })); setSheet(null); };
-  const setSpeed = (s: number) => { if (sel < 0) return; const i = sel; setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]); setPieces(pieces.map((p, k) => { if (k !== i) return p; const n = { ...p }; if (s === 1) delete n.speed; else n.speed = s; return n; })); setSheet(null); };
-  const mute = () => { if (sel < 0) return; const i = sel; setHist((h) => [...h.slice(-39), JSON.stringify(pieces)]); setPieces(pieces.map((p, k) => { if (k !== i) return p; const n = { ...p }; if (p.mute) delete n.mute; else n.mute = true; return n; })); };
+  const setBlend = (i: number, on: boolean) => { edit(i, (n) => { if (on) n.blend = true; else delete n.blend; }); setSheet(null); };
   const undo = () => { const last = hist[hist.length - 1]; if (!last) return; setPieces(JSON.parse(last)); setHist(hist.slice(0, -1)); setSel(-1); };
 
   const untouched = !prep || isUntouched(pieces, prep.dur);
@@ -186,80 +292,136 @@ export default function CutEditor() {
   const now = (starts[pos.i] || 0) + (here ? (pos.src - here.a) / speedOf(here) : 0);
   const grabbed = sel >= 0 ? pieces[sel] : null;
   const J = sheet?.k === "join" ? joins[sheet.i] : null;
-
-  let head = t("Slide the film under the gold line"), body = t("Tap a piece to grab it. Gold arrows mark the clean places to cut.");
-  if (saved) { head = t("Saved! Your cut is being made"); body = t("It lands in your Archive in about a minute. Your original stays as it was."); }
-  else if (saving) { head = t("Saving your cut…"); body = t("One moment."); }
-  else if (save.data?.error) { head = t("That didn't save"); body = save.data.error; }
-  else if (grabbed) { head = t("You grabbed piece {n} · {s} seconds", { n: sel + 1, s: pieceSeconds(grabbed).toFixed(1) }); body = t("Change its speed, mute it, or delete it. Tap it again to let go."); }
-  else if (onClean) { head = t("Clean place to cut"); body = t("It is quiet right here. Split now and the cut will feel natural."); }
+  const fixOf = grabbed ? alts.get(keyOf(grabbed)) : undefined;
+  const tooLong = !!grabbed && grabbed.b - grabbed.a > FIX_MAX_S + 0.01;
+  const waitingHere = !!grabbed && !!wait && wait.key === keyOf(grabbed);
+  const makeEdit = () => {
+    if (!grabbed || wait || words.trim().length < 3) return;
+    setFixNote(""); setWait({ key: keyOf(grabbed), at: Date.now() - 5000, had: fixOf?.url || "" });
+    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words }, { method: "post" });
+  };
+  const thumbX = (p: CutPiece, h: number) => (prep ? -Math.min(prep.tiles - 1, Math.floor((p.a + Math.min(0.5, (p.b - p.a) / 2)) / prep.per)) * prep.tileW * (h / prep.tileH) : 0);
 
   return (
-    <main className="ce">
-      <style>{CSS}</style>
+    <main className={`ce${prep ? "" : " ce-loading"}`} ref={root} style={tall && prep ? { height: tall } : undefined}>
+      <style>{HELPURR_CSS + CSS}</style>
       <header className="ce-top">
         <a href="/web/archive">‹ {t("Archive")}</a>
         <h1>{d.title}</h1>
-        <button type="button" className="ce-rnd" onClick={undo} disabled={!hist.length} aria-label={t("Undo")} title={t("Undo")}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
-        <button type="button" className="ce-save" onClick={() => setSheet({ k: "save" })} disabled={untouched || saving || saved}>{t("Done")}</button>
+        {prep && <button type="button" className="ce-rnd" onClick={undo} disabled={!hist.length} aria-label={t("Undo")} title={t("Undo")}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>}
+        {prep && <button type="button" className="ce-save" onClick={() => setSheet({ k: "save" })} disabled={untouched || saving || saved}>{saved ? t("Saved") : saving ? t("Saving…") : t("Save")}</button>}
       </header>
-      <section className="ce-stage">
-        <div className="ce-view" style={prep ? { aspectRatio: `${prep.w} / ${prep.h}` } : undefined}>
+
+      {!prep && (
+        <section className="ce-load" role="status">
+          {failed ? <p className="ce-load-t">{t("This video could not be opened for editing. Try again in a moment.")}</p> : (<>
+            <HelpurrBar pct={pct} />
+            <p className="ce-load-t">{t("Getting your video ready…")}</p>
+            <p className="ce-load-s">{t("Finding its scenes and listening to the sound. About ten seconds, the first time only.")}</p>
+          </>)}
+        </section>
+      )}
+
+      {prep && (<>
+        <div className="ce-view">
           <video ref={v} src={d.videoUrl} playsInline preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onClick={play} />
-          {pieces.length > 0 && <span className="ce-pill">{t("Piece {n} of {total}", { n: pos.i + 1, total: pieces.length })}</span>}
+          <video ref={av} className="ce-alt" playsInline preload="auto" onClick={play} style={{ opacity: 0 }} />
+          <span className="ce-pill">{t("Piece {n} of {total}", { n: pos.i + 1, total: pieces.length })}</span>
         </div>
-        <div className="ce-side">
-          <div className={`ce-now${grabbed || saved ? " hot" : ""}`} role="status">
-            <img src="/familiar-px.png" alt="" />
-            <div><b>{head}</b><span>{body}{saved && <> <a href="/web/archive">{t("Open the Archive")}</a></>}</span></div>
-          </div>
-          <div className="ce-how">
-            <h3>{t("How it works")}</h3>
-            <div><b>{t("Slide")}</b>{t("Drag the film under the gold line.")}</div>
-            <div><b>{t("Grab")}</b>{t("Tap a piece to grab it. Split first to grab less.")}</div>
-            <div><b>{t("Joins")}</b>{t("Tap a diamond to blend two pieces together.")}</div>
-            <div><b>{t("Done")}</b>{t("Saves a new video. Your original is never changed.")}</div>
-          </div>
-          {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
-        </div>
-      </section>
-      <section className="ce-deck" style={{ ["--ce-h" as string]: `${geo.H}px` }}>
-        <div className="ce-bar">
-          <button type="button" className="ce-play" onClick={play} disabled={!prep} aria-label={playing ? t("Pause") : t("Play")}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff">{playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}</svg>
-          </button>
-          <span className="ce-time">{fmt(now)} <i>/ {fmt(cutSeconds(pieces))}</i></span>
-          <span className="ce-meter" aria-hidden="true">{Array.from({ length: 12 }, (_, k) => <i key={k} className={`${lv * 12 > k + 0.2 ? "on" : ""}${k > 9 ? " h" : k > 7 ? " w" : ""}`} style={{ height: 8 + k * 1.6 }} />)}</span>
-          {prep && <span className="ce-count"><b>{pieces.length}</b> {t("pieces")}<br />{bumpy ? t("{n} bumpy joins", { n: bumpy }) : t("all joins smooth")}</span>}
-        </div>
-        {!prep ? (
-          <div className="ce-wait">{failed ? t("This video could not be opened for editing. Try again in a moment.") : t("Getting your video ready…")}</div>
-        ) : (
-          <>
-            <div className="ce-lane">
-              <div className="ce-head" />
-              <div className="ce-scroll" ref={sc} onScroll={onScroll}>
-                <div className="ce-track">
-                  {pieces.map((p, i) => (
-                    <span key={`${p.a}-${p.b}-${i}`} className="ce-cell">
-                      <PieceCol p={p} i={i} on={i === sel} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} />
-                      {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => setSheet({ k: "join", i })} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
-                    </span>
-                  ))}
-                </div>
+
+        <aside className="ce-panel">
+          {(saved || saving || save.data?.error) && (
+            <div className={`ce-note${saved ? " good" : ""}`} role="status">
+              <b>{saved ? t("Saved! Your cut is being made") : saving ? t("Saving your cut…") : t("That didn't save")}</b>
+              <span>{saved ? t("It lands in your Archive in about a minute. Your original stays as it was.") : saving ? t("One moment.") : save.data?.error}{saved && <> <a href="/web/archive">{t("Open the Archive")}</a></>}</span>
+            </div>
+          )}
+          {!grabbed ? (<>
+            <h2>{t("Edit your video")}</h2>
+            <p className="ce-lead">{t("Slide the film to a moment, then tap a piece of it to change that part.")}</p>
+            <button type="button" className={`ce-act${onClean ? " clean" : ""}`} onClick={split} disabled={!canSplit}>
+              <span className="ce-ic">✂️</span>
+              <span><b>{t("Split here")}{onClean ? " ✓" : ""}</b><small>{here?.alt ? t("A remade piece can't be split. Switch it back to the original first.") : onClean ? t("Good spot: it is quiet here, so the cut will feel natural.") : t("Cuts the video in two at the gold line, at {time}.", { time: fmt(now) })}</small></span>
+            </button>
+            {fixable > 0 && (
+              <button type="button" className="ce-act" onClick={smoothAll}>
+                <span className="ce-ic">🌊</span>
+                <span><b>{t("Smooth the bumpy joins")}</b><small>{t("Blends {n} rough cuts so they flow. Free.", { n: fixable })}</small></span>
+              </button>
+            )}
+            <div className="ce-tip"><img src="/familiar-px.png" alt="" /><span>{t("Tap any piece of the film to change its speed, turn its sound off, delete it{fix}.", { fix: d.canFix ? t(", or describe an edit") : "" })}</span></div>
+            {d.hasShots && <a className="ce-swap" href={`/web/filmedit/${d.id}`}>{t("Swap an actor or retake a scene")} ›</a>}
+          </>) : (<>
+            <div className="ce-grabbed">
+              <i style={prep ? { backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(grabbed, 54) } : undefined} />
+              <span><b>{t("Piece {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt ? ` · ${t("remade")}` : ""}</small></span>
+              <button type="button" className="ce-del" onClick={del} disabled={pieces.length < 2}>🗑 {t("Delete")}</button>
+              <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>✕</button>
+            </div>
+            {d.canFix && (
+              <div className="ce-magic">
+                <label htmlFor="ce-words">✨ {t("Describe an edit and we'll handle the rest")}</label>
+                {fixOf && (
+                  <div className="ce-seg" role="group" aria-label={t("Which version")}>
+                    <button type="button" className={!grabbed.alt ? "on" : ""} onClick={() => grabbed.alt && edit(sel, (n) => { delete n.alt; })}>{t("Original")}</button>
+                    <button type="button" className={grabbed.alt ? "on" : ""} onClick={() => !grabbed.alt && edit(sel, (n) => { n.alt = fixOf.url; })}>{t("New version")}</button>
+                  </div>
+                )}
+                {waitingHere ? (
+                  <div className="ce-making" role="status"><HelpurrBar pct={Math.min(94, 8 + ((Date.now() - (wait?.at || 0)) / 1000 / 200) * 86)} small /><span>{t("Making your edit. About 2 to 4 minutes. You can keep working.")}</span></div>
+                ) : tooLong ? (
+                  <p className="ce-hint">{t("Split this piece to 15 seconds or less first.")}</p>
+                ) : (<>
+                  <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={2} />
+                  <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || !!wait}>{fixOf ? t("Make another edit") : t("Make the edit")}<small>{wait ? t("One edit at a time. The other one is still being made.") : t("Only this piece is remade. Free while we test it ({n} tokens later).", { n: prep ? fixTokens(grabbed.a, grabbed.b, prep.dur) : 0 })}</small></button>
+                </>)}
+                {fixNote && <p className="ce-hint bad">{fixNote}</p>}
+              </div>
+            )}
+            <div className="ce-row"><span className="ce-lab">{t("Speed")}</span>
+              <div className="ce-seg" role="group" aria-label={t("Speed")}>{CUT_SPEEDS.map((s) => <button type="button" key={s} className={speedOf(grabbed) === s ? "on" : ""} onClick={() => edit(sel, (n) => { if (s === 1) delete n.speed; else n.speed = s; })}>{s === 0.5 ? t("Slow") : s === 1 ? t("Normal") : s === 1.5 ? t("Fast") : "2×"}</button>)}</div>
+            </div>
+            <div className="ce-row"><span className="ce-lab">{t("Sound")}</span>
+              <div className="ce-seg" role="group" aria-label={t("Sound")}>
+                <button type="button" className={!grabbed.mute ? "on" : ""} onClick={() => grabbed.mute && edit(sel, (n) => { delete n.mute; })}>🔊 {t("On")}</button>
+                <button type="button" className={grabbed.mute ? "on" : ""} onClick={() => !grabbed.mute && edit(sel, (n) => { n.mute = true; })}>🔇 {t("Off")}</button>
               </div>
             </div>
-            <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span></div>
-            <div className="ce-tools">
-              <button type="button" className={`ce-tool${onClean ? " clean" : ""}`} onClick={split} disabled={!canSplit}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" /></svg><span>{t("Split")}{onClean ? " ✓" : ""}</span><small>{t("Cut at the gold line")}</small></button>
-              <button type="button" className="ce-tool gold" onClick={smoothAll} disabled={!fixable}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z" /></svg><span>{t("Smooth")}</span><small>{t("Blend every bumpy join")}</small></button>
-              <button type="button" className="ce-tool" onClick={() => setSheet({ k: "speed" })} disabled={!grabbed}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg><span>{t("Speed")}</span><small>{t("Slower or faster")}</small></button>
-              <button type="button" className="ce-tool" onClick={mute} disabled={!grabbed}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" />{grabbed?.mute ? <path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /> : <path d="m16 9 5 6M21 9l-5 6" />}</svg><span>{grabbed?.mute ? t("Unmute") : t("Mute")}</span><small>{t("Sound off for this piece")}</small></button>
-              <button type="button" className="ce-tool del" onClick={del} disabled={!grabbed || pieces.length < 2}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg><span>{t("Delete")}</span><small>{t("Take this piece out")}</small></button>
+          </>)}
+        </aside>
+
+        <section className="ce-tl" style={{ ["--ce-h" as string]: `${geo.H}px` }}>
+          <div className="ce-bar">
+            <button type="button" className="ce-play" onClick={play} aria-label={playing ? t("Pause") : t("Play")}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff">{playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}</svg>
+            </button>
+            <span className="ce-time">{fmt(now)} <i>/ {fmt(total)}</i></span>
+            <span className="ce-meter" aria-hidden="true">{Array.from({ length: 10 }, (_, k) => <i key={k} className={`${lv * 10 > k + 0.2 ? "on" : ""}${k > 8 ? " h" : k > 6 ? " w" : ""}`} style={{ height: 7 + k * 1.7 }} />)}</span>
+            <div className="ce-overwrap">
+              <div className="ce-over" onPointerDown={overDrag} onPointerMove={overDrag} role="slider" aria-label={t("Whole video. Drag to jump.")} aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)} tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowRight") goTo(Math.min(total - 0.05, now + 1)); if (e.key === "ArrowLeft") goTo(Math.max(0, now - 1)); }}>
+                {pieces.map((p, i) => <i key={`${keyOf(p)}-${i}`} className={i === sel ? "on" : ""} style={{ flexGrow: pieceSeconds(p), backgroundImage: `url(${prep.strip})`, backgroundPositionX: thumbX(p, 30) }} />)}
+                <b style={{ left: `${total > 0 ? (now / total) * 100 : 0}%` }} />
+              </div>
+              <span className="ce-overlab">{t("Whole video. Drag to jump.")}</span>
             </div>
-          </>
-        )}
-      </section>
+          </div>
+          <div className="ce-lane">
+            <div className="ce-head"><span className="ce-grip" onPointerDown={laneDown(1)} title={t("Drag to scrub")} /></div>
+            <div className="ce-scroll" ref={sc} onScroll={onScroll} onPointerDown={laneDown(-1)} onWheel={onWheel}>
+              <div className="ce-track">
+                {pieces.map((p, i) => (
+                  <span key={`${keyOf(p)}-${i}`} className="ce-cell">
+                    <PieceCol p={p} i={i} on={i === sel} start={starts[i]} geo={geo} prep={prep} spots={spots} onPick={pick} />
+                    {i < pieces.length - 1 && <button type="button" className={`ce-join ${joins[i].kind}`} onClick={() => { if (!dragged.current) setSheet({ k: "join", i }); }} aria-label={joins[i].kind === "bumpy" ? t("Bumpy join") : joins[i].kind === "blend" ? t("Blended join") : t("Smooth join")}><span /></button>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span><span className="ce-cnt">{pieces.length} {t("pieces")}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
+        </section>
+      </>)}
+
       {sheet && <div className="ce-shade" onClick={() => setSheet(null)} />}
       {sheet && (
         <aside className="ce-sheet" role="dialog" aria-modal="true">
@@ -270,16 +432,11 @@ export default function CutEditor() {
             {J.kind === "blend"
               ? <button type="button" className="ce-go ghost" onClick={() => setBlend(i, false)}>{t("Make it a straight cut again")}</button>
               : ok ? <button type="button" className="ce-go" onClick={() => setBlend(i, true)}>{t("Blend them together")}<small>{t("Free. Picture and sound melt across the cut.")}</small></button>
-              : <p className="ce-note">{t("These pieces are too short to blend.")}</p>}
+              : <p className="ce-hint">{t("These pieces are too short to blend.")}</p>}
           </>); })()}
-          {sheet.k === "speed" && grabbed && (<>
-            <h2>{t("Speed")}</h2>
-            <p>{t("Only for the piece you grabbed.")}</p>
-            <div className="ce-opts">{CUT_SPEEDS.map((s) => <button type="button" key={s} className={speedOf(grabbed) === s ? "on" : ""} onClick={() => setSpeed(s)}><span>{s === 0.5 ? "🐢" : s === 1 ? "▶️" : s === 1.5 ? "🐇" : "⚡"}</span><div><b>{s === 0.5 ? t("Slow motion") : s === 1 ? t("Normal") : s === 1.5 ? t("A bit faster") : t("Double speed")}</b><small>{s}×</small></div></button>)}</div>
-          </>)}
           {sheet.k === "save" && (<>
             <h2>{t("Save this cut?")}</h2>
-            <p>{t("It is saved as a new video, {len} long. Your original stays exactly as it was.", { len: fmt(cutSeconds(pieces)) })}</p>
+            <p>{t("It is saved as a new video, {len} long. Your original stays exactly as it was.", { len: fmt(total) })}</p>
             <button type="button" className="ce-go" onClick={doSave}>{t("Save my cut")}<small>{t("{n} tokens · ready in about a minute", { n: d.cost })}</small></button>
           </>)}
         </aside>
@@ -288,101 +445,121 @@ export default function CutEditor() {
   );
 }
 
+
 const CSS = `
-.ce{--cream:#F4F1E6;--card:#FEFDF9;--ink:#14201A;--soft:#4A554E;--line:#D7DCCB;--green:#0C7A46;--green2:#12A85E;--mint:#8FE5B5;--gold:#F2C14E;--amber:#FF9F43;--deck:#101A15;--deck2:#1B2922;--deck3:#26372E;max-width:1240px;margin:0 auto;padding:10px max(12px,env(safe-area-inset-left)) 28px;display:grid;gap:10px;color:var(--ink)}
-.ce *{box-sizing:border-box}.ce>*,.ce-stage>*{min-width:0}
+.ce{--card:#FEFDF9;--ink:#14201A;--soft:#4A554E;--line:#D9DECE;--green:#0C7A46;--green2:#12A85E;--tint:#EAF6EE;--gold:#F2C14E;--gold2:#B98A12;--amber:#F08A24;--lane:#EEF2E6;max-width:1320px;margin:0 auto;padding:10px max(12px,env(safe-area-inset-left)) 20px;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+.ce *{box-sizing:border-box}.ce>*{min-width:0}
 .ce button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none}
-.ce button:focus-visible,.ce a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ce button:focus-visible,.ce a:focus-visible,.ce-over:focus-visible,.ce textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .ce-top{display:flex;align-items:center;gap:8px}
 .ce-top a{color:var(--green);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
 .ce-top h1{flex:1;min-width:0;margin:0;font:800 18px/1.2 Poppins,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ce-rnd{width:44px;height:44px;border-radius:99px;background:var(--card)!important;box-shadow:0 0 0 1.5px var(--line);display:grid;place-items:center;color:var(--ink)!important}
+.ce-rnd{width:44px;height:44px;border-radius:99px;background:var(--card)!important;box-shadow:0 0 0 1.5px var(--line);display:grid!important;place-items:center;color:var(--ink)!important;padding:0!important}
 .ce-rnd:disabled{opacity:.35}
-.ce-save{min-height:44px;padding:0 20px;border-radius:99px;background:linear-gradient(100deg,var(--green2),var(--green))!important;color:#fff!important;font:800 14.5px Poppins,system-ui,sans-serif;box-shadow:0 8px 18px -10px rgba(12,122,70,.9)}
-.ce-save:disabled{opacity:.45;box-shadow:none}
-.ce-stage{display:grid;gap:10px}
-.ce-view{position:relative;border-radius:22px;overflow:hidden;background:#0c120f;aspect-ratio:16/9;max-height:46vh;margin:0 auto;max-width:100%;box-shadow:0 22px 40px -26px rgba(20,32,26,.7),0 0 0 1px rgba(20,32,26,.12)}
-.ce-view video{width:100%;height:100%;display:block;object-fit:contain;cursor:pointer}
+.ce-save{min-height:44px;padding:0 22px!important;border-radius:99px;background:linear-gradient(100deg,var(--green2),var(--green))!important;color:#fff!important;font:800 15px Poppins,system-ui,sans-serif;box-shadow:0 8px 18px -10px rgba(12,122,70,.9)}
+.ce-save:disabled{opacity:.4;box-shadow:none}
+.ce-load{margin:8vh auto 0;width:min(520px,100%);padding:26px 22px 22px;border-radius:26px;background:var(--card);box-shadow:0 0 0 1.5px var(--line),0 26px 44px -34px rgba(20,32,26,.5);text-align:center}
+.ce-load-t{margin:14px 0 2px;font:800 19px Poppins,system-ui,sans-serif}
+.ce-load-s{margin:0;color:var(--soft);font-size:14px}
+.ce-view{position:relative;border-radius:22px;overflow:hidden;background:#0c120f;height:34vh;min-height:180px;box-shadow:0 22px 40px -28px rgba(20,32,26,.7),0 0 0 1px rgba(20,32,26,.12)}
+.ce-view video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;cursor:pointer;background:#0c120f}
+.ce-view .ce-alt{pointer-events:none;transition:opacity .12s}
 .ce-pill{position:absolute;left:11px;top:11px;padding:5px 11px;border-radius:99px;background:rgba(16,26,21,.78);color:#fff;font-weight:700;font-size:12px}
-.ce-side{display:contents}
-.ce-now{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1.5px var(--line)}
-.ce-now img{width:40px;height:40px;image-rendering:pixelated;flex:none}
-.ce-now b{display:block;font:700 15px/1.25 Poppins,system-ui,sans-serif}.ce-now span{display:block;color:var(--soft);font-size:13.5px;line-height:1.35}
-.ce-now a{color:var(--green);font-weight:700}
-.ce-now.hot{box-shadow:0 0 0 2.5px var(--gold);background:#FFFBEA}
-.ce-how{display:none}
-.ce-swap{color:var(--green);font-weight:700;font-size:14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
-.ce-deck{border-radius:26px;background:linear-gradient(180deg,#16231C,var(--deck));color:#fff;padding:12px 0;overflow:hidden;box-shadow:0 26px 44px -30px rgba(20,32,26,.9),inset 0 1px 0 rgba(255,255,255,.07)}
-.ce-bar{display:flex;align-items:center;gap:11px;padding:0 14px 10px}
-.ce-play{width:54px;height:54px;border-radius:99px;background:linear-gradient(140deg,var(--green2),var(--green))!important;display:grid;place-items:center;box-shadow:0 0 0 3px rgba(255,255,255,.13),0 10px 20px -8px rgba(18,168,94,.8);flex:none}
-.ce-play:disabled{opacity:.4}
-.ce-time{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.ce-time i{font-style:normal;color:#8FA197;font-size:13px}
-.ce-meter{display:flex;align-items:flex-end;gap:3px;height:26px}
-.ce-meter i{width:5px;border-radius:2px;background:#2C3E34}
-.ce-meter i.on{background:var(--mint)}.ce-meter i.on.w{background:var(--gold)}.ce-meter i.on.h{background:#FF6B5E}
-.ce-count{margin-left:auto;font-weight:600;font-size:12.5px;color:#B8C7BD;text-align:right;line-height:1.3}.ce-count b{color:#fff;font-size:14px}
-.ce-wait{padding:34px 16px;text-align:center;color:#B8C7BD;font-weight:600;background:linear-gradient(100deg,transparent 30%,rgba(143,229,181,.12) 50%,transparent 70%);background-size:220% 100%;animation:ce-sh 1.4s linear infinite}
-@keyframes ce-sh{to{background-position:-220% 0}}
-.ce-lane{position:relative}
-.ce-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}.ce-scroll::-webkit-scrollbar{display:none}
-.ce-track{display:flex;align-items:stretch;padding:0 50%;width:max-content}
+/* THE PANEL: what you can do right now, in words */
+.ce-panel{order:3;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.ce-panel h2{margin:0;font:800 20px/1.2 Poppins,system-ui,sans-serif}
+.ce-lead{margin:-4px 0 2px;color:var(--soft);font-size:14px}
+.ce-act{display:flex!important;align-items:center;gap:12px;text-align:left;width:100%;min-height:64px;padding:10px 14px!important;border-radius:18px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);color:var(--ink)!important;transition:transform .12s,box-shadow .12s}
+.ce-act:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 0 2px var(--green),0 10px 18px -14px rgba(12,122,70,.8)}
+.ce-act:disabled{opacity:.5}
+.ce-act.clean{box-shadow:0 0 0 2.5px var(--gold);background:#FFFBEA!important}
+.ce-ic{width:44px;height:44px;border-radius:14px;background:var(--tint);display:grid;place-items:center;font-size:21px;flex:none}
+.ce-act b{display:block;font:700 16px Poppins,system-ui,sans-serif}.ce-act small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+.ce-tip{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:var(--tint);font-size:13.5px;color:var(--ink)}
+.ce-tip img{width:34px;height:34px;image-rendering:pixelated;flex:none}
+.ce-swap{color:var(--green);font-weight:700;font-size:14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.ce-note{padding:10px 12px;border-radius:16px;background:#FFF3F0;box-shadow:0 0 0 1.5px #F1C4BB}
+.ce-note.good{background:#FFFBEA;box-shadow:0 0 0 2px var(--gold)}
+.ce-note b{display:block;font:700 15px Poppins,system-ui,sans-serif}.ce-note span{font-size:13.5px;color:var(--soft)}.ce-note a{color:var(--green);font-weight:700}
+.ce-grabbed{display:flex;align-items:center;gap:11px}
+.ce-grabbed i{width:74px;height:54px;border-radius:12px;background-size:auto 100%;background-repeat:no-repeat;background-color:#223;box-shadow:0 0 0 3px var(--gold);flex:none}
+.ce-grabbed b{display:block;font:800 19px/1.15 Poppins,system-ui,sans-serif}.ce-grabbed small{color:var(--soft);font-size:13.5px}
+.ce-grabbed span{flex:1;min-width:0}
+.ce-x{width:44px;height:44px;border-radius:99px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);font-size:15px;color:var(--soft)!important;padding:0!important}
+.ce-magic{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
+.ce-magic label{font:800 15.5px/1.25 Poppins,system-ui,sans-serif}
+.ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
+.ce-making{display:grid;gap:4px;font-size:13.5px;color:var(--soft);text-align:center}
+.ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}
+.ce-row{display:flex;align-items:center;gap:10px}
+.ce-lab{width:58px;flex:none;font:700 14px Poppins,system-ui,sans-serif}
+.ce-seg{flex:1;display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--lane)}
+.ce-seg button{flex:1;min-height:40px;border-radius:11px;font-weight:700;font-size:13.5px;color:var(--soft)!important;padding:0 4px!important;white-space:nowrap}
+.ce-seg button.on{background:#fff!important;color:var(--green)!important;box-shadow:0 1px 3px rgba(20,32,26,.18),0 0 0 1.5px var(--green)}
+.ce-del{min-height:44px;border-radius:14px;color:#A3271C!important;font-weight:700;font-size:14.5px;background:#FFF3F0!important;padding:0 14px!important}
+.ce-del:disabled{opacity:.4}
+/* THE FILM: the whole of it on one bar, and the stretch around the gold line large beneath */
+.ce-tl{order:2;border-radius:22px;background:var(--card);box-shadow:0 0 0 1.5px var(--line);padding:12px 0 10px;overflow:hidden}
+.ce-bar{display:flex;align-items:center;gap:11px;padding:0 14px 8px;flex-wrap:wrap}
+.ce-play{width:52px;height:52px;border-radius:99px;background:linear-gradient(140deg,var(--green2),var(--green))!important;display:grid!important;place-items:center;box-shadow:0 10px 20px -8px rgba(18,168,94,.8);flex:none;padding:0!important}
+.ce-time{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;font-family:Poppins,system-ui,sans-serif}.ce-time i{font-style:normal;color:#7C8A80;font-size:13px;font-weight:600}
+.ce-meter{display:flex;align-items:flex-end;gap:3px;height:24px}
+.ce-meter i{width:5px;border-radius:2px;background:#DDE3D5}
+.ce-meter i.on{background:var(--green2)}.ce-meter i.on.w{background:var(--gold)}.ce-meter i.on.h{background:#E5533D}
+.ce-overwrap{flex:1 1 100%;min-width:0;display:grid;gap:3px}
+.ce-over{position:relative;display:flex;gap:2px;height:30px;border-radius:9px;cursor:pointer;touch-action:none;user-select:none}
+.ce-over i{display:block;flex:1 1 0;min-width:2px;border-radius:5px;background-size:auto 100%;background-repeat:no-repeat;background-color:#C9D2C6;opacity:.85}
+.ce-over i.on{box-shadow:0 0 0 2.5px var(--gold);opacity:1;z-index:1}
+.ce-over b{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;border-radius:4px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(20,32,26,.45);pointer-events:none;z-index:2}
+.ce-overlab{font-size:11.5px;font-weight:600;color:#7C8A80}
+.ce-lane{position:relative;background:var(--lane);padding:6px 0 8px}
+.ce-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab}.ce-scroll::-webkit-scrollbar{display:none}
+.ce-scroll:active{cursor:grabbing}
+.ce-track{display:flex;align-items:stretch;padding:0 50%;width:max-content;user-select:none}
 .ce-cell{display:flex;align-items:stretch}
-.ce-col{position:relative;flex:none;display:grid!important;grid-template-rows:17px var(--ce-h) 30px;gap:4px;padding:0!important;text-align:left;border-radius:0!important;min-height:0!important}
-.ce-rul{position:relative;display:block;font-weight:600;font-size:10px;color:#7F9388}
-.ce-rul u{position:absolute;top:0;text-decoration:none;padding-left:4px;border-left:1px solid #3A4D42;height:15px;line-height:11px}
-.ce-rul s{position:absolute;bottom:-3px;margin-left:-5px;border:5px solid transparent;border-top:7px solid var(--gold);filter:drop-shadow(0 0 4px rgba(242,193,78,.9))}
-.ce-pic{position:relative;display:flex;border-radius:12px;overflow:hidden;background:#223;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-.ce-pic i{display:block;height:100%;background-size:auto 100%;background-repeat:no-repeat;flex:none}
-.ce-pic em{position:absolute;left:6px;top:6px;font-weight:700;font-size:10.5px;font-style:normal;background:rgba(16,26,21,.75);padding:1px 7px;border-radius:99px;z-index:4}
-.ce-col.on .ce-pic{box-shadow:0 0 0 3px var(--gold),0 0 22px rgba(242,193,78,.55)}
-.ce-col.on .ce-pic::before,.ce-col.on .ce-pic::after{content:"";position:absolute;top:0;bottom:0;width:11px;background:var(--gold) center/3px 20px no-repeat linear-gradient(#7a5a06,#7a5a06);z-index:3}
-.ce-col.on .ce-pic::before{left:0}.ce-col.on .ce-pic::after{right:0}
-.ce-snd{display:block;border-radius:8px;background:var(--deck2);overflow:hidden}.ce-snd canvas{display:block;width:100%;height:30px}
-.ce-join{position:relative;flex:none;width:20px;display:grid!important;grid-template-rows:17px var(--ce-h) 1fr;gap:4px;z-index:5;padding:0!important;min-height:0!important}
-.ce-join::after{content:"";position:absolute;inset:0 -12px}
-.ce-join span{grid-row:2;align-self:center;justify-self:center;width:15px;height:15px;border-radius:5px;transform:rotate(45deg);background:var(--green2);box-shadow:0 0 0 2.5px var(--deck),0 0 12px rgba(18,168,94,.9)}
-.ce-join.bumpy span{background:var(--amber);box-shadow:0 0 0 2.5px var(--deck),0 0 14px rgba(255,159,67,.95);animation:ce-pu 1.6s ease-in-out infinite}
-.ce-join.blend span{background:linear-gradient(135deg,var(--mint),var(--gold));box-shadow:0 0 0 2.5px var(--deck),0 0 14px rgba(242,193,78,.9)}
+.ce-col{position:relative;flex:none;display:grid!important;grid-template-rows:16px var(--ce-h) 28px;gap:4px;padding:0!important;text-align:left;border-radius:0!important;min-height:0!important;cursor:inherit!important}
+.ce-rul{position:relative;display:block;font-weight:700;font-size:10px;color:#7C8A80}
+.ce-rul u{position:absolute;top:0;text-decoration:none;padding-left:4px;border-left:1.5px solid #C2CBBD;height:14px;line-height:11px}
+.ce-rul s{position:absolute;bottom:-3px;margin-left:-5px;border:5px solid transparent;border-top:7px solid var(--gold2)}
+.ce-pic{position:relative;display:flex;border-radius:12px;overflow:hidden;background:#223;box-shadow:0 2px 6px -2px rgba(20,32,26,.35)}
+.ce-pic i{display:block;height:100%;background-size:auto 100%;background-repeat:no-repeat;flex:none;pointer-events:none}
+.ce-pic em{position:absolute;left:6px;top:6px;font-weight:700;font-size:10.5px;font-style:normal;background:rgba(16,26,21,.78);color:#fff;padding:1px 7px;border-radius:99px;z-index:4}
+.ce-col.alt .ce-pic em{background:var(--gold);color:#2c2100}
+.ce-col.on .ce-pic{box-shadow:0 0 0 3.5px var(--gold),0 6px 16px -4px rgba(185,138,18,.7)}
+.ce-snd{display:block;border-radius:8px;background:#fff;overflow:hidden}.ce-snd canvas{display:block;width:100%;height:28px}
+.ce-join{position:relative;flex:none;width:20px;display:grid!important;grid-template-rows:16px var(--ce-h) 1fr;gap:4px;z-index:5;padding:0!important;min-height:0!important}
+.ce-join::after{content:"";position:absolute;inset:0 -10px}
+.ce-join span{grid-row:2;align-self:center;justify-self:center;width:15px;height:15px;border-radius:5px;transform:rotate(45deg);background:var(--green2);box-shadow:0 0 0 2.5px var(--lane)}
+.ce-join.bumpy span{background:var(--amber);box-shadow:0 0 0 2.5px var(--lane),0 0 10px rgba(240,138,36,.9);animation:ce-pu 1.6s ease-in-out infinite}
+.ce-join.blend span{background:linear-gradient(135deg,var(--green2),var(--gold))}
 @keyframes ce-pu{50%{transform:rotate(45deg) scale(1.25)}}
-.ce-head{position:absolute;left:50%;top:10px;bottom:-2px;width:3px;margin-left:-1.5px;background:var(--gold);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1px rgba(16,26,21,.7),0 0 12px rgba(242,193,78,.7)}
-.ce-head::before{content:"";position:absolute;left:-7.5px;top:-9px;border:9px solid transparent;border-top:11px solid var(--gold)}
-.ce-key{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px;padding:9px 12px 0;font-weight:600;font-size:11.5px;color:#B8C7BD}
+.ce-head{position:absolute;left:50%;top:2px;bottom:2px;width:3px;margin-left:-1.5px;background:var(--gold2);border-radius:3px;pointer-events:none;z-index:6;box-shadow:0 0 0 1.5px #fff}
+.ce-grip{position:absolute;left:-13px;top:-2px;width:29px;height:22px;border-radius:8px 8px 12px 12px;background:var(--gold);box-shadow:0 0 0 2px #fff,0 3px 8px rgba(20,32,26,.4);pointer-events:auto;cursor:ew-resize;touch-action:none}
+.ce-grip::after{content:"";position:absolute;left:9px;right:9px;top:6px;height:9px;border-left:2px solid #7a5a06;border-right:2px solid #7a5a06}
+.ce-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 14px 0;font-weight:600;font-size:11.5px;color:#66756B}
 .ce-key i{display:inline-block;width:9px;height:9px;border-radius:3px;transform:rotate(45deg);margin-right:7px;background:var(--green2)}
-.ce-key i.b{background:var(--amber)}.ce-key i.t{transform:none;width:0;height:0;border-radius:0;background:none;border:5px solid transparent;border-top:7px solid var(--gold);vertical-align:-5px;margin-right:5px}
-.ce-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:11px 11px 0}
-.ce-tool{min-height:68px;border-radius:18px;background:var(--deck3)!important;color:#fff!important;display:grid!important;place-items:center;align-content:center;gap:4px;font-weight:700;font-size:12.5px;padding:6px 2px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.ce-tool svg{width:23px;height:23px}.ce-tool small{display:none}
-.ce-tool:disabled{opacity:.34}
-.ce-tool.gold{background:linear-gradient(140deg,#F7D26B,#E0A921)!important;color:#2c2100!important;box-shadow:0 10px 20px -12px rgba(242,193,78,.95)}
-.ce-tool.clean{box-shadow:0 0 0 2.5px var(--gold),0 0 18px rgba(242,193,78,.55)}
-.ce-tool.del:not(:disabled){color:#FFB4AB!important}
+.ce-key i.b{background:var(--amber)}.ce-key i.t{transform:none;width:0;height:0;border-radius:0;background:none;border:5px solid transparent;border-top:7px solid var(--gold2);vertical-align:-5px;margin-right:5px}
+.ce-cnt{margin-left:auto;color:var(--ink);font-weight:700}
 .ce-shade{position:fixed;inset:0;background:rgba(20,32,26,.5);z-index:60}
 .ce-sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);color:var(--ink);border-radius:26px 26px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:ce-up .24s cubic-bezier(.2,.8,.2,1)}
 @keyframes ce-up{from{transform:translateY(40px);opacity:0}}
 .ce-grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .ce-sheet h2{margin:0 0 3px;font:800 21px Poppins,system-ui,sans-serif}
 .ce-sheet p{margin:0 0 12px;color:var(--soft);font-size:14.5px}
-.ce-note{font-weight:600}
-.ce-opts{display:grid;gap:8px}
-.ce-opts button{display:flex!important;align-items:center;gap:12px;text-align:left;min-height:60px;padding:9px 13px!important;border-radius:18px;background:#fff!important;box-shadow:0 0 0 1.5px var(--line);width:100%;color:var(--ink)!important}
-.ce-opts button.on{box-shadow:0 0 0 2.5px var(--green);background:#EAF6EE!important}
-.ce-opts b{display:block;font:700 15px Poppins,system-ui,sans-serif}.ce-opts small{color:var(--soft);font-size:13px}
-.ce-opts span{width:42px;height:42px;border-radius:14px;background:#EAF6EE;display:grid;place-items:center;font-size:20px;flex:none}
-.ce-go{width:100%;min-height:56px;border-radius:18px;background:linear-gradient(100deg,var(--green2) 30%,var(--green))!important;color:#fff!important;font:800 17px Poppins,system-ui,sans-serif;box-shadow:0 12px 22px -12px rgba(12,122,70,.95)}
-.ce-go small{display:block;font:600 12.5px Inter,system-ui,sans-serif;opacity:.9}
+.ce-go{width:100%;min-height:54px;border-radius:16px;background:linear-gradient(100deg,var(--green2) 30%,var(--green))!important;color:#fff!important;font:800 16.5px Poppins,system-ui,sans-serif;box-shadow:0 12px 22px -12px rgba(12,122,70,.95);padding:6px 12px!important}
+.ce-go:disabled{opacity:.45;box-shadow:none}
+.ce-go small{display:block;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.92}
 .ce-go.ghost{background:#fff!important;color:var(--ink)!important;box-shadow:0 0 0 1.5px var(--line)}
 @media(min-width:900px){
-  .ce{padding-top:16px;gap:14px}.ce-top h1{font-size:24px}
-  .ce-stage{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
-  .ce-view{max-height:52vh}
-  .ce-side{display:grid;gap:12px}
-  .ce-how{display:grid;gap:8px;padding:14px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1.5px var(--line)}
-  .ce-how h3{margin:0;font:800 15px Poppins,system-ui,sans-serif}.ce-how div{display:flex;gap:10px;font-size:13.5px;color:var(--soft)}.ce-how b{color:var(--ink);min-width:64px}
-  .ce-tools{grid-template-columns:repeat(5,minmax(0,180px));justify-content:center;gap:10px}
-  .ce-tool{min-height:70px;grid-template-columns:auto auto;justify-content:center;column-gap:10px;row-gap:0;font-size:15px;text-align:left;place-items:center start}
-  .ce-tool svg{grid-row:1/3}.ce-tool small{display:block;font-weight:500;font-size:11.5px;opacity:.75}
-  .ce-sheet{left:auto;right:max(18px,calc(50vw - 602px));bottom:auto;top:120px;width:410px;border-radius:26px;box-shadow:0 30px 60px -30px rgba(20,32,26,.8)}
-  .ce-grab{display:none}.ce-shade{background:rgba(20,32,26,.28)}
+  .ce{display:grid;grid-template-columns:minmax(0,1fr) 392px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "view panel" "tl tl";gap:12px;padding-top:12px;padding-bottom:10px}
+  .ce.ce-loading{display:flex}
+  .ce-top{grid-area:top}.ce-top h1{font-size:22px}
+  .ce-view{grid-area:view;height:auto;min-height:0}
+  .ce-panel{grid-area:panel;overflow-y:auto;min-height:0}
+  .ce-tl{grid-area:tl}
+  .ce-overwrap{flex:1 1 0}
+  .ce-sheet{left:50%;right:auto;bottom:auto;top:22vh;width:430px;margin-left:-215px;border-radius:26px;box-shadow:0 30px 60px -30px rgba(20,32,26,.8)}
+  .ce-grab{display:none}
 }
-@media(prefers-reduced-motion:reduce){.ce-join.bumpy span,.ce-wait,.ce-sheet{animation:none}}
+@media(prefers-reduced-motion:reduce){.ce-join.bumpy span,.ce-sheet{animation:none}.ce-act{transition:none}}
 `;

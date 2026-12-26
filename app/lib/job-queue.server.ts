@@ -2249,7 +2249,8 @@ async function runJob(
       // The enqueue side (web.studio videoedit) asserts "creatorvideo"; a throw
       // here terminal-fails the job → refundPrepaidOnce returns the tokens.
       // (a CUT of a video they already made, web.cut.$id.tsx, is open to every plan: it is their own piece, trimmed)
-      if (payload.editOp !== "cut") {
+      // (so is an edit they DESCRIBE of a stretch of it, "fix": the same editor, admin-only at its door until it is proven)
+      if (payload.editOp !== "cut" && payload.editOp !== "fix") {
         const { assertCapability } = await import("./capabilities.server");
         assertCapability(shop.activePlan, "creatorvideo");
       }
