@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "1 edit being made": "1 edición en curso",
   "Scene {n} of {total}": "Escena {n} de {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Desliza la película hasta un momento y toca una escena para cambiarla.",
   "Tap any scene to take it out{fix}.": "Toca cualquier escena para quitarla{fix}.",
@@ -5083,6 +5084,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "1 edit being made": "1 modification en cours",
   "Scene {n} of {total}": "Scène {n} sur {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Faites glisser le film jusqu'à un moment, puis touchez une scène pour la modifier.",
   "Tap any scene to take it out{fix}.": "Touchez une scène pour la retirer{fix}.",
@@ -10140,6 +10142,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "1 edit being made": "1 Bearbeitung läuft",
   "Scene {n} of {total}": "Szene {n} von {total}",
   "Slide the film to a moment, then tap a scene to change it.": "Schieb den Film zu einem Moment und tippe dann eine Szene an, um sie zu ändern.",
   "Tap any scene to take it out{fix}.": "Tippe eine Szene an, um sie herauszunehmen{fix}.",
@@ -15205,6 +15208,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "1 edit being made": "正在制作 1 个修改",
   "Scene {n} of {total}": "第 {n} / {total} 个场景",
   "Slide the film to a moment, then tap a scene to change it.": "把影片滑到某个时刻，再点一个场景来修改它。",
   "Tap any scene to take it out{fix}.": "点任意场景即可把它拿掉{fix}。",
@@ -20322,6 +20326,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "1 edit being made": "1 ترمیم بن رہی ہے",
   "Scene {n} of {total}": "منظر {n} از {total}",
   "Slide the film to a moment, then tap a scene to change it.": "فلم کو کسی لمحے تک سرکائیں، پھر کسی منظر کو بدلنے کے لیے اسے چھوئیں۔",
   "Tap any scene to take it out{fix}.": "کسی بھی منظر کو چھو کر اسے نکالیں{fix}۔",

@@ -200,7 +200,8 @@ export default function CutEditor() {
   const prep = look.data?.prep || null, failed = look.state === "idle" && look.data != null && !look.data.prep;
 
   useEffect(() => { if (look.state === "idle" && look.data == null) look.load(`/web/cut/${d.id}?prep=1`); }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (prep) setPieces(piecesFromCuts(prep.cuts, prep.dur)); }, [prep]);
+  const laid = useRef("");
+  useEffect(() => { if (!prep || laid.current === d.id) return; laid.current = d.id; setPieces(piecesFromCuts(prep.cuts, prep.dur)); }, [prep, d.id]);
   useEffect(() => { if (prep) return; const id = window.setInterval(() => setPct((p) => Math.min(92, p + 6)), 900); return () => window.clearInterval(id); }, [prep]);
   // ONE SCREEN on a computer: the editor is as tall as the window under the site's own bar, so the film, the controls and the strip are all in view at once
   useEffect(() => {
@@ -521,7 +522,7 @@ export default function CutEditor() {
               </div>
             </div>
           </div>
-          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span>{nWait > 0 && <button type="button" className="ce-mk" onClick={() => setSel(-1)}>✨ {t("{n} edits being made", { n: nWait })}</button>}<span className="ce-cnt">{t("{n} scenes", { n: pieces.length })}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
+          <div className="ce-key"><span><i />{t("smooth join")}</span><span><i className="b" />{t("bumpy join, tap to blend")}</span><span><i className="t" />{t("clean place to cut")}</span>{nWait > 0 && <button type="button" className="ce-mk" onClick={() => setSel(-1)}>✨ {nWait === 1 ? t("1 edit being made") : t("{n} edits being made", { n: nWait })}</button>}<span className="ce-cnt">{t("{n} scenes", { n: pieces.length })}{bumpy ? ` · ${t("{n} bumpy joins", { n: bumpy })}` : ""}</span></div>
         </section>
       </>)}
 
@@ -704,8 +705,8 @@ a.ce-act{text-decoration:none}
 .ce-key i{display:inline-block;width:9px;height:9px;border-radius:3px;transform:rotate(45deg);margin-right:7px;background:var(--green2)}
 .ce-key i.b{background:var(--amber)}.ce-key i.t{transform:none;width:0;height:0;border-radius:0;background:none;border:5px solid transparent;border-top:7px solid var(--gold2);vertical-align:-5px;margin-right:5px}
 .ce-cnt{margin-left:auto;color:var(--ink);font-weight:700}
-.ce-shade{position:fixed;inset:0;background:rgba(20,32,26,.5);z-index:60}
-.ce-sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);color:var(--ink);border-radius:26px 26px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:ce-up .24s cubic-bezier(.2,.8,.2,1)}
+.ce-shade{position:fixed;inset:0;background:rgba(20,32,26,.5);z-index:10700}
+.ce-sheet{position:fixed;left:0;right:0;bottom:0;z-index:10701;background:var(--card);color:var(--ink);border-radius:26px 26px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:ce-up .24s cubic-bezier(.2,.8,.2,1)}
 @keyframes ce-up{from{transform:translateY(40px);opacity:0}}
 .ce-grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .ce-sheet h2{margin:0 0 3px;font:800 21px Poppins,system-ui,sans-serif}
@@ -730,7 +731,7 @@ a.ce-act{text-decoration:none}
 /* A SHORT LAPTOP SCREEN: the legend and the bar's caption give their room to the film and its controls, so nothing in the panel is cut off */
 @media(min-width:900px) and (max-height:700px){.ce{gap:8px;padding-top:6px;padding-bottom:6px}.ce-key,.ce-overlab{display:none}.ce-tl{padding:8px 0 0}.ce-lane{border-radius:0 0 22px 22px}.ce-panel{padding:10px;gap:8px}.ce-magic{padding:8px 10px;gap:6px}.ce-stack i,.ce-stack video{width:64px;height:37px}.ce-grabbed i{width:54px;height:38px}.ce-magic .ce-go{min-height:44px}.ce-top h1{font-size:19px}.ce-rnd,.ce-save{min-height:40px;height:40px}.ce-rnd{width:40px}}
 /* ON A PHONE: the legend gives its room to the film strip, and a grabbed piece pulls its controls up into view under a shorter film */
-@media(max-width:899px){.ce-magic label{white-space:normal}.ce-bar{gap:8px}.ce-play{width:46px;height:46px}.ce-time{font-size:16px}.ce-where{padding:3px 9px;font-size:12px}.ce-meter{gap:2px}.ce-meter i{width:4px}.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{width:min(100%,calc(24vh*var(--arn,1.78)))}}
+@media(max-width:899px){body:has(.ce-sheet) .mm-fab{display:none}.ce-sheet{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}.ce-gorow{flex-direction:column-reverse}.ce-engs{flex:none}.ce-engs button{min-height:36px}.ce-magic textarea{min-height:66px}.ce-magic label{white-space:normal}.ce-bar{gap:8px}.ce-play{width:46px;height:46px}.ce-time{font-size:16px}.ce-where{padding:3px 9px;font-size:12px}.ce-meter{gap:2px}.ce-meter i{width:4px}.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{width:min(100%,calc(24vh*var(--arn,1.78)))}}
 /* the site's floating Helpurr would sit on the strip's corner; on a computer the editor keeps its own Helpurr in the panel */
 @media(min-width:900px){body:has(main.ce) .mm-fab{display:none}}
 @media(prefers-reduced-motion:reduce){.ce-join.bumpy span,.ce-sheet{animation:none}.ce-act{transition:none}}
