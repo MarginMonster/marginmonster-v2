@@ -74,6 +74,7 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   assert.ok(!fixWantsText("she doesn't smile, he's holding nothing"));
   // what is HEARD is its own kind of edit: the engine is let off keeping the old sound, and no picture is drawn for it
   assert.ok(fixWantsSound('he says "Get out of my house" instead') && !fixWantsText('he says "Get out of my house" instead'));
+  assert.ok(fixWantsSound("He needs to look slightly confused and ask \"What would that mean?\" he is holding nothing"), "his own words, 12-26");
   assert.ok(fixWantsSound("change her line to I never loved you") && fixWantsSound("no music in this scene"));
   assert.ok(!fixWantsSound('the sign says "OPEN"') && !fixWantsSound("he looks at the door before he speaks") && !fixWantsSound("she smiles"));
   assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: fixWantsSound(words) ? "auto" : "origin"'));

@@ -156,7 +156,7 @@ export const fixTokens = (a: number, b: number): number => Math.max(25, Math.cei
 /** DOES THE EDIT ASK FOR WRITING? Video engines cannot spell (the owner's book page, 12-26, failed on both). Such an edit is first
  *  drawn as ONE picture by the model that can write, and that picture is handed to the video engine as what the result must look like. */
 const FIX_WRITING = /\b(read|reads|reading|text|written|write|writes|writing|handwrit\w*|sign|label|title|caption|letters?|spell\w*|crayon)\b/i;
-const FIX_SPEECH = /\b(say|says|said|saying|tell|tells|whisper\w*|shout\w*|yell\w*|scream\w*|dialogue|dialog|lines?|voice\w*|sound\w*|audio|music|sing\w*|silen\w*|quiet\w*|loud\w*|mute\w*)\b/i;
+const FIX_SPEECH = /\b(say|says|said|saying|tell|tells|ask|asks|asking|answers?|repl(?:y|ies)|mutters?|whisper\w*|shout\w*|yell\w*|scream\w*|dialogue|dialog|lines?|voice\w*|sound\w*|audio|music|sing\w*|silen\w*|quiet\w*|loud\w*|mute\w*)\b/i;
 /** An edit to what is HEARD (a line of dialogue, a voice, the music). The owner 12-26: "I tried to change dialogue in scene but it
  *  didn't change" — every edit was sent with the order to keep the original sound, so no engine could. Writing on a thing
  *  ("the sign says OPEN") is a picture edit and is not this. */
