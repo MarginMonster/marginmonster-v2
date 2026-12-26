@@ -33,7 +33,7 @@ import { mirrorRender, storageEnabled } from "./object-storage.server";
 import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
-import { altOk, altPath, fixWantsText, fixWantsSound, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, fixWantsText, fixWantsSound, fixBig, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -363,9 +363,9 @@ async function fixClip(params: EditVideoParams): Promise<string> {
   const outPath = path.join(rendersDir(), fileName);
   try {
     const src = await materializeSource(params.sourceVideoUrl, tmpDir), dur = ffprobeDuration(src);
-    let o: { a?: unknown; b?: unknown; prompt?: unknown; engine?: unknown; from?: unknown } = {};
+    let o: { a?: unknown; b?: unknown; prompt?: unknown; engine?: unknown; from?: unknown; big?: unknown } = {};
     try { o = JSON.parse(String(params.edl || "{}")); } catch { /* said below */ }
-    const a = Number(o.a), b = Math.min(dur, Number(o.b)), words = fixWords(o.prompt);
+    const a = Number(o.a), b = Math.min(dur, Number(o.b)), words = fixWords(o.prompt), big = fixBig(o.big);
     const engine = fixEngineOf(o.engine), FIX_ENGINE = FIX_ENDPOINTS[engine];
     if (!(a >= 0) || !(b - a >= CUT_MIN_S) || b - a > FIX_ENGINES[engine].max + 0.01 || words.length < 3) throw new Error("[video-edit] fix: needs a stretch the engine can read and the words for the edit");
     // AN EDIT OF A TAKE starts from that take, not from the film (the owner 12-26: "edited the take 2, and it used take one as the
@@ -376,7 +376,7 @@ async function fixClip(params: EditVideoParams): Promise<string> {
     const pad = from ? Math.max(0, Math.round((FIX_ENGINES[engine].min - (b - a)) * 1000) / 1000) : 0;
     const w = from ? { a: 0, b: Math.round((b - a + pad) * 1000) / 1000, lead: 0 } : fixWindow(a, b, dur, engine);
     const cutFrom = from ? await materializeSource(from, tmpDir) : src;
-    const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}|${engine}|${from}`).digest("hex").slice(0, 20);
+    const key = crypto.createHash("sha1").update(`${params.sourceVideoUrl.replace(/^https?:\/\/[^/]+/i, "")}|${a}|${b}|${words}|${engine}|${from}${big ? "|big" : ""}`).digest("hex").slice(0, 20);
     const mark = path.join(rendersDir(), `cutfix-${key}.json`), sendName = `cutsend-${key}.mp4`, sendPath = path.join(rendersDir(), sendName);
     let requestId = "";
     try { requestId = String(JSON.parse(fs.readFileSync(mark, "utf8")).requestId || ""); } catch { /* not asked yet */ }
@@ -403,7 +403,7 @@ async function fixClip(params: EditVideoParams): Promise<string> {
           }
         } catch (e) { console.warn(`[video-edit] fix: the writing could not be drawn first: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
       }
-      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine), keep_audio: !fixWantsSound(words), resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: fixWantsSound(words) ? "auto" : "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
+      const res = await fetch(`https://queue.fal.run/${FIX_ENGINE}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(engine === "kling" ? { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine, big), keep_audio: !(big || fixWantsSound(words)), resolution: "720p" } : { video_url: `${base}/renders/${sendName}`, prompt: fixAsk(words, engine, big) + (refUrl ? " The reference image shows exactly how it must look; keep its writing spelled the same." : ""), audio_setting: big || fixWantsSound(words) ? "auto" : "origin", resolution: "1080p", ...(refUrl ? { reference_image_url: refUrl } : {}) }) });
       if (!res.ok) throw new Error(`[video-edit] fix: the engine refused (${res.status}): ${(await res.text()).slice(0, 200)}`);
       requestId = String(((await res.json()) as { request_id?: string }).request_id || "");
       if (!requestId) throw new Error("[video-edit] fix: the engine gave no request id");

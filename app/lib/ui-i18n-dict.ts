@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "How big is the change": "Qué tan grande es el cambio",
+  "Small fix": "Arreglo pequeño",
+  "Big change": "Cambio grande",
+  "Example: he slams the book shut and walks out": "Ejemplo: cierra el libro de golpe y se va",
+  "Remakes the whole scene your way. The same people and place stay unless you say otherwise.": "Rehace toda la escena a tu manera. Las mismas personas y el mismo lugar se mantienen salvo que digas otra cosa.",
   "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Esto cambia el sonido, así que la escena se vuelve a doblar. La voz puede no coincidir con el resto de la película.",
   "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling conserva el sonido de la escena. Elige Wan para cambiar lo que se dice.",
   "1 edit being made": "1 edición en curso",
@@ -5086,6 +5091,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "How big is the change": "Ampleur du changement",
+  "Small fix": "Petite retouche",
+  "Big change": "Grand changement",
+  "Example: he slams the book shut and walks out": "Exemple : il claque le livre et sort",
+  "Remakes the whole scene your way. The same people and place stay unless you say otherwise.": "Refait toute la scène à votre façon. Les mêmes personnes et le même lieu restent, sauf indication contraire.",
   "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Cela change le son : la scène est donc revoicée. La voix peut ne pas correspondre au reste du film.",
   "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling garde le son de la scène. Choisissez Wan pour changer ce qui est dit.",
   "1 edit being made": "1 modification en cours",
@@ -10146,6 +10156,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "How big is the change": "Wie groß ist die Änderung",
+  "Small fix": "Kleine Korrektur",
+  "Big change": "Große Änderung",
+  "Example: he slams the book shut and walks out": "Beispiel: er knallt das Buch zu und geht hinaus",
+  "Remakes the whole scene your way. The same people and place stay unless you say otherwise.": "Macht die ganze Szene nach deinen Worten neu. Dieselben Personen und derselbe Ort bleiben, außer du sagst es anders.",
   "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "Das ändert den Ton, also wird die Szene neu vertont. Die Stimme passt vielleicht nicht zum Rest des Films.",
   "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling behält den Ton der Szene. Wähle Wan, um das Gesagte zu ändern.",
   "1 edit being made": "1 Bearbeitung läuft",
@@ -15214,6 +15229,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "How big is the change": "改动有多大",
+  "Small fix": "小修改",
+  "Big change": "大改动",
+  "Example: he slams the book shut and walks out": "例如：他猛地合上书走了出去",
+  "Remakes the whole scene your way. The same people and place stay unless you say otherwise.": "按你的描述重做整个场景。除非你另有说明，人物和地点保持不变。",
   "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "这会改变声音，所以该场景会重新配音。声音可能与影片其余部分不一致。",
   "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling 会保留场景的声音。要修改台词请选 Wan。",
   "1 edit being made": "正在制作 1 个修改",
@@ -20334,6 +20354,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "How big is the change": "تبدیلی کتنی بڑی ہے",
+  "Small fix": "چھوٹی درستی",
+  "Big change": "بڑی تبدیلی",
+  "Example: he slams the book shut and walks out": "مثال: وہ کتاب زور سے بند کر کے باہر چلا جاتا ہے",
+  "Remakes the whole scene your way. The same people and place stay unless you say otherwise.": "پورا منظر آپ کے مطابق دوبارہ بنتا ہے۔ وہی لوگ اور جگہ رہتی ہے جب تک آپ کچھ اور نہ کہیں۔",
   "This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.": "اس سے آواز بدلتی ہے، اس لیے منظر کی آواز دوبارہ بنتی ہے۔ آواز باقی فلم سے مختلف ہو سکتی ہے۔",
   "Kling keeps the scene's sound. Pick Wan to change what is said.": "Kling منظر کی آواز برقرار رکھتا ہے۔ بات بدلنے کے لیے Wan چنیں۔",
   "1 edit being made": "1 ترمیم بن رہی ہے",

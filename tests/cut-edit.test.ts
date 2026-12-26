@@ -77,8 +77,8 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   assert.ok(fixWantsSound("He needs to look slightly confused and ask \"What would that mean?\" he is holding nothing"), "his own words, 12-26");
   assert.ok(fixWantsSound("change her line to I never loved you") && fixWantsSound("no music in this scene"));
   assert.ok(!fixWantsSound('the sign says "OPEN"') && !fixWantsSound("he looks at the door before he speaks") && !fixWantsSound("she smiles"));
-  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: fixWantsSound(words) ? "auto" : "origin"'));
-  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes("keep_audio: !fixWantsSound(words)"), "Kling too (the owner 12-26)");
+  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes('audio_setting: big || fixWantsSound(words) ? "auto" : "origin"'));
+  assert.ok(fs.readFileSync("app/lib/video-edit.server.ts", "utf8").includes("keep_audio: !(big || fixWantsSound(words))"), "Kling too (the owner 12-26)");
 });
 
 test("an added clip keeps its own clock, even trimmed and longer than the film", () => {
@@ -104,5 +104,9 @@ test("describe an edit: a short stretch is sent with what follows it (each engin
   assert.match(fixAsk("he smiles", "kling"), /^Edit @Video1: he smiles\. Change only that\./);
   assert.match(fixAsk("he smiles"), /^he smiles\. Change only that\./);
   assert.doesNotMatch(fixAsk("he smiles"), /@Video/);
+  // a BIG change is its own order: nothing in it says "change only that"
+  assert.match(fixAsk("he storms out", "wan", true), /^Remake this scene like this: he storms out\./);
+  assert.match(fixAsk("he storms out", "kling", true), /^Remake @Video1 like this: he storms out\./);
+  assert.doesNotMatch(fixAsk("he storms out", "wan", true), /Change only that/);
 
 });

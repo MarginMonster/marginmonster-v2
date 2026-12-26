@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixWords, fixWantsSound, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixWords, fixWantsSound, fixBig, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -107,7 +107,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (making >= 6) return json({ error: tr(lang, "Six edits are already being made. Wait for one to finish.") });
     // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
     cost = 0;
-    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine, ...(altOk(altPath(form.get("from"))) ? { from: altPath(form.get("from")) } : {}) }), title: `${title} (edit)`, cutOf: a.id };
+    payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine, ...(fixBig(form.get("big")) ? { big: true } : {}), ...(altOk(altPath(form.get("from"))) ? { from: altPath(form.get("from")) } : {}) }), title: `${title} (edit)`, cutOf: a.id };
   } else {
     const pieces = cleanEdl(form.get("edl"), dur);
     if (!Array.isArray(pieces)) return json({ error: tr(lang, pieces.error) });
@@ -192,6 +192,7 @@ export default function CutEditor() {
   const [fresh, setFresh] = useState<string[]>([]);
   const [fixNote, setFixNote] = useState("");
   const [eng, setEng] = useState<FixEngine>("wan");
+  const [bigEdit, setBigEdit] = useState(false);
   const [pct, setPct] = useState(6);
   const [tall, setTall] = useState(0);
   const v = useRef<HTMLVideoElement>(null), av = useRef<HTMLVideoElement>(null), sc = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null);
@@ -385,7 +386,7 @@ export default function CutEditor() {
     if (!grabbed || waitingHere || nWait >= 6 || words.trim().length < 3) return;
     const k = keyOf(grabbed); lastKey.current = k; setFixNote("");
     setWaits((w) => ({ ...w, [k]: { a: grabbed.a, b: grabbed.b, at: Date.now() - 5000, had: takes.length, words: words.trim() } }));
-    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng, ...(grabbed.alt && !grabbed.add ? { from: grabbed.alt } : {}) }, { method: "post" });
+    ask.submit({ intent: "fix", a: String(grabbed.a), b: String(grabbed.b), prompt: words, engine: eng, ...(bigEdit ? { big: "1" } : {}), ...(grabbed.alt && !grabbed.add ? { from: grabbed.alt } : {}) }, { method: "post" });
     setWords("");
   };
   const cancelEdit = (k: string) => { const w = waits[k]; if (!w) return; if (grabbed && keyOf(grabbed) === k) setWords(w.words); setWaits((x) => { const n = { ...x }; delete n[k]; return n; }); setFixNote(t("Edit cancelled.")); ask.submit({ intent: "cancel", a: String(w.a), b: String(w.b) }, { method: "post" }); };
@@ -479,13 +480,15 @@ export default function CutEditor() {
                 ) : tooLong ? (
                   <p className="ce-hint">{t("Split this piece to {n} seconds or less first.", { n: FIX_ENGINES[eng].max })}</p>
                 ) : (<>
-                  <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={takes.length ? 1 : 2} />
+                  <div className="ce-seg ce-size" role="group" aria-label={t("How big is the change")}><button type="button" className={bigEdit ? "" : "on"} onClick={() => setBigEdit(false)}>{t("Small fix")}</button><button type="button" className={bigEdit ? "on" : ""} onClick={() => setBigEdit(true)}>{t("Big change")}</button></div>
+                  <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={bigEdit ? t("Example: he slams the book shut and walks out") : t("Example: he looks at the door before he speaks")} rows={takes.length ? 1 : 2} />
                   <div className="ce-gorow">
                     <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                     <div className="ce-seg ce-engs" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
                   </div>
                 </>)}
-                {fixWantsSound(words) && <p className="ce-hint">{t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.")}</p>}
+                {bigEdit && !wh && <p className="ce-hint">{t("Remakes the whole scene your way. The same people and place stay unless you say otherwise.")}</p>}
+                {!bigEdit && fixWantsSound(words) && <p className="ce-hint">{t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.")}</p>}
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
             )}
@@ -623,6 +626,7 @@ a.ce-act{text-decoration:none}
 .ce-opts{position:absolute;right:6px;bottom:6px;white-space:nowrap;padding:2px 8px;border-radius:99px;background:rgba(12,18,15,.78);color:#fff;font:700 11px Inter,system-ui,sans-serif}
 .ce-busy{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:99px;background:rgba(255,248,221,.94);display:grid;place-items:center;font-size:15px;box-shadow:0 0 0 2px var(--gold);animation:ce-bz 1.4s ease-in-out infinite}
 @keyframes ce-bz{50%{transform:scale(1.18)}}
+.ce-size{flex:none;background:rgba(20,32,26,.06)}.ce .ce-size{padding:3px}.ce .ce-size button{min-height:30px;font-size:13px}
 .ce-multi{margin:0;font-weight:600;font-size:12.5px;color:var(--soft)}
 .ce-stack{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding:4px 3px 2px}
 .ce-stack button{flex:none;display:grid!important;gap:3px;padding:0!important;background:none!important;color:var(--soft)!important;font-weight:700;font-size:12px;text-align:center}
@@ -730,7 +734,7 @@ a.ce-act{text-decoration:none}
   .ce-grab{display:none}
 }
 /* A SHORT LAPTOP SCREEN: the legend and the bar's caption give their room to the film and its controls, so nothing in the panel is cut off */
-@media(min-width:900px) and (max-height:700px){.ce{gap:8px;padding-top:6px;padding-bottom:6px}.ce-key,.ce-overlab{display:none}.ce-tl{padding:8px 0 0}.ce-lane{border-radius:0 0 22px 22px}.ce-panel{padding:10px;gap:8px}.ce-magic{padding:8px 10px;gap:6px}.ce-stack i,.ce-stack video{width:64px;height:37px}.ce-grabbed i{width:54px;height:38px}.ce-magic .ce-go{min-height:44px}.ce-top h1{font-size:19px}.ce-rnd,.ce-save{min-height:40px;height:40px}.ce-rnd{width:40px}}
+@media(min-width:900px) and (max-height:700px){.ce{gap:8px;padding-top:6px;padding-bottom:6px}.ce-key,.ce-overlab{display:none}.ce-tl{padding:8px 0 0}.ce-lane{border-radius:0 0 22px 22px}.ce-panel{padding:10px;gap:8px}.ce-magic{padding:7px 10px;gap:5px}.ce-stack i,.ce-stack video{width:56px;height:32px}.ce .ce-size button{min-height:26px}.ce-stack{padding:2px 3px 0}.ce-grabbed i{width:54px;height:38px}.ce-magic .ce-go{min-height:44px}.ce-top h1{font-size:19px}.ce-rnd,.ce-save{min-height:40px;height:40px}.ce-rnd{width:40px}}
 /* ON A PHONE: the legend gives its room to the film strip, and a grabbed piece pulls its controls up into view under a shorter film */
 @media(max-width:899px){body:has(.ce-sheet) .mm-fab{display:none}.ce-sheet{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}.ce-gorow{flex-direction:column-reverse}.ce-engs{flex:none}.ce-engs button{min-height:36px}.ce-magic textarea{min-height:66px}.ce-magic label{white-space:normal}.ce-bar{gap:8px}.ce-play{width:46px;height:46px}.ce-time{font-size:16px}.ce-where{padding:3px 9px;font-size:12px}.ce-meter{gap:2px}.ce-meter i{width:4px}.ce-key>span:not(.ce-cnt){display:none}.ce-key{justify-content:space-between}.ce.sel .ce-view{width:min(100%,calc(24vh*var(--arn,1.78)))}}
 /* the site's floating Helpurr would sit on the strip's corner; on a computer the editor keeps its own Helpurr in the panel */

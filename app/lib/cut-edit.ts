@@ -164,6 +164,12 @@ export const fixWantsSound = (words: string): boolean => FIX_SPEECH.test(words) 
 export const fixWantsText = (words: string): boolean => FIX_WRITING.test(words) || (/["“”]/.test(words) && !fixWantsSound(words));
 export const fixWords = (raw: unknown): string => String(raw || "").replace(/[\u0000-\u001f@]/g, " ").replace(/\s+/g, " ").trim().slice(0, FIX_WORDS_MAX);
 /** the engine's instruction: the maker's words are the order; everything they did not name stays as filmed (Kling names the clip @Video1; Wan is simply told) */
-export const fixAsk = (words: string, engine: FixEngine = "wan"): string => engine === "kling"
+/** TWO SIZES OF EDIT (the owner 12-26: "surgical scene adjustments or big scene alterations. Accurately"). A SMALL fix holds the
+ *  whole scene still but the one thing named. A BIG change remakes the scene to the words — new action, framing and timing are
+ *  allowed — and keeps only who is in it and where, unless the words change those too. The same order that makes a small fix
+ *  exact ("change only that, keep everything else") is what stops a big one from happening, so they are not one prompt. */
+export const fixBig = (v: unknown): boolean => v === true || v === "1" || v === "big";
+const fixAskBig = (words: string, engine: FixEngine): string => `${engine === "kling" ? "Remake @Video1 like this" : "Remake this scene like this"}: ${words}. Follow that fully and exactly, even where it means new action, new framing, new timing or new sound. Keep the same people with the same faces, hair and clothes, and the same place and light, except where the words above change them.`;
+export const fixAsk = (words: string, engine: FixEngine = "wan", big = false): string => big ? fixAskBig(words, engine) : engine === "kling"
   ? `Edit @Video1: ${words}. Change only that. Keep everything else exactly as it is in @Video1: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`
   : `${words}. Change only that. Keep everything else in the video exactly as it is: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`;
