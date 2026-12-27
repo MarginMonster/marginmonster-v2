@@ -184,6 +184,13 @@ export function editPlanOf(raw: string, fallback: EditPlan): EditPlan {
   const kept = ins.length >= 8 && ins.length <= 700 && quoted.every((q) => low.includes(q));
   return { big, sound: big || j.sound === true, text: j.writing === true, change: kept ? ins : fallback.change, read: true };
 }
+/** WHAT IS SAID AROUND THE SCENE, for the edit reader: the heard words (seconds on the listened clip's clock) split into what
+ *  comes before the scene, what is said in it now, and what comes after. A word belongs where its middle falls. */
+export type EditHeard = { before: string; during: string; after: string };
+export function editHeard(words: Array<{ word: string; start: number; end: number }>, a: number, b: number): EditHeard {
+  const part = (f: (m: number) => boolean) => words.filter((w) => f((w.start + w.end) / 2)).map((w) => String(w.word).trim()).filter(Boolean).join(" ").replace(/\s+([,.!?;:])/g, "$1").slice(0, 600);
+  return { before: part((m) => m < a), during: part((m) => m >= a && m < b), after: part((m) => m >= b) };
+}
 export const fixBig = (v: unknown): boolean => v === true || v === "1" || v === "big";
 const fixAskBig = (words: string, engine: FixEngine): string => `${engine === "kling" ? "Remake @Video1 like this" : "Remake this scene like this"}: ${words}. Follow that fully and exactly, even where it means new action, new framing, new timing or new sound. Keep the same people with the same faces, hair and clothes, and the same place and light, except where the words above change them.`;
 export const fixAsk = (words: string, engine: FixEngine = "wan", big = false): string => big ? fixAskBig(words, engine) : engine === "kling"

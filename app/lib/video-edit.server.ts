@@ -34,7 +34,7 @@ import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
 import { readEdit } from "./edit-reader.server";
-import { altOk, altPath, fixWantsText, fixBig, editPlanFallback, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, fixWantsText, fixBig, editPlanFallback, editHeard, type EditHeard, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -397,7 +397,23 @@ async function fixClip(params: EditVideoParams): Promise<string> {
       try {
         const lookName = `cutlook-${key}.jpg`;
         const fr = await runFfmpeg(["-y", "-ss", ((w.b - w.a) / 2).toFixed(3), "-i", sendPath, "-frames:v", "1", "-vf", "scale='min(1024,iw)':-2", "-q:v", "4", path.join(rendersDir(), lookName)]);
-        plan = await readEdit(words, b - a, fr.status === 0 ? `${base}/renders/${lookName}` : "", plan);
+        // WHAT IS SAID AROUND IT (the owner 12-26: "writer should be able to identify what customer wants"): the film is listened to
+        // from twelve seconds before the scene to five after, so "asking her about what she said" has something to mean.
+        let heard: EditHeard | null = null;
+        try {
+          if (process.env.REPLICATE_API_TOKEN) {
+            const c0 = Math.max(0, a - 12), c1 = Math.min(dur, b + 5), ctxName = `cutctx-${key}.mp3`, ctxPath = path.join(rendersDir(), ctxName);
+            const cut = await runFfmpeg(["-y", "-ss", c0.toFixed(3), "-t", (c1 - c0).toFixed(3), "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "64k", ctxPath]);
+            if (cut.status === 0 && fs.existsSync(ctxPath)) {
+              const { createWhisperx, wordsFromWhisperx } = await import("./faceless-video.server");
+              const { repPoll } = await import("./ugc-ad-pipeline.server");
+              heard = editHeard(wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${ctxName}`, null), 45_000, "edit-context")), a - c0, b - c0);
+              console.log(`[video-edit] fix heard: before "${heard.before.slice(-120)}" · in "${heard.during.slice(0, 120)}" · after "${heard.after.slice(0, 80)}"`);
+            }
+            try { fs.rmSync(ctxPath, { force: true }); } catch { /* best-effort */ }
+          }
+        } catch (e) { console.warn(`[video-edit] fix: the scene was not listened to (${e instanceof Error ? e.message.slice(0, 120) : e})`); }
+        plan = await readEdit(words, b - a, fr.status === 0 ? `${base}/renders/${lookName}` : "", plan, heard);
         try { fs.rmSync(path.join(rendersDir(), lookName), { force: true }); } catch { /* best-effort */ }
       } catch (e) { console.warn(`[video-edit] fix: the edit was not read (${e instanceof Error ? e.message.slice(0, 120) : e})`); }
       console.log(`[video-edit] fix read (${plan.read ? "writer" : "rules"}): ${plan.big ? "BIG" : "small"}${plan.sound ? " +sound" : ""}${plan.text ? " +writing" : ""} · "${plan.change.slice(0, 200)}"`);

@@ -2,7 +2,7 @@ import fs from "node:fs";
 /* THE CUT EDITOR's rules (app/lib/cut-edit.ts): a cut made safe, its length, its joins, the clean places to cut, the worker's steps. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fixWantsText, fixWantsSound, editPlanOf, editPlanFallback } from "../app/lib/cut-edit.ts";
+import { fixWantsText, fixWantsSound, editPlanOf, editPlanFallback, editHeard } from "../app/lib/cut-edit.ts";
 import { fixWindow, fixTokens, fixWords, fixAsk, fixEngineOf, FIX_ENGINES, altOk, altPath } from "../app/lib/cut-edit.ts";
 import { cleanEdl, cutSeconds, isUntouched, piecesFromCuts, cleanSpots, joinOf, cutPlan, canBlend, BLEND_S, CUT_MAX_PIECES, partAudioFilter, partVideoFilter } from "../app/lib/cut-edit.ts";
 
@@ -87,6 +87,9 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   const lost = editPlanOf('{"size":"big","sound":false,"writing":false,"instruction":"The man asks whether it truly says so."}', fb);
   assert.ok(lost.big && lost.sound && lost.change === fb.change, "a quoted line that was reworded is not used; a big change may always re-voice");
   assert.deepEqual(editPlanOf("no json here", fb), fb);
+  // what is said around the scene is handed to the reader, split on the scene's own edges
+  const hw = [{ word: "Read", start: 0.2, end: 0.5 }, { word: "it.", start: 0.6, end: 0.9 }, { word: "This", start: 1.1, end: 1.3 }, { word: "one", start: 1.3, end: 1.6 }, { word: "Really?", start: 2.2, end: 2.6 }];
+  assert.deepEqual(editHeard(hw, 1, 2), { before: "Read it.", during: "This one", after: "Really?" });
   assert.deepEqual(editPlanOf('{"size":"huge","instruction":"x"}', fb), fb);
   assert.ok(!fs.readFileSync("app/routes/web.cut.$id.tsx", "utf8").includes("ce-size"), "no toggle");
 });
