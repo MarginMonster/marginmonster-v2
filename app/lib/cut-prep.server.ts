@@ -16,6 +16,33 @@ const rendersDir = () => path.join(process.cwd(), "data", "renders");
 const keyOf = (url: string) => crypto.createHash("sha1").update(url.replace(/^https?:\/\/[^/]+/i, "")).digest("hex").slice(0, 20);
 const going = new Map<string, Promise<CutPrep>>();
 
+/* THE EDITING COPY (the owner 12-26: "why it keeps lagging… specifically when hitting play button"). A finished film is 1080p
+ * with a keyframe only where a scene starts — measured on his: gaps up to 8.3 s. To show any moment the player must decode
+ * from the keyframe before it, so every press of play, every slide of the strip and every return from a remade take decoded
+ * seconds of 1080p first. The editor plays a COPY made for editing instead: 720 on its short side, a keyframe every half
+ * second, the same clock frame for frame. Saving a cut still reads the film itself. Made once, in the background; until it
+ * is there the editor plays the film as before. */
+export const PROXY_GOP = 15;
+const proxying = new Set<string>();
+export const proxyName = (videoUrl: string) => `cutproxy-${keyOf(videoUrl)}.mp4`;
+export function proxyOf(videoUrl: string): string { try { const p = path.join(rendersDir(), proxyName(videoUrl)); return fs.statSync(p).size > 1000 ? `/renders/${proxyName(videoUrl)}` : ""; } catch { return ""; } }
+export function ensureProxy(videoUrl: string): void {
+  const key = keyOf(videoUrl);
+  if (proxying.has(key) || proxyOf(videoUrl)) return;
+  proxying.add(key);
+  void (async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cutproxy-"));
+    try {
+      const src = await materializeSource(videoUrl, tmp), out = path.join(tmp, "p.mp4");
+      const run = await runFfmpeg(["-y", "-threads", "2", "-i", src, "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)':flags=bilinear", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-g", String(PROXY_GOP), "-keyint_min", String(PROXY_GOP), "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out]);
+      if (run.status !== 0 || !fs.existsSync(out)) throw new Error(String(run.stderr || "").slice(-200));
+      fs.copyFileSync(out, path.join(rendersDir(), proxyName(videoUrl)));
+      console.log(`[cut-prep] editing copy made: ${proxyName(videoUrl)}`);
+    } catch (e) { console.warn(`[cut-prep] no editing copy (the film itself is played): ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best-effort */ } proxying.delete(key); }
+  })();
+}
+
 /** loudness 0..1 a step, from raw 8 kHz mono samples: the root-mean-square of each step, against the loudest, square-rooted so quiet talk still shows */
 export function levelsOf(pcm: Buffer, rate = 8000): number[] {
   const n = Math.round(rate * LEVEL_STEP), raw: number[] = [];

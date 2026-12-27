@@ -38,9 +38,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const q = new URL(request.url).searchParams;
   // THE FIRST LOOK (the strip, the cuts, the sound) is asked for by the page once it is up: it takes a few seconds the first time
   if (q.get("prep") === "1") {
-    try { const { cutPrep } = await import("../lib/cut-prep.server"); return json({ prep: await cutPrep(videoUrl) }); }
+    try { const { cutPrep, ensureProxy, proxyOf } = await import("../lib/cut-prep.server"); const prep = await cutPrep(videoUrl); ensureProxy(videoUrl); return json({ prep, proxy: proxyOf(videoUrl) }); }
     catch (e) { console.error(`[cut] first look failed: ${e instanceof Error ? e.message.slice(0, 300) : e}`); return json({ prep: null }); }
   }
+  // (is the light editing copy there yet? asked every few seconds until it is)
+  if (q.get("proxy") === "1") { const { ensureProxy, proxyOf } = await import("../lib/cut-prep.server"); ensureProxy(videoUrl); return json({ proxy: proxyOf(videoUrl) }); }
   // THE MAKER'S OTHER VIDEOS, to add into this one
   if (q.get("clips") === "1") {
     const { posterOf } = await import("../lib/story-poster");
@@ -174,7 +176,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, optsLabel
 export default function CutEditor() {
   const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean };
   const t = useT();
-  const look = useFetcher<{ prep: CutPrep | null }>();
+  const look = useFetcher<{ prep: CutPrep | null; proxy?: string }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
   const ask = useFetcher<{ ok?: boolean; error?: string; now?: number }>();
   const made = useFetcher<{ fixes: Fix[]; making: Mk[]; fails: Mk[] }>();
@@ -201,6 +203,20 @@ export default function CutEditor() {
   const prep = look.data?.prep || null, failed = look.state === "idle" && look.data != null && !look.data.prep;
 
   useEffect(() => { if (look.state === "idle" && look.data == null) look.load(`/web/cut/${d.id}?prep=1`); }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // THE EDITING COPY: the film as a light file with a keyframe every half second, so play and every slide answer at once (his
+  // 12-26 "why it keeps lagging… specifically when hitting play button"). Until the server has made it, the film itself plays.
+  const px = useFetcher<{ proxy?: string }>();
+  const proxy = px.data?.proxy || look.data?.proxy || "";
+  useEffect(() => { if (!prep || proxy) return; const id = window.setInterval(() => { if (px.state === "idle") px.load(`/web/cut/${d.id}?proxy=1`); }, 8000); return () => window.clearInterval(id); }, [prep, proxy, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const srcNow = useRef("");
+  useEffect(() => {
+    const el = v.current, want = proxy || d.videoUrl; if (!el || !prep || srcNow.current === want) return;
+    const at = srcNow.current ? el.currentTime : 0; srcNow.current = want;
+    if (el.getAttribute("src") === want) return;
+    halt(); el.setAttribute("src", want);
+    const back = () => { el.removeEventListener("loadedmetadata", back); if (at > 0.05) { try { el.currentTime = at; } catch { /* not ready */ } } };
+    el.addEventListener("loadedmetadata", back); el.load();
+  }, [proxy, prep, d.videoUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const laid = useRef("");
   useEffect(() => { if (!prep || laid.current === d.id) return; laid.current = d.id; setPieces(piecesFromCuts(prep.cuts, prep.dur)); }, [prep, d.id]);
   useEffect(() => { if (prep) return; const id = window.setInterval(() => setPct((p) => Math.min(92, p + 6)), 900); return () => window.clearInterval(id); }, [prep]);
@@ -251,7 +267,8 @@ export default function CutEditor() {
     if (Math.abs(o.currentTime - want) > 0.05) { try { o.currentTime = want; } catch { /* not loaded yet */ } }
     if (!o.paused) o.pause();
   };
-  const halt = () => { run.current = false; altOn.current = -1; setPlaying(false); v.current?.pause(); av.current?.pause(); };
+  const told = useRef({ i: -1, src: -1 });
+  const halt = () => { run.current = false; altOn.current = -1; setPlaying(false); v.current?.pause(); av.current?.pause(); if (sc.current && pcs.current.length) { const p = posAt(sc.current.scrollLeft); told.current = p; setPos(p); } };
   // PLAYING ONE PIECE: a remade piece plays from its OWN clip and is its own clock (the film waits, paused); the film is never
   // chased frame by frame to match it. (His 12-26: the swapped-in take was "skipping and jumping and lagging" on play.)
   const enter = (i: number, src: number) => {
@@ -271,7 +288,8 @@ export default function CutEditor() {
   // the film follows the strip when the maker slides it; the strip follows the film while it plays
   const onScroll = () => {
     if (!sc.current || !pcs.current.length) return;
-    const p = posAt(sc.current.scrollLeft); setPos(p);
+    const p = posAt(sc.current.scrollLeft);
+    if (!run.current || p.i !== told.current.i || Math.abs(p.src - told.current.src) >= 0.1) { told.current = p; setPos(p); }
     if (auto.current || run.current) return;
     cur.current = p.i;
     const el = v.current; if (el && Math.abs(el.currentTime - p.src) > 0.05) el.currentTime = p.src;
@@ -417,7 +435,7 @@ export default function CutEditor() {
 
       {prep && (<>
         <div className="ce-view" style={{ ["--arn" as string]: String(prep.w > 0 && prep.h > 0 ? prep.w / prep.h : 16 / 9) }}>
-          <video ref={v} src={d.videoUrl} playsInline preload="auto" onClick={play} />
+          <video ref={v} src={look.data?.proxy || d.videoUrl} playsInline preload="auto" onClick={play} />
           <video ref={av} className="ce-alt" playsInline preload="auto" onClick={play} style={{ opacity: 0 }} />
         </div>
 
