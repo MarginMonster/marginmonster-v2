@@ -191,7 +191,7 @@ export default function CutEditor() {
   const lastKey = useRef("");
   const [fresh, setFresh] = useState<string[]>([]);
   const [fixNote, setFixNote] = useState("");
-  const [eng, setEng] = useState<FixEngine>("wan");
+  const eng: FixEngine = "wan"; // (the owner 12-26: "Just have the editor run solely on wan then since it can do everything required")
 
   const [pct, setPct] = useState(6);
   const [tall, setTall] = useState(0);
@@ -483,7 +483,6 @@ export default function CutEditor() {
                   <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={takes.length ? 1 : 2} />
                   <div className="ce-gorow">
                     <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
-                    <div className="ce-seg ce-engs" role="group" aria-label={t("Made by")}>{(Object.keys(FIX_ENGINES) as FixEngine[]).map((k) => <button type="button" key={k} className={eng === k ? "on" : ""} onClick={() => setEng(k)}>{FIX_ENGINES[k].name}</button>)}</div>
                   </div>
                 </>)}
                 {fixWantsSound(words) && <p className="ce-hint">{t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.")}</p>}
