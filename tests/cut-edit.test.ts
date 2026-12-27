@@ -82,10 +82,18 @@ test("an edit that asks for writing is known, one that does not is left alone", 
   // THE EDIT READER decides, not a toggle (the owner 12-26); its answer is held to the maker's own quoted lines
   const fb = editPlanFallback('he asks "Does it really say that?" he is holding nothing');
   assert.ok(fb.sound && !fb.big && !fb.read);
-  const ok = editPlanOf('{"size":"small","sound":true,"writing":false,"instruction":"The bearded man in the plaid shirt looks confused and asks \\"Does it really say that?\\" His hands are empty."}', fb);
-  assert.ok(ok.read && !ok.big && ok.sound && /^The bearded man/.test(ok.change) && !/\.$/.test(ok.change));
-  const lost = editPlanOf('{"size":"big","sound":false,"writing":false,"instruction":"The man asks whether it truly says so."}', fb);
-  assert.ok(lost.big && lost.sound && lost.change === fb.change, "a quoted line that was reworded is not used; a big change may always re-voice");
+  // the maker's words go to the engine untouched: the reader only answers size / sound / writing…
+  const ok = editPlanOf('{"size":"small","sound":true,"writing":false,"speaker":"the bearded man","line":"Something else entirely"}', fb);
+  assert.ok(ok.read && !ok.big && ok.sound && ok.change === fb.change, "a line they quoted is never touched or added to");
+  const lost = editPlanOf('{"size":"big","sound":false,"writing":false,"speaker":"","line":""}', fb);
+  assert.ok(lost.big && lost.sound && lost.change === fb.change, "a big change may always re-voice");
+  // …and, when speech is asked for with no quote marks, adds the ONE line to speak after their words
+  const fb2 = editPlanFallback("he looks amused and asks her about it.");
+  const said = editPlanOf('{"size":"small","sound":true,"writing":false,"speaker":"the bearded man","line":"\\"Wait, why the chairs?\\""}', fb2);
+  assert.equal(said.change, 'he looks amused and asks her about it. The bearded man says: "Wait, why the chairs?"');
+  assert.equal(editPlanOf('{"size":"small","sound":false,"writing":false,"speaker":"","line":""}', editPlanFallback("the door behind him is shut, no book")).change, "the door behind him is shut, no book");
+  const ask = fs.readFileSync("app/lib/edit-reader.server.ts", "utf8");
+  assert.ok(ask.includes("You do NOT rewrite them") && ask.includes("SEVERAL small things at once are still") && ask.includes("Never include the line that is spoken now") && !ask.includes("instruction —"));
   assert.deepEqual(editPlanOf("no json here", fb), fb);
   // what is said around the scene is handed to the reader, split on the scene's own edges
   const hw = [{ word: "Read", start: 0.2, end: 0.5 }, { word: "it.", start: 0.6, end: 0.9 }, { word: "This", start: 1.1, end: 1.3 }, { word: "one", start: 1.3, end: 1.6 }, { word: "Really?", start: 2.2, end: 2.6 }];

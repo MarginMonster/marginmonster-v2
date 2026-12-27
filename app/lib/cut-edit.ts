@@ -175,14 +175,19 @@ export const editPlanFallback = (words: string, big = false): EditPlan => ({ big
 /** The reader's answer, held to what can be trusted: an instruction that is missing, tiny or absurdly long is not used, and a
  *  spoken or written line the maker put in quotes must still be in it word for word — or their own words go to the engine. */
 export function editPlanOf(raw: string, fallback: EditPlan): EditPlan {
-  let j: { size?: unknown; sound?: unknown; writing?: unknown; instruction?: unknown } = {};
+  // THE MAKER'S WORDS ARE THE ORDER (the owner 12-27: "It seemed better without the writer"). The server log showed why: the reader
+  // rewrote requests, called three small things a BIG remake (the scene came back "obvious ai"), and wrote the OLD line into the
+  // order in quotes to say it was gone — and an engine speaks whatever is quoted. So it no longer writes the order. It answers
+  // three yes/no questions and, only when speech is asked for with no quote marks, the ONE line to speak, added after their words.
+  let j: { size?: unknown; sound?: unknown; writing?: unknown; speaker?: unknown; line?: unknown } = {};
   try { j = JSON.parse((String(raw).match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch { return fallback; }
   if (j.size !== "small" && j.size !== "big") return fallback;
-  const big = j.size === "big", ins = String(j.instruction || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
-  const quoted = [...fallback.change.matchAll(/["“]([^"“”]{3,})["”]/g)].map((m) => m[1].trim().toLowerCase());
-  const low = ins.toLowerCase();
-  const kept = ins.length >= 8 && ins.length <= 700 && quoted.every((q) => low.includes(q));
-  return { big, sound: big || j.sound === true, text: j.writing === true, change: kept ? ins : fallback.change, read: true };
+  const big = j.size === "big", sound = big || j.sound === true;
+  const words = fallback.change.replace(/[.\s]+$/, "");
+  const line = String(j.line || "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
+  const who = String(j.speaker || "").replace(/["“”.:]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const add = j.sound === true && !/["“]/.test(words) && line.length >= 2 && line.split(" ").length <= 45;
+  return { big, sound, text: j.writing === true, change: add ? `${words}. ${who ? who[0].toUpperCase() + who.slice(1) : "The speaker"} says: "${line}"` : words, read: true };
 }
 /** WHAT IS SAID AROUND THE SCENE, for the edit reader: the heard words (seconds on the listened clip's clock) split into what
  *  comes before the scene, what is said in it now, and what comes after. A word belongs where its middle falls. */
