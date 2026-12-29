@@ -359,7 +359,7 @@ test("on hover: one card at a time, after a moment, only where there is a mouse 
   assert.equal(count(hook, "useState<"), 1);
   assert.ok(hook.includes("const [at, setAt] = useState<HoverAt | null>(null);"));
   assert.ok(hub.includes("const hover = useCastHover(!open && !forgeOpen);"));
-  assert.ok(hub.includes("const pointed = hoverAt ? shown.find((c) => c.id === hoverAt.id) || null : null;"), "and only for somebody the grid is showing");
+  assert.ok(hub.includes("const pointed = hoverAt ? shown.find((c) => c.id === hoverAt.id) || soapShown.find((c) => c.id === hoverAt.id) || null : null;"), "and only for somebody the grid is showing (the soap cast stands in it too)");
   assert.ok(hook.includes("return { at: enabled ? at : null, bind, hide: drop };"));
   assert.ok(hook.includes("if (!enabled) { drop(); return; }"));
   assert.equal(count(card, "<SpinStage"), 1, "the card's only figure is CastFigure's");

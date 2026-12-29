@@ -22,7 +22,6 @@ import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
 import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
-import { StarCard, SoapHover, STAR_CARD_CSS, soapSpin } from "../components/film/CastShelves";
 import { SOAP_CAST, SOAP_KINDS, SOAP_FOODS, soapImg } from "../lib/soap-cast";
 import { MEME_CAST, memeImg } from "../lib/meme-story";
 
@@ -68,6 +67,9 @@ type Member = {
   signature: { sample: string } | null;
   /** WHAT A CREATURE IS KNOWN FOR (the owner 12-17: on its ID card) — stock: its own three; a member's own: off its row */
   knownFor: string[];
+  /** A SOAP ACTOR (soap-cast.ts): which soap world they act in, and their species. The same card and the same
+   *  character view as everyone — minus what a soap does not have (a chosen voice, outfits, a Brand Face). */
+  soap?: "animals" | "food"; species?: string;
 };
 
 // Their age ("Mid 20s", only when the description states one) and their description as a sentence: the
@@ -153,6 +155,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       signature: DESIGNED_VOICES.has(a.id) ? { sample: `/voice-videos/${a.id}.mp4?v=4` } : null,
     };
   };
+  const soaps: Member[] = SOAP_CAST.map((a) => {
+    const img = soapImg(a), cutOut = `/soaps/cut/${a.id}.webp?v=3`;
+    return {
+      id: `soap-${a.id}`, rowId: "", name: a.name, custom: false, kind: "cartoon" as CharacterKind, legend: false, knownFor: [],
+      vibe: a.kind, about: "", gender: a.sex, age: "", energy: "warm" as const, img, cut: cutOut,
+      looks: [{ label: FIRST_STYLE_LABEL, img, cut: cutOut, spin: stockSpin(`soap-${a.id}`, 0), spinState: "none" as const }],
+      cutsPending: false, since: 0, voiceId: "", voice: "", voiceOwn: false, voiceSample: "", signature: null,
+      soap: a.world, species: a.kind,
+    };
+  });
   const people = [...privateCastFor(account.email, shop.id, shop.domain), ...LIVE_AVATARS].map(asMember);
   // The stock characters stand IN the cast, not after it: one after every third person, cartoon and
   // monster by turns — "throw some cartoon characters and horror monsters into the mix" (the owner).
@@ -210,7 +222,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const ordered = bf ? [bf, ...favouritesFirst(cast.filter((c) => c.id !== brandFaceId), favs)] : favouritesFirst(cast, favs);
   return json({
     cast: ordered,
-    favs: favs.filter((id) => cast.some((c) => c.id === id)),
+    soaps,
+    favs: favs.filter((id) => cast.some((c) => c.id === id) || soaps.some((c) => c.id === id)),
     brandFaceId,
     // "forging" means forging. A forge that had FAILED for good used to be counted here too, so one
     // bad upload left "1 presenter still forging" on this page forever.
@@ -282,7 +295,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const castable = cav.isCustomAvatarId(avatarId)
       ? !!(await ownRow())
       : [...privateCastFor(account.email, shop.id, shop.domain), ...LIVE_AVATARS, ...stockCharactersFor(previewOpen)].some((a) => a.id === avatarId);
-    if (!castable) return gone();
+    // (a soap actor can be starred too: they stand in the cast like everyone)
+    if (!castable && !SOAP_CAST.some((a) => `soap-${a.id}` === avatarId)) return gone();
     await cav.setFavourite(shop.id, avatarId, form.get("on") === "1");
     return json({ ok: "fav" });
   }
@@ -425,7 +439,7 @@ export default function PresenterHub() {
   const show: Show = tabs.some((x) => x.id === picked) ? picked : "all";
   // the soap tabs refine by species and by female / male; every other tab by who, age and energy — all behind ONE Filter button
   const [fOpen, setFOpen] = useState(false);
-  const [sKind, setSKind] = useState(""), [sSex, setSSex] = useState<"" | "f" | "m">(""), [star, setStar] = useState("");
+  const [sKind, setSKind] = useState(""), [sSex, setSSex] = useState<"" | "f" | "m">("");
   const soapTab = show === "animals" || show === "food";
   // on a phone the tab row scrolls sideways: the tab just picked is brought into view (the bar only, never the page)
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -435,7 +449,10 @@ export default function PresenterHub() {
   useEffect(() => { seeMore(); window.addEventListener("resize", seeMore); return () => window.removeEventListener("resize", seeMore); }, [tabs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const slide = (by: number) => { const b = tabsRef.current; if (b) b.scrollBy({ left: by * b.clientWidth * 0.7, behavior: "smooth" }); };
   useEffect(() => { const bar = tabsRef.current, on = bar?.querySelector<HTMLElement>("button.on"); if (bar && on) bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: "smooth" }); }, [show]);
-  const soapShown = soapTab ? SOAP_CAST.filter((c) => c.world === show && (!sKind || c.kind === sKind) && (!sSex || c.sex === sSex)) : show === "all" && !refining ? [...SOAP_CAST.filter((c) => c.world === "animals").slice(0, 6), ...SOAP_CAST.filter((c) => c.world === "food").slice(0, 6)] : [];
+  const soapAll = d.soaps as Member[];
+  const soapShown: Member[] = soapTab ? soapAll.filter((c) => c.soap === show && (!sKind || c.species === sKind) && (!sSex || c.gender === sSex))
+    : show === "fav" ? soapAll.filter((c) => favs.has(c.id))
+    : show === "all" && !refining ? [...soapAll.filter((c) => c.soap === "animals").slice(0, 6), ...soapAll.filter((c) => c.soap === "food").slice(0, 6)] : [];
   const memeShown = show === "meme" ? MEME_CAST : show === "all" && !refining ? MEME_CAST.slice(0, 6) : [];
   // a face on each tab, so the bar reads at a glance
   const tabFace = (id: Show): string => id === "animals" ? soapImg(SOAP_CAST[0]) : id === "food" ? soapImg(SOAP_CAST.find((c) => c.world === "food")!) : id === "meme" ? memeImg(MEME_CAST[0].id, "calm")
@@ -443,13 +460,12 @@ export default function PresenterHub() {
   const secHead = (id: "animals" | "food" | "meme", label: string, n: number) => (
     <div className="ph-sec" key={`sec-${id}`}><h3>{t(label)}</h3><button type="button" onClick={() => { setShow(id); window.scrollTo({ top: (tabsRef.current?.getBoundingClientRect().top || 0) + window.scrollY - 90, behavior: "smooth" }); }}>{t("See all {n}", { n })} →</button></div>
   );
-  const starAt = soapShown.findIndex((c) => c.id === star);
   const fCount = soapTab ? (sKind ? 1 : 0) + (sSex ? 1 : 0) : (filt.sex ? 1 : 0) + (filt.age ? 1 : 0) + (filt.energy ? 1 : 0);
   const shown = (show === "all" ? cast : cast.filter((c) => (show === "fav" ? favs.has(c.id) : show === "mine" ? c.custom : show === "legend" ? c.legend : c.kind === show)))
     .filter((c) => passes(c, filt));
   // ← → in the character view page through what the grid is showing — unless the presenter that is
   // open isn't among them (a link straight to someone the filter hides), then through everyone
-  const list = who && shown.some((c) => c.id === who) ? shown : cast;
+  const list = who && shown.some((c) => c.id === who) ? shown : who && soapShown.some((c) => c.id === who) ? soapShown : who && who.startsWith("soap-") ? soapAll : cast;
   const openIdx = who ? list.findIndex((c) => c.id === who) : -1;
   const open = openIdx >= 0 ? list[openIdx] : null;
   // Hear a presenter from the grid without opening them. One player for the page; a second tap (or
@@ -471,8 +487,7 @@ export default function PresenterHub() {
   // One at a time, only where there is a mouse, and never while a character or the forge is open.
   const hover = useCastHover(!open && !forgeOpen);
   const hoverAt = hover.at;
-  const pointed = hoverAt ? shown.find((c) => c.id === hoverAt.id) || null : null;
-  const pointedSoap = hoverAt && hoverAt.id.startsWith("soap-") ? SOAP_CAST.find((c) => `soap-${c.id}` === hoverAt.id) || null : null;
+  const pointed = hoverAt ? shown.find((c) => c.id === hoverAt.id) || soapShown.find((c) => c.id === hoverAt.id) || null : null;
   const row = lineupOf(cast, d.brandFaceId);
   const cleanup = useFetcher<Saved>();
   // The character view is portaled to <body> (below), which only exists in the browser.
@@ -675,16 +690,24 @@ export default function PresenterHub() {
           </a>
         )}
         {soapShown.flatMap((c, i) => [
-          ...(show === "all" && (i === 0 || soapShown[i - 1].world !== c.world) ? [secHead(c.world, c.world === "animals" ? "Animal Soaps" : "Fruit Soaps", SOAP_CAST.filter((x) => x.world === c.world).length)] : []),
-          <div key={`soap-${c.id}`} className="ph-facewrap" {...hover.bind(`soap-${c.id}`)}>
-            <button type="button" className={`ph-face ph-x ${c.world}`} onClick={() => setStar(c.id)}>
-              <span className={`ph-kind ${c.world}`}>{t(c.world === "animals" ? "Animal soap" : "Fruit soap")}</span>
+          ...(show === "all" && (i === 0 || soapShown[i - 1].soap !== c.soap) ? [secHead(c.soap as "animals" | "food", c.soap === "animals" ? "Animal Soaps" : "Fruit Soaps", soapAll.filter((x) => x.soap === c.soap).length)] : []),
+          // the SAME card as the rest of the cast: their cut-out on the shared backdrop, the star, the way in to their page
+          <div key={c.id} className="ph-facewrap" {...hover.bind(c.id)}>
+            <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className="ph-face ph-soap">
+              <span className={`ph-kind ${c.soap}`}>{t(c.soap === "animals" ? "Animal soap" : "Fruit soap")}</span>
               <span className="ph-face-img ph-bd">
-                <img src={soapImg(c)} alt={c.name} loading="lazy" draggable={false} />
-                {soapSpin(c.id) ? <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span> : null}
+                <img src={c.cut || c.img} alt={c.name} loading="lazy" draggable={false} />
+                {c.looks.some((l) => !!l.spin) && <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span>}
                 <span className="ph-face-go" aria-hidden="true"><Ico n="arrow" size={15} /></span>
               </span>
-              <span className="ph-face-meta"><span className="ph-face-nm">{c.name}</span><span className="ph-face-voice">{t(c.kind)}</span></span>
+              <span className="ph-face-meta">
+                <span className="ph-face-nm">{c.name}</span>
+                <span className="ph-face-voice">{t(c.species || "")}</span>
+              </span>
+            </Link>
+            <button type="button" className={`ph-fav${favs.has(c.id) ? " on" : ""}`} onClick={() => toggleFav(c.id)} aria-pressed={favs.has(c.id)}
+              aria-label={favs.has(c.id) ? t("Remove {name} from favourites", { name: c.name }) : t("Add {name} to favourites", { name: c.name })}>
+              <span aria-hidden="true">{favs.has(c.id) ? "★" : "☆"}</span>
             </button>
           </div>,
         ])}
@@ -706,9 +729,6 @@ export default function PresenterHub() {
       {/* The ID card of the cast card that is pointed at: the card the character view shows, small, with
           their figure turning on it. It is mounted HERE, once, and portals itself to <body> — not inside
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
-      <style dangerouslySetInnerHTML={{ __html: STAR_CARD_CSS() }} />
-      {starAt >= 0 ? <StarCard star={soapShown[starAt]} onClose={() => setStar("")} onStep={(by) => setStar(soapShown[(starAt + by + soapShown.length) % soapShown.length].id)} t={t} /> : null}
-      {pointedSoap && hoverAt && starAt < 0 ? <SoapHover key={hoverAt.id} star={pointedSoap} anchor={hoverAt.anchor} t={t} /> : null}
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
           <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}
@@ -899,7 +919,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
   // a cartoon or a creature — one of the stock ones, or one you made: it is cast in films, not in ads
   const isCharacter = c.kind !== "person" || c.legend;
   const characterKind = c.kind === "person" ? undefined : c.kind;
-  const badge = isBrandFace ? t("Brand Face") : c.custom ? t("Your character") : c.legend ? t("Legend") : c.kind === "cartoon" ? t("Cartoon character") : c.kind === "monster" ? t("Monster") : t("Pro cast");
+  const badge = c.soap ? t(c.soap === "animals" ? "Animal soap" : "Fruit soap") : isBrandFace ? t("Brand Face") : c.custom ? t("Your character") : c.legend ? t("Legend") : c.kind === "cartoon" ? t("Cartoon character") : c.kind === "monster" ? t("Monster") : t("Pro cast");
   // Removing one of your own presenters. It sits at the end of what scrolls on a desktop ("in") and
   // after the actions on a phone ("out") — the stylesheet shows one of the two.
   const danger = (where: "in" | "out") => c.custom ? (
@@ -1036,7 +1056,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           )}
 
           {/* Voice */}
-          <section className="pc-sec">
+          <section className="pc-sec" hidden={!!c.soap}>
             <h3 className="pc-h"><Ico n="mic" size={13} /> {t("Voice")}</h3>
             <div className={`pc-voice${playing ? " playing" : ""}`}>
               <div className="pc-voice-row">
@@ -1059,7 +1079,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           </section>
 
           {/* Shows — a series of their own: each one they star in, and the way to give them another */}
-          {showsOpen && (
+          {showsOpen && !c.soap && (
             <section className="pc-sec">
               <h3 className="pc-h"><Ico n="filmreel" size={13} /> {t("Shows")}</h3>
               {shows.length > 0 && (
@@ -1086,7 +1106,12 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
 
           {/* What to do with them */}
           <section className="pc-sec pc-acts">
-            {isCharacter ? (
+            {c.soap ? (
+              <>
+                <a href={`/web/soaps?with=${encodeURIComponent(c.id.slice(5))}`} className="wb-btn pc-act-main"><Ico n="film" size={15} /> {t("Put {name} in a soap", { name: c.name })}</a>
+                <p className="pc-fine">{t("Their voice and their clothes are made fresh for every soap, to fit the story.")}</p>
+              </>
+            ) : isCharacter ? (
               // A character belongs in a story: its way in is Movie Maker, where it is offered in the
               // cast step of the format it suits. (It is not offered as an ad presenter or a Brand Face.)
               <>
@@ -1200,6 +1225,7 @@ ${CAST_ID_CSS}
 @media(prefers-reduced-motion:reduce){.ph-tabgo.r{animation:none;}}.ph-bar::after{content:"";order:2;flex:0 0 100%;height:0;}
 .ph-fbtn{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#E1DECD);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink,#14201A);cursor:pointer;}
 .ph-fbtn:hover,.ph-fbtn.on{border-color:#9CCBB1;color:var(--green,#0C7A46);}.ph-fbtn i{font-style:normal;font-size:10.5px;min-width:18px;padding:2px 5px;border-radius:999px;background:var(--green,#0C7A46);color:#fff;text-align:center;}
+.ph-face.ph-soap .ph-face-img img{object-position:50% 0;}
 .ph-face.ph-x{padding:0;font:inherit;text-align:start;width:100%;color:inherit;}
 .ph-face.ph-x.animals .ph-face-img img{object-position:50% 0;transform:scale(1.9);transform-origin:50% 7%;}
 .ph-face.ph-x.food .ph-face-img img{object-position:50% 0;transform:scale(1.32);transform-origin:50% 12%;}

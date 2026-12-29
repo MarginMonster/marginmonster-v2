@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Put {name} in a soap": "Pon a {name} en una telenovela",
+  "Their voice and their clothes are made fresh for every soap, to fit the story.": "Su voz y su ropa se crean de nuevo para cada telenovela, según la historia.",
   "Meme 2D": "Memes 2D",
   "Animal soap": "Telenovela animal",
   "Fruit soap": "Telenovela de frutas",
@@ -5098,6 +5100,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Put {name} in a soap": "Mettre {name} dans un soap",
+  "Their voice and their clothes are made fresh for every soap, to fit the story.": "Sa voix et ses vêtements sont créés pour chaque soap, selon l'histoire.",
   "Meme 2D": "Mèmes 2D",
   "Animal soap": "Soap d'animaux",
   "Fruit soap": "Soap de fruits",
@@ -10170,6 +10174,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Put {name} in a soap": "{name} in eine Soap stecken",
+  "Their voice and their clothes are made fresh for every soap, to fit the story.": "Stimme und Kleidung werden für jede Soap neu gemacht, passend zur Geschichte.",
   "Meme 2D": "Meme 2D",
   "Animal soap": "Tier-Soap",
   "Fruit soap": "Frucht-Soap",
@@ -15250,6 +15256,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Put {name} in a soap": "让 {name} 出演肥皂剧",
+  "Their voice and their clothes are made fresh for every soap, to fit the story.": "每部肥皂剧都会根据剧情重新生成他们的声音和服装。",
   "Meme 2D": "表情包 2D",
   "Animal soap": "动物剧",
   "Fruit soap": "水果剧",
@@ -20382,6 +20390,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Put {name} in a soap": "{name} کو سوپ میں ڈالیں",
+  "Their voice and their clothes are made fresh for every soap, to fit the story.": "ہر سوپ کے لیے ان کی آواز اور کپڑے کہانی کے مطابق نئے بنتے ہیں۔",
   "Meme 2D": "میم 2D",
   "Animal soap": "جانوروں کا ڈراما",
   "Fruit soap": "پھلوں کا ڈراما",

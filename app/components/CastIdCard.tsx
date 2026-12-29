@@ -116,6 +116,8 @@ export type CastCardSource = {
    *  translated); `signature` = a voice designed for this stock presenter */
   voice: string; voiceOwn: boolean; signature: unknown;
   outfits: number; has3d: boolean;
+  /** a soap actor (soap-cast.ts): their world and their species */
+  soap?: "animals" | "food"; species?: string;
 };
 
 /** The name of the voice a member speaks with, as their cast card and their ID card give it. */
@@ -130,6 +132,8 @@ export const idCardOf = (c: CastCardSource, t: Tr) => ({
   age: c.age, energy: t(CAST_ENERGY[c.energy] || CAST_ENERGY.warm), voice: castVoiceWord(c, t),
   outfits: c.outfits, has3d: c.has3d,
   about: c.about,
+  // A SOAP ACTOR's card says what is TRUE of them: a name, a species, a 3D view — no voice, age or energy they do not have
+  ...(c.soap ? { kindLabel: t(c.soap === "animals" ? "Animal soap" : "Fruit soap"), role: t(c.species || ""), age: "", energy: "", voice: "", outfits: 0, about: "" } : {}),
 });
 
 const DECADE: Record<string, string> = { twenties: "20s", thirties: "30s", forties: "40s", fifties: "50s", sixties: "60s", seventies: "70s" };
@@ -146,11 +150,13 @@ export const castSentence = (s: string) => {
   return x ? `${x[0].toUpperCase()}${x.slice(1)}.` : "";
 };
 
-export function CastIdCard({ id, name, kind, role, age, energy, voice, outfits, has3d, about, size = "full", lead, figure, nameSlot, actions, children }: {
+export function CastIdCard({ id, name, kind, kindLabel, role, age, energy, voice, outfits, has3d, about, size = "full", lead, figure, nameSlot, actions, children }: {
   /** The member's id: what the ID code is made from. */
   id: string;
   name: string;
   kind: CastKind;
+  /** What the Kind fact says, when it is none of the three (a soap actor: "Animal soap"). Already translated. */
+  kindLabel?: string;
   /** The line under the name — who they are, in a few words. Already in the viewer's language, as are
    *  `age`, `energy`, `voice` and `about`; a fact with nothing to say is left off the card. */
   role?: string;
@@ -180,7 +186,7 @@ export function CastIdCard({ id, name, kind, role, age, energy, voice, outfits, 
   const Name = mini ? "div" : "h2";
   const what: CastKind = kind === "cartoon" || kind === "monster" ? kind : "person";
   const facts: Array<{ k: string; icon: string; label: string; value: ReactNode }> = [
-    { k: "kind", icon: KIND_ICON[what], label: t("Kind"), value: what === "cartoon" ? t("Cartoon") : what === "monster" ? t("Creature") : t("Presenter") },
+    { k: "kind", icon: KIND_ICON[what], label: t("Kind"), value: kindLabel || (what === "cartoon" ? t("Cartoon") : what === "monster" ? t("Creature") : t("Presenter")) },
   ];
   if (age) facts.push({ k: "age", icon: "hourglass", label: t("Age"), value: age });
   if (energy) facts.push({ k: "energy", icon: "bolt", label: t("Energy"), value: energy });
