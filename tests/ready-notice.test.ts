@@ -111,7 +111,7 @@ test("what it reads: the signed-in shop's own rows, read-only, never cached, nev
   const lib = read("app", "lib", "ready-notice.server.ts");
   assert.ok(lib.includes("where: { shopId, status: { in: [\"PENDING\", \"IN_PROGRESS\"] }, type: { in: [...MAKING] } },"));
   assert.ok(lib.includes("return jobs.filter((j) => j.status === \"IN_PROGRESS\" || !j.runAt || j.runAt.getTime() <= now).length;"), "a drop scheduled for later is not rendering");
-  assert.ok(lib.includes("where: { shopId, type: \"VIDEO_AD\", status: { not: \"FAILED\" } },"));
+  assert.ok(lib.includes("where: { shopId, type: \"VIDEO_AD\", status: { not: \"FAILED\" }, NOT: { metaJson: { contains: '\"uploaded\":true' } } },"), "a video the maker brought is never announced as ready");
   assert.ok(!/\.(create|update|updateMany|delete|deleteMany|upsert)\(/.test(lib), "nothing is written");
   assert.equal(lib.split("} catch {").length - 1, 2, "a failed read is an empty answer, never a broken page");
 });

@@ -30,7 +30,8 @@ export async function readyState(shopId: string): Promise<ReadyState> {
   const cooking = await cookingCount(shopId);
   try {
     const v = await db.asset.findFirst({
-      where: { shopId, type: "VIDEO_AD", status: { not: "FAILED" } },
+      // (a video the maker BROUGHT — cut-upload.ts — is theirs, not something that finished: it is never announced)
+      where: { shopId, type: "VIDEO_AD", status: { not: "FAILED" }, NOT: { metaJson: { contains: '"uploaded":true' } } },
       orderBy: { createdAt: "desc" },
       select: { id: true, title: true, createdAt: true, metaJson: true },
     });

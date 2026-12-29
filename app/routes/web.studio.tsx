@@ -15,6 +15,7 @@ import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import { LangToggle } from "../components/LangToggle";
 import { normalizeContentLang, CONTENT_LANG_NATIVE } from "../lib/content-lang";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { flushSync } from "react-dom";
 import { Ico } from "../lib/icons";
 import { editNote } from "../lib/edit-check";
@@ -5383,8 +5384,9 @@ export default function WebStudio() {
                   {/* Always-mounted real file input — its own selection POSTs the
                       File on submit (no DataTransfer needed, unlike the iOS photo
                       path). We also mirror the File into state for the preview. */}
-                  {cutUp && (
-                    <div className="ws-cutup" role="dialog" aria-modal="true" aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 400, display: "grid", placeItems: "center", padding: 20, background: "rgba(20,32,26,.62)" }}>
+                  {/* (on the page's own body: the shell's main is a layer of its own, and a sheet inside it sat UNDER the top bar and the tab bar) */}
+                  {cutUp && typeof document !== "undefined" && createPortal(
+                    <div className="ws-cutup" role="dialog" aria-modal="true" aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 10650, fontFamily: "Poppins,sans-serif", display: "grid", placeItems: "center", padding: 20, background: "rgba(20,32,26,.62)" }}>
                       <div style={{ width: "min(420px,100%)", background: "var(--wb-card,#fff)", color: "var(--wb-ink,#14201A)", borderRadius: 20, padding: "22px 22px 20px", textAlign: "center", boxShadow: "0 18px 50px rgba(0,0,0,.28)" }}>
                         <style dangerouslySetInnerHTML={{ __html: HELPURR_CSS }} />
                         {/* (the same walking Helpurr the editor's own first look shows: the bar runs to the upload, then waits near the end while the video is made ready) */}
@@ -5393,7 +5395,8 @@ export default function WebStudio() {
                         {!cutUp.err && <span style={{ fontSize: 13, opacity: 0.7 }}>{cutUp.pct < 100 ? `${cutUp.pct}%` : t("One moment.")}</span>}
                         {cutUp.err && <button type="button" className="wb-btn" style={{ marginTop: 14, minHeight: 44, minWidth: 120 }} onClick={() => setCutUp(null)}>{t("Close")}</button>}
                       </div>
-                    </div>
+                    </div>,
+                    document.body,
                   )}
                   <input ref={editVideoUploadRef} type="file" name="productVideo"
                     accept={CUT_UPLOAD_ACCEPT} style={{ display: "none" }}
