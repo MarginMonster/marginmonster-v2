@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Remove this outfit": "Quitar este atuendo",
+  "Remove this outfit from {name}?": "¿Quitar este atuendo de {name}?",
   "See plans and billing": "Ver planes y facturación",
   "Hide plans and billing": "Ocultar planes y facturación",
   "Put {name} in a soap": "Pon a {name} en una telenovela",
@@ -5102,6 +5104,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Remove this outfit": "Retirer cette tenue",
+  "Remove this outfit from {name}?": "Retirer cette tenue de {name} ?",
   "See plans and billing": "Voir les offres et la facturation",
   "Hide plans and billing": "Masquer les offres et la facturation",
   "Put {name} in a soap": "Mettre {name} dans un soap",
@@ -10178,6 +10182,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Remove this outfit": "Dieses Outfit entfernen",
+  "Remove this outfit from {name}?": "Dieses Outfit von {name} entfernen?",
   "See plans and billing": "Tarife und Abrechnung anzeigen",
   "Hide plans and billing": "Tarife und Abrechnung ausblenden",
   "Put {name} in a soap": "{name} in eine Soap stecken",
@@ -15262,6 +15268,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Remove this outfit": "移除这套服装",
+  "Remove this outfit from {name}?": "要从 {name} 移除这套服装吗？",
   "See plans and billing": "查看套餐和账单",
   "Hide plans and billing": "收起套餐和账单",
   "Put {name} in a soap": "让 {name} 出演肥皂剧",
@@ -20398,6 +20406,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Remove this outfit": "یہ لباس ہٹائیں",
+  "Remove this outfit from {name}?": "{name} سے یہ لباس ہٹائیں؟",
   "See plans and billing": "پلان اور بلنگ دیکھیں",
   "Hide plans and billing": "پلان اور بلنگ چھپائیں",
   "Put {name} in a soap": "{name} کو سوپ میں ڈالیں",

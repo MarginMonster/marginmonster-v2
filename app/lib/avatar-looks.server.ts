@@ -24,6 +24,15 @@ export async function saveAvatarLook(shopId: string, avatarId: unknown, desc: un
   }
 }
 
+/** THE OWNER REMOVES AN OUTFIT — the only way one ever leaves (his rule, 2026-12-29: "permanent on an account
+ *  unless deleted"). The row goes; the picture stays where the Archive may still show it. */
+export async function deleteAvatarLook(shopId: string, avatarId: unknown, desc: unknown): Promise<boolean> {
+  const avatarKey = lookAvatarKey(avatarId), d = lookDesc(desc);
+  if (!shopId || !avatarKey || !d) return false;
+  try { return (await db.avatarLook.deleteMany({ where: { shopId, avatarKey, desc: d } })).count > 0; }
+  catch (e) { console.error(`[looks] could not remove a look of ${avatarKey}: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return false; }
+}
+
 /** Every saved look of this shop, by presenter id, newest first (at most LOOKS_PER_AVATAR each). Empty
  *  on any database trouble: the pages that show looks must still open. */
 export async function avatarLooksFor(shopId: string): Promise<Record<string, SavedLook[]>> {

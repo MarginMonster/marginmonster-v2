@@ -316,6 +316,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: "rename" });
   }
 
+  // an outfit made for them is theirs for good — it leaves only when its owner removes it here
+  if (intent === "deleteLook") {
+    const { deleteAvatarLook } = await import("../lib/avatar-looks.server");
+    await deleteAvatarLook(shop.id, avatarId, String(form.get("desc") || ""));
+    return json({ ok: "deleteLook" });
+  }
   if (intent === "delete") {
     const name = await cav.deleteCustomAvatar(shop.id, avatarId);
     if (name === null) return gone();
@@ -830,6 +836,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(c.name);
   const [armed, setArmed] = useState(false);
+  const [lookArmed, setLookArmed] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -947,7 +954,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           ) : cur && cur.spinState === "building" ? (
             <StageMaking c={c} img={cur.cut || cur.img} cut={!!cur.cut} t={t} />
           ) : cur ? (
-            <img className={`pc-still${cur.cut ? "" : " raw"}`} src={cur.cut || cur.img} alt={`${c.name} — ${cur.extra ? cur.label : t(cur.label)}`} draggable={false} />
+            <img className={`pc-still${cur.cut ? "" : " raw"}${cur.extra ? " made" : ""}`} src={cur.cut || cur.img} alt={`${c.name} — ${cur.extra ? cur.label : t(cur.label)}`} draggable={false} />
           ) : null}
           <span className="pc-count" aria-hidden="true">{position}</span>
           {cur?.spin && (
@@ -1049,6 +1056,15 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
                   <span className="pc-look-img" aria-hidden="true">+</span><span className="pc-look-nm">{t("Add outfit")}</span>
                 </button>
               </div>
+              {cur?.extra && !dressing ? (lookArmed ? (
+                <p className="pc-warn">
+                  {t("Remove this outfit from {name}?", { name: c.name })}
+                  <button type="button" className="pc-del go" disabled={busy} onClick={() => { post({ intent: "deleteLook", desc: cur.made || "" }); setLookArmed(false); setLook(0); }}>{t("Remove")}</button>
+                  <button type="button" className="pc-textbtn" onClick={() => setLookArmed(false)}>{t("Keep")}</button>
+                </p>
+              ) : (
+                <button type="button" className="pc-del" onClick={() => setLookArmed(true)}><Ico n="trash" size={13} /> {t("Remove this outfit")}</button>
+              )) : null}
               {dressing ? <OutfitMaker avatarId={c.id} img={c.img} name={c.name} drawn={c.kind !== "person"} t={t} onClose={() => setDressing(false)} onMade={() => { setDressing(false); setLook(c.looks.length); setFlat(false); reload.revalidate(); }} /> : null}
             </section>
           )}
@@ -1384,6 +1400,9 @@ ${CAST_ID_CSS}
 .pc-stage{position:relative;min-height:0;overflow:hidden;}
 .pc-still{position:absolute;left:50%;bottom:0;width:auto;height:auto;max-width:100%;max-height:94%;transform:translateX(-50%);display:block;user-select:none;-webkit-user-select:none;}
 .pc-still.raw{inset:0;left:0;transform:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center 18%;}
+/* an outfit made for them is shown WHOLE (full body since 2026-12-29), never cropped by the stage or its tile */
+.pc-still.raw.made{object-fit:contain;object-position:50% 50%;}
+.pc-look.extra .pc-look-img img{object-fit:contain;object-position:50% 50%;}
 .pc-count{position:absolute;top:14px;left:14px;z-index:3;padding:3px 9px;border-radius:999px;background:rgba(20,32,26,.5);color:#fff;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
 .pc-view{position:absolute;top:12px;left:50%;z-index:3;transform:translateX(-50%);display:inline-flex;padding:3px;border-radius:999px;background:rgba(253,252,247,.86);box-shadow:0 2px 8px rgba(20,32,26,.14);}
 .pc-view button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:800;color:var(--ink2,#4A554E);cursor:pointer;}

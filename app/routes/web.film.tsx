@@ -1237,8 +1237,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const { editSubjectIntoScene } = await import("../lib/image-generation.server");
       const absSrc = /^https?:\/\//i.test(src) ? src : `${externalOrigin(request)}${src.startsWith("/") ? "" : "/"}${src}`;
       const img = await editSubjectIntoScene(absSrc, outfitDrawn
-        ? `Keep this EXACT character identical — same head, face, body, colours, proportions and the SAME art style and rendering as the picture; do NOT turn it into a different character or a real person. Change ONLY the clothing: dress them in ${desc}, fully dressed. Same framing and pose as the picture, plain neutral background, no text, no watermark.`
-        : `Keep this EXACT person identical — same face, hair, skin, build and identity; do NOT swap them for a different person. Change ONLY their clothing: dress them in ${desc}. A clean waist-up portrait looking at camera, soft studio lighting, photorealistic, sharp detailed face, plain neutral background, no text, no watermark.`);
+        ? `Keep this EXACT character identical — same head, face, body, colours, proportions and the SAME art style and rendering as the picture; do NOT turn it into a different character or a real person. Change ONLY the clothing: dress them in ${desc}, fully dressed. A full-body picture, head to toe with the feet in frame, standing, facing the camera, plain light neutral studio background, no text, no watermark.`
+        : `Keep this EXACT person identical — same face, hair, skin, build and identity; do NOT swap them for a different person. Change ONLY their clothing: dress them in ${desc}. A FULL-BODY photograph, head to toe with the shoes in frame, standing relaxed and facing the camera, soft studio lighting, photorealistic, sharp detailed face, plain light neutral studio background, no text, no watermark.`, 900);
       if (!img) return json({ error: tr(lang, "Couldn't make that outfit — try another.") });
       // Archive the generated outfit so it's saved alongside the merchant's other work.
       try {
