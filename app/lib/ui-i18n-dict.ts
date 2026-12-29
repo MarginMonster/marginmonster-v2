@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Tap to pick your artist": "Toca para elegir a tu artista",
+  "Or leave it blank and we cast one for the song.": "O déjalo en blanco y elegimos uno para la canción.",
   "Pick your artist": "Elige a tu artista",
   "then say what the song is about": "luego di de qué trata la canción",
   "What's the song about?": "¿De qué trata la canción?",
@@ -5120,6 +5122,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Tap to pick your artist": "Touchez pour choisir votre artiste",
+  "Or leave it blank and we cast one for the song.": "Ou laissez vide et nous en choisissons un pour la chanson.",
   "Pick your artist": "Choisissez votre artiste",
   "then say what the song is about": "puis dites de quoi parle la chanson",
   "What's the song about?": "De quoi parle la chanson ?",
@@ -10214,6 +10218,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Tap to pick your artist": "Tippe, um deinen Künstler zu wählen",
+  "Or leave it blank and we cast one for the song.": "Oder lass es leer, und wir besetzen einen für den Song.",
   "Pick your artist": "Wähle deinen Künstler",
   "then say what the song is about": "dann sag, worum es im Song geht",
   "What's the song about?": "Worum geht es im Song?",
@@ -15316,6 +15322,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Tap to pick your artist": "点按选择你的歌手",
+  "Or leave it blank and we cast one for the song.": "也可以留空，我们为这首歌选一位。",
   "Pick your artist": "选择你的歌手",
   "then say what the song is about": "然后说说这首歌讲什么",
   "What's the song about?": "这首歌讲什么？",
@@ -20470,6 +20478,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Tap to pick your artist": "اپنا فنکار چننے کے لیے ٹیپ کریں",
+  "Or leave it blank and we cast one for the song.": "یا اسے خالی چھوڑ دیں، ہم گانے کے لیے ایک چن لیں گے۔",
   "Pick your artist": "اپنا فنکار چنیں",
   "then say what the song is about": "پھر بتائیں گانا کس بارے میں ہے",
   "What's the song about?": "گانا کس بارے میں ہے؟",

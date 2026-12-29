@@ -14,8 +14,8 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 const SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [35, 65], 3: [22, 50, 78] };
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
-export function GenreHall({ scene, title, hint, items, calm, onOpen, onTemplates, t }: {
-  scene: GenreScene; title: string; /** what to do first, where nobody stands in the hall to be changed */ hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
+export function GenreHall({ scene, title, hint, step, items, calm, onOpen, onTemplates, t }: {
+  scene: GenreScene; title: string; /** the step line over the people standing there, where it is not "your cast" (the music room) */ step?: readonly [string, string]; /** what to do first, where nobody stands in the hall to be changed */ hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
 }) {
   const first = scene.special?.items.find((i) => i.still);
   return (
@@ -24,7 +24,7 @@ export function GenreHall({ scene, title, hint, items, calm, onOpen, onTemplates
       <div className="hv-sh-plate">
         <img className="hv-sh-pic" src={scene.set.still} alt="" draggable={false} decoding="async" />
         <i className="hv-sh-glow" aria-hidden="true" />
-        <HallCast items={items} calm={calm} onOpen={onOpen} xs={SPOTS} t={t} />
+        <HallCast items={items} calm={calm} onOpen={onOpen} xs={SPOTS} words={step} t={t} />
         {!items.length && hint ? <p className="hv-step1"><b>{t(hint[0])}</b><span>{t(hint[1])}</span></p> : null}
       </div>
       {onTemplates && scene.special ? (

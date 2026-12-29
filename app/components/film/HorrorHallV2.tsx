@@ -410,7 +410,7 @@ function inkFade(rp: HTMLElement, tall: boolean, to: 0 | 1): Animation[] {
   return [...rp.querySelectorAll<HTMLElement>(".hv-rb-ink")].flatMap((el) =>
     typeof el.animate === "function" ? [el.animate([{ opacity: 1 - to }, { opacity: to }], { duration: inkMs(tall), easing: "linear", fill: "forwards" })] : []);
 }
-export function HallCast({ items, monster = null, calm, onOpen, xs, t }: { /** where the 1, 2 or 3 of them stand across the picture (a genre's hall — GenreHall.tsx); none: Horror's own places */ xs?: Readonly<Record<number, ReadonlyArray<number>>>; items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
+export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: { /** the step line's own two sentences, where the hall is not a film's cast (the music room: an artist) */ words?: readonly [string, string]; /** where the 1, 2 or 3 of them stand across the picture (a genre's hall — GenreHall.tsx); none: Horror's own places */ xs?: Readonly<Record<number, ReadonlyArray<number>>>; items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
   // (UNDER THE POINTER — the owner, 2026-12-12: "on hover they spin fast and center to face camera": the one pointed at
   //  goes quickly round to its front and holds there; it turns on again when the pointer leaves)
   const [hot, setHot] = useState<string | null>(null);
@@ -448,8 +448,8 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, t }: { /** w
           in the step labels' own hand — the green step number, small caps — and, dimmer, what comes after it */}
       {n && !looking ? (
         <p className="hv-step1">
-          <b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b>
-          <span>{t("Or leave them blank and we'll create the characters from your idea.")}</span>
+          <b><i>{t("Step 1")}</i> · {words ? t(words[0]) : t("Tap an avatar to change your cast")}</b>
+          <span>{words ? t(words[1]) : t("Or leave them blank and we'll create the characters from your idea.")}</span>
         </p>
       ) : null}
       {people.map((it, i) => {

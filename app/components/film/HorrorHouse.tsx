@@ -342,6 +342,7 @@ const ANIME_HINT = ["Pick your style below", "we draw the characters for you"] a
 const PICK_HINT = ["Pick your video below", "then choose your artist"] as const;
 /** (THE MUSIC ROOM speaks of a song, not a movie — the owner, 2026-12-29: "Music video make doesn't make any sense") */
 const MUSIC_HINT = ["Pick your artist", "then say what the song is about"] as const;
+const MUSIC_STEP = ["Tap to pick your artist", "Or leave it blank and we cast one for the song."] as const;
 const MUSIC_TIPS = [
   "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
   "Say what the song is about in one line.",
@@ -964,7 +965,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
-    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
   ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={hallItems}

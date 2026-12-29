@@ -4081,6 +4081,9 @@ export default function FilmStudio() {
         if (img) setCastExtra((c) => c.filter((m) => m.img !== img));
         return;
       }
+      // (WHOEVER IS PICKED FIRST IS THE ARTIST — found on the live room, 12-29: a tap on the second place with nobody
+      //  singing made a co-star of the only person in the video, and the line under it still said "an artist we pick")
+      if (img && !artistPick) { setArtistPick(img); return; }
       const k = slot - 1;
       setCastExtra((c) => {
         if (!img || c[k]?.img === img) return c.filter((_, i) => i !== k);
