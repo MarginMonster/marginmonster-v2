@@ -1229,11 +1229,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const outfitAvatarId = ((form.get("outfitAvatarId") as string) || "").trim();
     if (!src || !desc) return json({ error: tr(lang, "Pick an avatar and an outfit first.") });
     // (what is asked for is read first, as every picture made from a member's words is)
-    { const v = await (await import("../lib/prompt-safety.server")).screenCreatePrompt(`A real person dressed in ${desc}`); if (!v.ok) return json({ error: v.message }); }
+    // (a CHARACTER, a monster or a soap actor is dressed too — every cast member has a wardrobe — and keeps the
+    //  way it is drawn: "photorealistic" turned a cartoon into a person)
+    const outfitDrawn = form.get("outfitDrawn") === "1";
+    { const v = await (await import("../lib/prompt-safety.server")).screenCreatePrompt(`${outfitDrawn ? "A character" : "A real person"} dressed in ${desc}`); if (!v.ok) return json({ error: v.message }); }
     try {
       const { editSubjectIntoScene } = await import("../lib/image-generation.server");
       const absSrc = /^https?:\/\//i.test(src) ? src : `${externalOrigin(request)}${src.startsWith("/") ? "" : "/"}${src}`;
-      const img = await editSubjectIntoScene(absSrc, `Keep this EXACT person identical — same face, hair, skin, build and identity; do NOT swap them for a different person. Change ONLY their clothing: dress them in ${desc}. A clean waist-up portrait looking at camera, soft studio lighting, photorealistic, sharp detailed face, plain neutral background, no text, no watermark.`);
+      const img = await editSubjectIntoScene(absSrc, outfitDrawn
+        ? `Keep this EXACT character identical — same head, face, body, colours, proportions and the SAME art style and rendering as the picture; do NOT turn it into a different character or a real person. Change ONLY the clothing: dress them in ${desc}, fully dressed. Same framing and pose as the picture, plain neutral background, no text, no watermark.`
+        : `Keep this EXACT person identical — same face, hair, skin, build and identity; do NOT swap them for a different person. Change ONLY their clothing: dress them in ${desc}. A clean waist-up portrait looking at camera, soft studio lighting, photorealistic, sharp detailed face, plain neutral background, no text, no watermark.`);
       if (!img) return json({ error: tr(lang, "Couldn't make that outfit — try another.") });
       // Archive the generated outfit so it's saved alongside the merchant's other work.
       try {

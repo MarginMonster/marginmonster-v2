@@ -160,7 +160,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return {
       id: `soap-${a.id}`, rowId: "", name: a.name, custom: false, kind: "cartoon" as CharacterKind, legend: false, knownFor: [],
       vibe: a.kind, about: "", gender: a.sex, age: "", energy: "warm" as const, img, cut: cutOut,
-      looks: [{ label: FIRST_STYLE_LABEL, img, cut: cutOut, spin: stockSpin(`soap-${a.id}`, 0), spinState: "none" as const }],
+      looks: [{ label: FIRST_STYLE_LABEL, img, cut: cutOut, spin: stockSpin(`soap-${a.id}`, 0), spinState: "none" as const }, ...extraLooks(`soap-${a.id}`)],
       cutsPending: false, since: 0, voiceId: "", voice: "", voiceOwn: false, voiceSample: "", signature: null,
       soap: a.world, species: a.kind,
     };
@@ -652,7 +652,7 @@ export default function PresenterHub() {
           const isBf = c.id === d.brandFaceId;
           return (
             <div key={c.id} className={`ph-facewrap${c.voiceSample ? " can-hear" : ""}`} {...hover.bind(c.id)}>
-            <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face${isBf ? " bf" : ""}`}>
+            <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face${isBf ? " bf" : ""}${!c.custom && c.kind !== "person" ? " ph-full" : ""}`}>
               {isBf && <span className="ph-bfbadge"><Ico n="star" size={10} /> {t("Brand Face")}</span>}
               {c.custom && !isBf && <span className="ph-yoursbadge">{t("Yours")}</span>}
               {c.legend ? <span className="ph-kind legend">{t("Legend")}</span> : c.kind !== "person" && <span className={`ph-kind ${c.kind}`}>{t(c.kind === "cartoon" ? "Cartoon" : "Monster")}</span>}
@@ -915,7 +915,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
     : !c.signature ? ""
     : t("The voice {name} speaks with in your video ads.", { name: c.name });
   const gender = c.gender === "f" ? "f" : "m";
-  const showLooks = c.looks.length > 1 || c.kind === "person";
+  const showLooks = true; // EVERY cast member has a wardrobe (his word, 2026-12-29): people, characters, monsters, soap actors
   // a cartoon or a creature — one of the stock ones, or one you made: it is cast in films, not in ads
   const isCharacter = c.kind !== "person" || c.legend;
   const characterKind = c.kind === "person" ? undefined : c.kind;
@@ -1045,13 +1045,11 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
                     <span className="pc-look-nm">{l.extra ? l.label : t(l.label)}</span>
                   </button>
                 ))}
-                {c.kind === "person" ? (
-                  <button type="button" className="pc-look pc-look-add" onClick={() => setDressing((x) => !x)} aria-expanded={dressing}>
-                    <span className="pc-look-img" aria-hidden="true">+</span><span className="pc-look-nm">{t("Add outfit")}</span>
-                  </button>
-                ) : null}
+                <button type="button" className="pc-look pc-look-add" onClick={() => setDressing((x) => !x)} aria-expanded={dressing}>
+                  <span className="pc-look-img" aria-hidden="true">+</span><span className="pc-look-nm">{t("Add outfit")}</span>
+                </button>
               </div>
-              {dressing ? <OutfitMaker avatarId={c.id} img={c.img} name={c.name} t={t} onClose={() => setDressing(false)} onMade={() => { setDressing(false); setLook(c.looks.length); setFlat(false); reload.revalidate(); }} /> : null}
+              {dressing ? <OutfitMaker avatarId={c.id} img={c.img} name={c.name} drawn={c.kind !== "person"} t={t} onClose={() => setDressing(false)} onMade={() => { setDressing(false); setLook(c.looks.length); setFlat(false); reload.revalidate(); }} /> : null}
             </section>
           )}
 
@@ -1227,7 +1225,11 @@ ${CAST_ID_CSS}
 .ph-fbtn:hover,.ph-fbtn.on{border-color:#9CCBB1;color:var(--green,#0C7A46);}.ph-fbtn i{font-style:normal;font-size:10.5px;min-width:18px;padding:2px 5px;border-radius:999px;background:var(--green,#0C7A46);color:#fff;text-align:center;}
 /* a soap actor stands FULL BODY on the backdrop, the way the other characters do (Santa Claus, Bigfoot, The Count) */
 .ph-face.ph-soap .ph-face-img img{inset:7% 0 0 0;height:93%;object-fit:contain;object-position:50% 100%;}
-.ph-face.ph-soap:hover .ph-face-img img{transform:scale(1.03);transform-origin:50% 100%;}
+/* POINTED AT, A FULL-BODY CARD GOES TO THE FACE (his idea, 2026-12-29: "if that went to a portrait that would be
+   slick") while the Cast ID opens beside it. Only where a pointer hovers, and only the stock figures that
+   stand head to toe: a customer's own character is already a portrait. */
+.ph-face.ph-full .ph-face-img img,.ph-face.ph-soap .ph-face-img img{transform-origin:50% 9%;transition:transform .5s cubic-bezier(.2,.8,.2,1);}
+@media(hover:hover){.ph-facewrap:hover .ph-face.ph-full .ph-face-img img{transform:scale(1.9);}.ph-facewrap:hover .ph-face.ph-soap .ph-face-img img{transform:scale(2.05);}}
 .ph-face.ph-x{padding:0;font:inherit;text-align:start;width:100%;color:inherit;}
 .ph-face.ph-x.animals .ph-face-img img{object-position:50% 0;transform:scale(1.9);transform-origin:50% 7%;}
 .ph-face.ph-x.food .ph-face-img img{object-position:50% 0;transform:scale(1.32);transform-origin:50% 12%;}
@@ -1381,7 +1383,7 @@ ${CAST_ID_CSS}
 .pc-chg::before{content:"";position:absolute;inset:-6px 0;}
 .pc-stage{position:relative;min-height:0;overflow:hidden;}
 .pc-still{position:absolute;left:50%;bottom:0;width:auto;height:auto;max-width:100%;max-height:94%;transform:translateX(-50%);display:block;user-select:none;-webkit-user-select:none;}
-.pc-still.raw{inset:0;left:0;transform:none;width:100%;height:100%;object-fit:cover;object-position:center 18%;}
+.pc-still.raw{inset:0;left:0;transform:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center 18%;}
 .pc-count{position:absolute;top:14px;left:14px;z-index:3;padding:3px 9px;border-radius:999px;background:rgba(20,32,26,.5);color:#fff;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
 .pc-view{position:absolute;top:12px;left:50%;z-index:3;transform:translateX(-50%);display:inline-flex;padding:3px;border-radius:999px;background:rgba(253,252,247,.86);box-shadow:0 2px 8px rgba(20,32,26,.14);}
 .pc-view button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:800;color:var(--ink2,#4A554E);cursor:pointer;}

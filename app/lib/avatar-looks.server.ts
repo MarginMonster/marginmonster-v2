@@ -1,5 +1,8 @@
 /* A presenter's saved looks, kept per shop (see avatar-looks.ts for what they are and why). */
 import { db } from "../db.server";
+import fs from "node:fs";
+import path from "node:path";
+import { storageEnabled } from "./object-storage.server";
 import { LOOKS_PER_AVATAR, lookAvatarKey, lookDesc, lookImgPath, type SavedLook } from "./avatar-looks";
 
 /** Keep one look for one presenter of this shop. The same outfit made again replaces its picture.
@@ -30,6 +33,10 @@ export async function avatarLooksFor(shopId: string): Promise<Record<string, Sav
     const rows = await db.avatarLook.findMany({ where: { shopId }, orderBy: { createdAt: "desc" }, take: 600, select: { avatarKey: true, desc: true, img: true } });
     for (const r of rows) {
       const list = (out[r.avatarKey] ||= []);
+      // (a look whose picture is no longer on the disk is left out, never shown as a broken card: the 30-day
+      //  sweep took three before it learned to leave them, storage-cleanup.server.ts. With object storage on,
+      //  a missing local file may still come back from there, so it stays.)
+      if (!storageEnabled() && !fs.existsSync(path.join(process.cwd(), "data", "renders", path.basename(r.img)))) continue;
       if (list.length < LOOKS_PER_AVATAR) list.push({ desc: r.desc, img: r.img });
     }
   } catch (e) {

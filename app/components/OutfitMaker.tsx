@@ -7,7 +7,7 @@ import { HelpurrRun } from "./CastMaking";
 type T = (source: string, params?: Record<string, string | number>) => string;
 const IDEAS = ["A red leather jacket", "Pyjamas and slippers", "A firefighter's uniform", "A wool coat and scarf", "A black tuxedo", "Medieval traveller's cloak"];
 
-export function OutfitMaker({ avatarId, img, name, onMade, onClose, t }: { avatarId: string; img: string; name: string; onMade: () => void; onClose: () => void; t: T }) {
+export function OutfitMaker({ avatarId, img, name, drawn, onMade, onClose, t }: { avatarId: string; img: string; name: string; /** a character, a monster or a soap actor — not a photographed person */ drawn?: boolean; onMade: () => void; onClose: () => void; t: T }) {
   const [desc, setDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -16,7 +16,7 @@ export function OutfitMaker({ avatarId, img, name, onMade, onClose, t }: { avata
     setBusy(true); setErr("");
     try {
       const fd = new FormData();
-      fd.set("intent", "styleOutfit"); fd.set("outfitImg", img); fd.set("outfitDesc", desc.trim()); fd.set("outfitAvatarId", avatarId);
+      fd.set("intent", "styleOutfit"); fd.set("outfitImg", img); fd.set("outfitDesc", desc.trim()); fd.set("outfitAvatarId", avatarId); if (drawn) fd.set("outfitDrawn", "1");
       const r = await fetch("/web/film?_data=routes%2Fweb.film", { method: "POST", body: fd, credentials: "include" });
       const j = (await r.json().catch(() => ({}))) as { img?: string; error?: string };
       if (j.img) { onMade(); return; }

@@ -142,6 +142,14 @@ export async function purgeStaleUnkept(): Promise<void> {
     const doomed = stale.filter((a) => !referenced.has(a.id));
     if (!doomed.length) return;
 
+    // A WARDROBE PICTURE IS ALSO AN OUTFIT SOMEBODY WEARS. Making an outfit files its picture in the Archive
+    // (a PENDING piece, so this sweep takes it at 30 days) AND keeps it on the presenter (AvatarLook.img, the
+    // same file). The sweep deleted the file and the presenter's saved outfit became a broken picture
+    // (2026-12-29: OMAR's leather jacket, two of KEIKO's). The Archive row may go; a worn picture stays.
+    const worn = new Set<string>();
+    try { for (const l of await db.avatarLook.findMany({ where: { shopId: { in: shopIds } }, select: { img: true } })) worn.add(path.basename(l.img)); }
+    catch (e) { console.error("[storage-cleanup] could not read the saved outfits — no picture is cleared this round:", e); return; }
+
     // DELETE THE ROW FIRST, AND ONLY UNLINK WHAT THE DELETE ACTUALLY CLAIMED.
     //
     // This snapshotted up to 1000 PENDING rows, then unlinked every render
@@ -168,6 +176,7 @@ export async function purgeStaleUnkept(): Promise<void> {
         for (const u of [b.videoUrl, b.imageUrl, ...shownBy]) {
           if (typeof u === "string" && u.startsWith("/renders/")) {
             const base = path.basename(u);
+            if (worn.has(base)) continue; // a cast member's saved outfit
             const fp = path.join(rendersDir, base);
             if (fp.startsWith(rendersDir)) fs.rmSync(fp, { force: true });
             try { await deleteObject(renderKey(base)); } catch { /* non-fatal */ }

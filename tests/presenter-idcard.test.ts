@@ -383,7 +383,7 @@ test("on hover: one card at a time, after a moment, only where there is a mouse 
   assert.ok(css.includes("@media not all and (hover:hover) and (pointer:fine){.pc-id-float{display:none;}}"));
   // on a phone the grid is what it was: the cast card is the same link, and a tap opens the character
   assert.ok(grid.includes('<div key={c.id} className={`ph-facewrap${c.voiceSample ? " can-hear" : ""}`} {...hover.bind(c.id)}>'));
-  assert.ok(grid.includes('<Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face${isBf ? " bf" : ""}`}>'));
+  assert.ok(grid.includes('<Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face${isBf ? " bf" : ""}${!c.custom && c.kind !== "person" ? " ph-full" : ""}`}>'));
 
   // NEVER IN THE CLICK'S WAY: it listens, it never prevents or stops anything, and a press takes it down
   assert.deepEqual([...hook.matchAll(/\n    (on[A-Za-z]+):/g)].map((m) => m[1]), ["onPointerEnter", "onPointerLeave", "onPointerDown", "onFocus", "onBlur"]);
