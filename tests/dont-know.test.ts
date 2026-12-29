@@ -97,7 +97,7 @@ test("the two copied lists are their pages' own — and the pictures are the Mov
   const tall = /const TALL_STILLS = new Set\((\[[^\]]+\])\);/.exec(film);
   assert.ok(tall);
   assert.deepEqual([...TALL_STILLS].sort(), (JSON.parse(tall![1]) as string[]).sort(), "the stills that have a tall cut");
-  assert.ok(film.includes("const STILL_V = 10;") && film.includes("const LOOP_V = 7;"), "the Movie Maker's versions: ?v=9 for a still, ?v=6 for a loop");
+  assert.ok(film.includes("const STILL_V = 11;") && film.includes("const LOOP_V = 8;"), "the Movie Maker's versions: ?v=9 for a still, ?v=6 for a loop");
   for (const m of FILM_LOOPS) assert.ok(exists("public", "landing", `film-loop-${m}-tall.mp4`), m);
   // every picture and clip a card names is on disk (the shop's own product photos are the shop's)
   const local = (u: string) => u.split("?")[0].replace(/^\//, "").split("/");
