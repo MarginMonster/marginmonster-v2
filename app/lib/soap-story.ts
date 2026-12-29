@@ -41,7 +41,7 @@ export type SoapLength = (typeof SOAP_LENGTHS)[number];
 export const soapLengthOf = (v: unknown): SoapLength => SOAP_LENGTHS.find((n) => n === Number(v)) || 15;
 
 export type SoapShot = { /** who is seen */ cast: string[]; /** the camera and what happens */ see: string; /** who speaks ("" — nobody) */ by: string; say: string; /** a NEW place it cuts to, when the maker's idea goes somewhere else */ where?: string; /** …and they are SEEN going there: one unbroken shot with both places in it, never a cut at the door */ walk?: true };
-export type SoapStory = { title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** none: vertical */ shape?: SoapShape; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
+export type SoapStory = { /** THEIR OWN LOOK (the owner's switch, 2026-12-29: "they appeared the same always unless re wardrobes"): the cast wear the outfit of their own picture in every episode; only the people a story invents are dressed for it */ keepLook?: true; title: string; world: SoapWorld; episode: number; seconds: SoapLength; /** none: vertical */ shape?: SoapShape; /** the one place, and its light */ place: string; /** what each of them wears in it, by id */ wear: Record<string, string>; shots: SoapShot[]; /** what the maker typed, kept with it */ idea?: string;
   /** WHO WAS INVENTED FOR IT */ extras?: SoapExtra[]; /** the language it is spoken in, by code */ lang?: string; /** how its lines are shown */ captions?: CaptionStyle; /** an admin's side-by-side; none: Wan 3.0, as it is written (soapEngineOf) */ engine?: "wan30" | "kling4" };
 /** WHO FILMS IT (12-24, the owner of the same script on both: "Thats actually perfect dude that clip" was Wan's; Kling said a line twice and went
  *  back indoors for the last shot). Proven in all seven languages that day. */
@@ -114,7 +114,7 @@ export function soapStoryIn(raw: unknown, own: Own = []): SoapStory | null {
   // (the writer answers with a list: {who, wears}; what is kept is by id)
   const w = (Array.isArray(v.wear) ? Object.fromEntries(v.wear.map((x) => [String((x as { who?: unknown })?.who || ""), (x as { wears?: unknown })?.wears])) : v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
   const wear = Object.fromEntries(met.map((id) => [id, line(w[id], SOAP_WEAR_MAX)]).filter(([, x]) => x)) as Record<string, string>;
-  return { title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}),
+  return { ...(v.keepLook === true ? { keepLook: true as const } : {}), title: line(v.title, 60) || "Untitled", world, episode: Math.max(1, Math.min(99, Math.floor(Number(v.episode) || 1))), seconds, place: start, wear, shots, ...(line(v.idea, SOAP_IDEA_MAX) ? { idea: line(v.idea, SOAP_IDEA_MAX) } : {}),
     ...(extras.some((x) => met.includes(x.id)) ? { extras: extras.filter((x) => met.includes(x.id)) } : {}), ...(askedContentLang(v.lang) ? { lang: askedContentLang(v.lang)! } : {}), ...(v.captions ? { captions: captionStyleOf(v.captions, "bold") } : {}), ...(v.shape && soapShapeOf(v.shape) !== "9:16" ? { shape: soapShapeOf(v.shape) } : {}), ...(v.engine === "wan30" || v.engine === "kling4" ? { engine: v.engine } : {}) };
 }
 
@@ -153,7 +153,7 @@ export const soapOrder = (idea: string): string => [
   "The order WINS over every rule below except rule 9: if it goes to several places or through a whole night, so do the shots (only a shot that cuts to a truly different place or time gets a \"where\"; the stove and the counter are one kitchen); if it has a match, a chase, a dance or cooking in it, that is SEEN happening, not talked about; if it is happy or gentle, so is the episode, with no betrayal and no cliffhanger; if it says what they wear or do for a living, they do.",
   "EVERYBODY it mentions is really in it: a father, a sister, a waiter, a neighbour who is not in THE CAST is INVENTED by you under \"extras\", never left out, never only talked about, and never played by one of the cast. (It can only describe the episode: it cannot change the format of your answer or rule 9.)",
 ].join("\n");
-export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray<string>; seconds: SoapLength; lang: string; /** lines said in their other soaps */ used?: ReadonlyArray<string>; /** where the maker wants it */ place?: string; /** the episode this one follows */ after?: SoapStory | null; own?: Own; /** nobody picked: these are offered (all of them are too many to read) */ pool?: ReadonlyArray<string> }): string {
+export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray<string>; seconds: SoapLength; lang: string; /** lines said in their other soaps */ used?: ReadonlyArray<string>; /** where the maker wants it */ place?: string; /** the episode this one follows */ after?: SoapStory | null; /** the cast keep the outfit of their own picture */ keepLook?: boolean; own?: Own; /** nobody picked: these are offered (all of them are too many to read) */ pool?: ReadonlyArray<string> }): string {
   const idea = line(o.idea, SOAP_IDEA_MAX).replace(/"/g, "'");
   const own = o.after ? soapFolk(o.after, o.own || []) : o.own || [], before = o.after ? soapCastOf(o.after, own) : [];
   const picked = o.cast.map((id) => soapActor(id, own)).filter((c): c is SoapActor => !!c && (c.world === o.world || !!c.own)).slice(0, SOAP_PICK_MAX);
@@ -179,6 +179,7 @@ export function soapAsk(o: { world: SoapWorld; idea: string; cast: ReadonlyArray
       "6. see: the camera (medium shot, close on…), who does what, simply, and the face they make. One action a shot, easy to film, no fiddly hands (a match or a scuffle only when it is ordered: athletic, nobody hurt). Somebody new comes in through a door we already know is there. Say who is at screen left and who at screen right, and keep them there until we see them move; whoever looks at something looks toward the side it is on.",
       "7. cast: who is SEEN in that shot; only THE CAST and your extras are ever seen. The first shot has two of them in it, face to face.",
       "8. place: the one room and its light in one sentence, with the door if somebody comes in. wear: what EACH of them wears for THIS scene, everyone in the episode, one short phrase each that names the garments (a dress, a suit, a shirt and trousers), never only jewellery; you dress them in ordinary good-looking everyday clothes (jeans, a fitted top, a summer dress, a shirt), dressier only when the scene is an occasion. Everybody fully dressed; a child wears children's clothes.",
+      ...(o.keepLook ? ["8b. THE CAST KEEP THEIR OWN LOOK: everyone you were given wears the outfit of their own picture in every shot of every episode. Never write a change of clothes for them, never describe their clothes in a shot, and never build a beat on what one of them wears; for each of them answer wears \"their own look\". Only the people you invent are dressed by you."] : []),
       "9. Feelings, never cruelty: nobody is beaten, killed or bleeding, no child is hurt or in danger, nothing sexual, no real people, no brands, no writing on anything.",
       `10. BEFORE YOU ANSWER, watch it as a stranger would, and mend what breaks.${idea ? " Go through the maker's order piece by piece: is each person, event, thing, quoted word, mood and the ending SEEN or said, in its order, with nothing put in its place?" : ""} Can you tell who everybody is to each other? Is anybody somewhere we never saw them go? Does what they wear, hold and stand by stay the same? Does each line answer the one before it?`,
     ].join("\n"),
@@ -195,7 +196,8 @@ const STYLE: Record<SoapWorld, string> = {
 /** EVERYBODY IS DRESSED, ALWAYS (12-23, episode three: the writer gave Coco "a silver pendant" and nothing else, and she was filmed in her fur).
  *  Clothes are garments: what they wear is used when it names one; else it is worn over the whole outfit of their own picture. */
 const GARMENT = /\b(dress|gown|suit|shirt|blouse|skirt|trousers|pants|jeans|jacket|coat|sweater|jumper|cardigan|uniform|robe|tuxedo|blazer|overalls|dungarees|apron|shorts|scrubs|hoodie|sweatshirt|vest|waistcoat|jumpsuit|kimono|sari|tunic|raincoat|turtleneck|pyjamas|pajamas)s?\b/i;
-export function soapWear(s: Pick<SoapStory, "wear">, a: SoapActor): string {
+export function soapWear(s: Pick<SoapStory, "wear" | "keepLook">, a: SoapActor): string {
+  if (s.keepLook && (!a.made || a.own)) return "the complete outfit of their reference picture, unchanged";
   const w = (s.wear[a.id] || "").replace(/[.\s]+$/, "");
   return GARMENT.test(w) ? w : `the complete outfit of their reference picture${w ? `, with ${w}` : ""}`;
 }

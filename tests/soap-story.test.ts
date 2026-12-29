@@ -240,3 +240,15 @@ test("characters are unlimited (12-24)", () => {
 test("voices are unlimited too, and stay with admins until they have a price (12-24)", () => {
   const v = fs.readFileSync(new URL("../app/lib/voice-clone.server.ts", import.meta.url), "utf8"); assert.ok(!/MAX_VOICE_CLONES|remove one to add another/.test(v) && /return isAdminEmail\(account\.email\);/.test(v));
 });
+
+test("THEIR OWN LOOK (the owner's switch, 12-29): the cast wear their picture's outfit, the writer is told, and an episode keeps it", () => {
+  const story = soapStoryIn(RAW)!, kept = soapStoryIn({ ...RAW, keepLook: true })!, mittens = soapActor("mittens")!;
+  assert.ok(soapWear(story, mittens).includes("blue wrap dress") && !story.keepLook, "dressed for the story unless asked");
+  assert.equal(kept.keepLook, true);
+  assert.equal(soapWear(kept, mittens), "the complete outfit of their reference picture, unchanged");
+  const ask = (keepLook?: boolean) => soapAsk({ world: "animals", idea: "", cast: ["mittens", "tom"], seconds: 15, lang: "English", keepLook });
+  assert.ok(ask(true).includes("8b. THE CAST KEEP THEIR OWN LOOK") && !ask().includes("8b."));
+  const srv = fs.readFileSync(new URL("../app/lib/soap-story.server.ts", import.meta.url), "utf8"), page = fs.readFileSync(new URL("../app/routes/web.soaps.tsx", import.meta.url), "utf8");
+  assert.ok(srv.includes("const keepLook = o.after ? !!o.after.keepLook : !!o.keepLook;"), "the next episode keeps what its show began with");
+  assert.ok(page.includes('keepLook: form.get("clothes") !== "story"') && page.includes('useState<"own" | "story">("own")'), "their own look unless the maker picks the story's clothes");
+});

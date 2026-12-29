@@ -9,6 +9,10 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Clothes": "Ropa",
+  "Their own look": "Su propio look",
+  "Same outfit as their card, every episode.": "El mismo atuendo de su ficha, en cada episodio.",
+  "We dress them for each story.": "Los vestimos para cada historia.",
   "Remove this outfit": "Quitar este atuendo",
   "Remove this outfit from {name}?": "¿Quitar este atuendo de {name}?",
   "See plans and billing": "Ver planes y facturación",
@@ -5104,6 +5108,10 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Clothes": "Vêtements",
+  "Their own look": "Leur propre look",
+  "Same outfit as their card, every episode.": "La même tenue que sur leur fiche, à chaque épisode.",
+  "We dress them for each story.": "Nous les habillons pour chaque histoire.",
   "Remove this outfit": "Retirer cette tenue",
   "Remove this outfit from {name}?": "Retirer cette tenue de {name} ?",
   "See plans and billing": "Voir les offres et la facturation",
@@ -10182,6 +10190,10 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Clothes": "Kleidung",
+  "Their own look": "Ihr eigener Look",
+  "Same outfit as their card, every episode.": "Dasselbe Outfit wie auf ihrer Karte, in jeder Folge.",
+  "We dress them for each story.": "Wir kleiden sie für jede Story ein.",
   "Remove this outfit": "Dieses Outfit entfernen",
   "Remove this outfit from {name}?": "Dieses Outfit von {name} entfernen?",
   "See plans and billing": "Tarife und Abrechnung anzeigen",
@@ -15268,6 +15280,10 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Clothes": "服装",
+  "Their own look": "他们自己的造型",
+  "Same outfit as their card, every episode.": "每一集都穿卡片上的那套服装。",
+  "We dress them for each story.": "我们会为每个故事给他们换装。",
   "Remove this outfit": "移除这套服装",
   "Remove this outfit from {name}?": "要从 {name} 移除这套服装吗？",
   "See plans and billing": "查看套餐和账单",
@@ -20406,6 +20422,10 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Clothes": "لباس",
+  "Their own look": "ان کا اپنا انداز",
+  "Same outfit as their card, every episode.": "ہر قسط میں وہی لباس جو ان کے کارڈ پر ہے۔",
+  "We dress them for each story.": "ہم انہیں ہر کہانی کے لیے لباس پہناتے ہیں۔",
   "Remove this outfit": "یہ لباس ہٹائیں",
   "Remove this outfit from {name}?": "{name} سے یہ لباس ہٹائیں؟",
   "See plans and billing": "پلان اور بلنگ دیکھیں",

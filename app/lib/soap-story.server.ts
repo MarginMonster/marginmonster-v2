@@ -37,9 +37,10 @@ function somebody(world: SoapWorld, idea = ""): string[] {
 /** THE WRITER: the thinking one the films have (12-23: soaps were written by our smallest model, and it did not follow what people typed) */
 const told = (ask: string, think: "low" | "high"): Promise<string> => anthropicText(ask, { maxTokens: think === "high" ? 16000 : 6000, think, ...(think === "high" ? { thinkModel: (process.env.FILM_WRITER_MODEL || "").trim() || "claude-fable-5-2" } : {}), jsonSchema: { name: "soap_episode", schema: SOAP_SCHEMA as unknown as Record<string, unknown> } });
 const jsonIn = (said: string): Record<string, unknown> | null => { try { return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)) as Record<string, unknown>; } catch { return null; } };
-export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; /** by code */ lang: string; captions?: CaptionStyle; place?: string; used?: string[]; after?: SoapStory | null; own?: Own }): Promise<SoapStory> {
-  const own = o.own || [], fixed = { world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea, lang: o.after?.lang || o.lang, captions: o.after?.captions || o.captions || "bold" };
-  const ask = soapAsk({ ...o, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world, o.idea) });
+export async function writeSoap(o: { world: SoapWorld; idea: string; cast: string[]; seconds: SoapLength; /** by code */ lang: string; captions?: CaptionStyle; place?: string; used?: string[]; after?: SoapStory | null; /** the cast keep the outfit of their own picture (an episode keeps what its show began with) */ keepLook?: boolean; own?: Own }): Promise<SoapStory> {
+  const keepLook = o.after ? !!o.after.keepLook : !!o.keepLook;
+  const own = o.own || [], fixed = { ...(keepLook ? { keepLook: true as const } : {}), world: o.world, seconds: o.seconds, episode: o.after ? o.after.episode + 1 : 1, ...(o.after ? { title: o.after.title } : {}), idea: o.idea, lang: o.after?.lang || o.lang, captions: o.after?.captions || o.captions || "bold" };
+  const ask = soapAsk({ ...o, keepLook, lang: CONTENT_LANGS[fixed.lang] || "English", pool: o.cast.length ? [] : somebody(o.world, o.idea) });
   let story: SoapStory | null = null;
   for (let i = 0; i < 2 && !story; i++) {
     const said = await told(ask, "high"), raw = jsonIn(said);
