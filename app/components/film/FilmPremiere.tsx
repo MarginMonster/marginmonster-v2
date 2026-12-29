@@ -246,7 +246,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const tips = [
     sayGenre,
     QUICK_ON_HOME && shorts && !narrow ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
-    t("Anime, Kids and Music Video are only made here. They're just below."),
+    t("Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
     t("Want a narrator instead of actors? Look under the movies."),
   ];

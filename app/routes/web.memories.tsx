@@ -334,7 +334,7 @@ const CSS = `
   .mb-looks{grid-template-columns:1fr}
   .mb-look{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
   .mb-look-pic{width:96px;flex:none}
-  .mb-look strong{margin-top:0}
+  .mb-look strong{margin-top:0;flex:1 1 0;min-width:0}
   .mb-look small{flex:1 1 100%}
   .mb-go .mb-btn{flex:1 1 100%}
 }

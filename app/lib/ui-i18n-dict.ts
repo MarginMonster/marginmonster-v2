@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Infantil y Videoclip solo se hacen aquí. Búscalos en «Solo en EasyMode».",
   "Your memory bank": "Tu banco de recuerdos",
   "Remember that time…": "¿Recuerdas aquella vez…?",
   "Tell us a memory and who was there. We turn it into a short film, and keep it here for you.": "Cuéntanos un recuerdo y quién estaba. Lo convertimos en una película corta y te lo guardamos aquí.",
@@ -5215,6 +5216,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Enfants et Clip musical ne se font qu'ici. Retrouvez-les sous « Seulement sur EasyMode ».",
   "Your memory bank": "Votre banque de souvenirs",
   "Remember that time…": "Tu te souviens de la fois où…",
   "Tell us a memory and who was there. We turn it into a short film, and keep it here for you.": "Racontez-nous un souvenir et qui était là. Nous en faisons un court film et le gardons ici pour vous.",
@@ -10404,6 +10406,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Kinder und Musikvideo gibt es nur hier. Du findest sie unter „Nur bei EasyMode“.",
   "Your memory bank": "Deine Erinnerungsbank",
   "Remember that time…": "Weißt du noch, damals…",
   "Tell us a memory and who was there. We turn it into a short film, and keep it here for you.": "Erzähl uns eine Erinnerung und wer dabei war. Wir machen einen kurzen Film daraus und bewahren ihn hier für dich auf.",
@@ -15602,6 +15605,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "动漫、儿童和音乐视频只有这里能做，就在“仅在 EasyMode”下面。",
   "Your memory bank": "你的回忆库",
   "Remember that time…": "还记得那次……",
   "Tell us a memory and who was there. We turn it into a short film, and keep it here for you.": "告诉我们一段回忆，还有当时有谁在场。我们把它拍成一部短片，并为你保存在这里。",
@@ -20851,6 +20855,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "اینیمے، بچوں کی ویڈیوز اور میوزک ویڈیو صرف یہیں بنتی ہیں۔ انہیں ”صرف EasyMode پر“ کے تحت دیکھیں۔",
   "Your memory bank": "آپ کا یادوں کا خزانہ",
   "Remember that time…": "یاد ہے وہ وقت…",
   "Tell us a memory and who was there. We turn it into a short film, and keep it here for you.": "ہمیں ایک یاد سنائیں اور بتائیں کہ وہاں کون تھا۔ ہم اسے ایک مختصر فلم بناتے ہیں اور آپ کے لیے یہیں محفوظ رکھتے ہیں۔",
