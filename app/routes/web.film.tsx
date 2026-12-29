@@ -3926,7 +3926,9 @@ export default function FilmStudio() {
     const nt = d.templates.find((x) => x.key === next.tmpl);
     const tells = !!nt?.dialogue && next.told === "narrated" && (d.narratable || []).includes(next.tmpl);
     const mon = !!nt?.dialogue && next.tmpl === "horror";
-    const kept = cleanRoomCast(stay, { stars: rosterFor(next.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), monsters: mon ? rosterFor(next.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
+    // (a soap actor stays through another ACTED, photographed telling — the one kind of film that casts them; any other drops them)
+    const soapStay = !tells && !!nt?.dialogue && !nt?.drawn && !nt?.lipSyncSinger && !nt?.cartoon ? d.roster.filter(isSoapStar).map((x) => x.id) : [];
+    const kept = cleanRoomCast(stay, { stars: [...rosterFor(next.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), ...soapStay], monsters: mon ? rosterFor(next.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
     setStoryPick(kept.cast); setStoryMonster(kept.monster);
   };
   const pickRoom = (key: string) => { setRoomPick(key); syncRoom(room, key); };
@@ -5949,7 +5951,10 @@ export default function FilmStudio() {
       const tells = !!nt?.dialogue && h.told === "narrated" && (d.narratable || []).includes(h.tmpl);
       const mon = !!nt?.dialogue && h.tmpl === "horror";
       // (held to who the Cast step offers now: a presenter deleted since is simply not there)
-      const back = cleanRoomCast({ cast: k.stars, monster: k.monster }, { stars: rosterFor(h.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), monsters: mon ? rosterFor(h.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
+      // (…and, for an acted, photographed film, the soap actors it can cast — soap-film-cast.ts: the first draft restored with one
+      //  came back without her, and she would have been filmed as an invented face)
+      const soapBack = !tells && !!nt?.dialogue && !nt?.drawn && !nt?.lipSyncSinger && !nt?.cartoon ? d.roster.filter(isSoapStar).map((x) => x.id) : [];
+      const back = cleanRoomCast({ cast: k.stars, monster: k.monster }, { stars: [...rosterFor(h.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), ...soapBack], monsters: mon ? rosterFor(h.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
       setStoryPick(back.cast); setStoryMonster(back.monster);
       setScenes(tells ? Math.max(d.narratedScenes.min, Math.min(d.narratedScenes.max, k.scenes)) : Math.max(nt?.minScenes || 1, Math.min(nt?.maxScenes || k.scenes, k.scenes)));
       setFilmAspect(k.aspect);

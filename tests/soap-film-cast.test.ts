@@ -108,3 +108,13 @@ test("the writer is told what a picked soap actor is WEARING, as it is every pic
   assert.ok(eng.includes("const dir = rel.startsWith(\"/soaps/\") ? \"soaps\" : \"avatars\";"));
   assert.ok(eng.includes("[path.join(process.cwd(), \"public\", dir, file), path.join(process.cwd(), \"build\", \"client\", dir, file)].find((p) => fs.existsSync(p))"));
 });
+
+test("a picked soap actor comes back with a restored draft, and stays through another acted telling of the room", () => {
+  // (2026-12-29, the second film: the draft of "The Tie Thing" was restored after a deploy with OMAR alone — MITTENS was cleaned
+  //  out against the people-only list and the page said she would "get a face of their own")
+  const page = src("app/routes/web.film.tsx");
+  assert.ok(page.includes("const soapBack = !tells && !!nt?.dialogue && !nt?.drawn && !nt?.lipSyncSinger && !nt?.cartoon ? d.roster.filter(isSoapStar).map((x) => x.id) : [];"));
+  assert.ok(page.includes("const back = cleanRoomCast({ cast: k.stars, monster: k.monster }, { stars: [...rosterFor(h.tmpl).filter((x) => !mon || x.kind !== \"monster\").map((x) => x.id), ...soapBack],"));
+  assert.ok(page.includes("const soapStay = !tells && !!nt?.dialogue && !nt?.drawn && !nt?.lipSyncSinger && !nt?.cartoon ? d.roster.filter(isSoapStar).map((x) => x.id) : [];"));
+  assert.ok(page.includes("const kept = cleanRoomCast(stay, { stars: [...rosterFor(next.tmpl).filter((x) => !mon || x.kind !== \"monster\").map((x) => x.id), ...soapStay],"));
+});
