@@ -156,7 +156,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     };
   };
   const soaps: Member[] = SOAP_CAST.map((a) => {
-    const img = soapImg(a), cutOut = `/soaps/cut/${a.id}.webp?v=3`;
+    const img = soapImg(a), cutOut = `/soaps/cut/${a.id}.webp?v=4`;
     return {
       id: `soap-${a.id}`, rowId: "", name: a.name, custom: false, kind: "cartoon" as CharacterKind, legend: false, knownFor: [],
       vibe: a.kind, about: "", gender: a.sex, age: "", energy: "warm" as const, img, cut: cutOut,

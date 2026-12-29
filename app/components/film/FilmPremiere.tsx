@@ -92,6 +92,10 @@ const starsOf = (key: string | null | undefined): readonly Star[] => STARS[key |
 const an = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 type Item = { kind: "room"; room: Room } | { kind: "idea" };
+/** THE QUICK CLIP IS OFF THE MOVIE MAKER'S FRONT (the owner, 2026-12-29: "Quick clips can go and we can use the page frontage to insert
+ *  the cards for Music Video kids cartoon and Anime makers" — then: "Don't delete quick clips because it's cool, but it's also something
+ *  creator does"). Its code stays whole; this one switch puts it back. */
+export const QUICK_ON_HOME: boolean = false;
 export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, tell, onMeme, t }: {
   /** Meme Stories (2026-12-23): opens their maker */
   onMeme?: (() => void) | null;
@@ -239,7 +243,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const sayGenre = room ? t("Pick a genre, tap Start, and I'll help you write your {g} series.", { g: name.toLowerCase() }) : t("Not sure? Tap it and I'll pitch you three ideas.");
   const tips = [
     sayGenre,
-    shorts && !narrow ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
+    QUICK_ON_HOME && shorts && !narrow ? t("In a hurry? Type one sentence on the right and I'll shoot you a quick clip.") : t("Use the arrows, or tap any card, to flip through them."),
     t("Anime, Kids and Music Video are only made here. They're just below."),
     episodes ? t("Started a series already? Your next episode is waiting further down.") : t("Every series gets episodes. Start one and come back for the next."),
     t("Want a narrator instead of actors? Look under the movies."),
@@ -339,7 +343,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
       </section>
   );
 
-  const clips = shorts ? (
+  const clips = QUICK_ON_HOME && shorts ? (
           <section className="fp-qc fp-qc2" aria-labelledby="fp-qh">
             <span className="fp-qrose" aria-hidden="true" />
             <div className="fp-qtop">
@@ -394,6 +398,22 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           </section>
   ) : null;
 
+  // THE THREE MAKERS THAT ARE NOT A GENRE stand beside the stage, where the Quick clip stood: each a living card
+  const side = !clips && trio.length ? (
+    <aside className="fp-side" aria-label={t("Only on EasyMode")}>
+      <span className="fp-side-h"><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</span>
+      {trio.map((r) => (
+        <a key={r.key} className="fp-mk" href={`/web/film?room=${r.key}`} data-room={r.key}
+          onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
+          <img src={wide(r)} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />
+          {loopOf(r) && !narrowMotion ? <video src={loopOf(r)!} autoPlay muted loop playsInline aria-hidden="true" /> : null}
+          <span className="fp-mk-in"><small>{t(r.line)}</small><b>{t(r.name)}</b></span>
+          <span className="fp-mk-go" aria-hidden="true">›</span>
+        </a>
+      ))}
+    </aside>
+  ) : null;
+
   return (
     <div className={`fp${framed ? " is-framed" : ""}`}>
       <style dangerouslySetInnerHTML={{ __html: FILM_PREMIERE_CSS + HELPURR_CSS + TELL_COVER_CSS }} />
@@ -401,8 +421,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         <h1 className="fp-sr">{t("What are we making?")}</h1>
       </header>
 
-      <div className={`fp-row${clips ? " has-clips" : ""}`}>
+      <div className={`fp-row${clips ? " has-clips" : side ? " has-side" : ""}`}>
         {hub}
+        {side}
         {clips ? <span className="fp-or" aria-hidden="true">{t("or")}</span> : null}
         {clips}
       </div>
@@ -414,7 +435,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
           Quick clip (the owner, 2026-12-22: "Narrated cuts off on desktop, needs to flow under the quick clips also") */}
       {tell ? <TellRail rate={tell.rate} onPick={tell.onPick} onAll={tell.onAll} t={t} /> : null}
 
-      {trio.length ? (
+      {trio.length && !side ? (
         <>
           <div className="fp-sh fp-sh-gold"><span className="fp-rule" aria-hidden="true" /><h2><em aria-hidden="true">✦</em> {t("Only on EasyMode")} <em aria-hidden="true">✦</em></h2><span className="fp-rule" aria-hidden="true" /></div>
           <section className="fp-trio" style={{ gridTemplateColumns: narrow ? undefined : `repeat(${trio.length},1fr)` }}>
@@ -447,6 +468,22 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
 }
 
 export const FILM_PREMIERE_CSS = `
+.fp-row.has-side{grid-template-columns:minmax(0,1fr) 300px}
+.fp-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fp-side-h{font:800 11.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8A6A1C;text-align:center}.fp-side-h em{font-style:normal;color:#C9A03A}
+.fp-mk{position:relative;flex:1 1 0;min-height:150px;display:block;border-radius:22px;overflow:hidden;isolation:isolate;color:#fff;text-decoration:none;background:#123524;
+  box-shadow:0 0 0 1.5px rgba(201,160,58,.75),0 22px 34px -22px rgba(8,62,39,.8);transition:transform .2s,box-shadow .2s}
+.fp-mk img,.fp-mk video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.fp-mk::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(9,30,20,.05) 30%,rgba(9,30,20,.9))}
+.fp-mk-in{position:absolute;z-index:2;inset:auto 54px 14px 16px;display:grid;gap:3px}
+.fp-mk-in small{font:800 10.5px/1.25 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#F3D98C;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.fp-mk-in b{font:900 25px/1 Poppins,sans-serif;letter-spacing:-.03em;text-shadow:0 3px 14px rgba(0,0,0,.5)}
+.fp-mk-go{position:absolute;z-index:2;right:14px;bottom:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#FBF6E6;color:#0A5F38;font:900 20px/1 Poppins,sans-serif;padding-bottom:2px}
+.fp-mk:focus-visible{outline:3px solid var(--goldhi);outline-offset:3px}
+@media(hover:hover){.fp-mk:hover{transform:translateY(-3px);box-shadow:0 0 0 2px #E7C879,0 26px 38px -20px rgba(8,62,39,.9)}.fp-mk:hover img,.fp-mk:hover video{transform:scale(1.06)}}
+@media (min-width:921px) and (max-width:1180px){.fp-row.has-side{grid-template-columns:minmax(0,1fr) 248px}.fp-row.has-side .fp-cast{transform:scale(.72);transform-origin:100% 0}.fp-row.has-side .fp-top{max-width:58%}.fp-mk-in b{font-size:22px}}
+@media (max-width:920px){.fp-row.has-side{grid-template-columns:1fr}.fp-side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.fp-side-h{grid-column:1/-1}.fp-mk{min-height:150px}.fp-mk-in{inset:auto 10px 10px 10px}.fp-mk-in small{display:none}.fp-mk-in b{font-size:17px}.fp-mk-go{display:none}}
+@media (prefers-reduced-motion:reduce){.fp-mk,.fp-mk img,.fp-mk video{transition:none}}
 .fp{--goldhi:#E7C879;--cream:#FBF6E6;--ink:#14201A;--ink2:#4A554E;--gold:#B08526;color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:0 0 40px}
 .fp *{box-sizing:border-box}
 .fp.is-framed{background:#F4F1E6;border-radius:28px;padding:16px 16px 28px}

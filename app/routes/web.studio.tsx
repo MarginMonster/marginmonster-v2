@@ -2845,6 +2845,9 @@ export default function WebStudio() {
   const notMadeSeenRef = useRef(0);
   const makingNounRef = useRef<string>("");
   const makeBtnRef = useRef<HTMLButtonElement>(null);
+  /** which quality the one Make button makes (the owner, 2026-12-29: "the pro and ultra buttons can go - the movie maker already has a
+   *  better version of these controls"): two small tiles as the Movie Maker's Engine row, then one button */
+  const [tier, setTier] = useState<"pro" | "ultra">("pro");
   // Output-language chip (by the Make button): sets the language the generated
   // copy/script is written in. Optimistic pendingLang so the chip never lags.
   const outLangFetcher = useFetcher();
@@ -5980,18 +5983,7 @@ export default function WebStudio() {
               {showTwoCta && (() => {
                 // (cookingSame: one of these is already being made — see makeSubmit)
                 const base = busy || cookingSame || !d.hasPlan || combining || !direction.trim();
-                const mk = (key: string, name: string, desc: string, cls: string, c: number, onPick: () => void) => {
-                  const afford = d.tokens >= c;
-                  return (
-                    <div className="ws-ctacol" key={key}>
-                      <button type="button" className={`ws-cta ${cls}`} disabled={base || !afford} onClick={onPick}>
-                        <b>{t(name)}</b>
-                        <span className="ws-cta-c">{busy || cookingSame ? t("Working…") : !d.hasPlan ? t("Pick a plan") : !afford ? t("Need {n} more", { n: (c - d.tokens).toLocaleString("en-US") }) : t("Make · {n} tokens", { n: c.toLocaleString("en-US") })}</span>
-                      </button>
-                      <span className="ws-cta-d">{t(desc)}</span>
-                    </div>
-                  );
-                };
+                const mk = (key: string, name: string, desc: string, _cls: string, c: number, onPick: () => void) => ({ key, name, desc, c, onPick });
                 const pair = isCreate
                   ? [
                       mk("pro", "Pro", "Premium quality and crisp, readable text — our default", "ws-cta-pro", d.costs.createImage + createModelSurcharge("pro"), () => makeWith("pro")),
@@ -6006,7 +5998,24 @@ export default function WebStudio() {
                       mk("pro", "Pro", "Fast, high-quality motion with sound — our default", "ws-cta-pro", creatorVideoTokens(videoDurationSec) + engineSurcharge("auto") * CREATOR_SURCHARGE_MULT, () => makeVideoQ("auto")),
                       mk("ultra", "Ultra", "Premium realism & finer detail — our flagship", "ws-cta-ultra", d.costs.casualVideo + engineSurcharge("veo31") * CREATOR_SURCHARGE_MULT, () => makeVideoQ("veo31")),
                     ];
-                return <div className="ws-cta2">{pair}</div>;
+                const on = pair.find((p) => p.key === tier) || pair[0];
+                const afford = d.tokens >= on.c;
+                return (
+                  <div className="ws-q">
+                    <span className="ws-q-h">{t("Quality")}</span>
+                    <div className="ws-q-row" role="group" aria-label={t("Quality")}>
+                      {pair.map((p) => (
+                        <button key={p.key} type="button" className={`ws-q-t${p.key === on.key ? " on" : ""}`} aria-pressed={p.key === on.key} onClick={() => setTier(p.key as "pro" | "ultra")}>
+                          <b>{t(p.name)}</b><span>≈ {t("{n} tokens", { n: p.c.toLocaleString("en-US") })}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="ws-q-d">{t(on.desc)}</p>
+                    <button type="button" className="wb-btn ws-q-go" disabled={base || !afford} onClick={on.onPick}>
+                      {busy || cookingSame ? t("Working…") : !d.hasPlan ? t("Pick a plan") : !afford ? t("Need {n} more", { n: (on.c - d.tokens).toLocaleString("en-US") }) : t("Make · {n} tokens", { n: on.c.toLocaleString("en-US") })}
+                    </button>
+                  </div>
+                );
               })()}
               {/* Avatar-video: when Generate is disabled, say WHAT'S MISSING so the
                   merchant isn't staring at a dead button (usually step-1 setup). */}
@@ -6494,6 +6503,15 @@ ${FORGE_CSS}
    the left edge, at half opacity because nothing was typed yet. The owner: "these CTA buttons look
    like legos". */
 .ws-cta2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.ws-q{display:grid;gap:9px;text-align:start}
+.ws-q-h{font:800 11.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#5A665E}
+.ws-q-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ws-q-t{min-height:62px;display:grid;place-content:center;gap:2px;padding:8px 6px;border:0;border-radius:10px;background:#fff;color:#14201A;font:inherit;cursor:pointer;text-align:center;box-shadow:inset 0 0 0 1.5px #D5DAD3;transition:box-shadow .15s,background .15s}
+.ws-q-t b{font:600 17px/1.2 Poppins,sans-serif}.ws-q-t span{font-size:13px;color:#46564E}
+.ws-q-t.on{background:#EAF6F4;box-shadow:inset 0 0 0 2.5px #1F8F86}
+.ws-q-t:focus-visible{outline:3px solid #0C7A46;outline-offset:2px}
+.ws-q-d{margin:0;font-size:14px;line-height:1.35;color:#0C7A46;font-weight:600}
+.ws-q-go{width:100%}
 .ws-ctacol{min-width:0;display:flex;flex-direction:column;gap:6px}
 /* The make buttons wear the app's own button dress (see .wb-btn in web.tsx): a hairline ruled inside the
    edge, and the engine-turned rosette turning slowly where it bleeds off the right. They were flat
@@ -7229,7 +7247,6 @@ ${FORGE_CSS}
   .ws-casual .ws-stage{order:-1;position:static;top:auto}
   .ws-casual .ws-easel-left{order:0}
   .ws-casual .ws-stage-frame{min-height:0;height:40vh;max-height:340px}
-  .ws-casual .ws-stage-frame:not(.has-result):has(.ws-easelph-drop:not(.making)){height:auto;min-height:168px}
   /* a result hugs its own shape (portrait stays tall, capped); idle stays 40vh */
   .ws-casual .ws-stage-frame.has-result{height:auto;width:100%;aspect-ratio:var(--stage-ar,1/1);max-height:min(62vh,460px)}
 
