@@ -503,6 +503,8 @@ export default function CutEditor() {
                     <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                   </div>
                 </>)}
+                {/* the owner 12-29: "edits should be done singularly and stacked on request… handed to the customer as a Helpful tip" */}
+                <p className="ce-hint ce-one"><b>{t("Tip")}:</b> {t("one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.")}</p>
                 {fixWantsSound(words) && <p className="ce-hint">{t("This changes the sound, so the scene is voiced again. The voice may not match the rest of the film.")}</p>}
                 {fixNote && <p className="ce-hint bad">{fixNote}</p>}
               </div>
@@ -671,7 +673,7 @@ a.ce-act{text-decoration:none}
 .ce-clips img,.ce-clips i{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--lane);display:grid;place-items:center;font-style:normal;font-size:26px}
 .ce-clips span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ce-making{display:grid;gap:4px;font-size:13.5px;color:var(--soft);text-align:center}
-.ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}
+.ce-hint{margin:0;font-size:13.5px;color:var(--soft);font-weight:600}.ce-hint.bad{color:#A3271C}.ce-one{font-size:12.5px;background:rgba(12,122,70,.08);border-radius:10px;padding:6px 10px}.ce-one b{color:#0C7A46}
 .ce-row{display:flex;align-items:center;gap:10px}
 .ce-lab{width:58px;flex:none;font:700 14px Poppins,system-ui,sans-serif}
 .ce-seg{flex:1;display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--lane)}

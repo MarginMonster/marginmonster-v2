@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Tip": "Consejo",
+  "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "un cambio por edición sale mejor. Puedes pedir varios a la vez, pero alguno puede fallar. Para sumar cambios, espera a que vuelva la toma y luego edítala.",
   "How big is the change": "Qué tan grande es el cambio",
   "Small fix": "Arreglo pequeño",
   "Big change": "Cambio grande",
@@ -5091,6 +5093,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Tip": "Astuce",
+  "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "un seul changement par retouche donne le meilleur résultat. Vous pouvez en demander plusieurs, mais certains peuvent être oubliés. Pour les enchaîner, attendez le retour de la prise, puis modifiez-la.",
   "How big is the change": "Ampleur du changement",
   "Small fix": "Petite retouche",
   "Big change": "Grand changement",
@@ -10156,6 +10160,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Tip": "Tipp",
+  "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "eine Änderung pro Bearbeitung klappt am besten. Mehrere auf einmal gehen auch, aber manche können fehlen. Zum Stapeln: warte auf die neue Aufnahme und bearbeite dann sie.",
   "How big is the change": "Wie groß ist die Änderung",
   "Small fix": "Kleine Korrektur",
   "Big change": "Große Änderung",
@@ -15229,6 +15235,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Tip": "提示",
+  "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "一次只改一处效果最好。也可以一次提多处，但有些可能被漏掉。想叠加修改，等新版本回来后再编辑它。",
   "How big is the change": "改动有多大",
   "Small fix": "小修改",
   "Big change": "大改动",
@@ -20354,6 +20362,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Tip": "مشورہ",
+  "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "ایک ترمیم میں ایک تبدیلی بہترین رہتی ہے۔ آپ ایک ساتھ کئی مانگ سکتے ہیں، مگر کچھ رہ سکتی ہیں۔ مزید تبدیلیوں کے لیے ٹیک کے واپس آنے کا انتظار کریں، پھر اسی میں ترمیم کریں۔",
   "How big is the change": "تبدیلی کتنی بڑی ہے",
   "Small fix": "چھوٹی درستی",
   "Big change": "بڑی تبدیلی",
