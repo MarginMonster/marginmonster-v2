@@ -239,7 +239,7 @@ test("the handoff: the page puts the idea in this tab, sets the Studio's side an
   // the Movie Maker: under idea=1 only, read once and removed, the room's own pick, the address tidied THROUGH the router
   const filmReader = between(film, "  const ideaBrought = useRef(false);", "  }, []); // eslint-disable-line react-hooks/exhaustive-deps");
   assert.ok(filmReader.includes('if (ideaBrought.current || searchParams.get("idea") !== "1") return;'));
-  assert.ok(filmReader.includes("const brought = readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now());") && filmReader.includes("window.sessionStorage.removeItem(IDEA_HANDOFF_KEY);"));
+  assert.ok(filmReader.includes("const brought = readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now(), IDEA_MAX);") && filmReader.includes("window.sessionStorage.removeItem(IDEA_HANDOFF_KEY);"));
   assert.ok(filmReader.indexOf("readHandoff(") < filmReader.indexOf("removeItem(") && filmReader.includes("if (brought) setTopic(brought.slice(0, IDEA_MAX));"));
   assert.ok(filmReader.includes("if (r && want && r.options.some((op) => op.key === want)) setRoomPick(want);"), "a pick is one of the room's own");
   assert.ok(filmReader.includes("navigate({ search: rest.toString() ? `?${rest.toString()}` : \"\" }, { replace: true, preventScrollReset: true });") && !filmReader.includes("replaceState"));

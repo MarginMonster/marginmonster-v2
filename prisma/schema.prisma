@@ -160,6 +160,7 @@ model Shop {
   presenterShots     PresenterShot[]
   customAvatars      CustomAvatar[]
   avatarLooks        AvatarLook[]
+  memories           Memory[]
   voiceClones        VoiceClone[]
   presenterVoices    PresenterVoice[]
   presenterFavourites PresenterFavourite[]
@@ -372,6 +373,24 @@ model AvatarLook {
 
   @@unique([shopId, avatarKey, desc])
   @@index([shopId, avatarKey])
+}
+
+// THE MEMORY BANK ("Remember that time…" — the owner, 2026-12-29): a memory a member told us, kept so it can be filmed
+// and filmed again. The film itself is an ordinary Asset in the Archive; this row is the telling. Additive: a new table.
+model Memory {
+  id        String   @id @default(cuid())
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  title     String // a few words, for the card
+  story     String // what happened, in their words
+  people    String   @default("[]") // JSON: [{ name, who, castId? }]: who was there
+  whenText  String   @default("") // "Summer 1987"
+  place     String   @default("") // "Lake Erie"
+  look      String   @default("film") // film | homevideo | photo
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shopId, createdAt])
 }
 
 // The full-body rotation of ONE outfit of a custom presenter — what turns when you drag them in the

@@ -3934,7 +3934,7 @@ export default function FilmStudio() {
     if (ideaBrought.current || searchParams.get("idea") !== "1") return;
     ideaBrought.current = true;
     try {
-      const brought = readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now());
+      const brought = readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now(), IDEA_MAX);
       window.sessionStorage.removeItem(IDEA_HANDOFF_KEY);
       if (brought) setTopic(brought.slice(0, IDEA_MAX));
     } catch { /* a nicety: the room is still the one asked for */ }

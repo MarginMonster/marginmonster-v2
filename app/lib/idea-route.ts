@@ -193,14 +193,16 @@ export function dealHeroStarters(ways: readonly WayKey[], day: number): HeroStar
  *  for ten minutes, and the builder puts it in its own box once. */
 export const IDEA_HANDOFF_KEY = "em-idea-handoff";
 export const IDEA_HANDOFF_MS = 10 * 60_000;
-export function packHandoff(idea: string, now: number): string {
-  return JSON.stringify({ idea: String(idea || "").replace(/\s+/g, " ").trim().slice(0, 400), at: now });
+/** (`max`: 400 unless BOTH ends ask for more — the memory bank sends a room a whole telling, and the room reads it whole:
+ *  memory-bank.ts, 2026-12-29. Every other reader still takes 400.) */
+export function packHandoff(idea: string, now: number, max = 400): string {
+  return JSON.stringify({ idea: String(idea || "").replace(/\s+/g, " ").trim().slice(0, max), at: now });
 }
-export function readHandoff(raw: string | null, now: number): string | null {
+export function readHandoff(raw: string | null, now: number, max = 400): string | null {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw) as { idea?: unknown; at?: unknown };
-    const idea = typeof v.idea === "string" ? v.idea.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    const idea = typeof v.idea === "string" ? v.idea.replace(/\s+/g, " ").trim().slice(0, max) : "";
     const at = typeof v.at === "number" ? v.at : NaN;
     if (!idea || !Number.isFinite(at) || at > now + 60_000 || now - at > IDEA_HANDOFF_MS) return null;
     return idea;
