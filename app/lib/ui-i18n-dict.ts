@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "See plans and billing": "Ver planes y facturación",
+  "Hide plans and billing": "Ocultar planes y facturación",
   "Put {name} in a soap": "Pon a {name} en una telenovela",
   "Their voice and their clothes are made fresh for every soap, to fit the story.": "Su voz y su ropa se crean de nuevo para cada telenovela, según la historia.",
   "Meme 2D": "Memes 2D",
@@ -5100,6 +5102,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "See plans and billing": "Voir les offres et la facturation",
+  "Hide plans and billing": "Masquer les offres et la facturation",
   "Put {name} in a soap": "Mettre {name} dans un soap",
   "Their voice and their clothes are made fresh for every soap, to fit the story.": "Sa voix et ses vêtements sont créés pour chaque soap, selon l'histoire.",
   "Meme 2D": "Mèmes 2D",
@@ -10174,6 +10178,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "See plans and billing": "Tarife und Abrechnung anzeigen",
+  "Hide plans and billing": "Tarife und Abrechnung ausblenden",
   "Put {name} in a soap": "{name} in eine Soap stecken",
   "Their voice and their clothes are made fresh for every soap, to fit the story.": "Stimme und Kleidung werden für jede Soap neu gemacht, passend zur Geschichte.",
   "Meme 2D": "Meme 2D",
@@ -15256,6 +15262,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "See plans and billing": "查看套餐和账单",
+  "Hide plans and billing": "收起套餐和账单",
   "Put {name} in a soap": "让 {name} 出演肥皂剧",
   "Their voice and their clothes are made fresh for every soap, to fit the story.": "每部肥皂剧都会根据剧情重新生成他们的声音和服装。",
   "Meme 2D": "表情包 2D",
@@ -20390,6 +20398,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "See plans and billing": "پلان اور بلنگ دیکھیں",
+  "Hide plans and billing": "پلان اور بلنگ چھپائیں",
   "Put {name} in a soap": "{name} کو سوپ میں ڈالیں",
   "Their voice and their clothes are made fresh for every soap, to fit the story.": "ہر سوپ کے لیے ان کی آواز اور کپڑے کہانی کے مطابق نئے بنتے ہیں۔",
   "Meme 2D": "میم 2D",

@@ -2412,8 +2412,8 @@ video.mm-media-item{width:176px;height:234px;object-fit:cover;}
 .mm-attach-up{font-size:12px;color:var(--ink2);font-style:italic;}
 /* Wherever the tab bar shows (≤ 760 px) the button stands above it, at its phone size: from 621 to 760 px it sat at
    30 px, on the bar's last tab. (The 620 rule below keeps the same numbers and adds the full-screen chat.) */
-@media(max-width:760px){.mm-fab{bottom:calc(97px + env(safe-area-inset-bottom,0px));right:16px;width:56px;height:56px}.mm-panel{bottom:calc(157px + env(safe-area-inset-bottom,0px));right:16px;}}
-@media(max-width:620px){.mm-fab{bottom:calc(97px + env(safe-area-inset-bottom,0px));right:16px;width:56px;height:56px}.mm-panel{bottom:calc(157px + env(safe-area-inset-bottom,0px));right:16px;height:62vh}
+@media(max-width:760px){.mm-fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));right:6px;width:44px;height:44px}.mm-panel{bottom:calc(157px + env(safe-area-inset-bottom,0px));right:16px;}}
+@media(max-width:620px){.mm-fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));right:6px;width:44px;height:44px}.mm-panel{bottom:calc(157px + env(safe-area-inset-bottom,0px));right:16px;height:62vh}
   .mm-panel.mm-max{top:0;left:0;right:0;bottom:0;margin:0;width:100vw;height:100vh;height:100dvh;border-radius:0}
   .mm-panel.mm-max .mm-list,.mm-panel.mm-max .mm-input{padding-left:14px;padding-right:14px}}
 /* ── 44px tap-target floor (mobile touch). Appended so source order wins over

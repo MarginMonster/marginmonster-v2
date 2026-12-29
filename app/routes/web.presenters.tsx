@@ -693,7 +693,7 @@ export default function PresenterHub() {
           ...(show === "all" && (i === 0 || soapShown[i - 1].soap !== c.soap) ? [secHead(c.soap as "animals" | "food", c.soap === "animals" ? "Animal Soaps" : "Fruit Soaps", soapAll.filter((x) => x.soap === c.soap).length)] : []),
           // the SAME card as the rest of the cast: their cut-out on the shared backdrop, the star, the way in to their page
           <div key={c.id} className="ph-facewrap" {...hover.bind(c.id)}>
-            <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className="ph-face ph-soap">
+            <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face ph-soap ${c.soap}`}>
               <span className={`ph-kind ${c.soap}`}>{t(c.soap === "animals" ? "Animal soap" : "Fruit soap")}</span>
               <span className="ph-face-img ph-bd">
                 <img src={c.cut || c.img} alt={c.name} loading="lazy" draggable={false} />
@@ -702,7 +702,7 @@ export default function PresenterHub() {
               </span>
               <span className="ph-face-meta">
                 <span className="ph-face-nm">{c.name}</span>
-                <span className="ph-face-voice">{t(c.species || "")}</span>
+                <span className="ph-face-voice"><Ico n={c.soap === "animals" ? "paw" : "leaf"} size={10} /> {t(c.species || "")}</span>
               </span>
             </Link>
             <button type="button" className={`ph-fav${favs.has(c.id) ? " on" : ""}`} onClick={() => toggleFav(c.id)} aria-pressed={favs.has(c.id)}
@@ -1225,7 +1225,9 @@ ${CAST_ID_CSS}
 @media(prefers-reduced-motion:reduce){.ph-tabgo.r{animation:none;}}.ph-bar::after{content:"";order:2;flex:0 0 100%;height:0;}
 .ph-fbtn{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#E1DECD);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink,#14201A);cursor:pointer;}
 .ph-fbtn:hover,.ph-fbtn.on{border-color:#9CCBB1;color:var(--green,#0C7A46);}.ph-fbtn i{font-style:normal;font-size:10.5px;min-width:18px;padding:2px 5px;border-radius:999px;background:var(--green,#0C7A46);color:#fff;text-align:center;}
-.ph-face.ph-soap .ph-face-img img{object-position:50% 0;}
+/* a soap actor stands FULL BODY on the backdrop, the way the other characters do (Santa Claus, Bigfoot, The Count) */
+.ph-face.ph-soap .ph-face-img img{inset:7% 0 0 0;height:93%;object-fit:contain;object-position:50% 100%;}
+.ph-face.ph-soap:hover .ph-face-img img{transform:scale(1.03);transform-origin:50% 100%;}
 .ph-face.ph-x{padding:0;font:inherit;text-align:start;width:100%;color:inherit;}
 .ph-face.ph-x.animals .ph-face-img img{object-position:50% 0;transform:scale(1.9);transform-origin:50% 7%;}
 .ph-face.ph-x.food .ph-face-img img{object-position:50% 0;transform:scale(1.32);transform-origin:50% 12%;}

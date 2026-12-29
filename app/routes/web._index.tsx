@@ -590,6 +590,10 @@ export default function WebDashboard() {
   const voiceSet = !!(d.brand?.about || d.brand?.tone);
   // Both numbered steps done → the headings drop their "1 ·" / "2 ·" together (never a "2" on its own).
   const setupDone = voiceSet && !!d.tier;
+  // THE PLAN CARDS FOLD AWAY once you are on a plan (they were two screens in the middle of a phone's dashboard);
+  // a link to #plans, from anywhere, opens them
+  const [plansOpen, setPlansOpen] = useState(false);
+  useEffect(() => { const see = () => { if (window.location.hash === "#plans") setPlansOpen(true); }; see(); window.addEventListener("hashchange", see); return () => window.removeEventListener("hashchange", see); }, []);
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
   const nextKey = steps.find((s) => !s.done)?.key;
@@ -811,6 +815,8 @@ export default function WebDashboard() {
 
       {/* ── Plans ──────────────────────────────────────────────────────── */}
       <div id="plans" className="wb-price-name" role="heading" aria-level={2} style={{ marginBottom: 10, scrollMarginTop: 80 }}>{setupDone ? t("Your plan") : t("2 · Your plan")}</div>
+      {setupDone && <button type="button" className="wd-plansfold" aria-expanded={plansOpen} onClick={() => setPlansOpen((o) => !o)}>{plansOpen ? t("Hide plans and billing") : t("See plans and billing")} <span aria-hidden="true">{plansOpen ? "▴" : "▾"}</span></button>}
+      <div hidden={setupDone && !plansOpen}>
       {!d.billingOn && <div className="wb-err">{t("Billing is coming online — plans can't be purchased on the web quite yet.")}</div>}
       <div className="wd-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" className={annual ? "" : "on"} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
@@ -1024,6 +1030,8 @@ export default function WebDashboard() {
           </div>
         </>
       )}
+
+      </div>
 
       {/* ── Referral ───────────────────────────────────────────────────── */}
       {d.referral && (
@@ -1263,6 +1271,7 @@ const DASH_CSS = `
 .wdn-body p{margin:3px 0 0;font-size:12.5px;color:var(--ink2);line-height:1.45;}
 .wdn-cta{font-family:Poppins,sans-serif;font-weight:800;font-size:13px;color:var(--green);}
 /* plans: toggle, ribbon, tagline, trial line */
+.wd-plansfold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;margin:0 0 12px;padding:0 16px;border-radius:14px;border:1px solid var(--line,#E1DECD);background:#fff;font:700 14px Poppins,system-ui,sans-serif;color:var(--ink,#14201A);cursor:pointer}.wd-plansfold:hover{border-color:#9CCBB1}
 .wd-toggle{display:inline-flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;margin:0 0 16px;}
 .wd-toggle button{border:0;background:none;cursor:pointer;font-family:Poppins,sans-serif;font-weight:700;font-size:13px;color:var(--ink2);
   padding:7px 16px;border-radius:999px;}

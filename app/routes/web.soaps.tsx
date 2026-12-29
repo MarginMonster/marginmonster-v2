@@ -177,7 +177,7 @@ export default function Soaps() {
             <Link to="/web/film" className="so-back">‹ {t("Movies")}</Link>
             <div className="so-worlds" role="group" aria-label={t("Who plays it?")}>{([["animals", t("Animals")], ["food", t("Fruit")]] as [SoapWorld, string][]).map(([k, n]) => <button key={k} type="button" className={world === k ? "on" : ""} aria-pressed={world === k} onClick={() => go(k)}>{n}</button>)}</div>
             <h1>{t(world === "food" ? "Fruit Soaps" : "Animal Soaps")}</h1>
-            <p className="so-step1"><b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b><span>{t("Anyone else your story mentions is added for you.")}</span></p>
+            <p className="so-step1"><b><i>{t("Step {n}", { n: "01" })}</i> · {t("Tap an avatar to change your cast")}</b><span>{t("Anyone else your story mentions is added for you.")}</span></p>
             <div className="so-line" role="group" aria-label={t("Who's in it?")} style={{ ["--n" as string]: Math.min(SOAP_PICK_MAX, stars.length + 1) }}>
               {stars.map((a, i) => <button key={a.id} type="button" className={`${a.kid ? "is-kid" : ""}${a.own ? " is-own" : ""}${slot === i ? " on" : ""}`} aria-label={`${a.name}, ${t("Tap to change")}`} onClick={() => open(i)}><img src={stand(a)} alt="" /><span>{a.name}</span></button>)}
               {stars.length < SOAP_PICK_MAX ? <button type="button" className={`is-add${slot === stars.length ? " on" : ""}`} onClick={() => open(stars.length)}><em aria-hidden="true">+</em><span>{t("Add cast")}</span></button> : null}
