@@ -89,7 +89,7 @@ type Answer = { story?: SoapStory; job?: string; error?: string };
 const Face = ({ a }: { a: SoapActor }) => (a.made && !a.own ? <i className="so-letter" aria-hidden="true">{[...a.name][0]}</i> : <i className="so-face" aria-hidden="true" style={{ backgroundImage: `url(${soapImg(a)})` }} />);
 /** who stands on the stage when the room opens */
 const OPENING: Record<SoapWorld, string[]> = { animals: ["pearl", "max"], food: ["scarlett", "marzano"] };
-const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=2`);
+const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=3`);
 
 export default function Soaps() {
   const d = useLoaderData<typeof loader>();

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { memeImg } from "../../lib/meme-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-const V = 4;
+const V = 5;
 const art = (f: string): string => `/viral/${f}?v=${V}`;
 type Item = { key: string; /** its picture and its loop, in public/viral */ media: string; to: string; name: string; /** on the card, after "Let's create a" */ one: string; tag: string; line: string; cast: ReadonlyArray<readonly [src: string, height: number]>; busts?: true };
 export const VIRAL: readonly Item[] = [
@@ -67,7 +67,7 @@ export function ViralTemplates({ t }: { t: T }) {
               onClick={() => { if (swiped.current) { swiped.current = false; return; } if (o === 0) window.location.assign(it.to); else go(i); }}>
               <img src={art(`${it.media}.jpg`)} alt="" loading="lazy" draggable={false} />
               {ready && !calm && o === 0 ? <video src={art(`${it.media}.mp4`)} autoPlay muted loop playsInline aria-hidden="true" onTimeUpdate={(e) => { if (e.currentTarget.currentTime > 0) e.currentTarget.classList.add("is-live"); }} /> : null}
-              <b><small>{t("Let's create a")}</small>{t(it.one)}<em>{t(it.tag)}</em></b>
+              <b><small>{/^[aeiou]/i.test(it.one) ? t("Let's create an") : t("Let's create a")}</small>{t(it.one)}<em>{t(it.tag)}</em></b>
             </button>
           );
         })}
