@@ -408,6 +408,8 @@ export async function reverseMatte(t: KitTools, turnFile: string, tmpDir: string
   }
 }
 
+/** How faint a row or column of the mask may be and still hold the figure (cropdetect's `limit`, of 255). */
+export const SPIN_CROP_LIMIT = 2;
 /** The box that holds the presenter in EVERY frame of the mask (so one crop fits the whole turn), padded a little. */
 export function spinCrop(cropdetectStderr: string, frame: { w: number; h: number }): { w: number; h: number; x: number; y: number } | null {
   let box: { w: number; h: number; x: number; y: number } | null = null;
@@ -510,7 +512,12 @@ export async function spinFrames(
   const src = await probe(t, turnFile);
   const mask = await probe(t, matteFile);
   const total = Math.min(src.frames, mask.frames);
-  const detect = await ff(t, ["-i", matteFile, "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"], "bbox");
+  // (THE THIN ENDS OF A FIGURE COUNT — 2026-12-29, the owner of a fennec's ears and a shoe cut flat: "the ears or hair of some
+  //  cast members get cut off". cropdetect judges a row by its AVERAGE, so at limit 24 a row holding only an ear tip, a
+  //  hand or the toe of a shoe read as empty: measured on three full-body cut-outs, 20-26 px lost a side — more than
+  //  spinCrop's padding gives back. At limit 2 the same figures lose 1-4 px, well inside the padding; a stray speck of
+  //  matte still cannot move the box.)
+  const detect = await ff(t, ["-i", matteFile, "-vf", `cropdetect=limit=${SPIN_CROP_LIMIT}:round=2:reset=0`, "-f", "null", "-"], "bbox");
   const crop = spinCrop(detect, { w: mask.w, h: mask.h });
   if (!crop) throw new Error("[kit:frames] the mask is empty — nobody to cut out");
   // The mask can come back at a different size than the clip; bring it to the clip's size first.
