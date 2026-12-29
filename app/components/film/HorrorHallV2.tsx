@@ -1670,6 +1670,11 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .hv-sh .hv-hc.is-bust .hv-hc-fig,.fh.is-v2 .hv-sh .hv-hc.is-shade .hv-hc-fig{transform-origin:50% 100%;animation:hvSway 3.6s ease-in-out calc(var(--i,0) * -1.3s) infinite;}
 }
 @keyframes hvSway{0%,100%{rotate:-1.2deg;translate:-2px 0;}50%{rotate:1.2deg;translate:2px 0;}}
+/* NOBODY SWAYS OR TURNS ANY MORE (the owner, 2026-12-29: "its try hard… the simpler room like the soaps seems to be better"):
+   pointed at, a figure grows a little, as the soap room's cast does. */
+.fh.is-v2 .hv-sh .hv-hc.is-bust .hv-hc-fig,.fh.is-v2 .hv-sh .hv-hc.is-shade .hv-hc-fig{animation:none;}
+.fh.is-v2 .hv-stage-fig,.fh.is-v2 .hv-hc-fig{transform-origin:50% 100%;transition:scale .2s ease;}
+@media(hover:hover){.fh.is-v2 .hv-hc:not(:disabled):hover .hv-stage-fig,.fh.is-v2 .hv-hc.is-bust:hover .hv-hc-fig,.fh.is-v2 .hv-slide:hover .hv-stage-fig{scale:1.05;}}
 .fh.is-v2 button.hv-hc:active{scale:.97;}
 .fh.is-v2 .hv-hc:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:var(--hv-r);}
 .fh.is-v2 .hv-hc-fig{position:absolute;inset:0;display:block;}

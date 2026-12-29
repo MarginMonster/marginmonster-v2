@@ -9,6 +9,11 @@ export const DRIFT_MS = 3200;
 /** the one turn a hover or a tap asks for */
 export const ONCE_MS = 2400;
 
+/** THEY STAND STILL (the owner, 2026-12-29: "the 3D spin on hover (no want this) and the slight sway? No more. Its try
+ *  hard. The simpler room like the soaps seems to be better"): no drift, no turn. Pointed at, a figure grows a little, in
+ *  the room's own stylesheet — that is all. Both movements are kept below, off, so one word brings them back. */
+export const FIGURES_MOVE: boolean = false;
+
 /** (a viewer who asked for less motion: nobody moves, whatever the page says) */
 const lessMotion = (): boolean => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -29,6 +34,7 @@ export function useFigureLife(spin: Spin, pic: RefObject<HTMLImageElement | null
     // (THE DRIFT — the owner, 2026-12-21: "the rotating cast in the hubs isn't looking good. Maybe just a subtle side to
     //  side movement": the front picture only, no frames swapped (they are 6° apart: a turn is a stutter). `translate` is
     //  its own property, so whatever `transform` places the figure is untouched; `wait` keeps two people out of step.)
+    if (!FIGURES_MOVE) return;
     if (calm || asleep || front || !onScreen || lessMotion()) return;
     const moves = [pic.current, lit?.current].flatMap((el) => (el && typeof el.animate === "function"
       ? [el.animate([{ translate: `-${DRIFT_PCT}% 0` }, { translate: `${DRIFT_PCT}% 0` }], { duration: DRIFT_MS, delay: -(wait + DRIFT_MS / 2), direction: "alternate", iterations: Infinity, easing: "ease-in-out", composite: "add" })] : []));
@@ -39,6 +45,7 @@ export function useFigureLife(spin: Spin, pic: RefObject<HTMLImageElement | null
   //  them are decoded — never a stutter; asked again while turning, it is the same turn.)
   useEffect(() => {
     const el = pic.current;
+    if (!FIGURES_MOVE) return;
     if (!el || calm || asleep || lessMotion()) return;
     const on: HTMLElement = el.closest<HTMLElement>("button,a,[role=button]") || el.parentElement || el;
     const n = spin.n;

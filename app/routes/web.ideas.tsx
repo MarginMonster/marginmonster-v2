@@ -27,7 +27,6 @@ import { seedHash } from "../lib/film-seeds";
 import { deckFor, draftCard, type DeckCard } from "../lib/dont-know";
 import { IDEA_HANDOFF_KEY, packHandoff } from "../lib/idea-route";
 import { DONT_KNOW_CSS, IdeasBoard } from "../components/DontKnowDeck";
-import { THEATER_SHELL_CSS } from "../lib/theater-shell";
 import { useT } from "../lib/ui-lang";
 
 export const meta: MetaFunction = () => [{ title: "Don't know? · EasyMode" }, { name: "theme-color", content: "#0A1C13" }];
@@ -87,7 +86,7 @@ export default function Ideas() {
   };
   return (
     <div className="dk-page">
-      <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + DONT_KNOW_CSS + DK_PAGE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: DONT_KNOW_CSS + DK_PAGE_CSS }} />
       {d.asMember ? (
         <p className="dk-as" role="status">{t("You're seeing what a member is pitched.")} <Link to="/web/ideas">{t("Show mine")}</Link></p>
       ) : null}
@@ -100,4 +99,21 @@ const DK_PAGE_CSS = `
 .dk-page{position:relative;}
 .dk-page .dk-as{margin:0 0 6px;padding:10px 14px;border-radius:12px;font:600 13px/1.4 Poppins,system-ui,sans-serif;color:#14201A;background:#F3D98C;}
 .dk-page .dk-as a{color:#0C7A46;font-weight:800;}
+/* THE PAGE IS LIGHT, like the rest of the app (the owner, 2026-12-29: "Fix how don't know is dark"): the dark shell is
+   no longer put up here, and what was written in cream for the dark is written in ink and green. The cards were
+   always cream. (The deck's other homes — the lobby's card, a house's far door — keep their own colours.) */
+.dk-page .dk{color:#14201A;--dk-mute:#55655D;}
+.dk-page .dk .dk-back{color:#46564E;}
+.dk-page .dk .dk-title,.dk-page .dk .dk-q{background:linear-gradient(180deg,#12A85E 10%,#0C7A46 55%,#075231);-webkit-background-clip:text;background-clip:text;color:transparent;filter:none;}
+.dk-page .dk .dk-line{color:#46564E;}
+.dk-page .dk .dk-mood{color:#14201A;background:#fff;box-shadow:inset 0 0 0 1px rgba(20,32,26,.16);}
+.dk-page .dk .dk-mood.on{color:#fff;background:#0C7A46;box-shadow:0 6px 16px -8px rgba(12,122,70,.7);}
+.dk-page .dk .dk-table::before{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(231,200,121,.34),rgba(12,122,70,.1) 45%,transparent 70%);}
+.dk-page .dk .dk-card{box-shadow:0 18px 34px -20px rgba(20,32,26,.45),0 0 0 1px rgba(20,32,26,.1);}
+.dk-page .dk .dk-card.is-live{box-shadow:0 24px 44px -20px rgba(20,32,26,.5),0 0 0 1.5px rgba(199,154,46,.75),0 0 30px -8px rgba(231,200,121,.6);}
+.dk-page .dk .dk-dots i{background:rgba(20,32,26,.2);}
+.dk-page .dk .dk-again{color:#8A6A1C;}
+.dk-page .dk .dk-spin-eyebrow{color:#A9B8AE;}
+.dk-page .dk .dk-more{color:#14201A;background:#fff;box-shadow:inset 0 0 0 1.5px rgba(20,32,26,.28);}
+@media(hover:hover){.dk-page .dk .dk-mood:not(.on):hover{background:#EAF6EE;}.dk-page .dk .dk-more:hover{background:#EAF6EE;}.dk-page .dk .dk-back:hover{background:rgba(20,32,26,.06);}}
 `;

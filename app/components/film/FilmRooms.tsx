@@ -673,6 +673,7 @@ export const FILM_ROOMS_CSS = `
 .fr .fr-cast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 .fr .fr-fig{position:relative;background:radial-gradient(80% 60% at 50% 88%,var(--fr-floor) 0%,var(--fr-card) 70%);box-shadow:0 0 0 1px var(--fr-line);border-radius:14px;padding:6px 4px 8px;text-align:center;}
 .fr .fr-fig-pic{display:grid;place-items:end center;height:150px;}
+.fr .fr-fig-pic img{transform-origin:50% 100%;transition:scale .25s ease;}@media(hover:hover){.fr .fr-fig:hover .fr-fig-pic img{scale:1.05;}}
 .fr .fr-fig-pic img{height:150px;width:auto;max-width:100%;object-fit:contain;}
 .fr .fr-fig b{font-size:12px;font-weight:700;}
 .fr .fr-fig-turn{position:absolute;top:7px;inset-inline-end:8px;font-size:11px;color:var(--fr-accent);}
