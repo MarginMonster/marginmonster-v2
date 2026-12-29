@@ -7229,6 +7229,7 @@ ${FORGE_CSS}
   .ws-casual .ws-stage{order:-1;position:static;top:auto}
   .ws-casual .ws-easel-left{order:0}
   .ws-casual .ws-stage-frame{min-height:0;height:40vh;max-height:340px}
+  .ws-casual .ws-stage-frame:not(.has-result):has(.ws-easelph-drop:not(.making)){height:auto;min-height:168px}
   /* a result hugs its own shape (portrait stays tall, capped); idle stays 40vh */
   .ws-casual .ws-stage-frame.has-result{height:auto;width:100%;aspect-ratio:var(--stage-ar,1/1);max-height:min(62vh,460px)}
 
