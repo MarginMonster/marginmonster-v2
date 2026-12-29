@@ -135,8 +135,11 @@ const LOOP_Q = "?v=6";
 export const TALL_STILLS: ReadonlySet<string> = new Set(["kidstv", "kidsmusicvideo", "testmovie", "moral", "horrorstory", "shortstory", "moralstory", "comedy", "comedystory", "thriller", "thrillerstory", "action", "romance", "romancestory", "scifi", "scifistory", "fantasy", "fantasystory", "mystery", "mysterystory", "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"]);
 /** The films whose loop is on disk (public/landing/film-loop-<media>-tall.mp4 — the test checks each). */
 export const FILM_LOOPS: ReadonlySet<string> = new Set(["horror", "horrorstory", "kidsmusicvideo", "kidstv", "moral", "moralstory", "musicvideo", "shortstory", "testmovie"]);
-const filmStill = (media: string) => `/landing/film-still-${media}${TALL_STILLS.has(media) ? "-tall" : ""}.jpg${STILL_Q}`;
-const filmLoop = (media: string) => (FILM_LOOPS.has(media) ? `/landing/film-loop-${media}-tall.mp4${LOOP_Q}` : undefined);
+/** THE MUSIC VIDEO'S PICTURE IS THE SIGN-IN LOBBY'S (the owner, 2026-12-29: "Replace the music video placeholder with what we have on
+ *  the placeholder for login one - that one is fire"): its still and its loop, wherever a Music Video is shown. */
+export const MUSIC_VIDEO_STILL = "/landing/lobby-music.jpg?v=1", MUSIC_VIDEO_LOOP = "/landing/lobby-music.mp4?v=1";
+const filmStill = (media: string) => media === "musicvideo" ? MUSIC_VIDEO_STILL : `/landing/film-still-${media}${TALL_STILLS.has(media) ? "-tall" : ""}.jpg${STILL_Q}`;
+const filmLoop = (media: string) => media === "musicvideo" ? MUSIC_VIDEO_LOOP : (FILM_LOOPS.has(media) ? `/landing/film-loop-${media}-tall.mp4${LOOP_Q}` : undefined);
 /** A wide still (a house's wing has 16:10 cards). */
 export const wideStill = (media: string) => `/landing/film-still-${media}.jpg${STILL_Q}`;
 /** The section heroes, at the Dashboard's own addresses (web._index.tsx → PathImg: its still's and its clip's numbers). */
