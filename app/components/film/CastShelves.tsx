@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { MEME_CAST, memeImg } from "../../lib/meme-story";
 import { stockSpin } from "../../lib/presenter-kits";
-import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapImg, soapTraits, type SoapActor } from "../../lib/soap-cast";
+import { SOAP_CAST, SOAP_FOODS, SOAP_KINDS, soapImg, type SoapActor } from "../../lib/soap-cast";
 import { useModalA11y } from "../../lib/use-modal-a11y";
-import { SPIN_STAGE_CSS, SpinStage } from "../SpinStage";
+import { SPIN_STAGE_CSS } from "../SpinStage";
+import { CastIdCard, CastFigure, CastHoverCard } from "../CastIdCard";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 /** a soap star's turn, once it has been made (public/kits/soap-<id>) */
@@ -17,18 +18,28 @@ export function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClos
     <div className="sc-scrim" onClick={onClose}>
       <div ref={ref} className="sc" role="dialog" aria-modal="true" aria-label={star.name} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="sc-x" onClick={onClose} aria-label={t("Close")}>×</button>
-        <div className="sc-stage">
-          {spin ? <SpinStage key={star.id} spin={spin} name={star.name} label={t("Turn {name} around", { name: star.name })} hint={t("Drag to turn")} loadingLabel={t("Loading 3D view")} />
-            : <img key={star.id} src={soapImg(star)} alt="" />}
-          <button type="button" className="sc-s is-l" onClick={() => onStep(-1)} aria-label={t("Previous")}>‹</button>
-          <button type="button" className="sc-s is-r" onClick={() => onStep(1)} aria-label={t("Next")}>›</button>
-        </div>
-        <div className="sc-t">
-          <h3>{star.name}</h3><p>{soapTraits(star, t)}</p>
-          <a className="sc-go" href={`/web/soaps?with=${star.id}`}>{t("Put them in a soap")}</a>
-        </div>
+        {/* THE SAME CARD AS EVERY OTHER CAST MEMBER (the owner 12-29: "the soap cast both fruit and animal both needs the same
+            style cards rotating same speed and direction as the others") — the Cast ID card, their figure turning on it */}
+        <CastIdCard size="full" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!spin}
+          figure={<CastFigure key={star.id} spin={spin} img={soapImg(star)} name={star.name} />}>
+          <div className="sc-nav">
+            <button type="button" className="sc-s" onClick={() => onStep(-1)} aria-label={t("Previous")}>‹</button>
+            <a className="sc-go" href={`/web/soaps?with=${star.id}`}>{t("Put them in a soap")}</a>
+            <button type="button" className="sc-s" onClick={() => onStep(1)} aria-label={t("Next")}>›</button>
+          </div>
+        </CastIdCard>
       </div>
     </div>
+  );
+}
+
+/** the small Cast ID card that floats beside a soap actor's card in the cast grid — the same one the rest of the cast has */
+export function SoapHover({ star, anchor, t }: { star: SoapActor; anchor: HTMLElement; t: T }) {
+  return (
+    <CastHoverCard anchor={anchor}>
+      <CastIdCard size="mini" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!soapSpin(star.id)}
+        figure={<CastFigure spin={soapSpin(star.id)} img={soapImg(star)} name={star.name} />} />
+    </CastHoverCard>
   );
 }
 
@@ -41,7 +52,7 @@ export function SoapCastShelf({ t }: { t: T }) {
       <style dangerouslySetInnerHTML={{ __html: SPIN_STAGE_CSS + CSS }} />
       <h2>{t("Soap cast")}</h2><p>{t("They act in Soaps, dressed for the scene. Tap one to meet them.")}</p>
       <nav aria-label={t("Which one?")}>{[...SOAP_KINDS, ...SOAP_FOODS].map((k) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k)}</button>)}</nav>
-      {(["f", "m"] as const).map((sex) => { const of = shelf.filter((c) => c.sex === sex); return of.length ? <section key={sex} className="mcs-sex"><h3>{t(sex === "f" ? "Female" : "Male")}</h3><div>{of.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b><small>{soapTraits(c, t)}</small></button>)}</div></section> : null; })}
+      {(["f", "m"] as const).map((sex) => { const of = shelf.filter((c) => c.sex === sex); return of.length ? <section key={sex} className="mcs-sex"><h3>{t(sex === "f" ? "Female" : "Male")}</h3><div>{of.map((c) => <button key={c.id} type="button" className="mcs-c" onClick={() => setOpen(c.id)}><img src={soapImg(c)} alt="" loading="lazy" />{soapSpin(c.id) ? <i className="mcs-3">3D</i> : null}<b>{c.name}</b></button>)}</div></section> : null; })}
       <div className="mcs-make"><a className="mcs-new" href="/web/presenters?forge=1&kind=monster"><i aria-hidden="true">+</i><b>{t("Create your own")}</b><small>{t("Any animal you can describe")}</small></a></div>
       {at >= 0 ? <StarCard star={shelf[at]} onClose={() => setOpen("")} onStep={(by) => setOpen(shelf[(at + by + shelf.length) % shelf.length].id)} t={t} /> : null}
     </section>
@@ -71,10 +82,11 @@ const CSS = `
 .mcs a.mcs-new{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:190px;background:#F4FAF5;box-shadow:none;border:2px dashed #8FB39C;color:#0A5F38}.mcs-new i{font:normal 400 42px/1 Poppins,sans-serif}
 @media(max-width:640px){.mcs nav{flex-wrap:nowrap;overflow:auto hidden;margin:0 -14px 13px;padding:0 14px 4px}}
 .sc-scrim{position:fixed;inset:0;z-index:10700;display:grid;place-items:center;padding:14px;background:rgba(20,32,26,.62)}
-.sc{position:relative;width:min(430px,100%);max-height:calc(100dvh - 28px);overflow:auto;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 2px #E7C879,0 40px 70px -30px rgba(0,0,0,.7)}
+.sc{position:relative;width:min(560px,100%);max-height:calc(100dvh - 28px);overflow:auto;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 2px #E7C879,0 40px 70px -30px rgba(0,0,0,.7)}
 .sc-stage{position:relative;height:min(56dvh,500px);background:radial-gradient(80% 60% at 50% 30%,#FEFDF9,#E6E9DC)}.sc-stage>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 .sc-x{position:absolute;z-index:5;top:12px;inset-inline-end:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#14201A;font:700 24px/1 Inter,sans-serif;cursor:pointer;box-shadow:0 6px 14px -8px rgba(20,32,26,.6)}
-.sc-s{position:absolute;z-index:4;top:50%;width:44px;height:44px;margin-top:-22px;border:1px solid rgba(12,122,70,.25);border-radius:50%;background:#fff;color:#0C7A46;font:800 20px Inter,sans-serif;cursor:pointer}.sc-s.is-l{left:10px}.sc-s.is-r{right:10px}
+.sc-nav{display:flex;align-items:center;gap:10px;margin-top:14px}.sc-nav .sc-go{flex:1;margin-top:0}.sc .pc-id{border:0;box-shadow:none;border-radius:28px}.sc .pc-id-top{padding-inline-end:64px}.sc .pc-id-fig{flex-basis:min(42%,230px)}.sc .pc-id-fig .spin{cursor:grab}.sc .pc-id-name{font-size:30px}
+.sc-s{flex:0 0 auto;width:44px;height:44px;border:1px solid rgba(12,122,70,.25);border-radius:50%;background:#fff;color:#0C7A46;font:800 20px Inter,sans-serif;cursor:pointer}.sc-s.is-l{left:10px}.sc-s.is-r{right:10px}
 .sc-t{padding:16px 20px 20px;text-align:center}.sc-t h3{margin:0;font:800 28px/1.1 Poppins,sans-serif}.sc-t p{margin:4px 0 0;font:500 15px/1.4 Inter,sans-serif;color:#4A554E}
 .sc-go{display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:14px;border-radius:99px;background:#0C7A46;color:#fff!important;font:800 16px Inter,sans-serif;text-decoration:none}.mcs .sc a{background:#0C7A46;border-radius:99px;display:flex;padding:0;box-shadow:none}
 `;

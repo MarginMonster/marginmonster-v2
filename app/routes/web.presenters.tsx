@@ -22,8 +22,8 @@ import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
 import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
-import { StarCard, STAR_CARD_CSS, soapSpin } from "../components/film/CastShelves";
-import { SOAP_CAST, SOAP_KINDS, SOAP_FOODS, soapImg, soapTraits } from "../lib/soap-cast";
+import { StarCard, SoapHover, STAR_CARD_CSS, soapSpin } from "../components/film/CastShelves";
+import { SOAP_CAST, SOAP_KINDS, SOAP_FOODS, soapImg } from "../lib/soap-cast";
 import { MEME_CAST, memeImg } from "../lib/meme-story";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
@@ -472,6 +472,7 @@ export default function PresenterHub() {
   const hover = useCastHover(!open && !forgeOpen);
   const hoverAt = hover.at;
   const pointed = hoverAt ? shown.find((c) => c.id === hoverAt.id) || null : null;
+  const pointedSoap = hoverAt && hoverAt.id.startsWith("soap-") ? SOAP_CAST.find((c) => `soap-${c.id}` === hoverAt.id) || null : null;
   const row = lineupOf(cast, d.brandFaceId);
   const cleanup = useFetcher<Saved>();
   // The character view is portaled to <body> (below), which only exists in the browser.
@@ -675,7 +676,7 @@ export default function PresenterHub() {
         )}
         {soapShown.flatMap((c, i) => [
           ...(show === "all" && (i === 0 || soapShown[i - 1].world !== c.world) ? [secHead(c.world, c.world === "animals" ? "Animal Soaps" : "Fruit Soaps", SOAP_CAST.filter((x) => x.world === c.world).length)] : []),
-          <div key={`soap-${c.id}`} className="ph-facewrap">
+          <div key={`soap-${c.id}`} className="ph-facewrap" {...hover.bind(`soap-${c.id}`)}>
             <button type="button" className={`ph-face ph-x ${c.world}`} onClick={() => setStar(c.id)}>
               <span className={`ph-kind ${c.world}`}>{t(c.world === "animals" ? "Animal soap" : "Fruit soap")}</span>
               <span className="ph-face-img ph-bd">
@@ -683,7 +684,7 @@ export default function PresenterHub() {
                 {soapSpin(c.id) ? <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span> : null}
                 <span className="ph-face-go" aria-hidden="true"><Ico n="arrow" size={15} /></span>
               </span>
-              <span className="ph-face-meta"><span className="ph-face-nm">{c.name}</span><span className="ph-face-voice">{soapTraits(c, t)}</span></span>
+              <span className="ph-face-meta"><span className="ph-face-nm">{c.name}</span><span className="ph-face-voice">{t(c.kind)}</span></span>
             </button>
           </div>,
         ])}
@@ -707,6 +708,7 @@ export default function PresenterHub() {
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
       <style dangerouslySetInnerHTML={{ __html: STAR_CARD_CSS() }} />
       {starAt >= 0 ? <StarCard star={soapShown[starAt]} onClose={() => setStar("")} onStep={(by) => setStar(soapShown[(starAt + by + soapShown.length) % soapShown.length].id)} t={t} /> : null}
+      {pointedSoap && hoverAt && starAt < 0 ? <SoapHover key={hoverAt.id} star={pointedSoap} anchor={hoverAt.anchor} t={t} /> : null}
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
           <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}
