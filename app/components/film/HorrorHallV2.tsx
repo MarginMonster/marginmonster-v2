@@ -505,7 +505,7 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: 
       {/* THEIR NAMES, at their feet — a layer over everyone, so a nearer figure never hides a name behind it (the
           buttons say the names to a reader; these are for the eye) */}
       <span ref={names} className="hv-hc-names" aria-hidden="true">
-        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{it.role ? <em className="hv-hc-role">{t(it.role)}</em> : null}{it.face!.name}</b>)}
+        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}>{it.role ? <em className="hv-hc-role">{t(it.role)}</em> : <i className="hv-hc-swap">{SWAP}</i>}{it.face!.name}</b>)}
         {adds.map((it, j) => <b key={it.key} className={`hv-hc-name is-add${j ? " is-opt" : ""}`} style={at(people.length + j) as CSSProperties}>{it.role ? t(it.role) : j ? t("Optional") : t("Add cast")}</b>)}
         {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{monster.label}</b> : null}
       </span>
