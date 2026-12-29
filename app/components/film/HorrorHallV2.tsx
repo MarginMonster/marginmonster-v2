@@ -128,7 +128,7 @@ export function CastFile({ face, ours, calm, onChange, onRemove, armed, onClose,
 }
 
 /** One thing on the cast stage: a person in a place (their file), the place to add someone (the tray), or the monster. */
-export type StageItem = { key: string; kind: "star" | "add" | "monster"; slot: number | "monster"; face: { id?: string; name: string; img?: string; spin?: Spin | null } | null; ours?: boolean };
+export type StageItem = { key: string; kind: "star" | "add" | "monster"; slot: number | "monster"; face: { id?: string; name: string; img?: string; spin?: Spin | null } | null; ours?: boolean; /** what this place IS, said on its tag (the music room: "Star", "Feat.", "Add your star") */ role?: string };
 
 /** THE CAST ROW (a phone — the owner, 2026-12-09: "The Who is in it is too large on mobile" and "I'd like the idea of
  *  these being the rotating view giving it a futuristic vibe"): a character select — the whole cast side by side, the
@@ -505,8 +505,8 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: 
       {/* THEIR NAMES, at their feet — a layer over everyone, so a nearer figure never hides a name behind it (the
           buttons say the names to a reader; these are for the eye) */}
       <span ref={names} className="hv-hc-names" aria-hidden="true">
-        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{it.face!.name}</b>)}
-        {adds.map((it, j) => <b key={it.key} className={`hv-hc-name is-add${j ? " is-opt" : ""}`} style={at(people.length + j) as CSSProperties}>{j ? t("Optional") : t("Add cast")}</b>)}
+        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{it.role ? <em className="hv-hc-role">{t(it.role)}</em> : null}{it.face!.name}</b>)}
+        {adds.map((it, j) => <b key={it.key} className={`hv-hc-name is-add${j ? " is-opt" : ""}`} style={at(people.length + j) as CSSProperties}>{it.role ? t(it.role) : j ? t("Optional") : t("Add cast")}</b>)}
         {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{monster.label}</b> : null}
       </span>
     </div>
@@ -1703,6 +1703,8 @@ export const HALL_V2_CSS = `
 /* (the tag says it can be changed: the swap arrows before the name, in the hall's green — "a 6 year old" must see it) */
 .fh.is-v2 .hv-hc-swap{display:inline-block;vertical-align:-2px;margin-inline-end:4px;color:var(--hv-acc);}
 .fh.is-v2 .hv-hc-swap svg{display:block;width:11px;height:11px;}
+/* (what the place is — the music room's STAR and FEAT.: a small gold chip before the name) */
+.fh.is-v2 .hv-hc-role{font-style:normal;margin-inline-end:5px;padding:1px 5px;border-radius:3px;background:#F3D98C;color:#14201A;font-weight:800;letter-spacing:.06em;}
 .fh.is-v2 .hv-hc-name.is-mon .hv-hc-swap{color:#ff9a8f;}
 
 /* THE PHONE'S PICTURE (the tall crop, cut to the ride's 900 × 1200 — and a desktop window whose hall is taller than

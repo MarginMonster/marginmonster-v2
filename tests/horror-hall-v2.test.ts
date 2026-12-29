@@ -1003,7 +1003,7 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   assert.ok(!cast([{ key: "a", kind: "star", slot: -1, face: kit("mei") }]).includes("hv-step1"));
   // ONE FOOT LINE (its height: THE LAPTOP REVIEW, 2026-12-12 — taller again)
   assert.equal(v2Mod.HALL_LINE.tall.b, 17);
-  assert.ok(view.includes('...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))'), "every empty place, not only the first");
+  assert.ok(view.includes('...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: roleOf(f.slot as number, true) }))'), "every empty place, not only the first");
   for (const w of ["Step 1", "Tap an avatar to change your cast", "Or leave them blank and we'll create the characters from your idea.", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens.", "Type of video", "Tap one", "Auto-cast", "Your cast · tap to change", "Shape", "Free right now", "Phone and CCTV style", "Quiet build, one shock", "Something is off", "Told in still photos"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 

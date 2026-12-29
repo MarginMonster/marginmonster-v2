@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Feat.": "Feat.",
+  "feat.": "feat.",
+  "Add your star": "Añade a tu estrella",
+  "Add a feature": "Añade una colaboración",
+  "Pick your star": "Elige a tu estrella",
   "Tap to pick your artist": "Toca para elegir a tu artista",
   "Or leave it blank and we cast one for the song.": "O déjalo en blanco y elegimos uno para la canción.",
   "Pick your artist": "Elige a tu artista",
@@ -5122,6 +5127,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Feat.": "Feat.",
+  "feat.": "feat.",
+  "Add your star": "Ajoutez votre star",
+  "Add a feature": "Ajoutez un featuring",
+  "Pick your star": "Choisissez votre star",
   "Tap to pick your artist": "Touchez pour choisir votre artiste",
   "Or leave it blank and we cast one for the song.": "Ou laissez vide et nous en choisissons un pour la chanson.",
   "Pick your artist": "Choisissez votre artiste",
@@ -10218,6 +10228,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Feat.": "Feat.",
+  "feat.": "feat.",
+  "Add your star": "Füge deinen Star hinzu",
+  "Add a feature": "Füge ein Feature hinzu",
+  "Pick your star": "Wähle deinen Star",
   "Tap to pick your artist": "Tippe, um deinen Künstler zu wählen",
   "Or leave it blank and we cast one for the song.": "Oder lass es leer, und wir besetzen einen für den Song.",
   "Pick your artist": "Wähle deinen Künstler",
@@ -15322,6 +15337,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Feat.": "合作",
+  "feat.": "合作",
+  "Add your star": "添加你的主角",
+  "Add a feature": "添加合作嘉宾",
+  "Pick your star": "选择你的主角",
   "Tap to pick your artist": "点按选择你的歌手",
   "Or leave it blank and we cast one for the song.": "也可以留空，我们为这首歌选一位。",
   "Pick your artist": "选择你的歌手",
@@ -20478,6 +20498,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Feat.": "فیچر",
+  "feat.": "فیچرنگ",
+  "Add your star": "اپنا اسٹار شامل کریں",
+  "Add a feature": "ایک فیچر شامل کریں",
+  "Pick your star": "اپنا اسٹار چنیں",
   "Tap to pick your artist": "اپنا فنکار چننے کے لیے ٹیپ کریں",
   "Or leave it blank and we cast one for the song.": "یا اسے خالی چھوڑ دیں، ہم گانے کے لیے ایک چن لیں گے۔",
   "Pick your artist": "اپنا فنکار چنیں",

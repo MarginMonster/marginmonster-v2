@@ -4197,7 +4197,8 @@ export default function FilmStudio() {
   const roomSummary = room && roomPicked ? [
     // (a room whose pick has the room's own name said it twice — "Music Video · Music Video", the owner's phone, 12-29)
     t(room.name), ...(t(roomPicked.name) === t(room.name) ? [] : [t(roomPicked.name)]),
-    ...(musicCasting ? [artistName ? artistName.toUpperCase() : t("an artist we pick for you")] : []),
+    // (THE STAR, and who FEATURES — the owner, 12-29: "claims who is the star and Features for other people within the video")
+    ...(musicCasting ? [artistName ? `${artistName.toUpperCase()}${castNames.length ? ` ${t("feat.")} ${castNames.map((n) => n.toUpperCase()).join(" & ")}` : ""}` : t("an artist we pick for you")] : []),
     // (…and how long it runs, in Start's own words under it: "23 seconds", "1:44")
     ...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })] : []),
     // (a house: the people named are the ones STANDING IN ITS HALL, in the hall's order — hallFaces; while every one of

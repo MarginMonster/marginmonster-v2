@@ -857,7 +857,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
     const autoWord = extra ? t("Leave it empty") : t("Auto-cast");
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
-        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : extra ? t("Add someone") : t("Pick who plays them")}</b>{inSlot ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onStar(slot, null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : room.kind === "music" ? (extra ? t("Add a feature") : t("Pick your star")) : extra ? t("Add someone") : t("Pick who plays them")}</b>{inSlot ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onStar(slot, null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
         {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
           auto={{ label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
@@ -919,9 +919,11 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   };
   // (v2: WHO IS IN IT, as the cast stage and the hall's "Starring" strip show it — the hall's people, the first place to
   //  add someone, and the monster; a tap is the house's own: a person's file, the tray for the rest)
+  // (THE MUSIC ROOM NAMES ITS PLACES — the owner, 2026-12-29: the first is the STAR, the others FEATURE)
+  const roleOf = (slot: number, add: boolean): string | undefined => (room.kind !== "music" ? undefined : add ? (slot === 0 ? "Add your star" : "Add a feature") : slot === 0 ? "Star" : "Feat.");
   const stageItems: StageItem[] = v2 && casting && stars ? [
-    ...figures.filter((f) => f.slot !== null && !!f.face && !f.shade).map((f) => ({ key: f.key, kind: "star" as const, slot: f.slot as number, face: f.face, ours: !!f.ours })),
-    ...figures.filter((f) => f.slot !== null && f.shade).slice(0, 1).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null })),
+    ...figures.filter((f) => f.slot !== null && !!f.face && !f.shade).map((f) => ({ key: f.key, kind: "star" as const, slot: f.slot as number, face: f.face, ours: !!f.ours, role: roleOf(f.slot as number, false) })),
+    ...figures.filter((f) => f.slot !== null && f.shade).slice(0, 1).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: roleOf(f.slot as number, true) })),
     ...(monsterRow ? [{ key: "monster", kind: "monster" as const, slot: "monster" as const, face: pickedMonster }] : []),
   ] : [];
   // (v2: a "More" channel or tile taken — a prompt goes into the box with its telling picked, scrolled to; the cameras
@@ -961,7 +963,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   //  film's — 2026-12-12)
   // (hv: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
-  const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
+  const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: roleOf(f.slot as number, true) }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
