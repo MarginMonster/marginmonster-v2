@@ -9,6 +9,12 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "That upload didn't arrive whole. Try again.": "La subida no llegó completa. Inténtalo de nuevo.",
+  "We couldn't take your video right now because our storage is full. Please try again a little later.": "No pudimos recibir tu video ahora porque nuestro almacenamiento está lleno. Inténtalo de nuevo un poco más tarde.",
+  "We couldn't read that video. Try another file.": "No pudimos leer ese video. Prueba con otro archivo.",
+  "Keep it under {n} minutes for now.": "Por ahora, que dure menos de {n} minutos.",
+  "Opening your video in the editor…": "Abriendo tu video en el editor…",
+  "Getting it ready…": "Preparándolo…",
   "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Infantil y Videoclip solo se hacen aquí. Búscalos en «Solo en EasyMode».",
   "Your memory bank": "Tu banco de recuerdos",
   "Remember that time…": "¿Recuerdas aquella vez…?",
@@ -5216,6 +5222,12 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "That upload didn't arrive whole. Try again.": "L'envoi n'est pas arrivé en entier. Réessayez.",
+  "We couldn't take your video right now because our storage is full. Please try again a little later.": "Nous n'avons pas pu recevoir votre vidéo pour l'instant : notre stockage est plein. Réessayez un peu plus tard.",
+  "We couldn't read that video. Try another file.": "Nous n'avons pas pu lire cette vidéo. Essayez un autre fichier.",
+  "Keep it under {n} minutes for now.": "Pour l'instant, restez sous {n} minutes.",
+  "Opening your video in the editor…": "Ouverture de votre vidéo dans l'éditeur…",
+  "Getting it ready…": "Préparation en cours…",
   "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Enfants et Clip musical ne se font qu'ici. Retrouvez-les sous « Seulement sur EasyMode ».",
   "Your memory bank": "Votre banque de souvenirs",
   "Remember that time…": "Tu te souviens de la fois où…",
@@ -10406,6 +10418,12 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "That upload didn't arrive whole. Try again.": "Der Upload kam nicht vollständig an. Versuch es noch einmal.",
+  "We couldn't take your video right now because our storage is full. Please try again a little later.": "Wir konnten dein Video gerade nicht annehmen, weil unser Speicher voll ist. Bitte versuch es etwas später noch einmal.",
+  "We couldn't read that video. Try another file.": "Wir konnten dieses Video nicht lesen. Versuch eine andere Datei.",
+  "Keep it under {n} minutes for now.": "Bitte vorerst unter {n} Minuten bleiben.",
+  "Opening your video in the editor…": "Dein Video wird im Editor geöffnet…",
+  "Getting it ready…": "Wird vorbereitet…",
   "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "Anime, Kinder und Musikvideo gibt es nur hier. Du findest sie unter „Nur bei EasyMode“.",
   "Your memory bank": "Deine Erinnerungsbank",
   "Remember that time…": "Weißt du noch, damals…",
@@ -15605,6 +15623,12 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "That upload didn't arrive whole. Try again.": "上传没有完整送达，请再试一次。",
+  "We couldn't take your video right now because our storage is full. Please try again a little later.": "我们的存储空间已满，暂时无法接收你的视频。请稍后再试。",
+  "We couldn't read that video. Try another file.": "我们无法读取这个视频，请换一个文件试试。",
+  "Keep it under {n} minutes for now.": "目前请控制在 {n} 分钟以内。",
+  "Opening your video in the editor…": "正在编辑器中打开你的视频……",
+  "Getting it ready…": "正在准备……",
   "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "动漫、儿童和音乐视频只有这里能做，就在“仅在 EasyMode”下面。",
   "Your memory bank": "你的回忆库",
   "Remember that time…": "还记得那次……",
@@ -20855,6 +20879,12 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "That upload didn't arrive whole. Try again.": "اپ لوڈ مکمل نہیں پہنچا۔ دوبارہ کوشش کریں۔",
+  "We couldn't take your video right now because our storage is full. Please try again a little later.": "ہماری اسٹوریج بھری ہونے کی وجہ سے ہم ابھی آپ کی ویڈیو نہیں لے سکے۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+  "We couldn't read that video. Try another file.": "ہم وہ ویڈیو نہیں پڑھ سکے۔ کوئی دوسری فائل آزمائیں۔",
+  "Keep it under {n} minutes for now.": "فی الحال اسے {n} منٹ سے کم رکھیں۔",
+  "Opening your video in the editor…": "آپ کی ویڈیو ایڈیٹر میں کھل رہی ہے…",
+  "Getting it ready…": "تیار کی جا رہی ہے…",
   "Anime, Kids and Music Video are only made here. Find them under “Only on EasyMode”.": "اینیمے، بچوں کی ویڈیوز اور میوزک ویڈیو صرف یہیں بنتی ہیں۔ انہیں ”صرف EasyMode پر“ کے تحت دیکھیں۔",
   "Your memory bank": "آپ کا یادوں کا خزانہ",
   "Remember that time…": "یاد ہے وہ وقت…",

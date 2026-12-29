@@ -74,7 +74,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const stretch = (payload: string, at: Date) => { try { const p = JSON.parse(payload); return typeof p.startSec === "number" && typeof p.endSec === "number" ? { a: p.startSec as number, b: p.endSec as number, words: String(p.captionText || ""), at: at.getTime() } : null; } catch { return null; } };
     return json({ fixes, making: live.map((j) => stretch(j.payload, j.createdAt)).filter(Boolean), fails: dead.map((j) => stretch(j.payload, j.updatedAt)).filter(Boolean) });
   }
-  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix });
+  // (opened from the Creator with a video of the maker's own — cut-upload.ts: the way back is the Creator, not the Archive)
+  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix, back: q.get("back") === "creator" ? "creator" : "" });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -174,7 +175,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, optsLabel
 });
 
 export default function CutEditor() {
-  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean };
+  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean; back?: string };
   const t = useT();
   const look = useFetcher<{ prep: CutPrep | null; proxy?: string }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
@@ -417,7 +418,7 @@ export default function CutEditor() {
     <main className={`ce${prep ? "" : " ce-loading"}${sel >= 0 ? " sel" : ""}`} ref={root} style={tall && prep ? { height: tall } : undefined}>
       <style dangerouslySetInnerHTML={{ __html: HELPURR_CSS + CSS }} />
       <header className="ce-top">
-        <a href="/web/archive">‹ {t("Archive")}</a>
+        {d.back === "creator" ? <a href="/web/studio?do=video">‹ {t("Creator")}</a> : <a href="/web/archive">‹ {t("Archive")}</a>}
         <h1>{d.title}</h1>
         {prep && <button type="button" className="ce-rnd" onClick={undo} disabled={!hist.length} aria-label={t("Undo")} title={t("Undo")}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>}
         {prep && <button type="button" className="ce-save" onClick={() => setSheet({ k: "save" })} disabled={untouched || saving || saved}>{saved ? t("Saved") : saving ? t("Saving…") : t("Save")}</button>}

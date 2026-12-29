@@ -20,6 +20,9 @@ import { Ico } from "../lib/icons";
 import { editNote } from "../lib/edit-check";
 import { useT } from "../lib/ui-lang";
 import { requireWebIdentity } from "../lib/web-auth.server";
+import { isAdminEmail } from "../lib/admin.server";
+import { CUT_UPLOAD_ACCEPT, CUT_UPLOAD_MAX_BYTES, cutUploadOpen } from "../lib/cut-upload";
+import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { db } from "../db.server";
 import { MOVIE_MARKS } from "../lib/job-lanes";
@@ -472,6 +475,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     tokens: tokensRemainingLive(shop.activePlan),
     caps: [...capabilitiesFor(shop.activePlan)] as string[],
     cast,
+    // A VIDEO OF THEIR OWN OPENS IN THE EDITOR (cut-upload.ts; the owner's door until he has watched one)
+    cutUpload: cutUploadOpen(isAdminEmail(account.email)),
     brandFaceId,
     backdrops,
     forgingAvatars,
@@ -2226,6 +2231,28 @@ export default function WebStudio() {
   const [videoCaption, setVideoCaption] = useState("");
   const [videoSpeed, setVideoSpeed] = useState(1);
   const editVideoUploadRef = useRef<HTMLInputElement>(null);
+  // THEIR OWN VIDEO, INTO THE EDITOR (the owner, 2026-12-29: "unless the customer uploads a video, then it should mock the
+  // current video editor from archive and lay over for precise video editing"): the file goes up (web.cut.upload.tsx), is
+  // kept as a piece of their Archive, and the film editor opens on it. A sheet over the page says how far it is.
+  const [cutUp, setCutUp] = useState<{ pct: number; err?: string } | null>(null);
+  const cutUpGo = useNavigate();
+  const openInEditor = (f: File) => {
+    const failed = t("That upload didn't arrive whole. Try again.");
+    if (f.size > CUT_UPLOAD_MAX_BYTES) { setCutUp({ pct: 0, err: t("Video too large — keep it under 150 MB.") }); return; }
+    setCutUp({ pct: 0 });
+    const fd = new FormData(); fd.append("video", f);
+    const x = new XMLHttpRequest();
+    x.open("POST", "/web/cut/upload");
+    x.upload.onprogress = (e) => { if (e.lengthComputable) setCutUp({ pct: Math.min(100, Math.round((e.loaded / e.total) * 100)) }); };
+    x.onload = () => {
+      let r: { ok?: boolean; id?: string; error?: string } = {};
+      try { r = JSON.parse(x.responseText); } catch { /* not ours */ }
+      if (x.status < 400 && r.ok && r.id) cutUpGo(`/web/cut/${encodeURIComponent(r.id)}?back=creator`);
+      else setCutUp({ pct: 0, err: r.error || failed });
+    };
+    x.onerror = () => setCutUp({ pct: 0, err: failed });
+    x.send(fd);
+  };
   useEffect(() => {
     if (!editVideoFile) { setEditVideoUrl(null); return; }
     const url = URL.createObjectURL(editVideoFile);
@@ -5356,11 +5383,25 @@ export default function WebStudio() {
                   {/* Always-mounted real file input — its own selection POSTs the
                       File on submit (no DataTransfer needed, unlike the iOS photo
                       path). We also mirror the File into state for the preview. */}
+                  {cutUp && (
+                    <div className="ws-cutup" role="dialog" aria-modal="true" aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 400, display: "grid", placeItems: "center", padding: 20, background: "rgba(20,32,26,.62)" }}>
+                      <div style={{ width: "min(420px,100%)", background: "var(--wb-card,#fff)", color: "var(--wb-ink,#14201A)", borderRadius: 20, padding: "22px 22px 20px", textAlign: "center", boxShadow: "0 18px 50px rgba(0,0,0,.28)" }}>
+                        <style dangerouslySetInnerHTML={{ __html: HELPURR_CSS }} />
+                        {/* (the same walking Helpurr the editor's own first look shows: the bar runs to the upload, then waits near the end while the video is made ready) */}
+                        {!cutUp.err && <HelpurrBar pct={cutUp.pct >= 100 ? 96 : Math.max(4, cutUp.pct * 0.9)} />}
+                        <strong style={{ display: "block", fontSize: 18, lineHeight: 1.25, marginTop: cutUp.err ? 0 : 12 }}>{cutUp.err ? cutUp.err : cutUp.pct >= 100 ? t("Getting it ready…") : t("Opening your video in the editor…")}</strong>
+                        {!cutUp.err && <span style={{ fontSize: 13, opacity: 0.7 }}>{cutUp.pct < 100 ? `${cutUp.pct}%` : t("One moment.")}</span>}
+                        {cutUp.err && <button type="button" className="wb-btn" style={{ marginTop: 14, minHeight: 44, minWidth: 120 }} onClick={() => setCutUp(null)}>{t("Close")}</button>}
+                      </div>
+                    </div>
+                  )}
                   <input ref={editVideoUploadRef} type="file" name="productVideo"
-                    accept="video/mp4,video/quicktime,video/webm" style={{ display: "none" }}
+                    accept={CUT_UPLOAD_ACCEPT} style={{ display: "none" }}
                     onChange={(e) => {
                       const f = e.currentTarget.files?.[0];
                       if (f && !/^video\//.test(f.type)) { setEditVideoFile(null); e.currentTarget.value = ""; return; }
+                      // (where it is open, their video goes to the film editor instead of the one-change panel)
+                      if (f && d.cutUpload) { e.currentTarget.value = ""; setEditVideoFile(null); openInEditor(f); return; }
                       setEditVideoFile(f || null);
                     }} />
                   {isVideoEdit ? (
