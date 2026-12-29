@@ -724,10 +724,13 @@ const WORN_ASK = "Describe ONLY the clothes this person is wearing, in at most 2
 const WORN = new Map<string, string>();
 async function wornInPicture(faceUrl: string | null | undefined): Promise<string> {
   const rel = String(faceUrl || "").replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
-  if (!/^\/(?:renders|avatars)\/[\w.-]+$/.test(rel)) return "";
+  // (a soap actor picked for an acted film stands in /soaps — soap-film-cast.ts, 2026-12-29: the first one filmed was written
+  //  into a wedding dress while her take was told the crop top and skirt of her picture)
+  if (!/^\/(?:renders|avatars|soaps)\/[\w.-]+$/.test(rel)) return "";
   if (WORN.has(rel)) return WORN.get(rel) || "";
   const file = path.basename(rel);
-  const disk = rel.startsWith("/renders/") ? path.join(process.cwd(), "data", "renders", file) : [path.join(process.cwd(), "public", "avatars", file), path.join(process.cwd(), "build", "client", "avatars", file)].find((p) => fs.existsSync(p)) || "";
+  const dir = rel.startsWith("/soaps/") ? "soaps" : "avatars";
+  const disk = rel.startsWith("/renders/") ? path.join(process.cwd(), "data", "renders", file) : [path.join(process.cwd(), "public", dir, file), path.join(process.cwd(), "build", "client", dir, file)].find((p) => fs.existsSync(p)) || "";
   try {
     if (!disk || !fs.existsSync(disk)) return "";
     const mime = /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg";

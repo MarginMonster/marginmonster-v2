@@ -99,3 +99,12 @@ test("the page: offered in ONE place — the picker of an acted, photographed fi
   assert.ok(page.includes("roster: starRoster.filter((r) => (r.kind || \"person\") === \"person\").map((r) => r.id), places: maxPick }, Math.random);"), "Surprise me deals people");
   assert.ok(page.includes("...soapStars.map((a) => a.img.split(/[?#]/)[0])],"), "the page's price reads the same figures the action does");
 });
+
+test("the writer is told what a picked soap actor is WEARING, as it is every picked person — the clothes are read off their own picture", () => {
+  // (the first one filmed, 2026-12-29: MITTENS was written into a wedding dress while her take was told the crop top and skirt
+  //  of her picture — she opened in one and turned into the other. The reader knew /renders and /avatars only.)
+  const eng = src("app/lib/film-engine.server.ts");
+  assert.ok(eng.includes("if (!/^\\/(?:renders|avatars|soaps)\\/[\\w.-]+$/.test(rel)) return \"\";"));
+  assert.ok(eng.includes("const dir = rel.startsWith(\"/soaps/\") ? \"soaps\" : \"avatars\";"));
+  assert.ok(eng.includes("[path.join(process.cwd(), \"public\", dir, file), path.join(process.cwd(), \"build\", \"client\", dir, file)].find((p) => fs.existsSync(p))"));
+});
