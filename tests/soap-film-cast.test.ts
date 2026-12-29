@@ -48,11 +48,14 @@ test("a posted face is matched by its path — any address of ours, any version;
 
 test("what they are is said first, their own look after it — a cut at the limit loses only the end of the look", () => {
   const ellie = SOAP_CAST.find((a) => a.id === "ellie")!, glazer = SOAP_CAST.find((a) => a.id === "glazer")!, leo = SOAP_CAST.find((a) => a.id === "leo")!;
-  assert.ok(soapFilmLook(ellie).startsWith("An animal-headed woman, upright on a human body, dressed, talking and acting as a person: an African elephant"));
-  assert.ok(soapFilmLook(leo).startsWith("An animal-headed man, upright on a human body, dressed, talking and acting as a person: a lion"));
+  assert.ok(soapFilmLook(ellie).startsWith("An animal-headed woman, upright on a human body (two arms, no tail), dressed, talking and acting as a person: an African elephant"));
+  assert.ok(soapFilmLook(leo).startsWith("An animal-headed man, upright on a human body (two arms, no tail), dressed, talking and acting as a person: a lion"));
   assert.ok(soapFilmLook(glazer).startsWith("A food-headed man, upright on a human body, dressed, talking and acting as a person: a chocolate-glazed"));
   for (const a of SOAP_CAST) { const l = soapFilmLook(a); assert.ok(l.length <= 220 && l.length > 90, a.id); assert.ok(!/\s$/.test(l)); }
   assert.ok(soapFilmLook({ world: "animals", sex: "f", look: "x".repeat(400) }).length === 220);
+  // (a long one is cut at a word and never inside an open bracket)
+  for (const a of SOAP_CAST) { const l = soapFilmLook(a); assert.ok(l.lastIndexOf("(") <= l.lastIndexOf(")"), a.id); assert.ok(!/[,;:(]$/.test(l), a.id); }
+  assert.ok(soapFilmLook(ellie).endsWith("big ears"), soapFilmLook(ellie));
 });
 
 test("their four pictures are named by actor, by the kit's version and by how the frames were chosen — one dot, as /renders serves", () => {

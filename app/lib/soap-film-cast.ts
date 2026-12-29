@@ -44,8 +44,18 @@ export const soapFilmStars = (hasTurn: (kitId: string) => boolean): SoapActor[] 
 /** WHAT THIS CAST MEMBER IS, said to the writer and to every picture: the kind of person first (so a cut at the length
  *  limit loses only the end of the look), then their own look as the soaps say it. */
 export function soapFilmLook(a: Pick<SoapActor, "world" | "sex" | "look">, max = 220): string {
-  const who = `${a.world === "food" ? "A food-headed" : "An animal-headed"} ${a.sex === "f" ? "woman" : "man"}, upright on a human body, dressed, talking and acting as a person: `;
-  return `${who}${String(a.look || "").replace(/\s+/g, " ").trim()}`.slice(0, max).trim();
+  // (an animal's body is SAID to be a person's — two arms, no tail: the second film filmed, 2026-12-29, gave a cat-headed bride
+  //  a tail in every wide shot and a third arm in her close-up; none of her four reference pictures has either)
+  const who = `${a.world === "food" ? "A food-headed" : "An animal-headed"} ${a.sex === "f" ? "woman" : "man"}, upright on a human body${a.world === "food" ? "" : " (two arms, no tail)"}, dressed, talking and acting as a person: `;
+  const full = `${who}${String(a.look || "").replace(/\s+/g, " ").trim()}`;
+  if (full.length <= max) return full;
+  // (too long: cut at a word, and never inside an open bracket — one read "…behind her big ears (human h")
+  let cut = full.slice(0, max);
+  const sp = cut.lastIndexOf(" ");
+  if (sp > max - 40) cut = cut.slice(0, sp);
+  const open = cut.lastIndexOf("(");
+  if (open > cut.lastIndexOf(")")) cut = cut.slice(0, open);
+  return cut.replace(/[\s,;:(]+$/, "");
 }
 
 /** One of a soap actor's four element pictures, as /renders names it (one dot): by actor, by the kit's version, by how its
