@@ -179,7 +179,7 @@ test("WHEN is applied in the loader — where the paging is — and every count 
   //  together, an account that had just made sixty videos opened Images to "Showing 3 of 76 images")
   assert.ok(loader.includes([
     '  const assets = (await Promise.all((["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] as const).map((type) => db.asset.findMany({',
-    "    where: { shopId: shop.id, type, NOT: galleryWhere, ...titleWhere, ...whenWhere },",
+    "    where: { shopId: shop.id, type, NOT: offShelf, ...titleWhere, ...whenWhere },",
     '    orderBy: { createdAt: "desc" },',
     "    take: show,",
     "  })))).flat().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());",
@@ -198,7 +198,7 @@ test("WHEN is applied in the loader — where the paging is — and every count 
   // THE COUNTS. Each window is counted over the whole library (this shop's, the search still applied) — a
   // read with no `take` — and what the page is given as `totals` is the OPEN window's
   assert.ok(loader.includes('const monthSince = whenSince("month", whenNowMs)!;'));
-  assert.ok(loader.includes('db.asset.findMany({ where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: galleryWhere, ...titleWhere, createdAt: { gte: monthSince } }, select: { type: true, createdAt: true } }),'));
+  assert.ok(loader.includes('db.asset.findMany({ where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: offShelf, ...titleWhere, createdAt: { gte: monthSince } }, select: { type: true, createdAt: true } }),'));
   assert.ok(loader.includes('db.asset.findMany({ where: { shopId: shop.id, type: "IMAGE_AD", ...galleryWhere, ...titleWhere, createdAt: { gte: monthSince } }, select: { createdAt: true } }),'));
   assert.ok(loader.includes("...recentPieces.map((p) => ({ tab: A_KIND[p.type], at: p.createdAt.getTime() })),"));
   assert.ok(loader.includes('...recentStills.map((p) => ({ tab: "stills" as const, at: p.createdAt.getTime() })),'));
@@ -212,7 +212,7 @@ test("WHEN is applied in the loader — where the paging is — and every count 
   // per kind — pinned above with the shelf query)
   assert.ok(loader.includes("nextShow: Math.max(inWhen.video, inWhen.image, inWhen.music, inWhen.blog) > show ?"));
   // the all-time numbers are still the ones the library was always counted with (the search applied, no window)
-  assert.ok(loader.includes('where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: galleryWhere, ...titleWhere },\n    _count: { _all: true },'));
+  assert.ok(loader.includes('where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: offShelf, ...titleWhere },\n    _count: { _all: true },'));
 
   // WHAT THAT DECIDES. A shop with 113 videos, 68 of them from the last 30 days, and a page of 60:
   const now = Date.UTC(2026, 10, 22, 11, 45);

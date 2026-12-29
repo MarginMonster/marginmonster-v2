@@ -217,9 +217,9 @@ test("THE FILTER: ?col= is one of the shop's collections, joins the search and t
   // …which every count and every shelf query applies: the all-time per-tab totals, the stills total, the two
   // reads the When chips are counted from, the newest of each kind, and the stills shelf
   assert.equal(count(loader, "...titleWhere"), 6);
-  assert.ok(loader.includes('where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: galleryWhere, ...titleWhere },\n    _count: { _all: true },'));
+  assert.ok(loader.includes('where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: offShelf, ...titleWhere },\n    _count: { _all: true },'));
   assert.ok(loader.includes('totals.stills = await db.asset.count({ where: { shopId: shop.id, type: "IMAGE_AD", ...galleryWhere, ...titleWhere } });'));
-  assert.ok(loader.includes("where: { shopId: shop.id, type, NOT: galleryWhere, ...titleWhere, ...whenWhere },"));
+  assert.ok(loader.includes("where: { shopId: shop.id, type, NOT: offShelf, ...titleWhere, ...whenWhere },"));
   assert.ok(loader.includes('where: { shopId: shop.id, type: "IMAGE_AD", ...galleryWhere, ...titleWhere, ...whenWhere },'));
   assert.equal(count(loader, "...titleWhere, createdAt: { gte: monthSince } }"), 2);
   // and the page is told which is open, and what there is to choose from

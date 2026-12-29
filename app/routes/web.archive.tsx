@@ -385,12 +385,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const whenWhere = since ? { createdAt: { gte: since } } : {};
   const GALLERY_KINDS = ['"kind":"musicvideo-scene"', '"kind":"wardrobe"'];
   const galleryWhere = { OR: GALLERY_KINDS.map((k) => ({ metaJson: { contains: k } })) };
+  // SCENE EDITS STAY WITH THEIR FILM (the owner 12-29, eighteen "(edit)" cards on the Videos shelf: "Scene edits are marking up
+  // the archive and either need added to the video they came from or stored… as scene edit clips"). A take made by "Describe an
+  // edit" is one scene of a film, not a video of its own: it is offered in that film's editor (web.cut.$id → fixes), and is kept
+  // off the shelves and out of their counts here.
+  const offShelf = { OR: [...galleryWhere.OR, { metaJson: { contains: '"editOp":"fix"' } }] };
 
   // True per-type totals, independent of what we render — the tab labels were
   // counting the truncated page and therefore under-reported the library.
   const totalsRaw = await db.asset.groupBy({
     by: ["type"],
-    where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: galleryWhere, ...titleWhere },
+    where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: offShelf, ...titleWhere },
     _count: { _all: true },
   });
   const totals = { video: 0, image: 0, music: 0, blog: 0, stills: 0 };
@@ -406,7 +411,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // — two small columns, the search still applied — counts all three. `totals` above is "All time".
   const monthSince = whenSince("month", whenNowMs)!;
   const [recentPieces, recentStills] = await Promise.all([
-    db.asset.findMany({ where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: galleryWhere, ...titleWhere, createdAt: { gte: monthSince } }, select: { type: true, createdAt: true } }),
+    db.asset.findMany({ where: { shopId: shop.id, type: { in: ["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] }, NOT: offShelf, ...titleWhere, createdAt: { gte: monthSince } }, select: { type: true, createdAt: true } }),
     db.asset.findMany({ where: { shopId: shop.id, type: "IMAGE_AD", ...galleryWhere, ...titleWhere, createdAt: { gte: monthSince } }, select: { createdAt: true } }),
   ]);
   const whenCounts = {
@@ -427,7 +432,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // to reach them (seen live, on the owner's own library). Now it is the newest `show` OF EACH KIND, put
   // back in one newest-first list: same order, same numbering of repeats, and every tab opens full.
   const assets = (await Promise.all((["VIDEO_AD", "IMAGE_AD", "AUDIO", "BLOG_POST"] as const).map((type) => db.asset.findMany({
-    where: { shopId: shop.id, type, NOT: galleryWhere, ...titleWhere, ...whenWhere },
+    where: { shopId: shop.id, type, NOT: offShelf, ...titleWhere, ...whenWhere },
     orderBy: { createdAt: "desc" },
     take: show,
   })))).flat().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
