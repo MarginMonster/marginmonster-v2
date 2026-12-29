@@ -53,7 +53,7 @@ test("the page and the action price it by the same rule (quote == charge)", () =
   assert.match(leanFallbackWhy({ ...base, leanCustom: "admin", ownFigures: [] }), /DANIEL's picture/);
   const page = src("../app/routes/web.film.tsx");
   assert.ok(page.includes("leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
-  assert.ok(page.includes("ownFigures: custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]),"));
+  assert.ok(page.includes("ownFigures: [...custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]), ...soapStars.map((a) => a.img.split(/[?#]/)[0])],"));
   assert.ok(page.includes("leanCustom: leanCustomMode(process.env), ownFigures: !narrated && cast && leanCustomAllowed("));
   const srv = src("../app/lib/lean-scenes.server.ts");
   assert.ok(srv.includes("const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || \"\"), figure: ownFaces.includes("));

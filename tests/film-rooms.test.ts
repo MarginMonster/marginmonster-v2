@@ -438,7 +438,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   // WHAT THE ROOM SHOWS is the Cast step's state, by the Cast step's rules for the telling: its places, its roster, its monster row
   const casting = ui.slice(ui.indexOf("  const roomCasting: RoomCasting | null = roomSynced ? {"), ui.indexOf("  } : null;", ui.indexOf("  const roomCasting: RoomCasting | null = roomSynced ? {")));
   assert.ok(casting.includes("stars: Array.from({ length: maxPick }, (_, k) => (pickedStars[k] ? roomFace(pickedStars[k]) : null)),"));
-  assert.ok(casting.includes("roster: starRoster.map(roomFace),"));
+  // (who a place can be given to: the stars — and, in an acted photographed film, the soap actors with a turn: tests/soap-film-cast.test.ts)
+  assert.ok(casting.includes("roster: pickRoster.map(roomFace),"));
   assert.ok(casting.includes("monster: monsterOn ? { picked: pickedMonster ? roomFace(pickedMonster) : null, roster: monsterRoster.map(roomFace) } : null,"));
   assert.ok(casting.includes("armed: wipeArm.startsWith(\"cast:\") ? wipeArm.slice(5) : null,"));
   // (…the builder's own: three places told, two acted; Horror's stars are its people; its monster has a row of its own)

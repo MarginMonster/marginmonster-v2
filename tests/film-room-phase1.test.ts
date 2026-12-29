@@ -492,7 +492,7 @@ test("5 · the room's last cast is remembered in this browser — read safely, c
   assert.ok(back.includes("    if (keptStopsRevolve(back)) setHallSaved(true);\n    if (back.cast.length) setStoryPick(back.cast);") && !back.includes("if (kept) setHallSaved(true);"));
   assert.ok(back.includes("useEffect(() => {\n    // (the room is left: the next walk in starts the hall's revolving cast over)\n    if (!roomKey) { roomCastSeen.current = null; setHallTurn(0); setHallHeld(false); setHallSaved(false); return; }\n    if (entered || anim === \"in\" || !room?.phase1 || !roomSynced || roomCastSeen.current === roomKey) return;\n    roomCastSeen.current = roomKey;\n    if (pageHasWork || storyPick.length > 0 || storyMonster) return;"));
   assert.ok(back.includes("try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined;"));
-  assert.ok(back.includes("const back = cleanRoomCast(kept, { stars: starRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });"));
+  assert.ok(back.includes("const back = cleanRoomCast(kept, { stars: pickRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });"));
   assert.ok(back.includes("if (back.cast.length) setStoryPick(back.cast);") && back.includes("if (back.monster) setStoryMonster(back.monster);"));
   assert.ok(back.includes("}, [roomKey, roomSynced, entered]);"));
   // nothing of it is read while drawing: storage is touched in that effect and in Start's handler, nowhere else

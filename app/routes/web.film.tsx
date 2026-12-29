@@ -201,6 +201,8 @@ import { storyToggleEngines } from "../lib/film-engine-costs";
 import { priceEngineOfFilm, madeLean } from "../lib/lean-fallback";
 import { leanCustomAllowed, leanCustomMode, leanMode, oneTake, priceEnvOf } from "../lib/lean-scenes";
 import { ownFigureReady } from "../lib/take-elements";
+import { soapImg } from "../lib/soap-cast";
+import { isSoapStar, soapFilmLook, soapFilmStars, soapInFilms, soapStarId } from "../lib/soap-film-cast";
 import { PLACE_WORDS_MAX, sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -323,6 +325,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     //  the preview ones after them: more horror creatures for the monster's place, and the legends. stock-characters.ts)
     ...stockCharactersFor(isAdminEmail(account.email)).map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
   ], favs).slice(0, 70);
+  // SOAP ACTORS IN ACTED FILMS (soap-film-cast.ts — the owner, 2026-12-29: "Animal cast is compatible with acted cast"): each
+  // grown shelf actor with a 3D turn, after everyone else and past the cap. Operators only until SOAP_IN_FILMS=on. They are
+  // offered in ONE place, the picker of an acted, photographed film (the page: `pickRoster`) — never recommended, never dealt.
+  const soapStars = soapInFilms(isAdminEmail(account.email)) ? soapFilmStars((kit) => !!stockSpin(kit)).map((a) => ({ id: soapStarId(a.id), name: a.name, img: soapImg(a), figure: stockSpin(soapStarId(a.id)), custom: false, gender: a.sex === "f" ? "f" : "m", voiceId: null as string | null, sing: false, kind: "person" as "person" | "cartoon" | "monster", look: soapFilmLook(a), card: null })) : [];
+  roster.push(...soapStars);
   // NEXT EPISODE (film-series.ts): this shop's most recent finished STORY films — one per series, by its
   // latest episode — each with what its next episode is set up as. (Only this shop's own films.)
   const storyFilms = await db.asset.findMany({
@@ -444,7 +451,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     leanOneTake: oneTake(process.env),
     // (LEAN_CUSTOM — the maker's own avatars with a turnaround ready go to Kling 4 as elements: lean-scenes.ts → leanCastOf)
     leanCustom: leanCustomMode(process.env),
-    ownFigures: custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]),
+    // (…and the soap actors offered above: figures by their own turn — own-elements.server.ts → soapFigureFaces)
+    ownFigures: [...custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]), ...soapStars.map((a) => a.img.split(/[?#]/)[0])],
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -2625,12 +2633,12 @@ export default function FilmStudio() {
   // cartoon characters lead a Kids Cartoon (and no monster is offered to a children's show), monsters
   // lead a Horror Story; a cartoon character is not offered to the live-action formats, which would
   // redraw it as a real animal.
-  const people = d.roster.filter((r) => r.kind === "person");
+  const people = d.roster.filter((r) => r.kind === "person" && !isSoapStar(r));
   // (…and, on the owner's account while it is being tried, monsters too — `mvCreatures` in the loader)
   const mvRoster = d.mvCreatures ? d.roster.filter((r) => r.kind === "person" || r.kind === "monster") : people;
   const rosterFor = (format: string) => {
     const order: Array<"person" | "cartoon" | "monster"> = format === "kidstv" ? ["cartoon", "person"] : format === "horror" ? ["monster", "person"] : ["person", "monster"];
-    return order.flatMap((k) => d.roster.filter((r) => r.kind === k));
+    return order.flatMap((k) => d.roster.filter((r) => r.kind === k && !isSoapStar(r)));
   };
   const t = useT();
   const nav = useNavigation();
@@ -3184,6 +3192,10 @@ export default function FilmStudio() {
   // (in Horror the stars are PEOPLE, and its monsters are offered in their own row)
   const starRoster = monsterOn ? rosterFor(template).filter((r) => r.kind !== "monster") : rosterFor(template);
   const monsterRoster = monsterOn ? rosterFor(template).filter((r) => r.kind === "monster") : [];
+  // WHO A PLACE CAN BE GIVEN TO: the stars — and, in an acted, photographed film, the soap actors with a turn (soap-film-cast.ts).
+  // `starRoster` stays people: it is who we recommend, deal and write for; a soap actor is in a film only when picked.
+  const soapOffered = isStoryboard && !narrated && !castDrawn && !tmpl?.lipSyncSinger && !tmpl?.cartoon;
+  const pickRoster = soapOffered ? [...starRoster, ...d.roster.filter(isSoapStar)] : starRoster;
   /** One tap picks a monster, a second tap un-picks it — one at most. */
   const pickMonster = (id: string) => setStoryMonster((cur) => (cur === id ? null : id));
   /** A film's cast as it comes BACK (a next episode, a story opened to edit), as roster ids in its order: in a Horror
@@ -4048,7 +4060,7 @@ export default function FilmStudio() {
   };
   const roomCasting: RoomCasting | null = roomSynced ? {
     stars: Array.from({ length: maxPick }, (_, k) => (pickedStars[k] ? roomFace(pickedStars[k]) : null)),
-    roster: starRoster.map(roomFace),
+    roster: pickRoster.map(roomFace),
     monster: monsterOn ? { picked: pickedMonster ? roomFace(pickedMonster) : null, roster: monsterRoster.map(roomFace) } : null,
     armed: wipeArm.startsWith("cast:") ? wipeArm.slice(5) : null,
     disarm: () => setWipeArm((a) => (a.startsWith("cast:") ? "" : a)),
@@ -4148,7 +4160,7 @@ export default function FilmStudio() {
     if (pageHasWork || storyPick.length > 0 || storyMonster) return;
     let kept: RoomCastPick | undefined;
     try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined; /* a private window: nobody is remembered */ }
-    const back = cleanRoomCast(kept, { stars: starRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });
+    const back = cleanRoomCast(kept, { stars: pickRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });
     // (a cast kept from a visit before: the hall does not revolve over it — film-rooms.ts → revolves. Only a kept cast
     //  that still has PEOPLE in it: an entry with nobody — every Start wrote one before 2026-12-01 — is no cast, and
     //  the hall revolves — keptStopsRevolve)
