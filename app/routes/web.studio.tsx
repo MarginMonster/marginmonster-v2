@@ -7208,7 +7208,7 @@ ${FORGE_CSS}
 .ws-shelf-pt{display:block;font-size:11px;font-weight:600;color:var(--ink2,#5B6B61);margin-top:7px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:820px){
   .ws-casual .ws-easel{grid-template-columns:1fr}
-  .ws-casual .ws-easelph{padding:12px 14px;gap:6px}.ws-casual .ws-easelph .ws-rose{width:84px;height:84px}.ws-casual .ws-easelph .ws-dropplus{width:34px;height:34px}
+  .ws-casual .ws-stage-frame:has(.ws-easelph){min-height:168px}.ws-casual .ws-easelph{padding:12px 14px;gap:6px}.ws-casual .ws-easelph .ws-rose{width:84px;height:84px}.ws-casual .ws-easelph .ws-dropplus{width:34px;height:34px}
   .ws-ctgrid.ws-scrollbox{-webkit-mask-image:linear-gradient(90deg,#000 84%,transparent);mask-image:linear-gradient(90deg,#000 84%,transparent)}
   .ws-casual .ws-tabs{flex-direction:row;overflow-x:auto}
   .ws-casual .ws-tab{flex:0 0 auto}
