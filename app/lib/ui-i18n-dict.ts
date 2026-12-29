@@ -9,6 +9,17 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Pick your artist": "Elige a tu artista",
+  "then say what the song is about": "luego di de qué trata la canción",
+  "What's the song about?": "¿De qué trata la canción?",
+  "One line is enough. The song and its look come next.": "Una línea basta. La canción y su estilo vienen después.",
+  "A heartbreak, a night out, a comeback…": "Un desamor, una noche de fiesta, un regreso…",
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.": "Toca la figura del escenario para elegir a tu artista. Déjala y elegimos uno.",
+  "Say what the song is about in one line.": "Di en una línea de qué trata la canción.",
+  "Music Video is your artist singing. Lyric Video is the words on screen.": "Music Video es tu artista cantando. Lyric Video es la letra en pantalla.",
+  "The song, its genre and its length are on the next page.": "La canción, su género y su duración están en la página siguiente.",
+  "Say what the song is about": "Di de qué trata la canción",
+  "an artist we pick for you": "un artista que elegimos por ti",
   "Go inside": "Entra",
   "Clothes": "Ropa",
   "Their own look": "Su propio look",
@@ -5109,6 +5120,17 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Pick your artist": "Choisissez votre artiste",
+  "then say what the song is about": "puis dites de quoi parle la chanson",
+  "What's the song about?": "De quoi parle la chanson ?",
+  "One line is enough. The song and its look come next.": "Une ligne suffit. La chanson et son style viennent ensuite.",
+  "A heartbreak, a night out, a comeback…": "Un chagrin d'amour, une soirée, un retour…",
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.": "Touchez la silhouette sur scène pour choisir votre artiste. Laissez-la et nous en choisissons un.",
+  "Say what the song is about in one line.": "Dites en une ligne de quoi parle la chanson.",
+  "Music Video is your artist singing. Lyric Video is the words on screen.": "Music Video, c'est votre artiste qui chante. Lyric Video, ce sont les paroles à l'écran.",
+  "The song, its genre and its length are on the next page.": "La chanson, son genre et sa durée sont sur la page suivante.",
+  "Say what the song is about": "Dites de quoi parle la chanson",
+  "an artist we pick for you": "un artiste que nous choisissons pour vous",
   "Go inside": "Entrez",
   "Clothes": "Vêtements",
   "Their own look": "Leur propre look",
@@ -10192,6 +10214,17 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Pick your artist": "Wähle deinen Künstler",
+  "then say what the song is about": "dann sag, worum es im Song geht",
+  "What's the song about?": "Worum geht es im Song?",
+  "One line is enough. The song and its look come next.": "Eine Zeile reicht. Der Song und sein Look kommen danach.",
+  "A heartbreak, a night out, a comeback…": "Liebeskummer, eine Partynacht, ein Comeback…",
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.": "Tippe auf die Figur auf der Bühne, um deinen Künstler zu wählen. Lass sie, und wir besetzen einen.",
+  "Say what the song is about in one line.": "Sag in einer Zeile, worum es im Song geht.",
+  "Music Video is your artist singing. Lyric Video is the words on screen.": "Music Video ist dein Künstler, der singt. Lyric Video zeigt den Text auf dem Bildschirm.",
+  "The song, its genre and its length are on the next page.": "Der Song, sein Genre und seine Länge kommen auf der nächsten Seite.",
+  "Say what the song is about": "Sag, worum es im Song geht",
+  "an artist we pick for you": "ein Künstler, den wir für dich wählen",
   "Go inside": "Geh hinein",
   "Clothes": "Kleidung",
   "Their own look": "Ihr eigener Look",
@@ -15283,6 +15316,17 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Pick your artist": "选择你的歌手",
+  "then say what the song is about": "然后说说这首歌讲什么",
+  "What's the song about?": "这首歌讲什么？",
+  "One line is enough. The song and its look come next.": "一句话就够。歌曲和风格在下一步。",
+  "A heartbreak, a night out, a comeback…": "一次心碎、一场夜游、一次回归…",
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.": "点舞台上的人影来选歌手。不选的话我们来选。",
+  "Say what the song is about in one line.": "用一句话说说这首歌讲什么。",
+  "Music Video is your artist singing. Lyric Video is the words on screen.": "Music Video 是歌手演唱。Lyric Video 是屏幕上的歌词。",
+  "The song, its genre and its length are on the next page.": "歌曲、曲风和时长在下一页。",
+  "Say what the song is about": "说说这首歌讲什么",
+  "an artist we pick for you": "我们为你挑选的歌手",
   "Go inside": "进去看看",
   "Clothes": "服装",
   "Their own look": "他们自己的造型",
@@ -20426,6 +20470,17 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Pick your artist": "اپنا فنکار چنیں",
+  "then say what the song is about": "پھر بتائیں گانا کس بارے میں ہے",
+  "What's the song about?": "گانا کس بارے میں ہے؟",
+  "One line is enough. The song and its look come next.": "ایک سطر کافی ہے۔ گانا اور اس کا انداز اگلے مرحلے میں۔",
+  "A heartbreak, a night out, a comeback…": "دل ٹوٹنا، ایک رات کی سیر، ایک واپسی…",
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.": "اپنا فنکار چننے کے لیے اسٹیج پر موجود شکل کو تھپتھپائیں۔ چھوڑ دیں تو ہم چن لیں گے۔",
+  "Say what the song is about in one line.": "ایک سطر میں بتائیں گانا کس بارے میں ہے۔",
+  "Music Video is your artist singing. Lyric Video is the words on screen.": "Music Video میں آپ کا فنکار گاتا ہے۔ Lyric Video میں بول اسکرین پر آتے ہیں۔",
+  "The song, its genre and its length are on the next page.": "گانا، اس کی صنف اور لمبائی اگلے صفحے پر ہیں۔",
+  "Say what the song is about": "بتائیں گانا کس بارے میں ہے",
+  "an artist we pick for you": "ایک فنکار جو ہم آپ کے لیے چنیں گے",
   "Go inside": "اندر جائیں",
   "Clothes": "لباس",
   "Their own look": "ان کا اپنا انداز",

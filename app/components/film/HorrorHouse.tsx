@@ -340,11 +340,19 @@ const TIP_ANY_ROOM = "One or two actors is plenty. Every one of them needs somet
 /** (…and where nobody is cast in the hall: anime's characters are drawn for you, a music video's artist is picked on its next page) */
 const ANIME_HINT = ["Pick your style below", "we draw the characters for you"] as const;
 const PICK_HINT = ["Pick your video below", "then choose your artist"] as const;
+/** (THE MUSIC ROOM speaks of a song, not a movie — the owner, 2026-12-29: "Music video make doesn't make any sense") */
+const MUSIC_HINT = ["Pick your artist", "then say what the song is about"] as const;
+const MUSIC_TIPS = [
+  "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
+  "Say what the song is about in one line.",
+  "Music Video is your artist singing. Lyric Video is the words on screen.",
+  "The song, its genre and its length are on the next page.",
+];
 const TIP_NO_CAST = ["Pick a look first. Every card is a different one.", "Then type what happens. One sentence is enough."];
-function StudioTip({ calm, scary = true, casts = true, t }: { calm: boolean; scary?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
+function StudioTip({ calm, scary = true, casts = true, music = false, t }: { calm: boolean; scary?: boolean; /** the music room: its own tips */ music?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
-  const n = STUDIO_TIPS.length;
+  const n = music ? MUSIC_TIPS.length : STUDIO_TIPS.length;
   useEffect(() => {
     if (calm) return;
     const turn = window.setInterval(() => setPage((p) => (p + 1) % n), 8000);
@@ -362,7 +370,7 @@ function StudioTip({ calm, scary = true, casts = true, t }: { calm: boolean; sca
     <div className="fh-tip" role="note">
       <span className="fh-tip-pet" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>
       <span className="fh-tip-bub">
-        <span className="fh-tip-tx" key={page}>{t(!casts && page < 2 ? TIP_NO_CAST[page] : !scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
+        <span className="fh-tip-tx" key={page}>{t(music ? MUSIC_TIPS[page % MUSIC_TIPS.length] : !casts && page < 2 ? TIP_NO_CAST[page] : !scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
         <span className="fh-tip-nav">
           <button type="button" className="fh-tip-arw" onClick={() => go(-1)} aria-label={t("Previous tip")}>‹</button>
           <span className="fh-tip-pg">{page + 1}/{n}</span>
@@ -956,7 +964,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
-    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : PICK_HINT} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
   ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={hallItems}
@@ -1128,15 +1136,15 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} t={t} /> : null}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} t={t} /> : null}</header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
-                {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
+                {v2 ? <span className="hv-how">{room.kind === "music" ? t("One line is enough. The song and its look come next.") : <>{t(v2.shelf.steps.idea)}</>}</span> : null}
               </div>
-              <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+              <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t(room.kind === "music" ? "A heartbreak, a night out, a comeback…" : "Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
               {spoken || null}
               {known || null}

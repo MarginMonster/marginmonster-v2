@@ -4058,6 +4058,42 @@ export default function FilmStudio() {
       onHold: () => setHallHeld(true),
     } } : {}),
   } : null;
+  /* THE MUSIC ROOM'S ARTIST STANDS ON ITS STAGE (the owner, 2026-12-29: "Music video make doesn't make any sense and looks
+   * pretty fucked (also no cast person slot)"). A music video is not a storyboard, so the room had no cast at all: the artist
+   * was only picked on the page after Start. The stage's places are the builder's OWN state — place 0 is `artistPick`, the
+   * two behind it are `castExtra` — so whoever is put here is who the builder opens with, and nothing is kept twice. */
+  const mvStage = !!room && room.kind === "music" && !!tmpl?.lipSyncSinger && !!roomHero && roomHero === heroId && !lyricOn;
+  const mvFaceOf = (img: string): RoomPickFace | null => {
+    const r = d.roster.find((x) => x.img === img);
+    if (r) return roomFace(r);
+    const c = customArtists.find((x) => x.img === img);
+    return c ? { id: c.img, name: c.name, img: c.img, spin: null } : null;
+  };
+  const musicCasting: RoomCasting | null = mvStage ? {
+    stars: [artistPick ? mvFaceOf(artistPick) : null, ...[0, 1].map((k) => (castExtra[k] ? mvFaceOf(castExtra[k].img) : null))],
+    roster: mvRoster.map(roomFace),
+    monster: null,
+    armed: null,
+    onStar: (slot, id) => {
+      const img = id ? mvRoster.find((r) => r.id === id)?.img || id : "";
+      if (slot === 0) {
+        setArtistPick(!img || img === artistPick ? "" : img);
+        if (img) setCastExtra((c) => c.filter((m) => m.img !== img));
+        return;
+      }
+      const k = slot - 1;
+      setCastExtra((c) => {
+        if (!img || c[k]?.img === img) return c.filter((_, i) => i !== k);
+        if (img === artistPick) return c;
+        const name = (mvRoster.find((r) => r.img === img)?.name || "").trim() || `Cast ${Math.min(k, c.length) + 1}`;
+        const next = c.filter((m) => m.img !== img);
+        if (k < next.length) next[k] = { img, name }; else next.push({ img, name });
+        return next.slice(0, 2);
+      });
+    },
+    onMonster: () => {},
+    lit: 1,
+  } : null;
   /* THE ROOM'S LAST CAST, REMEMBERED (film-rooms.ts → ROOM_CAST_KEY; 2026-11-30). A convenience of this browser: when
    * Start is pressed the room's people (and its monster) are written down (startRoom), and the next time the room is
    * opened they are already standing in its slots. They are put there through the Cast step's own state — once a visit,
@@ -4156,7 +4192,9 @@ export default function FilmStudio() {
     ? `${t("≈ {n} tokens", { n: roomTotalNow.tokens.toLocaleString("en-US") })} · ${roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })}`
     : "";
   const roomSummary = room && roomPicked ? [
-    t(room.name), t(roomPicked.name),
+    // (a room whose pick has the room's own name said it twice — "Music Video · Music Video", the owner's phone, 12-29)
+    t(room.name), ...(t(roomPicked.name) === t(room.name) ? [] : [t(roomPicked.name)]),
+    ...(musicCasting ? [artistName ? artistName.toUpperCase() : t("an artist we pick for you")] : []),
     // (…and how long it runs, in Start's own words under it: "23 seconds", "1:44")
     ...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })] : []),
     // (a house: the people named are the ones STANDING IN ITS HALL, in the hall's order — hallFaces; while every one of
@@ -6228,7 +6266,7 @@ export default function FilmStudio() {
   </>) : null;
   const roomLenStep = ideaStep + 2 + roomTop + (roomEngineChips ? 1 : 0);
   const roomExtras = studioV2On ? (<>
-    <div className="fh-sec hv-sec-extras hv-sec-where">
+    <div className="fh-sec hv-sec-extras hv-sec-where" style={room?.kind === "music" ? { display: "none" } : undefined}>
       <div className="fh-lab"><i>{step(roomTop + 1)}</i><span id="fh-h-where">{t("Where")}</span></div>
       {/* (the owner 12-17: "There no way to scroll through where's on desktop controls" — arrows on a computer; a phone swipes) */}
       <div className="hv-where-wrap">
@@ -6267,7 +6305,7 @@ export default function FilmStudio() {
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
       // (the owner, 2026-12-15: "better with a red outline and description for things that are missing preventing video from being generated")
-      const missing = [!topic.trim() ? t(ideaStep === 2 ? "Type what happens (step 02)" : "Type what happens (step 03)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
+      const missing = [!topic.trim() ? t(room?.kind === "music" ? "Say what the song is about" : ideaStep === 2 ? "Type what happens (step 02)" : "Type what happens (step 03)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
       return (
       <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
@@ -6446,7 +6484,7 @@ export default function FilmStudio() {
             //  the top is the page's own language; what the films are SPOKEN in is this)
             <LangChips value={storyLang} armed={wipeArm.startsWith("lang:") ? wipeArm.slice(5) : null} onPick={pickStoryLang} label={t("What language should it speak?")} note={t("That starts your script over — tap it again to go ahead.")} />
           ) : null}
-            casting={roomCasting} summary={roomSummary} t={t} />
+            casting={roomCasting || musicCasting} summary={roomSummary} t={t} />
         ) : (
           <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
@@ -6454,7 +6492,7 @@ export default function FilmStudio() {
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
-            casting={roomCasting} summary={roomSummary} t={t} />
+            casting={roomCasting || musicCasting} summary={roomSummary} t={t} />
         )) : (
           // THE PREMIERE (the owner, 2026-12-21, of mock-up N: "i like it, run it") — the lobby: the genres as 3D DVD cases, the
           // three Only-on-EasyMode rooms, and Quick clips (the page's own Short, where it is offered)

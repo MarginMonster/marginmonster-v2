@@ -209,7 +209,7 @@ test("the page: the house is the WHOLE page, dark by the page's one switch — a
   for (const same of ["topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}", "pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}",
     "onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}", "rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}",
     "samples={roomSamples(room)} length={roomLength}", "shape={roomShape}", "total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === \"room:surprise\", onTap: surpriseRoom } : null}",
-    "casting={roomCasting} summary={roomSummary} t={t} />"]) assert.equal(count(sw, same), 2, same);
+    "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />"]) assert.equal(count(sw, same), 2, same);
   // the entrance plays when a house is walked into, not when its room is come back to from its builder
   assert.ok(ui.includes("useEffect(() => { if (!roomKey) houseSeen.current = null; else if (house) houseSeen.current = roomKey; }, [roomKey, house]);"));
   assert.ok(sw.includes("arrive={houseSeen.current !== room.key}"));

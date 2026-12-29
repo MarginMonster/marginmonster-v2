@@ -488,7 +488,7 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   assert.ok(ui.includes("const hallFaces = hallIds.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is RosterFace => !!r);"));
   assert.ok(ui.includes("{ stars: hallFaces.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}), ours: hallOn && !pickedStars.length && hallFaces.length > 0 },"));
   assert.ok(ui.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\"), ours: (names) => t(\"we cast {names} for you\", { names }) },"));
-  assert.ok(ui.includes("casting={roomCasting} summary={roomSummary} t={t} />"));
+  assert.ok(ui.includes("casting={roomCasting || musicCasting} summary={roomSummary} t={t} />"));
 });
 
 test("PHASE ONE, the view: slots that swap, the story's own cast first, found footage after Start — phone-first", () => {
