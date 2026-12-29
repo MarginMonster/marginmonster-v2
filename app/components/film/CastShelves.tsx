@@ -70,7 +70,7 @@ const CSS = `
 .mcs nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px}.mcs nav button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:#EDEFEA;color:#14201A;font:600 13.5px Inter,sans-serif;cursor:pointer}.mcs nav .on{background:#0C7A46;color:#fff}
 .mcs a.mcs-new{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:190px;background:#F4FAF5;box-shadow:none;border:2px dashed #8FB39C;color:#0A5F38}.mcs-new i{font:normal 400 42px/1 Poppins,sans-serif}
 @media(max-width:640px){.mcs nav{flex-wrap:nowrap;overflow:auto hidden;margin:0 -14px 13px;padding:0 14px 4px}}
-.sc-scrim{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:14px;background:rgba(20,32,26,.62)}
+.sc-scrim{position:fixed;inset:0;z-index:10700;display:grid;place-items:center;padding:14px;background:rgba(20,32,26,.62)}
 .sc{position:relative;width:min(430px,100%);max-height:calc(100dvh - 28px);overflow:auto;border-radius:28px;background:#FEFDF9;box-shadow:0 0 0 2px #E7C879,0 40px 70px -30px rgba(0,0,0,.7)}
 .sc-stage{position:relative;height:min(56dvh,500px);background:radial-gradient(80% 60% at 50% 30%,#FEFDF9,#E6E9DC)}.sc-stage>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
 .sc-x{position:absolute;z-index:5;top:12px;inset-inline-end:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#14201A;font:700 24px/1 Inter,sans-serif;cursor:pointer;box-shadow:0 6px 14px -8px rgba(20,32,26,.6)}
