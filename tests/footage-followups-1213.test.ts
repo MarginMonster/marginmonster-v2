@@ -54,8 +54,8 @@ test("the stage box takes the film's shape (tall for upright and the POV), and t
   const st = src("../app/components/film/FootageStage.tsx");
   assert.ok(st.includes('look === "pov" ? "tall"') && st.includes(".fs-shape-tall .fs-screen{--fs-h:clamp(300px,52vh,440px);height:var(--fs-h)}"));
   assert.ok(st.includes("@media (prefers-reduced-motion:reduce){.fs-screen{transition:none}}"));
-  // the cat: 56px at right:16px on a phone (web.tsx) — the bar ends 12px short of him
-  assert.ok(src("../app/routes/web.tsx").includes(".mm-fab{bottom:calc(97px + env(safe-area-inset-bottom,0px));right:16px;width:56px;height:56px}"));
+  // the cat: 44px at right:6px on a phone (web.tsx) — he ends at 50px, the bar stops at 84px, well short of him
+  assert.ok(src("../app/routes/web.tsx").includes(".mm-fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));right:6px;width:44px;height:44px}"));
   assert.ok(src("../app/routes/web.found-footage.tsx").includes("@media(max-width:760px){.ff-recbar{right:84px}}"));
 });
 

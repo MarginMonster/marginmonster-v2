@@ -97,7 +97,7 @@ test("E3 · the model: the stock cartoons with a turning figure, of what the tel
   // …handed to the plain room only (the house is Horror's, and is handed the same `roomCast` it always was)
   assert.equal(count(ui, "drawn={roomDrawn}"), 1);
   assert.ok(ui.includes("onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} drawn={roomDrawn}"));
-  const house = between(ui, "<FilmHouse key={room.key} room={room}", "casting={roomCasting} summary={roomSummary} t={t} />");
+  const house = between(ui, "<FilmHouse key={room.key} room={room}", "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />");
   assert.ok(!house.includes("drawn="));
 });
 
@@ -391,6 +391,6 @@ test("E4 repair · the line: two short lines in its 44 px, logical padding — a
   const house = read("app", "components", "film", "HorrorHouse.tsx");
   assert.ok(house.includes("<div className=\"fh-pane\" key=\"studio\">\n            {offer}\n            <header className=\"fh-head fh-head-studio\">"));
   assert.ok(house.includes("summary, offer, t }: {") && house.includes("  offer?: ReactNode;\n"));
-  const block = between(ui, "<FilmHouse key={room.key} room={room}", "casting={roomCasting} summary={roomSummary} t={t} />");
+  const block = between(ui, "<FilmHouse key={room.key} room={room}", "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />");
   assert.ok(block.includes("offer={draftLine}"));
 });

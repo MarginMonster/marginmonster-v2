@@ -296,7 +296,7 @@ test("a character's own page lists their shows and offers another — for whoeve
   assert.ok(page.includes("(showsBy[baseAvatarId(star.id)] ||= []).push({ id: r.id, name: r.name, kind: showOf(r.format)?.name || \"\", running: r.status === \"ACTIVE\", made: r.dropsMade });"));
   assert.ok(page.includes("shows={(d.showsBy as Record<string, ShowRow[]>)[open.id] || []}"));
   const view = page.slice(page.indexOf("function CharacterView("), page.indexOf("const PH_STYLE = `"));
-  assert.ok(view.includes("{showsOpen && (\n            <section className=\"pc-sec\">\n              <h3 className=\"pc-h\"><Ico n=\"filmreel\" size={13} /> {t(\"Shows\")}</h3>"));
+  assert.ok(view.includes("{showsOpen && !c.soap && (\n            <section className=\"pc-sec\">\n              <h3 className=\"pc-h\"><Ico n=\"filmreel\" size={13} /> {t(\"Shows\")}</h3>"));
   assert.ok(view.includes("<Link to={`/web/channels?kind=show&star=${encodeURIComponent(c.id)}`} className=\"pc-show-new\">"), "the way in carries WHO");
   assert.ok(view.includes("{shows.length ? t(\"Give {name} another show\", { name: c.name }) : t(\"Give {name} a show\", { name: c.name })}"), "a character can have several");
   // after the voice, before the delete

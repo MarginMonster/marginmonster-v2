@@ -83,7 +83,7 @@ test("the leaning words are each language's own", () => {
   // the callers say which language the words are in
   assert.ok(read("narrated-story.server.ts").includes("? boldCards(timed, normalizeContentLang(lang))"));
   assert.ok(read("faceless-video.server.ts").includes("const timed = scriptWordTimes(lines, words, beatWindows, undefined, speech, doubt.squeezed);\n    caps = boldCards(timed, lang);"));
-  assert.ok(read("film-captions.server.ts").includes("o.style === \"bold\" || o.style === \"highlight\" ? boldCards(timed, o.lang) : subtitleCards(lines, windows, subtitleChars(W, H), timed);"));
+  assert.ok(read("film-captions.server.ts").includes("cardsOffCuts(o.style === \"bold\" || o.style === \"highlight\" ? boldCards(timed, o.lang) : subtitleCards(lines, windows, subtitleChars(W, H), timed), cuts);"));
 });
 
 test("what is drawn is still only what can be drawn", () => {
