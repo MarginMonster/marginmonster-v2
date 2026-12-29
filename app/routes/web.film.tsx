@@ -7972,7 +7972,7 @@ export default function FilmStudio() {
             it renders — the panel goes, rather than putting the new story's title and cast on the film still rolling) */}
         {actionData?.ok && (storySent || alreadySent) && (<>
           <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
-          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} sentAt={sentAt.current.at || undefined} minutes={renderAbout} archiveHref="/web/archive" faces={inFilm} />
+          <RenderRoom t={t} scary={fromRoom === "horror"} title={seeds?.treatment?.title || treatment?.title || topic || "film"} sentAt={sentAt.current.at || undefined} minutes={renderAbout} archiveHref="/web/archive" faces={inFilm} />
         </>)}
       </div>
       </>)}

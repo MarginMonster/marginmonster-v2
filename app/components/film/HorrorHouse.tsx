@@ -89,7 +89,7 @@ export type HouseTeller = { id: string | null; faces: ReadonlyArray<RoomPickFace
 export type HouseParts = {
   SpecialDoor: ComponentType<{ scene: GenreScene; on: boolean; hot: boolean; calm: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
   /** (v2) Horror's hall over the genre's own photograph, and its templates under it — GenreHall.tsx */
-  GenreHall?: ComponentType<{ scene: GenreScene; title: string; hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
+  GenreHall?: ComponentType<{ scene: GenreScene; title: string; hint?: readonly [string, string]; step?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
   GenreComb?: ComponentType<{ scene: GenreScene; title: string; onTake: (item: SpecialItem) => void; onWing: () => void; t: T }>;
   SpecialWing: ComponentType<{ scene: GenreScene; topic: string; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; teller?: HouseTeller | null; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
   SceneLights: ComponentType<{ scene: GenreScene; plane: "set" | "cast"; calm: boolean; seen: boolean; flick: { current: (seq: ReadonlyArray<readonly [number, number]>) => void } }>;
@@ -349,11 +349,29 @@ const MUSIC_TIPS = [
   "Music Video is your artist singing. Lyric Video is the words on screen.",
   "The song, its genre and its length are on the next page.",
 ];
+/** EVERY ROOM'S OWN TIPS (the owner, 2026-12-29: "Every Helpurr cat help boxes with information should be section specific
+ *  with genuinely useful tips"): what makes THIS kind of film come out well, said in the room that makes it. Between the
+ *  cast tip and the length tip; Horror and the music room keep their own lists. */
+const ROOM_TIPS: Readonly<Record<string, readonly string[]>> = {
+  drama: ["Give them one thing to decide tonight. A choice films better than a backstory.", "Say what one of them is hiding. The scene is the moment it comes out.", "One room and one conversation is a whole drama."],
+  comedy: ["One joke is a film: a normal moment, then the thing that ruins it.", "Name the mishap. A cake that tips, a zip that sticks, a dog that steals the show.", "Two people work best. One causes it, one has to live with it."],
+  thriller: ["Give them a clock. The train leaves at nine, or the phone is at 2%.", "Say who is watching, and from where.", "Trap them somewhere: a lift, a car park, a locked office."],
+  romance: ["Say how they meet, or what keeps them apart.", "A small gesture beats a speech: a shared umbrella, a hand almost taken.", "Two people, one place, one evening."],
+  fantasy: ["Name the one magic thing: a door, a sword, a dragon. One is plenty.", "Say if it is the old world or today. Your words decide the costumes.", "Describe your creature: how big it is and what it does."],
+  scifi: ["Pick one piece of the future: a robot, a ship, a signal. Keep the rest ordinary.", "Say where we are: a station, a lab, a quiet street at night.", "Give the machine one job, then say how it goes wrong."],
+  action: ["One move is a film: a chase, a jump, a fight on a roof.", "Say where it starts and where it ends up.", "Keep it to two people. Crowds blur."],
+  mystery: ["Start with what is found: a note, a key, a door left open.", "Say who knows more than they let on.", "Save the answer for the last line."],
+  moral: ["Say the lesson in one line, then who learns it.", "A small wrong, a small cost, a better choice.", "Let someone younger or kinder show the way."],
+  kids: ["Name the hero and what they want today.", "Keep it gentle: a lost toy, a new friend, a first day.", "Short, simple lines are best for little ones."],
+  anime: ["Say the big moment: a power waking up, a rooftop promise, a rival arriving.", "Describe your hero in a few words: hair, outfit, the one thing they carry."],
+};
 const TIP_NO_CAST = ["Pick a look first. Every card is a different one.", "Then type what happens. One sentence is enough."];
-function StudioTip({ calm, scary = true, casts = true, music = false, t }: { calm: boolean; scary?: boolean; /** the music room: its own tips */ music?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
+function StudioTip({ calm, scary = true, casts = true, music = false, room = "", t }: { calm: boolean; scary?: boolean; /** the room's key: its own tips */ room?: string; /** the music room: its own tips */ music?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
-  const n = music ? MUSIC_TIPS.length : STUDIO_TIPS.length;
+  const own = ROOM_TIPS[room];
+  const tips: readonly string[] = music ? MUSIC_TIPS : own ? [...(casts ? [STUDIO_TIPS[0]] : TIP_NO_CAST), ...own, STUDIO_TIPS[4]] : STUDIO_TIPS.map((s, i) => (!casts && i < 2 ? TIP_NO_CAST[i] : !scary && i === 1 ? TIP_ANY_ROOM : s));
+  const n = tips.length;
   useEffect(() => {
     if (calm) return;
     const turn = window.setInterval(() => setPage((p) => (p + 1) % n), 8000);
@@ -371,7 +389,7 @@ function StudioTip({ calm, scary = true, casts = true, music = false, t }: { cal
     <div className="fh-tip" role="note">
       <span className="fh-tip-pet" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>
       <span className="fh-tip-bub">
-        <span className="fh-tip-tx" key={page}>{t(music ? MUSIC_TIPS[page % MUSIC_TIPS.length] : !casts && page < 2 ? TIP_NO_CAST[page] : !scary && page === 1 ? TIP_ANY_ROOM : STUDIO_TIPS[page])}</span>
+        <span className="fh-tip-tx" key={page}>{t(tips[page % n])}</span>
         <span className="fh-tip-nav">
           <button type="button" className="fh-tip-arw" onClick={() => go(-1)} aria-label={t("Previous tip")}>‹</button>
           <span className="fh-tip-pg">{page + 1}/{n}</span>
@@ -1139,7 +1157,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} t={t} /> : null}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} room={room.key} t={t} /> : null}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(room.kind === "music" ? "What's the song about?" : "What happens?")}</label>

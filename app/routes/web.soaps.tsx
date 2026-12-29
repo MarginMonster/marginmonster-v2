@@ -94,12 +94,22 @@ const CAP_SAYS: Record<CaptionStyle, string> = { off: "No words on screen", bold
 /** WHO STANDS FOR A KIND in the picker's row of faces (the owner, 2026-12-29, of the wall of grey pills: "terribly ugly, fix it
  *  in the most attractive way possible"): the first grown one of that animal or food; for "Kids", the first child. */
 const kindFace = (world: SoapWorld, k: string): string => { const a = k === "Kids" ? SOAP_CAST.find((x) => x.world === world && x.kid) : SOAP_CAST.find((x) => x.world === world && x.kind === k && !x.kid); return a ? soapImg(a) : ""; };
-const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=4`);
+const SOAP_TIPS = [
+  "Pick your cast, or just type who is in it. Any animal or fruit you name, I make.",
+  "Soaps love a secret, a betrayal or a comeback. End on a twist.",
+  "Name the family: a father, a sister, an ex. Anyone you mention shows up.",
+  "Under Clothes, Their own look keeps each outfit. Fit the story dresses them for the scene.",
+  "When it ends, tap Next episode and the story picks up where it stopped.",
+];
+const stand = (a: SoapActor): string => (a.own ? a.own : `/soaps/cut/${a.id}.webp?v=5`);
 
 export default function Soaps() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
   const came = soapActor(d.first, d.own), opens: SoapWorld = came?.world || (d.food ? "food" : "animals");
+  // (HELPURR'S TIPS ARE THIS ROOM'S — the owner, 2026-12-29: "section specific with genuinely useful tips"; one every 9 s)
+  const [tipAt, setTipAt] = useState(0);
+  useEffect(() => { const id = window.setInterval(() => setTipAt((n) => n + 1), 9000); return () => window.clearInterval(id); }, []);
   const [world, setWorld] = useState<SoapWorld>(opens);
   const [kind, setKind] = useState<string>(came?.kind || (opens === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]));
   const [cast, setCast] = useState<string[]>(came ? [came.id] : OPENING[opens]);
@@ -201,7 +211,7 @@ export default function Soaps() {
         </div>
         <div className="so-form">
           <h2 className="so-make">{t("Make a soap")}</h2>
-          <div className="so-tip"><HelpurrSays text={t("Pick your cast, or just type who is in it. Any animal or fruit you name, I make.")} /></div>
+          <div className="so-tip"><HelpurrSays text={t(SOAP_TIPS[tipAt % SOAP_TIPS.length])} /></div>
           <h2 className="so-lab so-lab-sug"><span><i>{t("Step {n}", { n: "02" })}</i> · <label htmlFor="so-idea">{t("What happens?")}</label></span>
             {/* ONE button where four stacked ideas stood (the owner, 2026-12-29: "Those suggestions… take up much too much space") — the acted rooms' own */}
             <button type="button" className="so-sug" onClick={() => { const L = SOAP_IDEAS[world]; const at = L.findIndex((x) => t(x) === idea); setIdea(t(L[(at + 1) % L.length])); }}><span aria-hidden="true">✦</span> {t("Suggest a plot")}</button></h2>

@@ -10,7 +10,9 @@ type T = (s: string, v?: Record<string, string | number>) => string;
 const STAGES = ["Script locked", "Drawing every scene", "Filming the shots", "Recording the voices", "Mixing the sound", "The final cut"];
 const SAYS = ["Script's locked. No more rewrites!", "Drawing every scene, one by one…", "Cameras rolling. This is the long part — grab a snack.", "Getting everyone's voice just right…", "Turning up the creaks and the quiet…", "Last cut. Almost ready for you!"];
 
-export function RenderRoom({ t, faces, title, minutes, archiveHref, sentAt }: { t: T; faces: Array<{ name: string; img: string }>; title: string; minutes: number; archiveHref: string; sentAt?: number }) {
+/** (…and any film that is not a horror: "Turning up the creaks and the quiet…" was said over soaps and comedies) */
+const SOUND_SAY = "Mixing the sound so every word lands…";
+export function RenderRoom({ t, faces, title, minutes, archiveHref, sentAt, scary = false }: { t: T; /** a horror film: its sound line speaks of creaks */ scary?: boolean; faces: Array<{ name: string; img: string }>; title: string; minutes: number; archiveHref: string; sentAt?: number }) {
   // (THE CLOCK IS THIS SEND'S — 12-20: it was kept per TITLE, so "Humming at the Door", sent an hour after a panel with that
   //  title had first shown in the tab, opened at 77:48, "any minute now", "Last cut. Almost ready for you!". The page passes
   //  the moment its send came back; without it, the old per-title clock.)
@@ -35,7 +37,7 @@ export function RenderRoom({ t, faces, title, minutes, archiveHref, sentAt }: { 
         <span className="rr-left">{gone < total ? t("about {n} min to go", { n: left }) : t("any minute now")}</span>
       </div>
       <div className="rr-mid">
-        <HelpurrSays text={t(SAYS[at])} />
+        <HelpurrSays text={t(!scary && at === 4 ? SOUND_SAY : SAYS[at])} />
         {faces.length ? <div className="rr-cast">{faces.slice(0, 4).map((f) => <figure key={f.name}><img src={f.img} alt="" loading="lazy" /><figcaption>{f.name}</figcaption></figure>)}</div> : null}
       </div>
       <ol className="rr-stages">
