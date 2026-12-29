@@ -543,7 +543,29 @@ export async function spinFrames(
  *  next (as a fraction of the frame width, + = toward the right of the picture), averaged over the
  *  first and the second half of the turn.
  *  `back`: how wide the shoulders get in the middle of the turn, relative to the front view (1 = as wide). */
-export type TurnShape = { first: number; second: number; back: number; full: boolean; dir: 1 | -1 };
+export type TurnShape = { first: number; second: number; back: number; full: boolean; dir: 1 | -1; /** the biggest step against the usual one (see turnJump) */ jump: number };
+
+/** 3. THE JUMP — the video model stutters: it turns a little way on, snaps back, and carries on (and it may fade its last frame
+ *     out). Both halves still slide the right way and the back is still wide, so checks 1 and 2 pass it, and the eye sees a glitch
+ *     (soap actor Cleo, 2026-12-29 — the owner: "Cleo's 3D has a glitch … this cannot happen to customers").
+ *     The tell: how much the PICTURE of the figure changes from one frame to the next is even all the way round a clean turn —
+ *     the biggest step of each of the 41 committed rotations is 1.1–2.3 times its usual one — and a snap, a ghosted double
+ *     image or a faded frame is one step far bigger than the rest (Cleo's: 3.2, 5.1 and 6 times). The step from the last frame
+ *     back to the first counts too: the turn must end where it began. */
+export const TURN_JUMP_MAX = 2.8;
+export function turnJump(steps: number[]): number {
+  const f = steps.filter((x) => Number.isFinite(x) && x > 0);
+  if (f.length < 8) return 0;
+  const usual = [...f].sort((a, b) => a - b)[f.length >> 1];
+  return usual > 0 ? Math.max(...f) / usual : 0;
+}
+/** How much the figure's picture changes between two frames: the mean difference over every pixel either frame's figure covers
+ *  (the pictures premultiplied, so what is not the figure is black in both). */
+export function pictureStep(maskA: Uint8Array, picA: Uint8Array, maskB: Uint8Array, picB: Uint8Array): number {
+  let sum = 0, area = 0;
+  for (let i = 0; i < maskA.length; i++) if (maskA[i] > 127 || maskB[i] > 127) { area++; sum += Math.abs(picA[i] - picB[i]); }
+  return area ? sum / area / 255 : 0;
+}
 
 /** The video model is told to start and end on the same frame, and it has two lazy ways of getting
  *  there that both loop, both look fine on a contact sheet at a glance, and both got past me:
@@ -570,7 +592,7 @@ export type TurnShape = { first: number; second: number; back: number; full: boo
  *  owner stood with one foot forward: which way the feet point, the narrowest frame, mirror symmetry.
  *  Arithmetic on the frames themselves — no model to ask (tests/presenter-kit.test.ts runs it on every
  *  committed rotation, and on a there-and-back and a flip built from real frames). */
-export function turnShape(slides: number[], widths: number[]): TurnShape {
+export function turnShape(slides: number[], widths: number[], steps?: number[]): TurnShape {
   const n = slides.length;
   const mean = (a: number, b: number) => {
     const part = slides.slice(Math.round(a * n), Math.round(b * n)).filter((x) => Number.isFinite(x));
@@ -585,7 +607,8 @@ export function turnShape(slides: number[], widths: number[]): TurnShape {
   const front = frontParts.length ? frontParts.reduce((s, x) => s + x, 0) / frontParts.length : 0;
   const middle = widths.slice(Math.round(0.35 * widths.length), Math.round(0.65 * widths.length)).filter((x) => Number.isFinite(x));
   const back = front > 0 && middle.length ? Math.max(...middle) / front : 0;
-  return { first, second, back, full: oneWay && back >= 0.85, dir: first > 0 ? 1 : -1 };
+  const jump = steps ? turnJump(steps) : 0;
+  return { first, second, back, full: oneWay && back >= 0.85 && jump <= TURN_JUMP_MAX, dir: first > 0 ? 1 : -1, jump };
 }
 
 /** The top and bottom rows of the figure in one frame's alpha mask, or null when nobody is there. */
@@ -671,7 +694,9 @@ export async function measureTurn(t: KitTools, dir: string, prefix: string, spin
   const at = (buf: Buffer, i: number) => buf.subarray((i % spin.frames) * size, ((i % spin.frames) + 1) * size);
   const slides = Array.from({ length: spin.frames }, (_, i) => slideBetween(at(masks, i), at(grey, i), at(masks, i + 1), at(grey, i + 1), w, h) / w);
   const widths = Array.from({ length: spin.frames }, (_, i) => shoulderWidth(at(masks, i), w, h));
-  return turnShape(slides, widths);
+  const flat = await read("format=rgba,premultiply=inplace=1,", "figure");
+  const steps = Array.from({ length: spin.frames }, (_, i) => pictureStep(at(masks, i), at(flat, i), at(masks, i + 1), at(flat, i + 1)));
+  return turnShape(slides, widths, steps);
 }
 
 /** A strip of the rotation on a plain backdrop, for a person to check the turn looks right. */

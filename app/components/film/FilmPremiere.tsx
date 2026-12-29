@@ -96,6 +96,8 @@ type Item = { kind: "room"; room: Room } | { kind: "idea" };
  *  the cards for Music Video kids cartoon and Anime makers" — then: "Don't delete quick clips because it's cool, but it's also something
  *  creator does"). Its code stays whole; this one switch puts it back. */
 export const QUICK_ON_HOME: boolean = false;
+/** his order, in his words: "Music Video kids cartoon and Anime" */
+const SIDE_ORDER = ["music", "kids", "anime"];
 export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, shorts, episodes, tell, onMeme, t }: {
   /** Meme Stories (2026-12-23): opens their maker */
   onMeme?: (() => void) | null;
@@ -402,7 +404,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   const side = !clips && trio.length ? (
     <aside className="fp-side" aria-label={t("Only on EasyMode")}>
       <span className="fp-side-h"><em aria-hidden="true">✦</em> {t("Only on EasyMode")}</span>
-      {trio.map((r) => (
+      {[...trio].sort((x, y) => SIDE_ORDER.indexOf(x.key) - SIDE_ORDER.indexOf(y.key)).map((r) => (
         <a key={r.key} className="fp-mk" href={`/web/film?room=${r.key}`} data-room={r.key}
           onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onOpen(r.key); }}>
           <img src={wide(r)} alt="" loading="lazy" decoding="async" onError={(e) => { const im = e.currentTarget; if (!im.dataset.f) { im.dataset.f = "1"; im.src = hall(r.key); } else hide(e); }} />

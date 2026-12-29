@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Go inside": "Entra",
   "Clothes": "Ropa",
   "Their own look": "Su propio look",
   "Same outfit as their card, every episode.": "El mismo atuendo de su ficha, en cada episodio.",
@@ -5108,6 +5109,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Go inside": "Entrez",
   "Clothes": "Vêtements",
   "Their own look": "Leur propre look",
   "Same outfit as their card, every episode.": "La même tenue que sur leur fiche, à chaque épisode.",
@@ -10190,6 +10192,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Go inside": "Geh hinein",
   "Clothes": "Kleidung",
   "Their own look": "Ihr eigener Look",
   "Same outfit as their card, every episode.": "Dasselbe Outfit wie auf ihrer Karte, in jeder Folge.",
@@ -15280,6 +15283,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Go inside": "进去看看",
   "Clothes": "服装",
   "Their own look": "他们自己的造型",
   "Same outfit as their card, every episode.": "每一集都穿卡片上的那套服装。",
@@ -20422,6 +20426,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Go inside": "اندر جائیں",
   "Clothes": "لباس",
   "Their own look": "ان کا اپنا انداز",
   "Same outfit as their card, every episode.": "ہر قسط میں وہی لباس جو ان کے کارڈ پر ہے۔",

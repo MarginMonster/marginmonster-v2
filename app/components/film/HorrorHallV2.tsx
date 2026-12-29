@@ -525,21 +525,26 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, t }: { /** w
 export const SLIDE = {
   /** (?v=2: "MORE HORROR" painted on the wall, 2026-12-11 — /public is under an immutable cache, a redrawn still
    *  needs a new address) */
-  hall: "/film-rooms/horror-slide-hall.jpg?v=2",
-  hallTall: "/film-rooms/horror-slide-hall-tall.jpg?v=2",
+  hall: "/film-rooms/horror-house-hall.jpg?v=1",
+  hallTall: "/film-rooms/horror-house-hall-tall.jpg?v=1",
   ride: "/film-rooms/horror-slide-ride.mp4",
   rideTall: "/film-rooms/horror-slide-ride-tall.mp4",
   /** the same ride, frame for frame backwards: from the room's still to the hall's — the way back */
   rideBack: "/film-rooms/horror-slide-ride-back.mp4",
   rideBackTall: "/film-rooms/horror-slide-ride-back-tall.mp4",
-  room: "/film-rooms/horror-pool-room.jpg",
-  roomTall: "/film-rooms/horror-pool-room-tall.jpg",
+  room: "/film-rooms/horror-house-room.jpg?v=1",
+  roomTall: "/film-rooms/horror-house-room-tall.jpg?v=1",
 } as const;
 /** THE TALL PICTURE EVERYWHERE (the owner, 2026-12-11: the wide desktop hall looked "right heavy" — every desktop is
  *  the 1280 × 800 view he approved, "Option 1"): the hall's still, the ride there and back, and the pool room are the
  *  tall ones (900 × 1200) on every screen; the wide files stay in the repo, unused. The sheet's tall block applies
  *  everywhere (@media all). */
 export const SLIDE_TALL = true;
+/** THE HOUSE STANDS STILL (the owner, 2026-12-29, of the flooded hall, its green slide and the ride through it: "far too try hard, should
+ *  just look like … a regular off putting suburban house around dusk, also the more templates in horror room can be in a different room
+ *  within the house no animation"). The hall is that house from the street; "More templates" is its living room, reached by a plain
+ *  fade — the ride, the water and the pulsing rings are all off (the ride's code and films stay, behind this one switch). */
+export const HOUSE_STILL: boolean = true;
 /** The ride's frame, wide and tall (the wide room's picture is cut to it, so the first frame IS the still). */
 export const RIDE_AR = { wide: 1600 / 906, tall: 900 / 1200 } as const;
 /** The menu's own address on the page: a refresh, or a link with it, opens the pool room at rest (no ride). */
@@ -671,6 +676,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   onSlide: (entry: MenuEntry) => void;
   t: T;
 }) {
+  calm = calm || HOUSE_STILL;
   const hallMonster: HallMonster | null = monsterReady || monsterFace ? { face: monsterFace, label: monsterLabel, sub: monsterSub, ready: monsterReady, on: monsterOn, onOpen: onMonster } : null;
   const box = useRef<HTMLDivElement | null>(null);
   const plate = useRef<HTMLDivElement | null>(null);
@@ -958,7 +964,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
         {sign}
       </div>
       {/* (a phone's hint, high on the right of the hall: the slide is the way to the templates) */}
-      <button type="button" className="hv-sh-hint" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press}><img src="/film-rooms/tokens/phone.webp" alt="" draggable={false} /><span><b>{t("More templates")}</b><small>{t("Tap the slide")} ›</small></span></button>
+      <button type="button" className="hv-sh-hint" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press}><img src="/film-rooms/tokens/phone.webp" alt="" draggable={false} /><span><b>{t("More templates")}</b><small>{t(HOUSE_STILL ? "Go inside" : "Tap the slide")} ›</small></span></button>
       {title ? <div className="hv-sh-title" aria-hidden="true" style={{ ["--n" as string]: Math.max(4, [...title].length) } as CSSProperties}><b>{title}</b></div> : null}
       {/* (no "Your horror films" button in the hall — the owner, 2026-12-10: "doesn't need a tab button"; they are at the
           page's foot, and in the Archive) */}
@@ -989,6 +995,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, 
   onReverse?: () => boolean;
   t: T;
 }) {
+  calm = calm || HOUSE_STILL;
   const [camsOpen, setCamsOpen] = useState(false);
   const [leaving, setLeaving] = useState<false | "fade" | "reverse">(false);
   const back = useRef<HTMLButtonElement | null>(null);
@@ -2487,6 +2494,17 @@ export const HALL_V2_CSS = `
   .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt b{font-size:clamp(16px,1.55vw,23px);}
 }
 @media(prefers-reduced-motion:reduce){.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head h2{animation:none;}}
+/* ───────── THE HOUSE AT DUSK (2026-12-29) — see HOUSE_STILL: the street is dry ground, the way in is the front door ───────── */
+.fh.is-v2 .hv-hc-refl,.fh.is-v2 .hv-hc-ripple,.fh.is-v2 .hv-sh-cta,.fh.is-v2 .hv-sh-slide,.fh.is-v2 .hv-sh-arrow{display:none!important;}
+.fh.is-v2 .hv-hc-fig::after{content:"";position:absolute;left:50%;bottom:-1.2%;width:74%;height:4.4%;translate:-50% 0;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,.18) 60%,transparent);pointer-events:none;z-index:-1;}
+.fh.is-v2 .hv-sh-go{left:34%!important;top:33%!important;width:30%!important;height:18%!important;}
+.fh.is-v2 .hv-sh-lit{animation:none!important;--lit:radial-gradient(ellipse 17% 11% at 49% 43%,#000 55%,transparent 100%)!important;filter:brightness(1.35) saturate(1.15)!important;}
+.fh.is-v2 .hv-sh-hint{display:flex;align-items:center;gap:7px;position:absolute;z-index:8;top:14px;right:12px;padding:6px 11px 6px 7px;border:0;border-radius:12px;background:rgba(14,22,18,.78);box-shadow:inset 0 0 0 1px rgba(255,236,190,.45);cursor:pointer;font-family:inherit;text-align:start;}
+.fh.is-v2 .hv-sh-hint img{width:26px;height:26px;object-fit:contain;}
+.fh.is-v2 .hv-sh-hint span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;}
+.fh.is-v2 .hv-sh-hint b{font-size:12px;font-weight:800;color:#fff;}
+.fh.is-v2 .hv-sh-hint small{font-size:10.5px;font-weight:700;color:#FFE2A6;}
+.fh.is-v2.hv-trip .hv-room-water{display:none!important;}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:

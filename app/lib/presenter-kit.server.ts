@@ -265,7 +265,7 @@ async function runSpin(rowId: string, name: string, portrait: string, look: numb
         // Measured on the frames (see turnShape) and logged either way, so a refusal can be checked by eye.
         return { spin: made, check: await measureTurn(t, RENDERS(), prefix, made) };
       });
-      const why = `surface slides ${(check.first * 100).toFixed(2)}% then ${(check.second * 100).toFixed(2)}% of its width a frame, back ${check.back.toFixed(2)}x the front`;
+      const why = `surface slides ${(check.first * 100).toFixed(2)}% then ${(check.second * 100).toFixed(2)}% of its width a frame, back ${check.back.toFixed(2)}x the front, biggest step ${check.jump.toFixed(1)}x the usual`;
       console.log(`[kit] ${tag}: turn check — ${why} → ${check.full ? `a full turn, dir ${check.dir}` : "NOT a full turn"}`);
       if (check.full) {
         for (let i = 0; i < spin.frames; i++) await mirror(path.join(RENDERS(), `${prefix}s${String(i).padStart(2, "0")}.webp`));
