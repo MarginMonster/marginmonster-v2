@@ -6,11 +6,11 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { memeImg } from "../../lib/meme-story";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-const V = 5;
+const V = 6;
 const art = (f: string): string => `/viral/${f}?v=${V}`;
 type Item = { key: string; /** its picture and its loop, in public/viral */ media: string; to: string; name: string; /** on the card, after "Let's create a" */ one: string; tag: string; line: string; cast: ReadonlyArray<readonly [src: string, height: number]>; busts?: true };
 export const VIRAL: readonly Item[] = [
-  { key: "soaps", media: "cats", to: "/web/soaps", name: "Animal Soaps", one: "Animal Soap", tag: "They act. They cry. Next episode.", line: "Betrayal, secrets and revenge, played by cats, lions and wolves.", cast: [[art("mittens.webp"), 0.95], [art("tom.webp"), 0.98], [art("snow.webp"), 0.96], [art("oscar.webp"), 0.95]] },
+  { key: "soaps", media: "cats", to: "/web/soaps", name: "Animal Soaps", one: "Animal Soap", tag: "They act. They cry. Next episode.", line: "Betrayal, secrets and revenge, played by cats, lions and wolves.", cast: [[art("mittens.webp"), 0.95], [art("tom.webp"), 0.98], [art("penny.webp"), 0.96], [art("leo.webp"), 0.98]] },
   // (the owner, 12-23: "Fruit soaps needs to be an additional section")
   { key: "fruit", media: "fruit", to: "/web/soaps?world=food", name: "Fruit Soaps", one: "Fruit Soap", tag: "The pit isn't yours.", line: "A cheating lime, a scheming strawberry and one very angry tomato.", cast: [[art("scarlett.webp"), 0.95], [art("lorenzo.webp"), 0.9], [art("roma.webp"), 0.95], [art("romeo.webp"), 1]] },
   { key: "memes", media: "memes2", to: "/web/meme", name: "Meme Stories", one: "Meme Story", tag: "True story. Straight faces.", line: "Real stories, told by memes. Add a song and post it.", busts: true, cast: [[memeImg("stacy", "calm"), 1], [memeImg("raven", "calm"), 1], [memeImg("nia", "calm"), 1], [memeImg("chad", "calm"), 1]] },

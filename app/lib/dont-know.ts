@@ -137,7 +137,7 @@ export const TALL_STILLS: ReadonlySet<string> = new Set(["kidstv", "kidsmusicvid
 export const FILM_LOOPS: ReadonlySet<string> = new Set(["horror", "horrorstory", "kidsmusicvideo", "kidstv", "moral", "moralstory", "musicvideo", "shortstory", "testmovie"]);
 /** THE MUSIC VIDEO'S PICTURE IS THE SIGN-IN LOBBY'S (the owner, 2026-12-29: "Replace the music video placeholder with what we have on
  *  the placeholder for login one - that one is fire"): its still and its loop, wherever a Music Video is shown. */
-export const MUSIC_VIDEO_STILL = "/landing/lobby-music.jpg?v=1", MUSIC_VIDEO_LOOP = "/landing/lobby-music.mp4?v=1";
+export const MUSIC_VIDEO_STILL = "/landing/lobby-music.jpg?v=1", MUSIC_VIDEO_LOOP = "/landing/lobby-music-mix.mp4?v=1";
 const filmStill = (media: string) => media === "musicvideo" ? MUSIC_VIDEO_STILL : `/landing/film-still-${media}${TALL_STILLS.has(media) ? "-tall" : ""}.jpg${STILL_Q}`;
 const filmLoop = (media: string) => media === "musicvideo" ? MUSIC_VIDEO_LOOP : (FILM_LOOPS.has(media) ? `/landing/film-loop-${media}-tall.mp4${LOOP_Q}` : undefined);
 /** A wide still (a house's wing has 16:10 cards). */
