@@ -22,7 +22,9 @@ import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
 import { HelpurrBar } from "../components/film/HelpurrBar";
 import { OUTFIT_MAKER_CSS, OutfitMaker } from "../components/OutfitMaker";
-import { MemeCastShelf, SoapCastShelf } from "../components/film/CastShelves";
+import { StarCard, STAR_CARD_CSS, soapSpin } from "../components/film/CastShelves";
+import { SOAP_CAST, SOAP_KINDS, SOAP_FOODS, soapImg, soapTraits } from "../lib/soap-cast";
+import { MEME_CAST, memeImg } from "../lib/meme-story";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 
@@ -372,7 +374,7 @@ function lineupOf(cast: Member[], brandFaceId: string | null): Standing[] {
   return row;
 }
 
-type Show = "all" | "fav" | "mine" | "legend" | CharacterKind;
+type Show = "all" | "fav" | "mine" | "legend" | "animals" | "food" | "meme" | CharacterKind;
 
 export default function PresenterHub() {
   const d = useLoaderData<typeof loader>();
@@ -383,7 +385,7 @@ export default function PresenterHub() {
   const location = useLocation();
   const revalidator = useRevalidator();
   const who = sp.get("who");
-  const [picked, setShow] = useState<Show>(() => { const v = sp.get("show"); return v === "fav" || v === "mine" || v === "person" || v === "cartoon" || v === "monster" || v === "legend" ? v : "all"; });
+  const [picked, setShow] = useState<Show>(() => { const v = sp.get("show"); return v === "fav" || v === "mine" || v === "person" || v === "cartoon" || v === "monster" || v === "legend" || v === "animals" || v === "food" || v === "meme" ? v : "all"; });
   // "Create your own character" opens here, in place (?forge=1 opens it straight away)
   const [forgeOpen, setForgeOpen] = useState(sp.get("forge") === "1");
   // STARS. Shown the moment they're tapped (the save doesn't reload the cast — see shouldRevalidate);
@@ -404,7 +406,7 @@ export default function PresenterHub() {
   const [filt, setFilt] = useState<CastFilter>(NO_FILTER);
   const refining = !!(filt.sex || filt.age || filt.energy);
   const tabs = ([
-    { id: "all", label: "All", n: cast.length },
+    { id: "all", label: "All", n: cast.length + SOAP_CAST.length + MEME_CAST.length },
     { id: "fav", label: "Favourites", n: cast.filter((c) => favs.has(c.id)).length },
     { id: "mine", label: "Yours", n: cast.filter((c) => c.custom).length },
     { id: "person", label: "People", n: cast.filter((c) => c.kind === "person").length },
@@ -412,10 +414,37 @@ export default function PresenterHub() {
     { id: "monster", label: "Monsters", n: cast.filter((c) => c.kind === "monster").length },
     // (folklore figures — a tag beside the kind; no legend in this viewer's cast = no chip, as for every tab)
     { id: "legend", label: "Legends", n: cast.filter((c) => c.legend).length },
+    // THE OTHER CASTS, IN THE SAME LINE-UP (the owner 12-29: "scroll all the way to bottom will reveal the rest of the 2D cast /
+    // and the soap casts. Those need to be mixed into the all favourites yours people cartoons etch… under their own respected tabs")
+    { id: "animals", label: "Animal Soaps", n: SOAP_CAST.filter((c) => c.world === "animals").length },
+    { id: "food", label: "Fruit Soaps", n: SOAP_CAST.filter((c) => c.world === "food").length },
+    { id: "meme", label: "Meme 2D", n: MEME_CAST.length },
   ] as Array<{ id: Show; label: string; n: number }>).filter((x) => x.n > 0);
   // A tab that no longer exists (you deleted your last character while on "Yours") must not leave an
   // empty grid with no chip lit.
   const show: Show = tabs.some((x) => x.id === picked) ? picked : "all";
+  // the soap tabs refine by species and by female / male; every other tab by who, age and energy — all behind ONE Filter button
+  const [fOpen, setFOpen] = useState(false);
+  const [sKind, setSKind] = useState(""), [sSex, setSSex] = useState<"" | "f" | "m">(""), [star, setStar] = useState("");
+  const soapTab = show === "animals" || show === "food";
+  // on a phone the tab row scrolls sideways: the tab just picked is brought into view (the bar only, never the page)
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  // …and an arrow stands at whichever end still has tabs hidden (the owner 12-29: "It doesn't clearly say swipe for more categories")
+  const [more, setMore] = useState({ l: false, r: false });
+  const seeMore = () => { const b = tabsRef.current; if (b) setMore({ l: b.scrollLeft > 6, r: b.scrollLeft + b.clientWidth < b.scrollWidth - 6 }); };
+  useEffect(() => { seeMore(); window.addEventListener("resize", seeMore); return () => window.removeEventListener("resize", seeMore); }, [tabs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slide = (by: number) => { const b = tabsRef.current; if (b) b.scrollBy({ left: by * b.clientWidth * 0.7, behavior: "smooth" }); };
+  useEffect(() => { const bar = tabsRef.current, on = bar?.querySelector<HTMLElement>("button.on"); if (bar && on) bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: "smooth" }); }, [show]);
+  const soapShown = soapTab ? SOAP_CAST.filter((c) => c.world === show && (!sKind || c.kind === sKind) && (!sSex || c.sex === sSex)) : show === "all" && !refining ? [...SOAP_CAST.filter((c) => c.world === "animals").slice(0, 6), ...SOAP_CAST.filter((c) => c.world === "food").slice(0, 6)] : [];
+  const memeShown = show === "meme" ? MEME_CAST : show === "all" && !refining ? MEME_CAST.slice(0, 6) : [];
+  // a face on each tab, so the bar reads at a glance
+  const tabFace = (id: Show): string => id === "animals" ? soapImg(SOAP_CAST[0]) : id === "food" ? soapImg(SOAP_CAST.find((c) => c.world === "food")!) : id === "meme" ? memeImg(MEME_CAST[0].id, "calm")
+    : (cast.find((c) => (id === "mine" ? c.custom : id === "legend" ? c.legend : id === "person" ? c.kind === "person" && !c.custom && !c.legend : c.kind === id && !c.legend))?.img || "");
+  const secHead = (id: "animals" | "food" | "meme", label: string, n: number) => (
+    <div className="ph-sec" key={`sec-${id}`}><h3>{t(label)}</h3><button type="button" onClick={() => { setShow(id); window.scrollTo({ top: (tabsRef.current?.getBoundingClientRect().top || 0) + window.scrollY - 90, behavior: "smooth" }); }}>{t("See all {n}", { n })} →</button></div>
+  );
+  const starAt = soapShown.findIndex((c) => c.id === star);
+  const fCount = soapTab ? (sKind ? 1 : 0) + (sSex ? 1 : 0) : (filt.sex ? 1 : 0) + (filt.age ? 1 : 0) + (filt.energy ? 1 : 0);
   const shown = (show === "all" ? cast : cast.filter((c) => (show === "fav" ? favs.has(c.id) : show === "mine" ? c.custom : show === "legend" ? c.legend : c.kind === show)))
     .filter((c) => passes(c, filt));
   // ← → in the character view page through what the grid is showing — unless the presenter that is
@@ -542,18 +571,36 @@ export default function PresenterHub() {
           <h2>{t("The cast")}</h2>
           <span>{t("tap one to meet them")}{d.brandFaceId ? <> · <Ico n="star" size={11} /> {t("is your Brand Face")}</> : null}</span>
         </div>
+        {show !== "meme" && (
+          <div className="ph-fbar">
+            <button type="button" className={`ph-fbtn${fOpen || fCount ? " on" : ""}`} aria-expanded={fOpen} onClick={() => setFOpen((o) => !o)}>
+              <Ico n="sliders" size={13} /> {t("Filter")}{fCount ? <i>{fCount}</i> : null}
+            </button>
+            {fCount > 0 && <button type="button" className="ph-linkbtn" onClick={() => { setFilt(NO_FILTER); setSKind(""); setSSex(""); }}>{t("Clear")}</button>}
+          </div>
+        )}
         {tabs.length > 2 && (
-          <div className="ph-filters" role="group" aria-label={t("Show")}>
+          <div className={`ph-tabwrap${more.l ? " more-l" : ""}${more.r ? " more-r" : ""}`}>
+          {more.l && <button type="button" className="ph-tabgo l" onClick={() => slide(-1)} aria-label={t("Previous")}>‹</button>}
+          {more.r && <button type="button" className="ph-tabgo r" onClick={() => slide(1)} aria-label={t("More kinds of cast")}>›</button>}
+          <div className="ph-filters" ref={tabsRef} onScroll={seeMore} role="group" aria-label={t("Show")}>
             {tabs.map((f) => (
-              <button type="button" key={f.id} className={show === f.id ? "on" : ""} aria-pressed={show === f.id} onClick={() => setShow(f.id)}>
-                {f.id === "fav" ? <Ico n="star" size={11} /> : null}{t(f.label)}<i>{f.n}</i>
+              <button type="button" key={f.id} className={show === f.id ? "on" : ""} aria-pressed={show === f.id} onClick={() => { setShow(f.id); setSKind(""); setSSex(""); }}>
+                {f.id === "fav" ? <Ico n="star" size={12} /> : f.id !== "all" && tabFace(f.id) ? <span className={`ph-tabface ${f.id}`} style={{ backgroundImage: `url("${tabFace(f.id)}")` }} aria-hidden="true" /> : null}{t(f.label)}<i>{f.n}</i>
               </button>
             ))}
           </div>
+          </div>
         )}
       </div>
-      {/* Refine: by who they are, their age and their energy — one chip per group at a time; tap a lit
-          chip again to let that group go. */}
+      {/* Refine, behind one button (the owner 12-29: the loose row of chips "doesn't look the best") */}
+      {fOpen && soapTab && (
+        <div className="ph-refine" role="group" aria-label={t("Refine")}>
+          {(show === "animals" ? SOAP_KINDS : SOAP_FOODS).map((k) => <button type="button" key={k} className={sKind === k ? "on" : ""} aria-pressed={sKind === k} onClick={() => setSKind(sKind === k ? "" : k)}>{t(k)}</button>)}
+          {(["f", "m"] as const).map((x, i) => <button type="button" key={x} className={`${sSex === x ? "on" : ""}${i === 0 ? " gap" : ""}`} aria-pressed={sSex === x} onClick={() => setSSex(sSex === x ? "" : x)}>{t(x === "f" ? "Female" : "Male")}</button>)}
+        </div>
+      )}
+      {fOpen && !soapTab && show !== "meme" && (
       <div className="ph-refine" role="group" aria-label={t("Refine")}>
         {([
           ["sex", "f", "Women"], ["sex", "m", "Men"],
@@ -567,9 +614,9 @@ export default function PresenterHub() {
               onClick={() => setFilt((f) => ({ ...f, [k]: on ? "" : v }))}>{t(label)}</button>
           );
         })}
-        {refining && <button type="button" className="ph-refine-clear" onClick={() => setFilt(NO_FILTER)}>{t("Clear")}</button>}
       </div>
-      {shown.length === 0 && (
+      )}
+      {shown.length + soapShown.length + memeShown.length === 0 && (
         <p className="ph-none">{show === "fav" && !refining ? t("Tap the ☆ on a presenter to keep them here — and first in every picker.") : t("No one in the cast matches all of these.")}{" "}
           {refining && <button type="button" className="ph-linkbtn" onClick={() => setFilt(NO_FILTER)}>{t("Clear the filters")}</button>}
         </p>
@@ -619,13 +666,47 @@ export default function PresenterHub() {
             </div>
           );
         })}
+        {show === "animals" && (
+          <a className="ph-new" href="/web/presenters?forge=1&kind=monster">
+            <span className="ph-new-ico" aria-hidden="true"><Ico n="wand" size={22} /></span>
+            <b>{t("Create your own")}</b>
+            <span className="ph-new-sub">{t("Any animal you can describe")}</span>
+          </a>
+        )}
+        {soapShown.flatMap((c, i) => [
+          ...(show === "all" && (i === 0 || soapShown[i - 1].world !== c.world) ? [secHead(c.world, c.world === "animals" ? "Animal Soaps" : "Fruit Soaps", SOAP_CAST.filter((x) => x.world === c.world).length)] : []),
+          <div key={`soap-${c.id}`} className="ph-facewrap">
+            <button type="button" className={`ph-face ph-x ${c.world}`} onClick={() => setStar(c.id)}>
+              <span className={`ph-kind ${c.world}`}>{t(c.world === "animals" ? "Animal soap" : "Fruit soap")}</span>
+              <span className="ph-face-img ph-bd">
+                <img src={soapImg(c)} alt={c.name} loading="lazy" draggable={false} />
+                {soapSpin(c.id) ? <span className="ph-3d" aria-hidden="true"><Ico n="sphere" size={10} /> {t("3D")}</span> : null}
+                <span className="ph-face-go" aria-hidden="true"><Ico n="arrow" size={15} /></span>
+              </span>
+              <span className="ph-face-meta"><span className="ph-face-nm">{c.name}</span><span className="ph-face-voice">{soapTraits(c, t)}</span></span>
+            </button>
+          </div>,
+        ])}
+        {show === "all" && memeShown.length ? secHead("meme", "Meme 2D", MEME_CAST.length) : null}
+        {memeShown.map((c) => (
+          <div key={`meme-${c.id}`} className="ph-facewrap">
+            <a className="ph-face ph-x" href={`/web/meme?a=${c.id}`}>
+              <span className="ph-kind meme">{t("2D")}</span>
+              <span className="ph-face-img ph-bd">
+                <img src={memeImg(c.id, "calm")} alt={c.name} loading="lazy" draggable={false} />
+                <span className="ph-face-go" aria-hidden="true"><Ico n="arrow" size={15} /></span>
+              </span>
+              <span className="ph-face-meta"><span className="ph-face-nm">{c.name}</span><span className="ph-face-voice">{t(c.vibe)}</span></span>
+            </a>
+          </div>
+        ))}
       </div>
 
       {/* The ID card of the cast card that is pointed at: the card the character view shows, small, with
           their figure turning on it. It is mounted HERE, once, and portals itself to <body> — not inside
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
-      <SoapCastShelf t={t} />
-      <MemeCastShelf t={t} />
+      <style dangerouslySetInnerHTML={{ __html: STAR_CARD_CSS() }} />
+      {starAt >= 0 ? <StarCard star={soapShown[starAt]} onClose={() => setStar("")} onStep={(by) => setStar(soapShown[(starAt + by + soapShown.length) % soapShown.length].id)} t={t} /> : null}
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
           <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}
@@ -1103,7 +1184,33 @@ ${CAST_ID_CSS}
 .ph-bar-t span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink2,#4A554E);}
 .ph-filters{display:inline-flex;gap:3px;padding:4px;border-radius:999px;background:#fff;border:1px solid var(--line,#E1DECD);box-shadow:0 2px 8px rgba(20,32,26,.05);}
 .ph-filters button{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:0;background:transparent;border-radius:999px;padding:6px 14px;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink2,#4A554E);cursor:pointer;transition:background .12s,color .12s;}
-.ph-filters button i{font-style:normal;font-weight:700;font-size:11px;opacity:.72;font-variant-numeric:tabular-nums;}
+.ph-filters button i{font-style:normal;font-weight:800;font-size:10.5px;min-width:20px;padding:2px 6px;border-radius:999px;background:rgba(20,32,26,.07);text-align:center;font-variant-numeric:tabular-nums;}
+.ph-filters button.on i{background:rgba(255,255,255,.24);}
+.ph-filters{position:relative;max-width:100%;overflow-x:auto;scrollbar-width:none;}.ph-filters::-webkit-scrollbar{display:none;}.ph-filters button{flex:0 0 auto;white-space:nowrap;}
+.ph-filters button.on{box-shadow:0 6px 14px -8px rgba(12,122,70,.8);}
+.ph-fbar{display:flex;align-items:center;gap:12px;margin-inline-start:auto;}.ph-tabwrap{position:relative;flex:0 1 auto;order:3;min-width:0;max-width:100%;border-radius:999px;}.ph-tabwrap .ph-filters{display:flex;}
+.ph-tabgo{position:absolute;z-index:3;top:50%;width:38px;height:38px;margin-top:-19px;border:0;border-radius:50%;background:var(--green,#0C7A46);color:#fff;font:800 22px/1 Inter,sans-serif;cursor:pointer;box-shadow:0 6px 14px -6px rgba(12,122,70,.9);}
+.ph-tabgo.l{left:4px;}.ph-tabgo.r{right:4px;animation:ph-nudge 1.6s ease-in-out 3;}
+@keyframes ph-nudge{50%{transform:translateX(4px)}}
+.ph-tabwrap.more-r::after,.ph-tabwrap.more-l::before{content:"";position:absolute;z-index:2;top:1px;bottom:1px;width:76px;pointer-events:none;}
+.ph-tabwrap.more-r::after{right:1px;border-radius:0 999px 999px 0;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 62%);}
+.ph-tabwrap.more-l::before{left:1px;border-radius:999px 0 0 999px;background:linear-gradient(270deg,rgba(255,255,255,0),#fff 62%);}
+@media(prefers-reduced-motion:reduce){.ph-tabgo.r{animation:none;}}.ph-bar::after{content:"";order:2;flex:0 0 100%;height:0;}
+.ph-fbtn{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#E1DECD);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink,#14201A);cursor:pointer;}
+.ph-fbtn:hover,.ph-fbtn.on{border-color:#9CCBB1;color:var(--green,#0C7A46);}.ph-fbtn i{font-style:normal;font-size:10.5px;min-width:18px;padding:2px 5px;border-radius:999px;background:var(--green,#0C7A46);color:#fff;text-align:center;}
+.ph-face.ph-x{padding:0;font:inherit;text-align:start;width:100%;color:inherit;}
+.ph-face.ph-x.animals .ph-face-img img{object-position:50% 0;transform:scale(1.9);transform-origin:50% 7%;}
+.ph-face.ph-x.food .ph-face-img img{object-position:50% 0;transform:scale(1.32);transform-origin:50% 12%;}
+.ph-facewrap:hover .ph-face.ph-x.animals .ph-face-img img{transform:scale(1.98);}.ph-facewrap:hover .ph-face.ph-x.food .ph-face-img img{transform:scale(1.38);}
+.ph-face.ph-x.animals .ph-face-img{background:#E9E6E1;}.ph-face.ph-x.food .ph-face-img{background:#D9CFC6;}
+.ph-tabface{flex:0 0 auto;width:26px;height:26px;margin:-4px 0 -4px -8px;border-radius:50%;background:#E6EBE2 50% 14%/cover no-repeat;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(20,32,26,.25);}
+.ph-tabface.animals{background-size:360%;background-position:50% 7%;}.ph-tabface.food{background-size:230%;background-position:50% 9%;}.ph-tabface.meme{background-position:50% 8%;background-color:#fff;}
+.ph-sec{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:18px 2px -2px;padding-top:16px;border-top:1.5px solid var(--line,#E1DECD);}
+.ph-sec h3{margin:0;font:800 18px/1.2 Poppins,sans-serif;color:var(--ink,#14201A);}
+.ph-sec button{border:0;background:none;padding:6px 0;font:inherit;font-size:13px;font-weight:800;color:var(--green,#0C7A46);cursor:pointer;}.ph-sec button:hover{text-decoration:underline;}
+.ph-bar h2{font-size:26px;}
+.ph-filters button{min-height:42px;padding:6px 15px 6px 16px;font-size:13px;}
+.ph-kind.animals{background:#FFE3C2;color:#5A2E00;}.ph-kind.food{background:#FFD3DC;color:#6B0F28;}.ph-kind.meme{background:#14201A;color:#fff;}
 .ph-filters button:hover{background:#F1F5EE;color:var(--ink,#14201A);}
 .ph-filters button.on{background:var(--green,#0C7A46);color:#fff;}
 @media(pointer:coarse){.ph-filters button{min-height:44px;}}

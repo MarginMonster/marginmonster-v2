@@ -11,7 +11,7 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 /** a soap star's turn, once it has been made (public/kits/soap-<id>) */
 export const soapSpin = (id: string) => stockSpin(`soap-${id}`);
 
-function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClose: () => void; onStep: (by: number) => void; t: T }) {
+export function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClose: () => void; onStep: (by: number) => void; t: T }) {
   const ref = useModalA11y<HTMLDivElement>(true, onClose), spin = soapSpin(star.id);
   return (
     <div className="sc-scrim" onClick={onClose}>
@@ -57,6 +57,8 @@ export function MemeCastShelf({ t }: { t: T }) {
   );
 }
 
+/** the star card's styles, for the cast grid that now opens it (web.presenters) */
+export const STAR_CARD_CSS = (): string => SPIN_STAGE_CSS + CSS;
 const CSS = `
 .mcs{margin:34px 0 10px}.mcs h2{margin:0;font:800 clamp(20px,2vw,26px)/1.2 Poppins,sans-serif;color:#14201A}.mcs>p{margin:3px 0 14px;font:500 14px/1.4 Inter,sans-serif;color:#4A554E}
 .mcs>div:not(.sc-scrim),.mcs-sex>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}

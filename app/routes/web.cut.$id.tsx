@@ -415,7 +415,7 @@ export default function CutEditor() {
 
   return (
     <main className={`ce${prep ? "" : " ce-loading"}${sel >= 0 ? " sel" : ""}`} ref={root} style={tall && prep ? { height: tall } : undefined}>
-      <style>{HELPURR_CSS + CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: HELPURR_CSS + CSS }} />
       <header className="ce-top">
         <a href="/web/archive">‹ {t("Archive")}</a>
         <h1>{d.title}</h1>

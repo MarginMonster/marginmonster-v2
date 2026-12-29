@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Meme 2D": "Memes 2D",
+  "Animal soap": "Telenovela animal",
+  "Fruit soap": "Telenovela de frutas",
+  "2D": "2D",
+  "More kinds of cast": "Más tipos de reparto",
   "Tip": "Consejo",
   "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "un cambio por edición sale mejor. Puedes pedir varios a la vez, pero alguno puede fallar. Para sumar cambios, espera a que vuelva la toma y luego edítala.",
   "How big is the change": "Qué tan grande es el cambio",
@@ -5093,6 +5098,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Meme 2D": "Mèmes 2D",
+  "Animal soap": "Soap d'animaux",
+  "Fruit soap": "Soap de fruits",
+  "2D": "2D",
+  "More kinds of cast": "Plus de types de casting",
   "Tip": "Astuce",
   "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "un seul changement par retouche donne le meilleur résultat. Vous pouvez en demander plusieurs, mais certains peuvent être oubliés. Pour les enchaîner, attendez le retour de la prise, puis modifiez-la.",
   "How big is the change": "Ampleur du changement",
@@ -10160,6 +10170,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Meme 2D": "Meme 2D",
+  "Animal soap": "Tier-Soap",
+  "Fruit soap": "Frucht-Soap",
+  "2D": "2D",
+  "More kinds of cast": "Weitere Besetzungen",
   "Tip": "Tipp",
   "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "eine Änderung pro Bearbeitung klappt am besten. Mehrere auf einmal gehen auch, aber manche können fehlen. Zum Stapeln: warte auf die neue Aufnahme und bearbeite dann sie.",
   "How big is the change": "Wie groß ist die Änderung",
@@ -15235,6 +15250,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Meme 2D": "表情包 2D",
+  "Animal soap": "动物剧",
+  "Fruit soap": "水果剧",
+  "2D": "2D",
+  "More kinds of cast": "更多演员类型",
   "Tip": "提示",
   "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "一次只改一处效果最好。也可以一次提多处，但有些可能被漏掉。想叠加修改，等新版本回来后再编辑它。",
   "How big is the change": "改动有多大",
@@ -20362,6 +20382,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Meme 2D": "میم 2D",
+  "Animal soap": "جانوروں کا ڈراما",
+  "Fruit soap": "پھلوں کا ڈراما",
+  "2D": "2D",
+  "More kinds of cast": "کاسٹ کی مزید اقسام",
   "Tip": "مشورہ",
   "one change per edit lands best. You can ask for several at once, but some may get missed. To stack changes, wait for the take to come back, then edit it.": "ایک ترمیم میں ایک تبدیلی بہترین رہتی ہے۔ آپ ایک ساتھ کئی مانگ سکتے ہیں، مگر کچھ رہ سکتی ہیں۔ مزید تبدیلیوں کے لیے ٹیک کے واپس آنے کا انتظار کریں، پھر اسی میں ترمیم کریں۔",
   "How big is the change": "تبدیلی کتنی بڑی ہے",
