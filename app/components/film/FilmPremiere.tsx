@@ -484,6 +484,9 @@ export const FILM_PREMIERE_CSS = `
 .fp-mk:focus-visible{outline:3px solid var(--goldhi);outline-offset:3px}
 @media(hover:hover){.fp-mk:hover{transform:translateY(-3px);box-shadow:0 0 0 2px #E7C879,0 26px 38px -20px rgba(8,62,39,.9)}.fp-mk:hover img,.fp-mk:hover video{transform:scale(1.06)}}
 @media (min-width:921px) and (max-width:1180px){.fp-row.has-side{grid-template-columns:minmax(0,1fr) 248px}.fp-row.has-side .fp-cast{transform:scale(.72);transform-origin:100% 0}.fp-row.has-side .fp-top{max-width:58%}.fp-mk-in b{font-size:22px}}
+/* (A SHORT LAPTOP SCREEN — 12-29, the owner's is ~640 px tall: the third maker's card sat under the fold. The three share
+   the height the window has, never less than their own minimum; a tall window leaves them as tall as the stage.) */
+@media (min-width:921px){.fp-side{align-self:start;height:100%;max-height:max(520px,calc(100vh - 118px))}}
 @media (max-width:920px){.fp-row.has-side{grid-template-columns:1fr}.fp-side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.fp-side-h{grid-column:1/-1}.fp-mk{min-height:150px}.fp-mk-in{inset:auto 10px 10px 10px}.fp-mk-in small{display:none}.fp-mk-in b{font-size:17px}.fp-mk-go{display:none}}
 @media (prefers-reduced-motion:reduce){.fp-mk,.fp-mk img,.fp-mk video{transition:none}}
 .fp{--goldhi:#E7C879;--cream:#FBF6E6;--ink:#14201A;--ink2:#4A554E;--gold:#B08526;color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:0 0 40px}
