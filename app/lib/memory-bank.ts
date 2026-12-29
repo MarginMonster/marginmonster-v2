@@ -22,7 +22,7 @@ export const memoryLook = (v: unknown): MemoryLook => (MEMORY_LOOKS.some((l) => 
 
 /** Somebody who was there: a name, who they are in a few words, and — where the member picked one of their own cast — that
  *  cast member's id (the film is made with THEIR face; nobody's likeness is invented from a name). */
-export type MemoryPerson = { name: string; who: string; castId?: string };
+export type MemoryPerson = { name: string; who: string; castId?: string; castName?: string };
 export type MemoryIn = { title: string; story: string; people: MemoryPerson[]; whenText: string; place: string; look: MemoryLook };
 export type MemoryRow = MemoryIn & { id: string; createdAt: string };
 
@@ -47,15 +47,17 @@ export function cleanMemory(raw: unknown): { ok: true; memory: MemoryIn } | { ok
   const seen = new Set<string>();
   const people = (Array.isArray(r.people) ? r.people : []).map((p) => {
     const q = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
-    const castId = one(q.castId, 120);
-    return { name: one(q.name, MEMORY_NAME_MAX), who: one(q.who, MEMORY_WHO_MAX), ...(castId ? { castId } : {}) };
+    const castId = one(q.castId, 120), castName = castId ? one(q.castName, MEMORY_NAME_MAX) : "";
+    return { name: one(q.name, MEMORY_NAME_MAX), who: one(q.who, MEMORY_WHO_MAX), ...(castId ? { castId } : {}), ...(castName ? { castName } : {}) };
   }).filter((p) => { const k = p.name.toLowerCase(); if (!p.name || seen.has(k)) return false; seen.add(k); return true; }).slice(0, MEMORY_PEOPLE_MAX);
   return { ok: true, memory: { title: one(r.title, MEMORY_TITLE_MAX) || memoryTitle(story), story, people, whenText: one(r.whenText, MEMORY_WHEN_MAX), place: one(r.place, MEMORY_PLACE_MAX), look: memoryLook(r.look) } };
 }
 
-/** The people line of the film's words: everyone named, with who they are where it was said. */
+/** The people line of the film's words: everyone named, with who they are where it was said — and WHO PLAYS THEM, by the
+ *  cast member's own name: the Movie Maker keeps a cast it was not handed by hand only when the idea names them (web.film.tsx
+ *  → saidOurs; proven live 2026-12-29: unnamed, the two standing in the room gave way to the people the telling described). */
 const peopleLine = (people: readonly MemoryPerson[]): string =>
-  people.length ? `Who was there: ${people.map((p) => (p.who ? `${p.name} (${p.who})` : p.name)).join("; ")}.` : "";
+  people.length ? `Who was there: ${people.map((p) => `${p.name}${p.castId && p.castName ? `, played by ${p.castName}` : ""}${p.who ? ` (${p.who})` : ""}`).join("; ")}.` : "";
 
 /** THE WORDS THE FILM IS MADE FROM — what lands in the room's own idea box, to be read and changed before anything is
  *  written. The telling stays the member's, word for word; around it: when and where, who was there, how it should look,

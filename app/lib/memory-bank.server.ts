@@ -6,7 +6,7 @@ import { MEMORY_KEEP_MAX, MEMORY_NAME_MAX, MEMORY_WHO_MAX, filmIsOfMemory, memor
 const peopleOf = (raw: string): MemoryPerson[] => {
   try {
     const a = JSON.parse(raw || "[]");
-    return (Array.isArray(a) ? a : []).filter((p) => p && typeof p.name === "string" && p.name.trim()).map((p) => ({ name: String(p.name).slice(0, MEMORY_NAME_MAX), who: typeof p.who === "string" ? p.who.slice(0, MEMORY_WHO_MAX) : "", ...(typeof p.castId === "string" && p.castId ? { castId: p.castId.slice(0, 120) } : {}) }));
+    return (Array.isArray(a) ? a : []).filter((p) => p && typeof p.name === "string" && p.name.trim()).map((p) => ({ name: String(p.name).slice(0, MEMORY_NAME_MAX), who: typeof p.who === "string" ? p.who.slice(0, MEMORY_WHO_MAX) : "", ...(typeof p.castId === "string" && p.castId ? { castId: p.castId.slice(0, 120), ...(typeof p.castName === "string" && p.castName ? { castName: p.castName.slice(0, MEMORY_NAME_MAX) } : {}) } : {}) }));
   } catch { return []; }
 };
 

@@ -466,7 +466,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   // (2026-12-01: a house's hall counts its revolving cast's TURNS and keeps two marks — a number and two yes/no's, none of
   //  them a cast: who stands there is worked out from the roster each time, and becomes `storyPick` when picked or started)
   const roomState = ui.slice(ui.indexOf("  const pageHasWork = "), ui.indexOf("  const roomRateOf = ")).match(/const \[\w+, \w+\] = useState[^;]*;/g) || [];
-  assert.deepEqual(roomState, ["const [hallTurn, setHallTurn] = useState(0);", "const [hallHeld, setHallHeld] = useState(false);", "const [hallSaved, setHallSaved] = useState(false);"]);
+  // (12-29: …and one more yes/no, `castExact` — a sender’s people are the cast exactly, the hall stands nobody beside them; still not a cast)
+  assert.deepEqual(roomState, ["const [castExact, setCastExact] = useState(false);", "const [hallTurn, setHallTurn] = useState(0);", "const [hallHeld, setHallHeld] = useState(false);", "const [hallSaved, setHallSaved] = useState(false);"]);
   assert.equal(count(view, "useState"), 2, "imported, and the open tray");
   assert.ok(view.includes("const [open, setOpen] = useState<number | \"monster\" | null>(null);"));
   // …so what is SENT is what it always was: the Cast step's picks, in the builder's own hidden fields
@@ -602,7 +603,7 @@ test("the revolve: the customer's own avatars first, one place a turn, nobody in
   assert.equal(revolves({ count: 2, picked: 0 }), false, "nobody to change to");
   assert.equal(REVOLVE_MS, 5000);
   // the page: the hall's clock counts the turns; a tap of the cast, a kept cast and a pick each stop it; never under a script
-  assert.ok(ui.includes("const hallOn = roomSynced && !pageHasWork && isHouse(room);"));
+  assert.ok(ui.includes("const hallOn = roomSynced && !pageHasWork && isHouse(room) && !castExact;"));
   assert.ok(ui.includes("const hallRevolves = HALL_REVOLVES && hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });"));
   assert.ok(ui.includes("onTurn: () => setHallTurn((n) => n + 1),") && ui.includes("onHold: () => setHallHeld(true),") && ui.includes("if (keptStopsRevolve(back)) setHallSaved(true);"));
   const star = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomMonster = "));

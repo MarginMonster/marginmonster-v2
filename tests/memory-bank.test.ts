@@ -13,7 +13,7 @@ import { ROOM_ORDER } from "../app/lib/film-rooms.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
-const LAKE = { story: "We drove to the lake in Dad's old red truck. The dog jumped in before anyone else and Grandma laughed so hard she dropped the picnic basket.", whenText: "Summer 1987", place: "Lake Erie", look: "homevideo", people: [{ name: "Rose", who: "my grandmother, silver hair, blue cardigan" }, { name: "Dad", who: "", castId: "cav123" }] };
+const LAKE = { story: "We drove to the lake in Dad's old red truck. The dog jumped in before anyone else and Grandma laughed so hard she dropped the picnic basket.", whenText: "Summer 1987", place: "Lake Erie", look: "homevideo", people: [{ name: "Rose", who: "my grandmother, silver hair, blue cardigan" }, { name: "Dad", who: "", castId: "cav123", castName: "OMAR" }] };
 
 test("a memory is cleaned, never trusted: too short is refused, people are capped, nobody twice, the look is one of ours", () => {
   assert.deepEqual(cleanMemory({ story: "short" }), { ok: false, error: "Tell us a little more about what happened." });
@@ -42,7 +42,8 @@ test("the film's words: the telling word for word, then when, where, who and how
   const idea = memoryIdea(c.memory);
   assert.ok(idea.startsWith("Remember that time: Summer 1987, Lake Erie. We drove to the lake in Dad's old red truck."));
   assert.ok(idea.includes(LAKE.story), "their words, unchanged");
-  assert.ok(idea.includes("Who was there: Rose (my grandmother, silver hair, blue cardigan); Dad."));
+  assert.ok(idea.includes("Who was there: Rose (my grandmother, silver hair, blue cardigan); Dad, played by OMAR."), "a picked cast member is NAMED: the room keeps them only then");
+  assert.equal(cleanMemory({ story: LAKE.story, people: [{ name: "Dad", who: "", castName: "OMAR" }] }).ok && JSON.stringify((cleanMemory({ story: LAKE.story, people: [{ name: "Dad", who: "", castName: "OMAR" }] }) as { memory: { people: unknown[] } }).memory.people), '[{"name":"Dad","who":""}]', "no name without the pick");
   assert.ok(idea.includes("home video") && idea.includes("belong to that time") && idea.endsWith("nothing happens that was not told."));
   assert.deepEqual(memoryCastIds(c.memory), ["cav123"]);
   // the longest memory anybody can keep still fits, and still ends on the rule
@@ -80,6 +81,10 @@ test("the telling reaches the room WHOLE: the handoff carries it past 400 only w
   assert.equal(readHandoff(packHandoff(idea, now, IDEA_MAX), now + IDEA_HANDOFF_MS + 1, IDEA_MAX), null);
   const film = read("app/routes/web.film.tsx");
   assert.ok(film.includes("readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now(), IDEA_MAX)"));
+  // …and its people EXACTLY: the room stands nobody of its own beside them (a stand-in played the grandmother, live, 12-29)
+  assert.ok(read("app/routes/web.memories.tsx").includes("navigate(`/web/film?room=${MEMORY_ROOM}&idea=1&cast=exact`);"));
+  assert.ok(film.includes('if (searchParams.get("cast") === "exact") setCastExact(true);') && film.includes('rest.delete("cast");'));
+  assert.ok(film.includes("const hallOn = roomSynced && !pageHasWork && isHouse(room) && !castExact;") && film.includes("useEffect(() => { if (!roomKey) setCastExact(false); }, [roomKey]);"));
   assert.ok(ROOM_ORDER.includes(MEMORY_ROOM), "the room a memory is filmed in exists");
 });
 
@@ -89,7 +94,7 @@ test("the page: his to place (admin-only behind one switch), two-step remove, no
   assert.equal((page.match(/if \(!open\(account\.email\)\) throw new Response\("Not found", \{ status: 404 \}\);/g) || []).length, 2, "the loader and the action");
   assert.ok(!/spendTokens|enqueue|createJob/.test(page), "the bank spends nothing: the Movie Maker does, in the open");
   assert.ok(page.includes("arm === m.id") && page.includes('intent: "remove"') && page.includes("Yes, remove it"));
-  assert.ok(page.includes("mine.has(p.castId)"), "somebody is only played by this shop's own cast");
+  assert.ok(page.includes("p.castId && mine.has(p.castId) ?") && page.includes("castName: mine.get(p.castId)"), "somebody is only played by this shop's own cast, under the name the shop has for them");
   assert.ok(page.includes("dangerouslySetInnerHTML={{ __html: HELPURR_CSS + CSS }}"));
   // not linked from anywhere until he says where it goes
   for (const f of ["app/routes/web.tsx", "app/components/film/FilmPremiere.tsx", "app/lib/dont-know.ts"]) assert.ok(!read(f).includes("/web/memories"), f);

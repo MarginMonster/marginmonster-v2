@@ -3929,6 +3929,11 @@ export default function FilmStudio() {
    * this page puts it in the room's own box, once: the box IS `topic`, so it is the builder's too. Read only where the
    * address asks; removed once read; then the address is tidied THROUGH THE ROUTER (behind its back it does not hold —
    * the Next-episode note above). Nothing is written, made or spent: the room's Start is still the person's. */
+  /* AN EXACT CAST (memory-bank.ts, 2026-12-29 — `?cast=exact`, said by a page that sends a room its people): the hall stands
+   * nobody of ours in a place nobody was picked for. Who the sender picked is the cast; anybody else is made from the idea's
+   * own words (found live: a memory's "Rosa, silver hair, blue cardigan" was played by whoever stood in the second place).
+   * Read once with the idea, and gone when the room is left. */
+  const [castExact, setCastExact] = useState(false);
   const ideaBrought = useRef(false);
   useEffect(() => {
     if (ideaBrought.current || searchParams.get("idea") !== "1") return;
@@ -3941,9 +3946,11 @@ export default function FilmStudio() {
     const r = roomOf(rooms, searchParams.get("room"));
     const want = (searchParams.get("pick") || "").trim().toLowerCase();
     if (r && want && r.options.some((op) => op.key === want)) setRoomPick(want);
+    if (searchParams.get("cast") === "exact") setCastExact(true);
     const rest = new URLSearchParams(searchParams);
     rest.delete("idea");
     rest.delete("pick");
+    rest.delete("cast");
     navigate({ search: rest.toString() ? `?${rest.toString()}` : "" }, { replace: true, preventScrollReset: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* FROM /web/narrated (narrated-formats.ts → packTell): the format, the idea, its facts, the narrator, the length and the shape were
@@ -4002,7 +4009,8 @@ export default function FilmStudio() {
   const [hallTurn, setHallTurn] = useState(0);
   const [hallHeld, setHallHeld] = useState(false);
   const [hallSaved, setHallSaved] = useState(false);
-  const hallOn = roomSynced && !pageHasWork && isHouse(room);
+  const hallOn = roomSynced && !pageHasWork && isHouse(room) && !castExact;
+  useEffect(() => { if (!roomKey) setCastExact(false); }, [roomKey]);
   // (the KIDS house recommends the stock cartoons — kidsHallFaces, as the Kids room always has — never photoreal grown-ups
   //  or anyone's own characters: 2026-12-07, its first look had two men in suits standing in the playroom)
   const hallOrder = hallOn ? (room?.key === "kids" ? kidsFaces.map((f) => f.id) : revolveOrder(starRoster)) : [];

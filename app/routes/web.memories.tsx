@@ -46,8 +46,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const c = cleanMemory(raw);
       if (!c.ok) return json({ ok: false, error: c.error, id: "", film: false, removed: false }, { status: 400 });
       // (somebody may only be played by one of THIS shop's own cast)
-      const mine = new Set((await customCastFor(shop.id)).map((x) => x.id));
-      const memory: MemoryIn = { ...c.memory, people: c.memory.people.map((p) => (p.castId && !mine.has(p.castId) ? { name: p.name, who: p.who } : p)) };
+      // (…and under that cast member's OWN name, as the shop has it: the film's words say who plays whom)
+      const mine = new Map((await customCastFor(shop.id)).map((x) => [x.id, x.name] as const));
+      const memory: MemoryIn = { ...c.memory, people: c.memory.people.map((p) => (p.castId && mine.has(p.castId) ? { name: p.name, who: p.who, castId: p.castId, castName: mine.get(p.castId) || "" } : { name: p.name, who: p.who })) };
       const id = await saveMemory(shop.id, memory, String(form.get("id") || "") || undefined);
       if (!id) return json({ ok: false, error: "Your memory bank is full. Remove one to keep another.", id: "", film: false, removed: false }, { status: 400 });
       return json({ ok: true, id, film: form.get("film") === "1", error: "", removed: false });
@@ -90,11 +91,12 @@ export default function Memories() {
   useEffect(() => { const id = window.setInterval(() => setNudge((n) => (n + 1) % NUDGES.length), 9000); return () => window.clearInterval(id); }, []);
 
   /** FILM IT: the telling rides this tab to the Movie Maker's room (never the address), the people picked ride the room's
-   *  own cast memory — nobody picked, and the room opens with empty places: the characters are made from the telling. */
+   *  own cast memory, EXACTLY (`cast=exact`: the room stands nobody of its own beside them) — nobody picked, and the room
+   *  opens with empty places: the people are made from the telling. */
   const film = (m: MemoryIn) => {
     try { window.sessionStorage.setItem(IDEA_HANDOFF_KEY, packHandoff(memoryIdea(m), Date.now(), IDEA_MAX)); } catch { /* the room still opens */ }
     try { window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), MEMORY_ROOM, { cast: memoryCastIds(m), monster: null }))); } catch { /* a private window */ }
-    navigate(`/web/film?room=${MEMORY_ROOM}&idea=1`);
+    navigate(`/web/film?room=${MEMORY_ROOM}&idea=1&cast=exact`);
   };
   const clear = () => { setStory(""); setWhenText(""); setPlace(""); setLook("film"); setPeople([{ ...BLANK }]); setEditId(""); };
   const send = (andFilm: boolean) => {
@@ -164,10 +166,10 @@ export default function Memories() {
               {d.cast.length ? (
                 <div className="mb-faces" role="group" aria-label={t("Played by")}>
                   <span className="mb-faces-l">{t("Played by")}</span>
-                  <button type="button" className={`mb-face none${p.castId ? "" : " on"}`} aria-pressed={!p.castId} onClick={() => setPerson(i, { castId: undefined })}>{t("Someone new")}</button>
+                  <button type="button" className={`mb-face none${p.castId ? "" : " on"}`} aria-pressed={!p.castId} onClick={() => setPerson(i, { castId: undefined, castName: undefined })}>{t("Someone new")}</button>
                   {d.cast.map((c) => (
                     <button key={c.id} type="button" className={`mb-face${p.castId === c.id ? " on" : ""}`} aria-pressed={p.castId === c.id} title={c.name}
-                      onClick={() => setPerson(i, { castId: p.castId === c.id ? undefined : c.id })}><img src={c.img} alt="" loading="lazy" /><em>{c.name}</em></button>
+                      onClick={() => setPerson(i, p.castId === c.id ? { castId: undefined, castName: undefined } : { castId: c.id, castName: c.name })}><img src={c.img} alt="" loading="lazy" /><em>{c.name}</em></button>
                   ))}
                 </div>
               ) : null}
