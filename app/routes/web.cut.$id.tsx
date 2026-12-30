@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixCharge, cutFixOpen, fixWords, fixWantsSound, fixBig, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
+import { capsFromHeard, cutCapStyleOf, edlParts, CAP_MAX, CUT_CAP_STYLES, CUT_SPEEDS, type CutCapStyle, cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixCharge, cutFixOpen, fixWords, fixWantsSound, fixBig, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -41,6 +41,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (q.get("prep") === "1") {
     try { const { cutPrep, ensureProxy, proxyOf } = await import("../lib/cut-prep.server"); const prep = await cutPrep(videoUrl); ensureProxy(videoUrl); return json({ prep, proxy: proxyOf(videoUrl) }); }
     catch (e) { console.error(`[cut] first look failed: ${e instanceof Error ? e.message.slice(0, 300) : e}`); return json({ prep: null }); }
+  }
+  // WHAT IS SAID in it, word by word (the page writes each scene's caption from these). Heard once, kept.
+  if (q.get("heard") === "1") {
+    try { const { cutHeard } = await import("../lib/cut-captions.server"); const { normalizeContentLang } = await import("../lib/content-lang"); return json({ heard: await cutHeard(videoUrl, normalizeContentLang(await readUiLang(request))) }); }
+    catch (e) { console.error(`[cut] could not be heard: ${e instanceof Error ? e.message.slice(0, 200) : e}`); return json({ heard: [] }); }
   }
   // (is the light editing copy there yet? asked every few seconds until it is)
   if (q.get("proxy") === "1") { const { ensureProxy, proxyOf } = await import("../lib/cut-prep.server"); ensureProxy(videoUrl); return json({ proxy: proxyOf(videoUrl) }); }
@@ -132,7 +137,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"cut"' } } });
     if (making >= 3) return json({ error: tr(lang, "Three cuts are already being saved. Wait for one to land in your Archive.") });
     cost = TOKEN_COST.videoEdit;
-    payload = { sourceVideoUrl: videoUrl, editOp: "cut", edl: JSON.stringify(pieces), title: `${title} (cut)`, cutOf: a.id };
+    const { normalizeContentLang } = await import("../lib/content-lang");
+    const edl = pieces.some((p) => p.cap) ? { pieces, caps: edlParts(form.get("edl")).caps, lang: normalizeContentLang(lang) } : pieces;
+    payload = { sourceVideoUrl: videoUrl, editOp: "cut", edl: JSON.stringify(edl), title: `${title} (cut)`, cutOf: a.id };
   }
   let owed = 0, extra = 0;
   try {
@@ -180,7 +187,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, optsLabel
       </span>
       <span className="ce-pic">
         {p.add ? <i className="ce-addt" style={{ width: W }}>🎬 {p.name || ""}</i> : tiles.map((tl, k) => <i key={k} style={{ width: tl.w, backgroundImage: `url(${prep.strip})`, backgroundPositionX: tl.x }} />)}
-        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}</em>{opts > 1 && <b className="ce-opts">{optsLabel}</b>}{busy && <b className="ce-busy">✨</b>}{fresh && <b className="ce-new" />}
+        <em>{p.alt && !p.add ? "✨ " : ""}{i + 1}{take}{s !== 1 ? ` · ${s}×` : ""}{p.mute ? " · 🔇" : ""}{p.cap ? " · 💬" : ""}</em>{opts > 1 && <b className="ce-opts">{optsLabel}</b>}{busy && <b className="ce-busy">✨</b>}{fresh && <b className="ce-new" />}
       </span>
       <span className="ce-snd"><canvas ref={cv} /></span>
       {on && (!p.alt || p.add) && (["a", "b"] as const).map((sd) => <span key={sd} className={`ce-trim ${sd}`} onPointerDown={(e) => onTrim(i, sd, e)} onPointerMove={(e) => onTrim(i, sd, e)} onPointerUp={(e) => onTrim(i, sd, e)} onPointerCancel={(e) => onTrim(i, sd, e)} onClick={(e) => e.stopPropagation()} />)}
@@ -193,6 +200,10 @@ export default function CutEditor() {
   const t = useT();
   const look = useFetcher<{ prep: CutPrep | null; proxy?: string }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
+  const hear = useFetcher<{ heard?: Array<{ word: string; start: number; end: number }> }>();
+  const [capStyle, setCapStyle] = useState<CutCapStyle>("subtitles");
+  const [capNote, setCapNote] = useState("");
+  const heardFor = useRef(false);
   const ask = useFetcher<{ ok?: boolean; error?: string; now?: number }>();
   const made = useFetcher<{ fixes: Fix[]; making: Mk[]; fails: Mk[] }>();
   const [pieces, setPieces] = useState<CutPiece[]>([]);
@@ -406,7 +417,21 @@ export default function CutEditor() {
 
   const untouched = !prep || isUntouched(pieces, prep.dur);
   const saving = save.state !== "idle", saved = !!save.data?.ok && !saving;
-  const doSave = () => { save.submit({ intent: "save", edl: JSON.stringify(pieces) }, { method: "post" }); setSheet(null); };
+  const anyCap = pieces.some((p) => p.cap);
+  const doSave = () => { save.submit({ intent: "save", edl: JSON.stringify(anyCap ? { pieces, caps: cutCapStyleOf(capStyle) } : pieces) }, { method: "post" }); setSheet(null); };
+  // CAPTIONS FROM THE SOUND: every scene's words written for the maker, who can then change any line
+  const writeCaps = () => { if (hear.state !== "idle") return; heardFor.current = true; setCapNote(""); hear.load(`?heard=1`); };
+  useEffect(() => {
+    if (!heardFor.current || hear.state !== "idle" || !hear.data) return;
+    heardFor.current = false;
+    const caps = capsFromHeard(pieces, hear.data.heard || []);
+    if (!caps.some(Boolean)) { setCapNote(t("No talking was heard in this video. Tap a scene and type its caption.")); return; }
+    push(); setPieces(pieces.map((p, i) => { const n = { ...p }; if (caps[i]) n.cap = caps[i]; return n; }));
+    setCapNote(t("Captions written on {n} scenes. Tap a scene to change its words.", { n: caps.filter(Boolean).length }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hear.state, hear.data]);
+  const clearCaps = () => { push(); setPieces(pieces.map((p) => { const n = { ...p }; delete n.cap; return n; })); setCapNote(""); };
+  const typeCap = (v: string) => setPieces(pieces.map((p, k) => { if (k !== sel) return p; const n = { ...p }; if (v) n.cap = v.slice(0, CAP_MAX); else delete n.cap; return n; }));
   const lv = prep && here && !here.mute ? levelAt(prep.levels, pos.src) : 0;
   const now = (starts[pos.i] || 0) + (here ? (pos.src - here.a) / speedOf(here) : 0);
   const grabbed = sel >= 0 ? pieces[sel] : null;
@@ -452,6 +477,7 @@ export default function CutEditor() {
         <div className="ce-view" style={{ ["--arn" as string]: String(prep.w > 0 && prep.h > 0 ? prep.w / prep.h : 16 / 9) }}>
           <video ref={v} src={look.data?.proxy || d.videoUrl} playsInline preload="auto" onClick={play} />
           <video ref={av} className="ce-alt" playsInline preload="auto" onClick={play} style={{ opacity: 0 }} />
+          {here?.cap && <span className={`ce-cap ${capStyle}`} aria-hidden="true">{here.cap}</span>}
         </div>
 
         <aside className="ce-panel">
@@ -474,6 +500,11 @@ export default function CutEditor() {
                 <span><b>{t("Smooth the bumpy joins")}</b><small>{t("Blends {n} rough cuts so they flow. Free.", { n: fixable })}</small></span>
               </button>
             )}
+            <button type="button" className="ce-act" onClick={anyCap ? clearCaps : writeCaps} disabled={hear.state !== "idle"}>
+              <span className="ce-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 11h4M13 11h4M7 15h7" /></svg></span>
+              <span><b>{hear.state !== "idle" ? t("Listening to your video…") : anyCap ? t("Take the captions off") : t("Add captions")}</b><small>{hear.state !== "idle" ? t("About twenty seconds.") : anyCap ? t("Removes the words from every scene.") : t("Writes what is said onto every scene. You can change any line.")}</small></span>
+            </button>
+            {capNote && <p className="ce-hint">{capNote}</p>}
             {(nWait > 0 || fresh.some((k) => idxOf(k) >= 0)) && (
               <div className="ce-tray">
                 <b>{t("Edits being made")}{nWait ? ` · ${nWait}` : ""}</b>
@@ -497,6 +528,16 @@ export default function CutEditor() {
               <span><b>{grabbed.add ? t("Added clip") : t("Scene {n}", { n: sel + 1 })}</b><small>{t("{s} seconds", { s: pieceSeconds(grabbed).toFixed(1) })}{grabbed.alt && !grabbed.add ? ` · ${t("remade")}` : ""}</small></span>
               <button type="button" className="ce-del" onClick={() => setSheet({ k: "del" })} disabled={pieces.length < 2}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>{t("Delete")}</button>
               <button type="button" className="ce-x" onClick={() => setSel(-1)} aria-label={t("Let go of this piece")} title={t("Let go of this piece")}>{t("Done")}</button>
+            </div>
+            <div className="ce-kit">
+              <label htmlFor="ce-cap">💬 {t("Words on screen")}</label>
+              <textarea id="ce-cap" value={grabbed.cap || ""} maxLength={CAP_MAX} rows={2} onFocus={push} onChange={(e) => typeCap(e.target.value)} placeholder={t("Type a caption for this scene")} />
+              <div className="ce-kitrow">
+                <span className="ce-seg" role="group" aria-label={t("Speed")}>
+                  {CUT_SPEEDS.map((sp) => <button type="button" key={sp} className={speedOf(grabbed) === sp ? "on" : ""} aria-pressed={speedOf(grabbed) === sp} onClick={() => edit(sel, (p) => { if (sp === 1) delete p.speed; else p.speed = sp; })}>{sp}×</button>)}
+                </span>
+                <button type="button" className={`ce-mute${grabbed.mute ? " on" : ""}`} aria-pressed={!!grabbed.mute} onClick={() => edit(sel, (p) => { if (p.mute) delete p.mute; else p.mute = true; })}>{grabbed.mute ? `🔇 ${t("Sound off")}` : `🔊 ${t("Sound on")}`}</button>
+              </div>
             </div>
             {d.canFix && !grabbed.add && (
               <div className="ce-magic">
@@ -592,6 +633,12 @@ export default function CutEditor() {
           {sheet.k === "save" && (<>
             <h2>{t("Save this cut?")}</h2>
             <p>{t("It is saved as a new video, {len} long. Your original stays exactly as it was.", { len: fmt(total) })}</p>
+            {anyCap && (
+              <div className="ce-capstyle" role="group" aria-label={t("Captions")}>
+                <b>{t("Captions")}</b>
+                {CUT_CAP_STYLES.map((k) => <button type="button" key={k} className={capStyle === k ? "on" : ""} aria-pressed={capStyle === k} onClick={() => setCapStyle(k)}>{t(k === "subtitles" ? "Subtitles" : k === "bold" ? "Bold" : "Highlight")}</button>)}
+              </div>
+            )}
             <button type="button" className="ce-go" onClick={doSave}>{t("Save my cut")}<small>{t("{n} tokens · ready in about a minute", { n: d.cost })}</small></button>
           </>)}
         </aside>
@@ -642,6 +689,24 @@ a.ce-act{text-decoration:none}
 .ce-grabbed b{display:block;font:800 17px/1.15 Poppins,system-ui,sans-serif}.ce-grabbed small{color:var(--soft);font-size:13.5px}
 .ce-grabbed span{flex:1;min-width:0}
 .ce-x{min-height:40px;padding:0 16px!important;border-radius:99px;background:var(--tint)!important;color:var(--green)!important;font-weight:700;font-size:14px}
+.ce-kit{display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:18px;background:#fff;box-shadow:0 0 0 1.5px var(--line)}
+.ce-kit label{font:800 14.5px/1.25 Poppins,system-ui,sans-serif}
+.ce-kit textarea{width:100%;border:0;border-radius:14px;padding:9px 12px;background:var(--cream,#FAF6EC);box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}
+.ce-kit textarea:focus{outline:none;box-shadow:0 0 0 2.5px var(--green)}
+.ce-kitrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ce-seg{display:flex;flex:1 1 180px;gap:4px;padding:4px;border-radius:14px;background:rgba(20,32,26,.06)}
+.ce-seg button{flex:1;min-height:40px;border-radius:11px;background:none!important;color:var(--soft)!important;font:800 14px Poppins,system-ui,sans-serif;padding:0 6px!important}
+.ce-seg button.on{background:#fff!important;color:var(--green)!important;box-shadow:0 2px 6px -2px rgba(20,32,26,.35)}
+.ce-mute{flex:none;min-height:48px;border-radius:14px;padding:0 14px!important;background:rgba(20,32,26,.06)!important;color:var(--ink)!important;font:800 13.5px Poppins,system-ui,sans-serif;white-space:nowrap}
+.ce-mute.on{background:#FBE9E6!important;color:#A3271C!important}
+.ce-cap{position:absolute;left:6%;right:6%;bottom:7%;text-align:center;pointer-events:none;color:#fff;font:700 clamp(12px,2.4vh,19px)/1.3 Poppins,system-ui,sans-serif;text-shadow:0 2px 4px #000,0 0 2px #000;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ce-cap.subtitles{background:rgba(0,0,0,.5);border-radius:8px;padding:4px 8px}
+.ce-cap.bold,.ce-cap.highlight{bottom:16%;font-weight:900;font-size:clamp(14px,3vh,24px);text-transform:uppercase;-webkit-text-stroke:1px #000}
+.ce-cap.highlight{color:#FFE14A}
+.ce-capstyle{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+.ce-capstyle b{font:800 14px Poppins,system-ui,sans-serif;margin-right:4px}
+.ce-capstyle button{min-height:44px;border-radius:13px;padding:0 14px!important;background:rgba(20,32,26,.06)!important;color:var(--ink)!important;font:800 13.5px Poppins,system-ui,sans-serif}
+.ce-capstyle button.on{background:var(--green)!important;color:#fff!important}
 .ce-magic{display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:18px;background:linear-gradient(160deg,#FFF8DD,#FFFDF4);box-shadow:0 0 0 2px var(--gold)}
 .ce-magic label{font:800 14.5px/1.25 Poppins,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ce-magic textarea{width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff;box-shadow:0 0 0 1.5px var(--line);font:500 16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);resize:none}

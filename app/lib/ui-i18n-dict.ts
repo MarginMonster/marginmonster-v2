@@ -9,6 +9,18 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "That is today's {n} uploads. Come back tomorrow for more.": "Ya son las {n} subidas de hoy. Vuelve mañana para más.",
+  "No talking was heard in this video. Tap a scene and type its caption.": "No se oyó a nadie hablar en este video. Toca una escena y escribe su subtítulo.",
+  "Captions written on {n} scenes. Tap a scene to change its words.": "Subtítulos escritos en {n} escenas. Toca una escena para cambiar sus palabras.",
+  "Listening to your video…": "Escuchando tu video…",
+  "Take the captions off": "Quitar los subtítulos",
+  "Add captions": "Añadir subtítulos",
+  "About twenty seconds.": "Unos veinte segundos.",
+  "Removes the words from every scene.": "Quita las palabras de todas las escenas.",
+  "Writes what is said onto every scene. You can change any line.": "Escribe lo que se dice en cada escena. Puedes cambiar cualquier línea.",
+  "Type a caption for this scene": "Escribe un subtítulo para esta escena",
+  "Sound off": "Sin sonido",
+  "Sound on": "Con sonido",
   "{n} tokens · given back if it fails": "{n} tokens · se devuelven si falla",
   "Kind of cast": "Tipo de reparto",
   "That upload didn't arrive whole. Try again.": "La subida no llegó completa. Inténtalo de nuevo.",
@@ -5224,6 +5236,18 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "That is today's {n} uploads. Come back tomorrow for more.": "C'est les {n} envois d'aujourd'hui. Revenez demain pour en ajouter.",
+  "No talking was heard in this video. Tap a scene and type its caption.": "Aucune parole entendue dans cette vidéo. Touchez une scène et écrivez son sous-titre.",
+  "Captions written on {n} scenes. Tap a scene to change its words.": "Sous-titres écrits sur {n} scènes. Touchez une scène pour changer ses mots.",
+  "Listening to your video…": "Écoute de votre vidéo…",
+  "Take the captions off": "Retirer les sous-titres",
+  "Add captions": "Ajouter des sous-titres",
+  "About twenty seconds.": "Environ vingt secondes.",
+  "Removes the words from every scene.": "Retire les mots de toutes les scènes.",
+  "Writes what is said onto every scene. You can change any line.": "Écrit ce qui est dit sur chaque scène. Vous pouvez changer chaque ligne.",
+  "Type a caption for this scene": "Écrivez un sous-titre pour cette scène",
+  "Sound off": "Son coupé",
+  "Sound on": "Son activé",
   "{n} tokens · given back if it fails": "{n} jetons · rendus en cas d'échec",
   "Kind of cast": "Type de casting",
   "That upload didn't arrive whole. Try again.": "L'envoi n'est pas arrivé en entier. Réessayez.",
@@ -10422,6 +10446,18 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "That is today's {n} uploads. Come back tomorrow for more.": "Das waren die {n} Uploads für heute. Morgen geht es weiter.",
+  "No talking was heard in this video. Tap a scene and type its caption.": "In diesem Video war keine Sprache zu hören. Tippe auf eine Szene und schreib ihren Untertitel.",
+  "Captions written on {n} scenes. Tap a scene to change its words.": "Untertitel auf {n} Szenen geschrieben. Tippe auf eine Szene, um ihre Worte zu ändern.",
+  "Listening to your video…": "Dein Video wird angehört…",
+  "Take the captions off": "Untertitel entfernen",
+  "Add captions": "Untertitel hinzufügen",
+  "About twenty seconds.": "Etwa zwanzig Sekunden.",
+  "Removes the words from every scene.": "Entfernt die Worte aus jeder Szene.",
+  "Writes what is said onto every scene. You can change any line.": "Schreibt das Gesagte auf jede Szene. Du kannst jede Zeile ändern.",
+  "Type a caption for this scene": "Schreib einen Untertitel für diese Szene",
+  "Sound off": "Ton aus",
+  "Sound on": "Ton an",
   "{n} tokens · given back if it fails": "{n} Tokens · bei Fehlschlag zurück",
   "Kind of cast": "Art der Besetzung",
   "That upload didn't arrive whole. Try again.": "Der Upload kam nicht vollständig an. Versuch es noch einmal.",
@@ -15629,6 +15665,18 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "That is today's {n} uploads. Come back tomorrow for more.": "今天的 {n} 次上传已用完。明天再来。",
+  "No talking was heard in this video. Tap a scene and type its caption.": "这个视频里没有听到说话声。点一个场景,输入它的字幕。",
+  "Captions written on {n} scenes. Tap a scene to change its words.": "已为 {n} 个场景写好字幕。点一个场景可以改字。",
+  "Listening to your video…": "正在听你的视频…",
+  "Take the captions off": "去掉字幕",
+  "Add captions": "添加字幕",
+  "About twenty seconds.": "大约二十秒。",
+  "Removes the words from every scene.": "去掉每个场景上的文字。",
+  "Writes what is said onto every scene. You can change any line.": "把说的话写到每个场景上。每一句都可以改。",
+  "Type a caption for this scene": "为这个场景输入字幕",
+  "Sound off": "静音",
+  "Sound on": "有声音",
   "{n} tokens · given back if it fails": "{n} 代币 · 失败则退还",
   "Kind of cast": "演员类型",
   "That upload didn't arrive whole. Try again.": "上传没有完整送达，请再试一次。",
@@ -20887,6 +20935,18 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "That is today's {n} uploads. Come back tomorrow for more.": "آج کے {n} اپ لوڈز ہو گئے۔ مزید کے لیے کل آئیں۔",
+  "No talking was heard in this video. Tap a scene and type its caption.": "اس ویڈیو میں کوئی بات سنائی نہیں دی۔ کسی سین پر ٹیپ کریں اور اس کا کیپشن لکھیں۔",
+  "Captions written on {n} scenes. Tap a scene to change its words.": "{n} سینز پر کیپشنز لکھ دیے گئے۔ الفاظ بدلنے کے لیے سین پر ٹیپ کریں۔",
+  "Listening to your video…": "آپ کی ویڈیو سنی جا رہی ہے…",
+  "Take the captions off": "کیپشنز ہٹائیں",
+  "Add captions": "کیپشنز شامل کریں",
+  "About twenty seconds.": "تقریباً بیس سیکنڈ۔",
+  "Removes the words from every scene.": "ہر سین سے الفاظ ہٹا دیتا ہے۔",
+  "Writes what is said onto every scene. You can change any line.": "جو کہا گیا وہ ہر سین پر لکھ دیتا ہے۔ آپ کوئی بھی سطر بدل سکتے ہیں۔",
+  "Type a caption for this scene": "اس سین کے لیے کیپشن لکھیں",
+  "Sound off": "آواز بند",
+  "Sound on": "آواز آن",
   "{n} tokens · given back if it fails": "{n} ٹوکن · ناکامی پر واپس",
   "Kind of cast": "کاسٹ کی قسم",
   "That upload didn't arrive whole. Try again.": "اپ لوڈ مکمل نہیں پہنچا۔ دوبارہ کوشش کریں۔",

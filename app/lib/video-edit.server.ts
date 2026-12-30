@@ -34,7 +34,7 @@ import { needsShaping } from "./content-lang";
 import { captionGraph } from "./caption-burn.server";
 import { subtitleCards, subtitleChars } from "./narrated-core";
 import { readEdit } from "./edit-reader.server";
-import { altOk, altPath, fixWantsText, fixBig, editPlanFallback, editHeard, type EditHeard, cleanEdl, cutPlan, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
+import { altOk, altPath, fixWantsText, fixBig, editPlanFallback, editHeard, type EditHeard, cleanEdl, cutPlan, cutSpans, edlParts, partAudioFilter, partVideoFilter, BLEND_S, CUT_MIN_S, FIX_ENGINES, fixEngineOf, fixWindow, fixWords, fixAsk, type CutPart } from "./cut-edit";
 import { falEnabled, falVideoPoll } from "./fal-video.server";
 
 export type VideoEditOp = "trim" | "caption" | "speed" | "cut" | "fix";
@@ -341,6 +341,17 @@ async function cutVideo(params: EditVideoParams): Promise<string> {
     fs.writeFileSync(list, row.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
     await must(["-y", "-f", "concat", "-safe", "0", "-i", list, ...encodeTail(outPath)], outPath, "the join");
     assertPlayableVideo(outPath, 0.2);
+    // THE WORDS ON SCREEN (the owner 12-30: the Creator's Captions, inside the editor): each piece's caption over its own stretch of
+    // the finished cut, timed to the voice where one is heard. It can never cost the cut: anything wrong leaves the video without them.
+    if (pieces.some((p) => p.cap)) {
+      try {
+        const { captionFilm } = await import("./film-captions.server");
+        const { caps, lang } = edlParts(params.edl);
+        const drawn = await captionFilm({ filmPath: outPath, lines: pieces.map((p) => p.cap || ""), clipDurs: cutSpans(pieces), style: caps, lang, listenMs: 90_000, hold: true });
+        if (drawn === "off") console.error("[video-edit] cut: the captions were not drawn; the cut is saved without them");
+        else assertPlayableVideo(outPath, 0.2);
+      } catch (e) { console.error(`[video-edit] cut: captions failed, saved without them: ${e instanceof Error ? e.message.slice(0, 200) : e}`); }
+    }
     return await storeResult(outPath, fileName);
   } catch (e) {
     try { fs.rmSync(outPath, { force: true }); } catch { /* nothing to remove */ }

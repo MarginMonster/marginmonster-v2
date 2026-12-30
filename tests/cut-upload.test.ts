@@ -10,13 +10,16 @@ import { altOk } from "../app/lib/cut-edit.ts";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = (f: string) => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
 
-test("it is the owner's door until he says otherwise", () => {
-  assert.equal(cutUploadMode({}), "admin");
+test("it is open to every member (the owner 12-30); his door only, or shut, by the switch", () => {
+  assert.equal(cutUploadMode({}), "on");
   assert.equal(cutUploadMode({ CUT_UPLOAD: " ON " }), "on");
   assert.equal(cutUploadMode({ CUT_UPLOAD: "off" }), "off");
-  assert.equal(cutUploadMode({ CUT_UPLOAD: "yes" }), "admin");
+  assert.equal(cutUploadMode({ CUT_UPLOAD: "yes" }), "on");
+  assert.equal(cutUploadMode({ CUT_UPLOAD: "Admin" }), "admin");
   assert.equal(cutUploadOpen(true, {}), true);
-  assert.equal(cutUploadOpen(false, {}), false);
+  assert.equal(cutUploadOpen(false, {}), true);
+  assert.equal(cutUploadOpen(false, { CUT_UPLOAD: "admin" }), false);
+  assert.equal(cutUploadOpen(true, { CUT_UPLOAD: "admin" }), true);
   assert.equal(cutUploadOpen(false, { CUT_UPLOAD: "on" }), true);
   assert.equal(cutUploadOpen(true, { CUT_UPLOAD: "off" }), false);
 });
@@ -70,6 +73,9 @@ test("the door: signed in, gated, sized, disk-guarded, never a name from the mem
   assert.ok(door.includes("if (!cutUploadOpen(isAdminEmail(account.email))) return json({ error: tr(lang, \"Unknown edit.\") }, { status: 403 });"));
   assert.ok(door.indexOf("cutUploadOpen(isAdminEmail") < door.indexOf("request.formData()"), "refused before the file is read");
   assert.ok(door.includes("if (vid.size > CUT_UPLOAD_MAX_BYTES)"));
+  // a member needs a plan, and brings a day's worth at most: both said before the file is read
+  assert.ok(door.includes("if (!plan?.activePlan?.active) return json(") && door.includes("if (today >= CUT_UPLOAD_PER_DAY) return json("));
+  assert.ok(door.indexOf("today >= CUT_UPLOAD_PER_DAY") < door.indexOf("request.formData()"));
   assert.ok(door.includes("diskGuardWhy(freeGb, diskMinFreeGb(process.env))"));
   assert.ok(door.includes("if (dur > CUT_UPLOAD_MAX_S + 0.5)"));
   assert.ok(door.includes("const name = cutUploadName(crypto.createHash(\"sha1\").update(shop.id).digest(\"hex\"), crypto.randomBytes(10).toString(\"hex\"));"));

@@ -131,3 +131,43 @@ test("describe an edit: a short stretch is sent with what follows it (each engin
   assert.doesNotMatch(fixAsk("he storms out", "wan", true), /Change only that/);
 
 });
+
+// ── CAPTIONS (the owner 12-30: the Creator's Captions, inside the editor) ──
+import { cleanEdl as capClean, isUntouched as capUntouched, capsFromHeard, cutSpans, edlParts, capOf, CAP_MAX, BLEND_S as CAP_BLEND } from "../app/lib/cut-edit.ts";
+test("a piece keeps its caption: trimmed, one line, never longer than the limit; a caption alone is a change worth saving", () => {
+  const out = capClean([{ a: 0, b: 4, cap: "  Hello\n  there  " }, { a: 4, b: 10, cap: "x".repeat(900) }, { a: 10, b: 12, cap: 7 }], 12);
+  assert.ok(Array.isArray(out));
+  const p = out as Array<{ cap?: string }>;
+  assert.equal(p[0].cap, "Hello there"); assert.equal(p[1].cap!.length, CAP_MAX); assert.ok(!("cap" in p[2]));
+  assert.equal(capUntouched([{ a: 0, b: 12 }], 12), true);
+  assert.equal(capUntouched([{ a: 0, b: 12, cap: "Hi" }], 12), false);
+  assert.equal(capOf(null), "");
+});
+test("a saved cut is its pieces, or its pieces with how the captions are drawn and their language", () => {
+  const pieces = [{ a: 0, b: 5, cap: "Hi" }];
+  assert.deepEqual(capClean(JSON.stringify(pieces), 5), pieces);
+  assert.deepEqual(capClean(JSON.stringify({ pieces, caps: "bold", lang: "es" }), 5), pieces);
+  assert.deepEqual({ ...edlParts(JSON.stringify({ pieces, caps: "bold", lang: "es" })), list: 0 }, { list: 0, caps: "bold", lang: "es" });
+  // (a style nobody offers, a language that is not a code: the plain ones)
+  assert.deepEqual({ ...edlParts({ pieces, caps: "comic sans", lang: "<script>" }), list: 0 }, { list: 0, caps: "subtitles", lang: "en" });
+  assert.equal(edlParts(JSON.stringify(pieces)).caps, "subtitles");
+  assert.ok(!Array.isArray(capClean("{not json", 5)));
+  assert.ok(!Array.isArray(capClean(JSON.stringify({ caps: "bold" }), 5)));
+});
+test("what is heard is laid over the scenes it is said in; a muted, remade or added piece keeps the maker's own words", () => {
+  const heard = [{ word: "Hello", start: 0.2, end: 0.6 }, { word: "there.", start: 0.7, end: 1.1 }, { word: "Why", start: 4.1, end: 4.3 }, { word: "now?", start: 4.4, end: 4.9 }, { word: "Late", start: 9.0, end: 9.4 }];
+  const caps = capsFromHeard([{ a: 0, b: 4 }, { a: 4, b: 8, mute: true, cap: "mine" }, { a: 4, b: 8 }, { a: 8, b: 10, alt: "/renders/x.mp4" }, { a: 0, b: 3, add: true, alt: "/renders/y.mp4" }], heard);
+  assert.deepEqual(caps, ["Hello there.", "mine", "Why now?", "", ""]);
+});
+test("each piece's stretch of the finished cut: its length at its speed, less the overlap of a blend", () => {
+  const spans = cutSpans([{ a: 0, b: 4, blend: true }, { a: 4, b: 8, speed: 2 }, { a: 8, b: 9 }]);
+  assert.deepEqual(spans, [4 - CAP_BLEND, 2, 1]);
+});
+test("the editor offers captions, speed and sound on every scene, and the save carries the caption style", () => {
+  const page = fs.readFileSync(new URL("../app/routes/web.cut.$id.tsx", import.meta.url), "utf8"), eng = fs.readFileSync(new URL("../app/lib/video-edit.server.ts", import.meta.url), "utf8");
+  assert.ok(page.includes('id="ce-cap"') && page.includes("CUT_SPEEDS.map") && page.includes("ce-mute"));
+  assert.ok(page.includes("anyCap ? { pieces, caps: cutCapStyleOf(capStyle) } : pieces"));
+  assert.ok(page.includes('q.get("heard") === "1"'));
+  // the burn can never cost the cut
+  assert.ok(/if \(pieces\.some\(\(p\) => p\.cap\)\) \{\s*try \{[\s\S]{0,700}captionFilm\(\{ filmPath: outPath, lines: pieces\.map\(\(p\) => p\.cap \|\| ""\), clipDurs: cutSpans\(pieces\)/.test(eng));
+});

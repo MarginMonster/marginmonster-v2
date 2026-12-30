@@ -6,7 +6,7 @@ import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { isAdminEmail } from "../lib/admin.server";
-import { CUT_UPLOAD_MAX_BYTES, CUT_UPLOAD_MAX_S, CUT_UPLOAD_SCALE, cutUploadCopies, cutUploadExt, cutUploadName, cutUploadOpen, cutUploadTitle } from "../lib/cut-upload";
+import { CUT_UPLOAD_MAX_BYTES, CUT_UPLOAD_MAX_S, CUT_UPLOAD_PER_DAY, CUT_UPLOAD_SCALE, cutUploadCopies, cutUploadExt, cutUploadName, cutUploadOpen, cutUploadTitle } from "../lib/cut-upload";
 
 export async function loader() { throw new Response("Not found", { status: 404 }); }
 
@@ -15,6 +15,13 @@ export async function action({ request }: ActionFunctionArgs) {
   const lang = await readUiLang(request);
   if (request.method !== "POST") return json({ error: tr(lang, "Unknown edit.") }, { status: 405 });
   if (!cutUploadOpen(isAdminEmail(account.email))) return json({ error: tr(lang, "Unknown edit.") }, { status: 403 });
+  // (open to every member since 12-30: a member on a plan, and a day's worth at most — each upload is kept on our disk)
+  if (!isAdminEmail(account.email)) {
+    const plan = await db.shop.findUnique({ where: { id: shop.id }, select: { activePlan: { select: { active: true } } } });
+    if (!plan?.activePlan?.active) return json({ error: tr(lang, "Pick a plan to make this.") });
+    const today = await db.asset.count({ where: { shopId: shop.id, type: "VIDEO_AD", createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) }, metaJson: { contains: '"uploaded":true' } } });
+    if (today >= CUT_UPLOAD_PER_DAY) return json({ error: tr(lang, "That is today's {n} uploads. Come back tomorrow for more.", { n: CUT_UPLOAD_PER_DAY }) });
+  }
   // (said before the body is read, so a file far too large is not taken into memory first)
   if (Number(request.headers.get("content-length") || 0) > CUT_UPLOAD_MAX_BYTES + 2 * 1024 * 1024) return json({ error: tr(lang, "Video too large — keep it under 150 MB.") });
   let form: FormData;

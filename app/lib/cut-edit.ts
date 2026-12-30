@@ -3,7 +3,7 @@
  * speed, heard or muted, and either cut straight to the next piece or BLENDED into it. Nothing here touches a file:
  * the page uses these to draw and to check, the worker (video-edit.server.ts → "cut") to plan its ffmpeg steps. */
 
-export type CutPiece = { a: number; b: number; /** a clip ADDED from the maker's Archive (the owner 12-26: "add clips in between splits and before and after film"): alt is its file, a..b are on ITS clock, len is its whole length */ add?: boolean; name?: string; len?: number; speed?: number; mute?: boolean; /** melts into the NEXT piece */ blend?: boolean; /** this stretch REMADE from the maker's words (a clip of ours, as long as the stretch): shown in its place */ alt?: string };
+export type CutPiece = { a: number; b: number; /** a clip ADDED from the maker's Archive (the owner 12-26: "add clips in between splits and before and after film"): alt is its file, a..b are on ITS clock, len is its whole length */ add?: boolean; name?: string; len?: number; speed?: number; mute?: boolean; /** WORDS ON SCREEN while this piece plays (the owner 12-30: the Creator's Captions, inside the editor) */ cap?: string; /** melts into the NEXT piece */ blend?: boolean; /** this stretch REMADE from the maker's words (a clip of ours, as long as the stretch): shown in its place */ alt?: string };
 /** a remade clip is one of our own finished files, never an address from outside */
 export const altOk = (u: unknown): u is string => typeof u === "string" && /^\/renders\/[A-Za-z0-9_-]+\.mp4$/.test(u);
 export const altPath = (u: unknown): string => { const m = typeof u === "string" ? u.match(/\/renders\/[A-Za-z0-9_-]+\.mp4(?=$|[?#])/) : null; return m ? m[0] : ""; };
@@ -16,6 +16,20 @@ export const BLEND_S = 0.3;
 export const CUT_SPEEDS = [0.5, 1, 1.5, 2] as const;
 /** the longest video the editor opens (its picture strip is one image) */
 export const CUT_MAX_SOURCE_S = 300;
+/** the longest caption one piece carries */
+export const CAP_MAX = 300;
+export const capOf = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, CAP_MAX) : "");
+/** how a cut's captions are drawn (narrated-core.ts → CaptionStyle, without "off": a cut with no captions has no words to draw) */
+export const CUT_CAP_STYLES = ["subtitles", "bold", "highlight"] as const;
+export type CutCapStyle = (typeof CUT_CAP_STYLES)[number];
+export const cutCapStyleOf = (v: unknown): CutCapStyle => ((CUT_CAP_STYLES as readonly string[]).includes(String(v)) ? (v as CutCapStyle) : "subtitles");
+/** A saved cut is its pieces, or its pieces WITH how the captions are drawn and the language they are in: { pieces, caps, lang }. */
+export function edlParts(raw: unknown): { list: unknown; caps: CutCapStyle; lang: string } {
+  let v: unknown = raw;
+  if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { v = null; } }
+  if (v && !Array.isArray(v) && typeof v === "object") { const o = v as Record<string, unknown>; return { list: o.pieces, caps: cutCapStyleOf(o.caps), lang: /^[a-z]{2}$/.test(String(o.lang || "")) ? String(o.lang) : "en" }; }
+  return { list: v, caps: "subtitles", lang: "en" };
+}
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 export const speedOf = (p: CutPiece): number => ((CUT_SPEEDS as readonly number[]).includes(Number(p.speed)) ? Number(p.speed) : 1);
@@ -32,8 +46,8 @@ export function cutSeconds(pieces: CutPiece[]): number {
 
 /** What the page sent, made safe: numbers, inside the source, long enough, a known speed. An error is words for the maker. */
 export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: string } {
-  let list: unknown = raw;
-  if (typeof raw === "string") { try { list = JSON.parse(raw); } catch { return { error: "That cut could not be read. Try again." }; } }
+  if (typeof raw === "string") { try { JSON.parse(raw); } catch { return { error: "That cut could not be read. Try again." }; } }
+  const list: unknown = edlParts(raw).list;
   if (!Array.isArray(list) || !list.length) return { error: "Keep at least one piece." };
   if (list.length > CUT_MAX_PIECES) return { error: `That is more than ${CUT_MAX_PIECES} pieces. Delete a few.` };
   if (!(dur > 0)) return { error: "That video could not be measured." };
@@ -47,6 +61,7 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
     const s = Number(x?.speed);
     if ((CUT_SPEEDS as readonly number[]).includes(s) && s !== 1) p.speed = s;
     if (x?.mute === true) p.mute = true;
+    if (capOf(x?.cap)) p.cap = capOf(x?.cap);
     if (x?.blend === true) p.blend = true;
     if (altOk(altPath(x?.alt))) p.alt = altPath(x?.alt);
     if (add) { p.add = true; if (typeof x.name === "string") p.name = x.name.slice(0, 60); if (Number(x.len) > 0) p.len = r3(Number(x.len)); }
@@ -60,7 +75,7 @@ export function cleanEdl(raw: unknown, dur: number): CutPiece[] | { error: strin
 /** Has anything been changed? One whole, plain piece is the video as it was: saving it would be a copy for nothing. */
 export function isUntouched(pieces: CutPiece[], dur: number): boolean {
   let at = 0;
-  for (const p of pieces) { if (Math.abs(p.a - at) > 0.05 || speedOf(p) !== 1 || p.mute || p.blend || p.alt) return false; at = p.b; }
+  for (const p of pieces) { if (Math.abs(p.a - at) > 0.05 || speedOf(p) !== 1 || p.mute || p.blend || p.alt || p.cap) return false; at = p.b; }
   return Math.abs(at - dur) <= 0.05;
 }
 
@@ -209,3 +224,17 @@ const fixAskBig = (words: string, engine: FixEngine): string => `${engine === "k
 export const fixAsk = (words: string, engine: FixEngine = "wan", big = false): string => big ? fixAskBig(words, engine) : engine === "kling"
   ? `Edit @Video1: ${words}. Change only that. Keep everything else exactly as it is in @Video1: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`
   : `${words}. Change only that. Keep everything else in the video exactly as it is: the same people with the same faces, hair and clothes, the same place and light, the same camera angle and movement, the same timing.`;
+
+/* ── CAPTIONS ── */
+/** how long each piece runs in the finished cut (a blend's overlap comes off the piece that melts away) */
+export function cutSpans(pieces: CutPiece[]): number[] {
+  return pieces.map((p, i) => r3(Math.max(0.05, pieceSeconds(p) - (p.blend && canBlend(p, pieces[i + 1]) ? BLEND_S : 0))));
+}
+/** WHAT IS SAID IN EACH PIECE, from the words heard in the whole video (each with its time on the video's own clock). A piece
+ *  that is muted, remade or added from another video says nothing we heard: its caption is left as the maker has it. */
+export function capsFromHeard(pieces: CutPiece[], heard: ReadonlyArray<{ word: string; start: number; end: number }>): string[] {
+  return pieces.map((p) => {
+    if (p.mute || p.alt || p.add) return p.cap || "";
+    return capOf(heard.filter((w) => { const m = (w.start + w.end) / 2; return m >= p.a && m < p.b; }).map((w) => String(w.word || "").trim()).filter(Boolean).join(" "));
+  });
+}

@@ -29,6 +29,9 @@ const RENDERS = () => path.join(process.cwd(), "data", "renders");
  *  can't hold its request open for minutes); past it the lines are timed by shot length instead. */
 export async function captionFilm(o: {
   filmPath: string; lines: string[]; clipDurs: number[]; style: CaptionStyle; /** the language it is spoken in (en, es, fr, de, zh, hi, ur) */ lang: string; jobId?: string; listenMs?: number;
+  /** a line nobody is heard saying STAYS for its whole shot (the cut editor: a caption the maker typed over a quiet scene is words
+   *  to read, not a line being spoken — 12-30, the second caption of a test cut was gone in half a second) */
+  hold?: boolean;
 }): Promise<CaptionStyle> {
   if (o.style === "off" || !fs.existsSync(o.filmPath)) return "off";
   const lines = o.lines.map((l) => (l || "").replace(/\s+/g, " ").trim());
@@ -72,10 +75,11 @@ export async function captionFilm(o: {
     const windows: Window[] = lines.map((_, i) => { const d = ((o.clipDurs[i] > 0 ? o.clipDurs[i] : sum / lines.length) / sum) * total; const w = { t0: t, t1: i === lines.length - 1 ? total : Math.min(total, t + d) }; t += d; return w; });
     // …and where a shot ends in quiet, its line's words stop when the sound does
     let said = windows;
-    try { said = trimToSound(windows, (await runFfmpeg(["-i", o.filmPath, "-vn", "-af", "silencedetect=noise=-30dB:d=0.6", "-f", "null", "-"])).stderr); } catch { /* the whole shot */ }
+    if (!o.hold) try { said = trimToSound(windows, (await runFfmpeg(["-i", o.filmPath, "-vn", "-af", "silencedetect=noise=-30dB:d=0.6", "-f", "null", "-"])).stderr); } catch { /* the whole shot */ }
     const timed = scriptWordTimes(lines, words, said, { minHeard: 0.6, lead: 0.25, tail: 0.3 });
     let cuts: number[] = [];
-    try { cuts = [...(await runFfmpeg(["-i", o.filmPath, "-vf", "scale=320:-2,select='gt(scene,0.2)',showinfo", "-an", "-f", "null", "-"])).stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])); } catch { /* the words' own times */ }
+    // (a cut made in the editor: the maker's scenes are the pieces themselves, and a caption stays for all of its scene)
+    if (!o.hold) try { cuts = [...(await runFfmpeg(["-i", o.filmPath, "-vf", "scale=320:-2,select='gt(scene,0.2)',showinfo", "-an", "-f", "null", "-"])).stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])); } catch { /* the words' own times */ }
     const cards: Card[] = cardsOffCuts(o.style === "bold" || o.style === "highlight" ? boldCards(timed, o.lang) : subtitleCards(lines, windows, subtitleChars(W, H), timed), cuts);
     // 3) burn them in; the sound is not touched
     const drawn = await burnCards(o.filmPath, tmp, cards, o.style, lines.join(" "), W, H, total);

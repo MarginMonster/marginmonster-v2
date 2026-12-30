@@ -4,13 +4,14 @@
  * The editor (web.cut.$id.tsx) opens ANY video in the Archive, so an uploaded video becomes a piece in the Archive first:
  * web.cut.upload.tsx takes the file, makes one plain MP4 of it (upright, H.264, a size the editor plays) beside the
  * renders, records it, and answers with the piece's id; the Creator then opens the editor on it. The rules are here, pure.
- * CUT_UPLOAD = admin (as shipped: the owner's door, until he has watched one) | on (every member) | off. */
+ * CUT_UPLOAD = on (every member — the owner 12-30, once the editor had the Creator's Captions and Speed in it: "Make the creator editor
+ *  edit section… integrated into the existing… video editor") | admin (his door only, as it first shipped) | off. */
 
 type Env = Record<string, string | undefined>;
 export type CutUpload = "off" | "admin" | "on";
 export function cutUploadMode(env: Env = typeof process === "undefined" ? {} : process.env): CutUpload {
   const v = String(env.CUT_UPLOAD ?? "").trim().toLowerCase();
-  return v === "on" ? "on" : v === "off" ? "off" : "admin";
+  return v === "admin" ? "admin" : v === "off" ? "off" : "on";
 }
 export const cutUploadOpen = (admin: boolean, env?: Env): boolean => { const m = cutUploadMode(env); return m === "on" || (m === "admin" && !!admin); };
 
@@ -18,6 +19,8 @@ export const cutUploadOpen = (admin: boolean, env?: Env): boolean => { const m =
 export const CUT_UPLOAD_MAX_BYTES = 150 * 1024 * 1024;
 /** …and the longest: the file is remade in the request that brings it, so it stays short enough to finish there. */
 export const CUT_UPLOAD_MAX_S = 180;
+/** how many videos one member brings in a day (each is kept on our disk beside their films) */
+export const CUT_UPLOAD_PER_DAY = 20;
 /** the kinds the picker offers */
 export const CUT_UPLOAD_ACCEPT = "video/mp4,video/quicktime,video/webm";
 

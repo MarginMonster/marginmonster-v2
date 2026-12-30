@@ -203,6 +203,9 @@ export function soapWear(s: Pick<SoapStory, "wear" | "keepLook">, a: SoapActor):
 }
 const dressed = (s: SoapStory, a: SoapActor): string => `, fully clothed in ${soapWear(s, a)}`;
 const CLOTHED = "Every character is fully clothed from neck to knee in every shot, in the clothes said for them. Grown-ups wear shoes that go with their clothes. Any leg or arm the clothes leave bare is their own fur, feathers, hide or the skin of their head: never human skin.";
+/** (12-30, his elevator soap: a cat woman held a bouquet with two arms while two more hung at her sides: the portrait's pose and the
+ *  moment's pose, both drawn.) */
+const LIMBS = "Each of them has exactly two arms and two hands: whoever holds or carries something does it with those same two arms, and no second pair hangs at their sides.";
 /** SOMEBODY INVENTED, drawn once in this episode's clothes: off the portrait of whoever they are family to, when there is one */
 export const soapMakeAsk = (s: SoapStory, a: SoapActor, /** picture 2 is somebody of theirs */ family: boolean): string => {
   const w = (s.wear[a.id] || "").replace(/[.\s]+$/, "");
@@ -258,6 +261,7 @@ export function soapOpenAsk(s: SoapStory, own: Own = [], /** the last episode's 
     ...(before ? [`Reference picture ${who.length + 1} is THIS SAME PLACE a moment earlier: keep the place, what stands in it, its light and colours exactly, and whoever is in both keeps the very same clothes and jewellery. Only the poses and the camera are new. Its people are NOT in the new picture unless they are named above under IN IT.`] : []),
     `THE MOMENT, just before anybody speaks: ${first.see} Seen from the thighs up, faces clear, mouths closed.`,
     CLOTHED,
+    LIMBS,
     "The picture fills the whole frame. Nobody else is in it. No writing, letters, signs or logos anywhere.",
   ].join(" ") };
 }
@@ -275,6 +279,7 @@ export function soapTakeAsk(s: SoapStory, word: (n: number) => string = (n) => `
     `${STYLE[s.world][0].toUpperCase()}${STYLE[s.world].slice(1)}. Start exactly on ${word(1)}: the same place, light, characters and clothes.`,
     `WHO: ${all.map((a) => { const k = late.indexOf(a); return `${nm(a)} is ${a.look}, ${a.own ? "exactly as in their picture" : a.kid ? "a child" : a.sex === "f" ? "a grown woman" : "a grown man"}${dressed(s, a)}${k >= 0 ? `, the one in ${word(k + 2)}, not seen until their shot` : ""}, with ${a.voice}`; }).join(". ")}.`,
     CLOTHED,
+    LIMBS,
     s.shots.some((x) => x.where) ? `WHERE IT STARTS: ${s.place.replace(/[.\s]+$/, "")}. The shots marked NEW PLACE go to another place: every shot after stays there until the next NEW PLACE, and it never goes back to an earlier one.` : `THE PLACE, all the way through: ${s.place}`,
     "Heads and faces are always in view: nobody's head goes inside clothes or out of the picture.",
     // (12-23: a flamingo's engagement party was full of ordinary human guests)
