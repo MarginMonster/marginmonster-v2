@@ -68,7 +68,8 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
 }
 
 const CSS = `
-.slc{position:fixed;inset:0;z-index:4000;display:grid;place-items:end center;font-family:Inter,system-ui,sans-serif;color:#14201A}
+/* above the floating Helpurr (10600): on a phone it sat on the Total */
+.slc{position:fixed;inset:0;z-index:10700;display:grid;place-items:end center;font-family:Inter,system-ui,sans-serif;color:#14201A}
 .slc-shade{position:absolute;inset:0;background:rgba(12,20,16,.58);backdrop-filter:blur(3px);animation:slc-in .18s ease-out}
 .slc-card{position:relative;width:min(440px,100%);margin:0 auto;padding:26px 20px max(20px,env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#FFFDF6;box-shadow:0 -18px 50px -20px rgba(0,0,0,.6);animation:slc-up .24s cubic-bezier(.2,.9,.3,1.1)}
 .slc-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(20,32,26,.07);color:#14201A;font-size:16px;cursor:pointer}
