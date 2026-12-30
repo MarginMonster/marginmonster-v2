@@ -1080,7 +1080,7 @@ test("THE MUSIC VIDEO'S CAST PICKER IN THE HALL (\"the cast picker from music vi
   assert.ok(ui.includes("<CastFaceRow t={t} icons={castIcons} hint={peekHint}") && ui.includes("create={artistCreate} upload={{ busy: artistPhotoBusy, onFile: uploadArtistPhoto }}"));
   // …and so does the house's picker for a person's place (the monster keeps its own tray)
   assert.ok(view.includes('{v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : v2 && tray.slot === "monster" && casting.monster ? v2PickAnomaly(casting) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}'));
-  assert.ok(view.includes('<CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}') && view.includes("create={c.maker?.create} upload={c.maker?.upload}"));
+  assert.ok(view.includes('<CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}') && view.includes("create={kind ? null : c.maker?.create} upload={kind ? null : c.maker?.upload}"));
   // the same taps as ever: a face → onStar(place, id); "We cast it for you" / "Leave it empty" → onStar(place, null)
   assert.ok(view.includes("onPick={(f) => c.onStar(slot, f.key)} />") && view.includes("onPick: () => c.onStar(slot, null) }}"));
   // every way in opens it: a figure (straight to "Swap Isla" — no cast file between), the bar, "+ Add cast", the row

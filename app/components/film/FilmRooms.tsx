@@ -42,7 +42,7 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 /** One of the stock cast, with a turning figure. */
 export type RoomFace = { id: string; name: string; spin: Spin };
 /** One of the page's cast, as a phase-one room offers them: their portrait — and their turning figure where they have one. */
-export type RoomPickFace = { id: string; name: string; img: string; spin?: Spin | null };
+export type RoomPickFace = { id: string; name: string; img: string; spin?: Spin | null; /** which tab of the picker they stand under — "" or absent: the people (the page says it: soap-film-cast.ts → soapStarWorld) */ kind?: CastKind };
 /** PHASE ONE's cast: the page's own cast state, as it stands, and its own taps (web.film.tsx — the Cast step's state,
  *  its roster, its "tap again" asking). Nothing is kept here but which slot's tray is open. */
 export type RoomCasting = {
@@ -303,6 +303,35 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
   );
 }
 
+/* THE PICKER'S TABS — PEOPLE · ANIMALS · FRUIT (2026-12-29 — the owner, opening the soap cast to films: "make sure the
+ * character selection is still segregated (they are not mixed together in the pickers)"). A roster with soap actors on it
+ * is shown ONE KIND AT A TIME: the people (and "We cast it for you", Create, Upload) under People, the animal-headed cast
+ * under Animals, the food-headed under Fruit — the cast page's own three words. A roster of people only has no tabs. */
+export type CastKind = "" | "animals" | "food";
+export const castKindOf = (f: { kind?: CastKind } | null | undefined): CastKind => f?.kind || "";
+const CAST_KINDS: readonly CastKind[] = ["", "animals", "food"];
+export function castKindsOf(roster: ReadonlyArray<{ kind?: CastKind }>): CastKind[] {
+  const has = new Set(roster.map(castKindOf));
+  return has.has("animals") || has.has("food") ? CAST_KINDS.filter((k) => k === "" || has.has(k)) : [];
+}
+/** Which tab a slot's picker opens on: the one the member tapped for THIS slot, else the kind of whoever stands in it. */
+export function castKindFor(kinds: readonly CastKind[], tapped: { slot: number; kind: CastKind } | null, slot: number, inSlot: { kind?: CastKind } | null | undefined): CastKind {
+  const k = tapped && tapped.slot === slot ? tapped.kind : castKindOf(inSlot);
+  return kinds.includes(k) ? k : "";
+}
+export function CastKindTabs({ kinds, kind, roster, onKind, t }: { kinds: readonly CastKind[]; kind: CastKind; roster: ReadonlyArray<{ kind?: CastKind }>; onKind: (k: CastKind) => void; t: T }) {
+  if (!kinds.length) return null;
+  return (
+    <div className="cfr-kinds" role="tablist" aria-label={t("Kind of cast")}>
+      {kinds.map((k) => (
+        <button type="button" key={k || "people"} role="tab" aria-selected={k === kind} className={`cfr-kind${k === kind ? " on" : ""}`} onClick={() => onKind(k)}>
+          {k === "animals" ? t("Animals") : k === "food" ? t("Fruit") : t("People")}<small>{roster.filter((f) => castKindOf(f) === k).length}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** THE CAST TRAY — who can stand in a slot, and the monsters: "We cast it for you" first, then the cast. It keeps
  *  nothing: which tray is open is its caller's (`open`: a slot's number, "monster", or null), and every tap is the
  *  page's (`casting`). ONE tray for the page: a phase-one room's cast row opens it, and so does a house's hall
@@ -310,6 +339,9 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
 export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasting; open: number | "monster" | null; onClose: () => void; t: T }) {
   const { stars, roster, monster, armed } = casting;
   const at = typeof open === "number" && open < stars.length ? open : null;
+  const [tapped, setTapped] = useState<{ slot: number; kind: CastKind } | null>(null);
+  const kinds = castKindsOf(roster);
+  const kind = at !== null ? castKindFor(kinds, tapped, at, stars[at]) : "";
   const inSlot = at === null ? null : stars[at];
   // (a house's place behind the lit ones: nobody is cast there by us — it is added to, or left empty)
   const extra = at !== null && typeof casting.lit === "number" && at >= casting.lit;
@@ -331,9 +363,10 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
       {at !== null ? (
         <div className="fr-tray" role="group" aria-label={t("Who's in it")}>
           <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
+          <CastKindTabs kinds={kinds} kind={kind} roster={roster} onKind={(k) => setTapped({ slot: at, kind: k })} t={t} />
           <div className="fr-faces">
-            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null) })}
-            {roster.map((f) => {
+            {kind ? null : invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null) })}
+            {roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => {
               const where = stars.findIndex((s) => s?.id === f.id);
               return face(f, { on: where === at, arm: where !== at && armed === f.id, note: where >= 0 && where !== at ? t("in the film") : undefined, tap: () => casting.onStar(at, f.id) });
             })}
@@ -717,6 +750,13 @@ export const FILM_ROOMS_CSS = `
 .fr .fr-tray-h b{min-width:0;font-size:13px;font-weight:700;line-height:1.3;}
 .fr .fr-tray-h b small{display:block;margin-top:1px;font-size:11px;font-weight:500;color:var(--fr-dim);}
 .fr .fr-tray-x{flex:none;min-height:44px;min-width:64px;padding:0 16px;border:0;border-radius:99px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;background:var(--fr-mint);color:var(--fr-accent);}
+.fr .cfr-kinds{display:flex;gap:4px;margin:0 0 8px;padding:3px;border-radius:99px;background:rgba(var(--fr-card-rgb),.9);box-shadow:inset 0 0 0 1px var(--fr-line);}
+.fr .cfr-kind{flex:1 1 0;min-width:0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:0 8px;border:0;border-radius:99px;background:transparent;color:var(--fr-dim);font:700 13px/1 Poppins,system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease,color .15s ease;}
+.fr .cfr-kind small{font-size:10.5px;font-weight:700;opacity:.7;}
+.fr .cfr-kind.on{background:var(--fr-accent);color:var(--fr-page);}
+.fr .cfr-kind.on small{opacity:.85;}
+@media(hover:hover){.fr .cfr-kind:not(.on):hover{color:var(--fr-ink);}}
+@media(prefers-reduced-motion:reduce){.fr .cfr-kind{transition:none;}}
 .fr .fr-faces{display:flex;gap:8px;overflow-x:auto;margin:0 -12px;padding:4px 12px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
 .fr .fr-faces::-webkit-scrollbar{display:none;}
 .fr .fr-face{flex:0 0 78px;min-height:44px;padding:5px 5px 7px;border:0;cursor:pointer;font:inherit;text-align:center;color:var(--fr-ink);background:var(--fr-card);box-shadow:0 0 0 1px var(--fr-line);border-radius:12px;transition:box-shadow .16s ease,transform .16s ease;}

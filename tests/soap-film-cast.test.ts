@@ -7,18 +7,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SOAP_CAST } from "../app/lib/soap-cast.ts";
+import { soapFigureOpen, soapStarWorld } from "../app/lib/soap-film-cast.ts";
+import { leanCastOf } from "../app/lib/lean-scenes.ts";
 import { isSoapStar, soapElementName, soapFilmFace, soapFilmLook, soapFilmStars, soapIdOfFace, soapInFilms, soapInFilmsMode, soapStarId } from "../app/lib/soap-film-cast.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = (p: string) => fs.readFileSync(path.join(root, p), "utf8").replace(/\r\n/g, "\n");
 
 test("operators only until the switch is thrown — and off is off for everyone", () => {
-  assert.equal(soapInFilmsMode({}), "admin");
+  assert.equal(soapInFilmsMode({}), "on", "open to everyone since 2026-12-29 (the owner: \"Animal cast in film\")");
+  assert.equal(soapInFilmsMode({ SOAP_IN_FILMS: "admin" }), "admin");
   assert.equal(soapInFilmsMode({ SOAP_IN_FILMS: " ON " }), "on");
   assert.equal(soapInFilmsMode({ SOAP_IN_FILMS: "off" }), "off");
-  assert.equal(soapInFilmsMode({ SOAP_IN_FILMS: "yes" }), "admin", "an unknown word opens nothing");
+  assert.equal(soapInFilmsMode({ SOAP_IN_FILMS: "yes" }), "on", "an unknown word is the default");
   assert.equal(soapInFilms(true, {}), true);
-  assert.equal(soapInFilms(false, {}), false);
+  assert.equal(soapInFilms(false, {}), true);
+  assert.equal(soapInFilms(false, { SOAP_IN_FILMS: "admin" }), false);
+  assert.equal(soapInFilms(true, { SOAP_IN_FILMS: "admin" }), true);
   assert.equal(soapInFilms(false, { SOAP_IN_FILMS: "on" }), true);
   assert.equal(soapInFilms(true, { SOAP_IN_FILMS: "off" }), false);
 });
@@ -120,4 +125,33 @@ test("a picked soap actor comes back with a restored draft, and stays through an
   assert.ok(page.includes("const back = cleanRoomCast({ cast: k.stars, monster: k.monster }, { stars: [...rosterFor(h.tmpl).filter((x) => !mon || x.kind !== \"monster\").map((x) => x.id), ...soapBack],"));
   assert.ok(page.includes("const soapStay = !tells && !!nt?.dialogue && !nt?.drawn && !nt?.lipSyncSinger && !nt?.cartoon ? d.roster.filter(isSoapStar).map((x) => x.id) : [];"));
   assert.ok(page.includes("const kept = cleanRoomCast(stay, { stars: [...rosterFor(next.tmpl).filter((x) => !mon || x.kind !== \"monster\").map((x) => x.id), ...soapStay],"));
+});
+
+test("a shelf soap actor rides the fast path by itself — a maker's own avatar still needs LEAN_CUSTOM", () => {
+  assert.equal(soapFigureOpen("/soaps/mittens.jpg?v=9", {}), true);
+  assert.equal(soapFigureOpen("/soaps/mittens.jpg", { SOAP_IN_FILMS: "admin" }), false, "operators have the figure path already");
+  assert.equal(soapFigureOpen("/soaps/mittens.jpg", { SOAP_IN_FILMS: "off" }), false);
+  assert.equal(soapFigureOpen("/renders/own-avatar.jpg", {}), false);
+  assert.equal(soapFigureOpen("/soaps/nobody-here.jpg", {}), false);
+  const soap = leanCastOf([{ name: "OMAR", faceUrl: "/avatars/omar_0.jpg" }, { name: "Mittens", faceUrl: "/soaps/mittens.jpg?v=3" }], { custom: false });
+  assert.equal(soap.ok, true);
+  if (soap.ok) { const m = soap.people.find((p) => p.name === "Mittens"); assert.equal(m?.own, "/soaps/mittens.jpg?v=3"); assert.ok(String(m?.id).startsWith("own-")); }
+  const own = leanCastOf([{ name: "Pat", faceUrl: "/renders/custom-pat.jpg", figure: true }], { custom: false });
+  assert.equal(own.ok, false, "a maker's own avatar is not opened by this");
+});
+
+test("in a picker the soap cast stands under its own tab, never among the people", () => {
+  assert.equal(soapStarWorld("soap-mittens"), "animals");
+  assert.equal(soapStarWorld("soap-" + SOAP_CAST.find((a) => a.world === "food" && !a.kid)!.id), "food");
+  assert.equal(soapStarWorld("omar"), "");
+  assert.equal(soapStarWorld("soap-nobody-here"), "");
+  assert.equal(soapStarWorld(null), "");
+  const rooms = fs.readFileSync(new URL("../app/components/film/FilmRooms.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(rooms.includes('return has.has("animals") || has.has("food") ? CAST_KINDS.filter((k) => k === "" || has.has(k)) : [];'), "a roster of people only has no tabs");
+  assert.ok(rooms.includes("{roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => {"), "the plain tray shows one kind at a time");
+  const house = fs.readFileSync(new URL("../app/components/film/HorrorHouse.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(house.includes("faces={c.roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => {"), "the hall's picker shows one kind at a time");
+  assert.ok(house.includes("auto={kind ? null : { label: autoWord"), "Auto-cast, Create and Upload stay with the people");
+  assert.ok(src("app/routes/web.film.tsx").includes("spin: ((r.card?.spin || r.figure) as RoomPickFace[\"spin\"]) || null, kind: soapStarWorld(r.id) });"), "the page says which tab each face stands under");
+  assert.ok(rooms.includes("export const castKindOf = (f: { kind?: CastKind } | null | undefined): CastKind => f?.kind || \"\";"));
 });

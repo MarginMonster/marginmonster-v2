@@ -202,7 +202,7 @@ import { priceEngineOfFilm, madeLean } from "../lib/lean-fallback";
 import { leanCustomAllowed, leanCustomMode, leanMode, oneTake, priceEnvOf } from "../lib/lean-scenes";
 import { ownFigureReady } from "../lib/take-elements";
 import { soapImg } from "../lib/soap-cast";
-import { isSoapStar, soapFilmLook, soapFilmStars, soapInFilms, soapStarId } from "../lib/soap-film-cast";
+import { isSoapStar, soapFilmLook, soapFilmStars, soapInFilms, soapStarId, soapStarWorld } from "../lib/soap-film-cast";
 import { PLACE_WORDS_MAX, sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -326,7 +326,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ...stockCharactersFor(isAdminEmail(account.email)).map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
   ], favs).slice(0, 70);
   // SOAP ACTORS IN ACTED FILMS (soap-film-cast.ts — the owner, 2026-12-29: "Animal cast is compatible with acted cast"): each
-  // grown shelf actor with a 3D turn, after everyone else and past the cap. Operators only until SOAP_IN_FILMS=on. They are
+  // grown shelf actor with a 3D turn, after everyone else and past the cap. Open to everyone (SOAP_IN_FILMS, "on" by default). They are
   // offered in ONE place, the picker of an acted, photographed film (the page: `pickRoster`) — never recommended, never dealt.
   const soapStars = soapInFilms(isAdminEmail(account.email)) ? soapFilmStars((kit) => !!stockSpin(kit)).map((a) => ({ id: soapStarId(a.id), name: a.name, img: soapImg(a), figure: stockSpin(soapStarId(a.id)), custom: false, gender: a.sex === "f" ? "f" : "m", voiceId: null as string | null, sing: false, kind: "person" as "person" | "cartoon" | "monster", look: soapFilmLook(a), card: null })) : [];
   roster.push(...soapStars);
@@ -4010,7 +4010,8 @@ export default function FilmStudio() {
   }, [tellName, tellWaits, !treatment]); // eslint-disable-line react-hooks/exhaustive-deps
   const roomHero = phaseHero(room, roomPick);
   const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;
-  const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null });
+  // (`kind`: the picker's tab — a soap actor stands under Animals or Fruit, never among the people; the owner, 2026-12-29)
+  const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null, kind: soapStarWorld(r.id) });
   /** a slot takes a face — the same face again steps out, as a second tap on it does in the Cast step; null = "We
    *  invent them": the one in that slot is un-picked */
   /* THE HALL'S OWN CAST (film-rooms.ts → HALL_LIT, hallStand, revolvePair; 2026-12-01 — the owner: "would it be better

@@ -19,6 +19,7 @@
  * Kling 4 on fal (schema kling_v4_reference-to-video.json, read 2026-12-06): `multi_prompt` shots of 1–30 s, each prompt
  * ≤ 512 characters, the video as long as the shots add up to; `duration` 3–30; `elements` ≤ 7, "Up to 3 elements may carry
  * a voice_id"; `resolution` 720p | 1080p | 4k; aspect 16:9 | 9:16 | 1:1 | 4:3 | 3:4 | 21:9 | auto. $0.235 a second at 1080p. */
+import { soapFigureOpen } from "./soap-film-cast.ts";
 import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
 import { wordless } from "./acted-staging.ts";
 import { feelingOf, lightDies, lightsOutShots, readsOf } from "./acted-grammar.ts";
@@ -434,7 +435,8 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o
     let own = "";
     if (face) {
       id = stock;
-      if (!id && o.custom && c?.figure) { id = `own-${nameToken(name) || "x"}`; own = face; }
+      // (a shelf soap actor is a figure by itself, open to everyone — soap-film-cast.ts → soapFigureOpen, 2026-12-29)
+      if (!id && ((o.custom && c?.figure) || soapFigureOpen(face))) { id = `own-${nameToken(name) || "x"}`; own = face; }
       else if (!id || !ELEMENT_CAST_IDS.includes(id)) return { ok: false, why: `${name}'s picture is not one of our stock actors with element pictures` };
       if (c?.ownVoice && !(o.makerVoices && leanMakerVoice(c.voiceId))) return { ok: false, why: `${name} speaks in a voice the maker chose` };
     }

@@ -1393,6 +1393,10 @@ export const HALL_V2_CSS = `
    screen at once, four across (five on a wide screen), "We cast it for you", Create and Upload first; the chosen one
    ringed and ticked; Create's describe-and-make under the grid. Only the grid scrolls. */
 .fh.is-v2 .hv-pick{display:flex;flex-direction:column;min-height:0;}
+/* (its tabs — People · Animals · Fruit, FilmRooms.tsx → CastKindTabs: the soap cast is never among the people) */
+.fh.is-v2 .fh-tray .cfr-kinds{flex:none;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);}
+.fh.is-v2 .fh-tray .cfr-kind{min-height:44px;color:var(--hv-ink2);}
+.fh.is-v2 .fh-tray .cfr-kind.on{color:#04110a;background:var(--hv-acc);}
 .fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:8px;min-height:0;margin:0;padding:3px 2px 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:none;scrollbar-width:thin;}
 @media(min-width:601px){.fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{grid-template-columns:repeat(5,minmax(0,1fr));max-height:min(46vh,420px);}}
 .fh.is-v2 .hv-pick .fs-rface{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;min-width:0;min-height:44px;margin:0;padding:4px 4px 6px;border:0;border-radius:10px;cursor:pointer;font:inherit;text-align:center;color:var(--hv-ink);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .14s ease-out,background .14s ease-out;}
@@ -2015,6 +2019,9 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-h b,.fh.is-v2.hv-look-tile .fh-tray .cfr-note{color:#46564E;}
 .fh.is-v2.hv-look-tile .fh-tray .mm-autoface-img,.fh.is-v2.hv-look-tile .fh-tray .mm-newface-img{color:#0C7A46;background:#E6F4EE;}
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-x{color:#fff;background:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-tray .cfr-kinds{background:#EFEBDD;box-shadow:inset 0 0 0 1px #E4DFCF;}
+.fh.is-v2.hv-look-tile .fh-tray .cfr-kind{color:#46564E;}
+.fh.is-v2.hv-look-tile .fh-tray .cfr-kind.on{color:#fff;background:#0C7A46;}
 .fh.is-v2 .fh-tray .fr-tray-h{gap:8px;}.fh.is-v2 .fh-tray .fr-tray-h>b{flex:1;min-width:0;}
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-x.is-out,.fh.is-v2 .fh-tray .fr-tray-x.is-out{color:#8E1F17;background:#fff;box-shadow:inset 0 0 0 1.5px #D9A6A0;}.fh.is-v2 .hv-remove span{font-size:18px;line-height:1;}
 .fh.is-v2.hv-look-tile .fh-tray .fs-rface.on:not(.mm-newface)::after{color:#fff;background:#1E9C98;box-shadow:0 0 0 2px #F7FAF9;}

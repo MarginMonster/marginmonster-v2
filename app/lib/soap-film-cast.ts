@@ -7,8 +7,11 @@
  * turn as its angles. A soap actor rides that same path: its face is listed with the shop's own figures and its four
  * pictures are cut from its own turn at first use, for $0.
  *
- * WHO SEES THEM — SOAP_IN_FILMS: "admin" (the default: operators only, as every new thing starts), "on" (everyone), "off".
- * The fast path for figures has its own switch (LEAN_CUSTOM, operators only by default), so the two open together.
+ * WHO SEES THEM — SOAP_IN_FILMS: "on" (the default since 2026-12-29 — the owner, after watching three test films: "Animal
+ * cast in film"), "admin" (operators only), "off". A shelf soap actor rides the fast path for figures BY ITSELF
+ * (lean-scenes.ts → leanCastOf, soapFigureOpen): LEAN_CUSTOM, which opens a maker's own avatars and the creatures there,
+ * stays as it is. In a picker they stand under their OWN tab, never among the people (soapStarWorld — the owner, the same
+ * day: "make sure the character selection is still segregated (they are not mixed together in the pickers)").
  * Never auto-cast: they are offered in the picker only — the room's recommended pair, Surprise me and the writer's own
  * casting stay people. Only the grown, shelf cast: no child, no maker's own creature (that one is already theirs to cast
  * from "Your cast"), nobody a soap invented. This file is pure: who has a turn is asked of the caller. */
@@ -18,7 +21,7 @@ type Env = Record<string, string | undefined>;
 export type SoapInFilms = "off" | "admin" | "on";
 export function soapInFilmsMode(env: Env = typeof process === "undefined" ? {} : process.env): SoapInFilms {
   const v = String(env.SOAP_IN_FILMS ?? "").trim().toLowerCase();
-  return v === "on" ? "on" : v === "off" ? "off" : "admin";
+  return v === "off" ? "off" : v === "admin" ? "admin" : "on";
 }
 export const soapInFilms = (admin: boolean, env?: Env): boolean => { const m = soapInFilmsMode(env); return m === "on" || (m === "admin" && !!admin); };
 
@@ -26,6 +29,13 @@ export const soapInFilms = (admin: boolean, env?: Env): boolean => { const m = s
 export const SOAP_STAR_PREFIX = "soap-";
 export const soapStarId = (id: string): string => `${SOAP_STAR_PREFIX}${id}`;
 export const isSoapStar = (r: { id?: string | null } | null | undefined): boolean => String(r?.id || "").startsWith(SOAP_STAR_PREFIX);
+
+/** Which shelf a roster id stands on — "" for a person (anyone who is not a shelf soap actor). The picker's tabs. */
+export function soapStarWorld(starId: string | null | undefined): SoapActor["world"] | "" {
+  const s = String(starId || "");
+  if (!s.startsWith(SOAP_STAR_PREFIX)) return "";
+  return SOAP_CAST.find((a) => a.id === s.slice(SOAP_STAR_PREFIX.length) && !a.own && !a.made)?.world || "";
+}
 
 /** Their picture's path with no version on it — what a posted face is matched by. */
 export const soapFilmFace = (id: string): string => `/soaps/${id}.jpg`;
@@ -36,6 +46,11 @@ export function soapIdOfFace(face: string | null | undefined): string {
   const id = FACE.exec(p)?.[1] || "";
   return id && SOAP_CAST.some((a) => a.id === id && !a.own && !a.made) ? id : "";
 }
+
+/** A shelf soap actor's face, while they are open to everyone: taken as a figure on the fast path with no other switch
+ *  (its four pictures are cut from its own turn — own-elements.server.ts → soapElementSet; one with no turn sends the film
+ *  to today's engine, priced at no more than the page showed). "admin": operators have the figure path already. */
+export const soapFigureOpen = (face: string | null | undefined, env?: Env): boolean => soapInFilmsMode(env) === "on" && !!soapIdOfFace(face);
 
 /** The soap actors a film can cast: grown, off the shelf, with a turn. */
 export const soapFilmStars = (hasTurn: (kitId: string) => boolean): SoapActor[] =>

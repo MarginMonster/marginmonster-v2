@@ -38,7 +38,7 @@ test("the film page's roster carries the shop's own full-body figure — from th
 });
 
 test("a room's hall stands that figure: the picked face's kit is its card's, or its own", () => {
-  assert.ok(page.includes('const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null });'));
+  assert.ok(page.includes('const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null, kind: soapStarWorld(r.id) });'));
   // the hall draws a turning figure for ANY face with a kit — the no-kit stand-in is only for a face without one
   const body = hall.slice(hall.indexOf("const figureBody = ("), hall.indexOf("const coverOf = "));
   assert.ok(body.indexOf("if (f.face.spin) return <HallFigure spin={f.face.spin}") > 0);
