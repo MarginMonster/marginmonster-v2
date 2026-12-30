@@ -9,6 +9,17 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Total": "Total",
+  "You have {n} tokens.": "Tienes {n} tokens.",
+  "You have {n} tokens. That is not enough for this one.": "Tienes {n} tokens. No alcanza para este.",
+  "Slide to make it": "Desliza para crearlo",
+  "On its way!": "¡En camino!",
+  "Slide all the way to confirm": "Desliza hasta el final para confirmar",
+  "Nothing is spent until you slide. Tokens come back if it fails.": "No se gasta nada hasta que deslices. Los tokens vuelven si falla.",
+  "Nothing is spent. Slide to start it.": "No se gasta nada. Desliza para empezar.",
+  "Make this film?": "¿Crear esta película?",
+  "Make this episode?": "¿Crear este episodio?",
+  "Make this video?": "¿Crear este video?",
   "That is today's {n} uploads. Come back tomorrow for more.": "Ya son las {n} subidas de hoy. Vuelve mañana para más.",
   "No talking was heard in this video. Tap a scene and type its caption.": "No se oyó a nadie hablar en este video. Toca una escena y escribe su subtítulo.",
   "Captions written on {n} scenes. Tap a scene to change its words.": "Subtítulos escritos en {n} escenas. Toca una escena para cambiar sus palabras.",
@@ -5236,6 +5247,17 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Total": "Total",
+  "You have {n} tokens.": "Vous avez {n} jetons.",
+  "You have {n} tokens. That is not enough for this one.": "Vous avez {n} jetons. Ce n'est pas assez pour celui-ci.",
+  "Slide to make it": "Glissez pour le créer",
+  "On its way!": "C'est parti !",
+  "Slide all the way to confirm": "Glissez jusqu'au bout pour confirmer",
+  "Nothing is spent until you slide. Tokens come back if it fails.": "Rien n'est dépensé avant de glisser. Les jetons reviennent en cas d'échec.",
+  "Nothing is spent. Slide to start it.": "Rien n'est dépensé. Glissez pour commencer.",
+  "Make this film?": "Créer ce film ?",
+  "Make this episode?": "Créer cet épisode ?",
+  "Make this video?": "Créer cette vidéo ?",
   "That is today's {n} uploads. Come back tomorrow for more.": "C'est les {n} envois d'aujourd'hui. Revenez demain pour en ajouter.",
   "No talking was heard in this video. Tap a scene and type its caption.": "Aucune parole entendue dans cette vidéo. Touchez une scène et écrivez son sous-titre.",
   "Captions written on {n} scenes. Tap a scene to change its words.": "Sous-titres écrits sur {n} scènes. Touchez une scène pour changer ses mots.",
@@ -10446,6 +10468,18 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Total": "Gesamt",
+  "You have {n} tokens.": "Du hast {n} Tokens.",
+  "You have {n} tokens. That is not enough for this one.": "Du hast {n} Tokens. Das reicht hierfür nicht.",
+  "Slide to make it": "Zum Erstellen schieben",
+  "On its way!": "Ist unterwegs!",
+  "Slide all the way to confirm": "Ganz nach rechts schieben zum Bestätigen",
+  "Nothing is spent until you slide. Tokens come back if it fails.": "Nichts wird ausgegeben, bis du schiebst. Tokens kommen zurück, wenn es scheitert.",
+  "Nothing is spent. Slide to start it.": "Es wird nichts ausgegeben. Zum Starten schieben.",
+  "Make this film?": "Diesen Film erstellen?",
+  "Make this episode?": "Diese Folge erstellen?",
+  "Make this video?": "Dieses Video erstellen?",
+  "Video": "Video",
   "That is today's {n} uploads. Come back tomorrow for more.": "Das waren die {n} Uploads für heute. Morgen geht es weiter.",
   "No talking was heard in this video. Tap a scene and type its caption.": "In diesem Video war keine Sprache zu hören. Tippe auf eine Szene und schreib ihren Untertitel.",
   "Captions written on {n} scenes. Tap a scene to change its words.": "Untertitel auf {n} Szenen geschrieben. Tippe auf eine Szene, um ihre Worte zu ändern.",
@@ -15665,6 +15699,17 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Total": "合计",
+  "You have {n} tokens.": "你有 {n} 个代币。",
+  "You have {n} tokens. That is not enough for this one.": "你有 {n} 个代币,不够做这一个。",
+  "Slide to make it": "滑动开始制作",
+  "On its way!": "开始制作了!",
+  "Slide all the way to confirm": "滑到最右边确认",
+  "Nothing is spent until you slide. Tokens come back if it fails.": "滑动之前不会扣任何代币。失败会退回代币。",
+  "Nothing is spent. Slide to start it.": "不花代币。滑动即可开始。",
+  "Make this film?": "制作这部影片?",
+  "Make this episode?": "制作这一集?",
+  "Make this video?": "制作这个视频?",
   "That is today's {n} uploads. Come back tomorrow for more.": "今天的 {n} 次上传已用完。明天再来。",
   "No talking was heard in this video. Tap a scene and type its caption.": "这个视频里没有听到说话声。点一个场景,输入它的字幕。",
   "Captions written on {n} scenes. Tap a scene to change its words.": "已为 {n} 个场景写好字幕。点一个场景可以改字。",
@@ -20935,6 +20980,17 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Total": "کل",
+  "You have {n} tokens.": "آپ کے پاس {n} ٹوکن ہیں۔",
+  "You have {n} tokens. That is not enough for this one.": "آپ کے پاس {n} ٹوکن ہیں۔ یہ اس کے لیے کافی نہیں۔",
+  "Slide to make it": "بنانے کے لیے سلائیڈ کریں",
+  "On its way!": "بن رہی ہے!",
+  "Slide all the way to confirm": "تصدیق کے لیے آخر تک سلائیڈ کریں",
+  "Nothing is spent until you slide. Tokens come back if it fails.": "سلائیڈ کرنے تک کچھ خرچ نہیں ہوتا۔ ناکامی پر ٹوکن واپس مل جاتے ہیں۔",
+  "Nothing is spent. Slide to start it.": "کچھ خرچ نہیں ہوتا۔ شروع کرنے کے لیے سلائیڈ کریں۔",
+  "Make this film?": "یہ فلم بنائیں؟",
+  "Make this episode?": "یہ قسط بنائیں؟",
+  "Make this video?": "یہ ویڈیو بنائیں؟",
   "That is today's {n} uploads. Come back tomorrow for more.": "آج کے {n} اپ لوڈز ہو گئے۔ مزید کے لیے کل آئیں۔",
   "No talking was heard in this video. Tap a scene and type its caption.": "اس ویڈیو میں کوئی بات سنائی نہیں دی۔ کسی سین پر ٹیپ کریں اور اس کا کیپشن لکھیں۔",
   "Captions written on {n} scenes. Tap a scene to change its words.": "{n} سینز پر کیپشنز لکھ دیے گئے۔ الفاظ بدلنے کے لیے سین پر ٹیپ کریں۔",

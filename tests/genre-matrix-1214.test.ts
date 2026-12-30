@@ -327,7 +327,7 @@ test("EVERY GENRE x EVERY TELLING: who is in it — the hall's places, and a dea
 });
 
 test("captions, the narrator, the shape and the cast reach the job for every story genre — nothing is read by genre", () => {
-  const form = between(ui, '        <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } sigAtSubmit.current = storySig; }}>', "</Form>");
+  const form = between(ui, '        <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } if (askSlide(e)) return; sigAtSubmit.current = storySig; }}>', "</Form>");
   for (const line of [
     '{isStoryboard && <input type="hidden" name="filmCaptions" value={captions} />}',
     '{narrated && <input type="hidden" name="filmNarrator" value={narratorId} />}',

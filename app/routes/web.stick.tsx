@@ -2,6 +2,7 @@
  * a voice, the video made. Writing is free; making it is the only thing that costs. */
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import { Link, useFetcher, useLoaderData } from "@remix-run/react";
+import { SlideConfirm } from "../components/SlideConfirm";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -70,6 +71,8 @@ type Answer = { story?: StickStory; job?: string; error?: string };
 export default function Stick() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
+  // (the last step is a slide: the bill, then the thumb pulled across sends it — the owner 12-30, components/SlideConfirm)
+  const [asking, setAsking] = useState(false);
   const [topic, setTopic] = useState("");
   const [voice, setVoice] = useState<string>(STICK_VOICES[0][0]);
   const [story, setStory] = useState<StickStory | null>(null);
@@ -150,7 +153,8 @@ export default function Stick() {
           </div>
           {video ? <a className="sk-go" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "stick-figures"}.mp4`}>{t("Download")}<small>{t("It's in your Archive too")}</small></a>
             : job ? <p className="sk-wait" role="status"><i aria-hidden="true" />{t("Drawing it. About two minutes. It lands in your Archive too.")}</p>
-              : <button type="button" className="sk-go" disabled={sending || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story), voice }, { method: "post" })}>{sending ? t("Sending…") : t("Make my video")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: STICK_TOKENS })}</small></button>}
+              : <button type="button" className="sk-go" disabled={sending || !d.canFilm} onClick={() => setAsking(true)}>{sending ? t("Sending…") : t("Make my video")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: STICK_TOKENS })}</small></button>}
+              <SlideConfirm open={asking} title={t("Make this video?")} tokens={d.free ? 0 : STICK_TOKENS} rows={[{ label: t("Video"), value: story.title }]} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); maker.submit({ intent: "make", story: JSON.stringify(story), voice }, { method: "post" }); }} />
         </section>
       ) : null}
     </div>

@@ -18,6 +18,7 @@ import { HELPURR_CSS, HelpurrSays } from "../components/film/HelpurrBar";
 import { LengthSlider } from "../components/film/LengthSlider";
 import { RenderRoom } from "../components/film/RenderRoom";
 import { WritersRoom } from "../components/film/WritersRoom";
+import { SlideConfirm } from "../components/SlideConfirm";
 
 export const meta: MetaFunction = () => [{ title: "Soaps · EasyMode" }];
 
@@ -109,6 +110,8 @@ export default function Soaps() {
   const came = soapActor(d.first, d.own), opens: SoapWorld = came?.world || (d.food ? "food" : "animals");
   // (HELPURR'S TIPS ARE THIS ROOM'S — the owner, 2026-12-29: "section specific with genuinely useful tips"; one every 9 s)
   const [tipAt, setTipAt] = useState(0);
+  // (the last step is a slide: the bill, then the thumb pulled across sends it — the owner 12-30, components/SlideConfirm)
+  const [asking, setAsking] = useState(false);
   useEffect(() => { const id = window.setInterval(() => setTipAt((n) => n + 1), 9000); return () => window.clearInterval(id); }, []);
   const [world, setWorld] = useState<SoapWorld>(opens);
   const [kind, setKind] = useState<string>(came?.kind || (opens === "food" ? SOAP_FOODS[0] : SOAP_KINDS[0]));
@@ -261,8 +264,11 @@ export default function Soaps() {
           {over > 0 ? <p className="so-err" role="alert">{t("Too much talking for {n} seconds. Cut about {w} words.", { n: story.seconds, w: over })}</p> : null}
           {video ? <div className="so-done"><button type="button" className="so-go" disabled={writing} onClick={() => write(story)}>{writing ? t("Stirring up trouble…") : t("Next episode")}<small>{t("Picks up where this one stopped")}</small></button><a className="so-go is-2" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "soap"}-${story.episode}.mp4`}>{t("Download")}<small>{t("It's in your Archive too")}</small></a></div>
             : job ? null
-              : <button type="button" className="so-go" disabled={sending || !ready || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" })}>{sending ? t("Sending…") : t("Make my episode")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(story.seconds) })}</small></button>}
+              : <button type="button" className="so-go" disabled={sending || !ready || !d.canFilm} onClick={() => setAsking(true)}>{sending ? t("Sending…") : t("Make my episode")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: soapTokens(story.seconds) })}</small></button>}
           {said ? <p className="so-err" role="alert">{said}</p> : null}
+          <SlideConfirm open={asking} title={t("Make this episode?")} tokens={d.free ? 0 : soapTokens(story.seconds)}
+            rows={[{ label: t("Soap"), value: story.episode > 1 ? `${story.title} · ${story.episode}` : story.title }, { label: t("Length"), value: t("{n} seconds", { n: story.seconds }) }]}
+            onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" }); }} />
         </section>
       ) : null}
       {d.made.length || !story ? <section className="so-made"><h2>{d.made.length ? t("Your soaps") : t("An example")}{d.made.length ? <Link to="/web/archive">{t("See all in Archive")} ›</Link> : null}</h2>

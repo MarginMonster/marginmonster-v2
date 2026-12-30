@@ -731,7 +731,7 @@ test("the Render button says it worked — and the same storyboard is not sent t
   const ui = read("app", "routes", "web.film.tsx");
   // what was sent is remembered when the server says yes…
   assert.ok(ui.includes("const renderSig = seeds ? JSON.stringify([seeds.imgs, seeds.treatment, mvAspect, mvLyrics, mvPace]) : \"\";"));
-  assert.ok(ui.includes("<Form method=\"post\" onSubmit={() => { sigAtSubmit.current = renderSig; }}>"));
+  assert.ok(ui.includes("<Form method=\"post\" onSubmit={(e) => { if (askSlide(e)) return; sigAtSubmit.current = renderSig; }}>"));
   assert.ok(ui.includes("useEffect(() => { if (actionData?.ok && sigAtSubmit.current) setSentSig(sigAtSubmit.current); }, [actionData]);"));
   // …and the button stays "Rendering" for exactly that storyboard: change anything and it is live again
   assert.ok(ui.includes("const alreadySent = !!renderSig && sentSig === renderSig;"));

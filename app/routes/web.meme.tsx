@@ -2,6 +2,7 @@
  * make it. Writing is free; making it is the only thing that costs. The video is silent on purpose: the song goes on in TikTok. */
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import { Link, useFetcher, useLoaderData, useSearchParams } from "@remix-run/react";
+import { SlideConfirm } from "../components/SlideConfirm";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -77,6 +78,8 @@ const FACE_NAME: Record<MemeFace, string> = { calm: "Calm", happy: "Happy", sad:
 export default function Meme() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
+  // (the last step is a slide: the bill, then the thumb pulled across sends it — the owner 12-30, components/SlideConfirm)
+  const [asking, setAsking] = useState(false);
   const [params] = useSearchParams();
   const [real, setReal] = useState(true);
   const [idea, setIdea] = useState("");
@@ -168,7 +171,8 @@ export default function Meme() {
               <a className="mp-go" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "meme-story"}.mp4`}>{t("Download")}<small>{t("It has no sound on purpose")}</small></a>
               <div className="mp-song"><b>♫ {t("Now add the song")}</b><span>{t("Start a post in TikTok or Instagram, tap Add sound, and search “Memory Reboot”, or any song you like. Adding it there keeps your post from being muted.")}</span></div>
             </>) : job ? <p className="mp-wait" role="status"><i aria-hidden="true" />{t("Making it. About two minutes. It lands in your Archive too.")}</p>
-              : <button type="button" className="mp-go" disabled={sending || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" })}>{sending ? t("Sending…") : t("Make my video")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: MEME_TOKENS })}</small></button>}
+              : <button type="button" className="mp-go" disabled={sending || !d.canFilm} onClick={() => setAsking(true)}>{sending ? t("Sending…") : t("Make my video")}<small>{d.free ? t("Free for you") : t("{n} tokens", { n: MEME_TOKENS })}</small></button>}
+              <SlideConfirm open={asking} title={t("Make this video?")} tokens={d.free ? 0 : MEME_TOKENS} rows={[{ label: t("Video"), value: story.title }]} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); maker.submit({ intent: "make", story: JSON.stringify(story) }, { method: "post" }); }} />
           </div>
         </section>
       ) : null}

@@ -2,6 +2,7 @@
  * every message changed right there in the phone, the video made. Writing is free; making it is the only thing that costs. */
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import { Link, useFetcher, useLoaderData } from "@remix-run/react";
+import { SlideConfirm } from "../components/SlideConfirm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -72,6 +73,8 @@ const SHOWN: TextStory = { title: "", name: "Mom", clock: "9:41", msgs: [{ me: f
 export default function Texts() {
   const d = useLoaderData<typeof loader>();
   const t = useT();
+  // (the last step is a slide: the bill, then the thumb pulled across sends it — the owner 12-30, components/SlideConfirm)
+  const [asking, setAsking] = useState(false);
   const [mood, setMood] = useState<TextMood>("scary");
   const [look, setLook] = useState<TextLook>("ios-dark");
   const [idea, setIdea] = useState("");
@@ -132,7 +135,8 @@ export default function Texts() {
         {story ? (
           video ? <a className="tx-go" href={video} download={`${story.title.replace(/[^\p{L}\p{N} ]+/gu, "").trim() || "text-story"}.mp4`}>{t("Download")}<small>{t("It's in your Archive too")}</small></a>
             : job ? <p className="tx-wait" role="status"><i aria-hidden="true" />{t("Making it. Under a minute.")}</p>
-              : <button type="button" className="tx-go" disabled={sending || !d.canFilm} onClick={() => maker.submit({ intent: "make", story: JSON.stringify({ ...story, look }), mood }, { method: "post" })}>{sending ? t("Sending…") : t("Make my video")}<small>{t("{n} seconds", { n: Math.round(textClock(story).end) })} · {d.free ? t("Free for you") : t("{n} tokens", { n: TEXT_TOKENS })}</small></button>
+              : <><button type="button" className="tx-go" disabled={sending || !d.canFilm} onClick={() => setAsking(true)}>{sending ? t("Sending…") : t("Make my video")}<small>{t("{n} seconds", { n: Math.round(textClock(story).end) })} · {d.free ? t("Free for you") : t("{n} tokens", { n: TEXT_TOKENS })}</small></button>
+              <SlideConfirm open={asking} title={t("Make this video?")} tokens={d.free ? 0 : TEXT_TOKENS} rows={[{ label: t("Video"), value: story.title }]} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); maker.submit({ intent: "make", story: JSON.stringify({ ...story, look }), mood }, { method: "post" }); }} /></>
         ) : null}
         {story && !video ? <p className="tx-tip">{t("Tap any message to change it. Tap the arrows to switch who sends it.")}</p> : null}
       </div>

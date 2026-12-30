@@ -10,6 +10,7 @@ import { Form, useActionData, useFetcher, useLoaderData, useNavigate, useNavigat
 import { Fragment, useEffect, useRef, useState } from "react";
 import { lookLabel } from "../lib/avatar-looks";
 import { createPortal } from "react-dom";
+import { SlideConfirm } from "../components/SlideConfirm";
 import { Ico } from "../lib/icons";
 import { useT } from "../lib/ui-lang";
 import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from "../lib/speech-meter";
@@ -3564,6 +3565,11 @@ export default function FilmStudio() {
   // in it changes (a re-roll, a new line, another shape): that is a different video.
   const renderSig = seeds ? JSON.stringify([seeds.imgs, seeds.treatment, mvAspect, mvLyrics, mvPace]) : "";
   const sigAtSubmit = useRef("");
+  // THE LAST STEP IS A SLIDE (the owner, 2026-12-30: "a confirmation popup with a slider that customer has to slide over to confirm,
+  // then it makes everything. The slider can send the total bill and charge the tokens"): Generate opens the bill; only the slide sends it.
+  const [slideFor, setSlideFor] = useState<HTMLFormElement | null>(null);
+  const slid = useRef(false);
+  const askSlide = (e: React.FormEvent<HTMLFormElement>): boolean => { if (slid.current) { slid.current = false; return false; } e.preventDefault(); setSlideFor(e.currentTarget); return true; };
   const [sentSig, setSentSig] = useState("");
   useEffect(() => { if (actionData?.ok && sigAtSubmit.current) setSentSig(sigAtSubmit.current); }, [actionData]);
   // (THE ROLLING CLOCK STARTS WHEN THIS SEND CAME BACK — 12-20: RenderRoom kept its start per title, so a second film with the
@@ -7021,7 +7027,7 @@ export default function FilmStudio() {
               {sceneSeedsFetcher.data?.error && <p className="fs-err">{sceneSeedsFetcher.data.error}</p>}
               {seedBusy && seedProgressUI()}
             </>)}
-            <Form method="post" onSubmit={() => { sigAtSubmit.current = renderSig; }}>
+            <Form method="post" onSubmit={(e) => { if (askSlide(e)) return; sigAtSubmit.current = renderSig; }}>
               <input type="hidden" name="intent" value="film" />
               {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
               <input type="hidden" name="template" value={template} />
@@ -7872,7 +7878,7 @@ export default function FilmStudio() {
         )}
         {/* (THE WRITER'S NUDGE: Generate with nothing written and an empty box would have the writer make one up —
             the box asks instead; with a script or a storyboard on the page, the writer is not called at all) */}
-        <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } sigAtSubmit.current = storySig; }}>
+        <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } if (askSlide(e)) return; sigAtSubmit.current = storySig; }}>
           <input type="hidden" name="intent" value="film" />
           {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
           <input type="hidden" name="template" value={template} />
@@ -8007,6 +8013,9 @@ export default function FilmStudio() {
           </div>
         )}
       </div>
+      <SlideConfirm open={!!slideFor} title={t("Make this film?")} tokens={cost} have={d.tokens}
+        rows={[{ label: t("Film"), value: t(heroTitle) }, { label: t("Length"), value: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }) }]}
+        onClose={() => setSlideFor(null)} onConfirm={() => { const f = slideFor; setSlideFor(null); if (f) { slid.current = true; f.requestSubmit(); } }} />
     </div>
   );
 }
