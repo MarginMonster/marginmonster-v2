@@ -8,6 +8,10 @@
  * THE SLIDER ITSELF (the owner, the same day: "Make the slider look and feel premium, like a KALSHI slider"): one solid pill, a white
  * handle that follows the finger exactly, light sweeping across the words, a tick under the thumb when it lands, and the pill
  * closing into a drawn check. Let go early and it springs back with a little overshoot.
+ * LIQUID (the owner, later that day: "Slider should start Cream and the green overtake it right? But make the slider liquid
+ * feeling"): the track rests CREAM; the handle is a green drop and the green pours out behind it. The pour is on a spring, so it
+ * lags a fast finger, surges a little past a sudden stop and drains back when let go; its front edge is a moving wave that gets
+ * taller the faster it flows, and the words turn white where the green has reached them.
  * It knows nothing about films: the page hands it the rows of the bill and what to do on a yes. */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +20,8 @@ import { useT } from "../lib/ui-lang";
 export type SlideBillRow = { label: string; value: string };
 /** how far along the track counts as "slid over" */
 export const SLIDE_DONE_AT = 0.9;
+/** the pour's spring is stepped at 60 a second whatever the screen refreshes at */
+const SLIDE_STEP_MS = 1000 / 60;
 /** the tokens line of a bill: a number, or free */
 export const slideTotal = (tokens: number, t: (s: string, v?: Record<string, string | number>) => string): string => (tokens > 0 ? t("{n} tokens", { n: tokens.toLocaleString("en-US") }) : t("Free"));
 
@@ -24,6 +30,36 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ x0: number; w: number } | null>(null);
   const [at, setAt] = useState(0), [done, setDone] = useState(false), [held, setHeld] = useState(false);
   useEffect(() => { if (p.open) { setAt(0); setDone(false); setHeld(false); } }, [p.open]);
+  // THE POUR: the green follows the handle on a spring, written straight onto the track (no render per frame)
+  const atNow = useRef(0), doneNow = useRef(false);
+  atNow.current = at; doneNow.current = done;
+  useEffect(() => {
+    if (!p.open) return;
+    const calm = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let liq = 0, v = 0, was = 0, sq = 0, acc = 0, prev = 0, raf = 0;
+    const tick = (now: number) => {
+      const el = track.current;
+      if (el) {
+        acc += prev ? Math.min(50, now - prev) : SLIDE_STEP_MS;
+        prev = now;
+        const to = doneNow.current ? 1 : atNow.current;
+        for (; acc >= SLIDE_STEP_MS; acc -= SLIDE_STEP_MS) {
+          if (calm) { liq = to; v = 0; sq = 0; } else {
+            v = (v + (to - liq) * 0.14) * 0.66; liq = Math.max(-0.08, Math.min(1.08, liq + v));
+            sq += (Math.max(-0.14, Math.min(0.14, (to - was) * 5)) - sq) * 0.3;
+          }
+          was = to;
+        }
+        el.style.setProperty("--liq", liq.toFixed(4));
+        el.style.setProperty("--amp", (1 + Math.min(1.9, Math.abs(v) * 70)).toFixed(3));
+        el.style.setProperty("--sq", Math.abs(sq).toFixed(3));
+        el.style.setProperty("--tw", `${el.clientWidth}px`);
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [p.open]);
   useEffect(() => {
     if (!p.open) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !done) p.onClose(); };
@@ -44,6 +80,7 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
     else if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); const n = Math.min(1, at + 0.25); if (n >= 1) finish(); else setAt(n); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "Home") { e.preventDefault(); setAt(e.key === "Home" ? 0 : Math.max(0, at - 0.25)); }
   };
+  const say = p.action || t("Slide to make it");
   const short = typeof p.have === "number" && p.tokens > 0 && p.have < p.tokens;
   return createPortal(
     <div className="slc" role="dialog" aria-modal="true" aria-label={p.title}>
@@ -57,11 +94,12 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
         <div className="slc-total"><span>{t("Total")}</span><b>{slideTotal(p.tokens, t)}</b></div>
         {typeof p.have === "number" && p.tokens > 0 ? <p className={`slc-have${short ? " short" : ""}`}>{short ? t("You have {n} tokens. That is not enough for this one.", { n: p.have.toLocaleString("en-US") }) : t("You have {n} tokens.", { n: p.have.toLocaleString("en-US") })}</p> : null}
         <div ref={track} className={`slc-track${done ? " done" : ""}${held ? " held" : ""}${at > 0 ? " moved" : ""}`} style={{ ["--at" as string]: String(at) }}>
-          <span className="slc-fill" aria-hidden="true" />
-          <span className="slc-say" aria-hidden="true"><b>{p.action || t("Slide to make it")}</b></span>
+          <span className="slc-say" aria-hidden="true"><b>{say}</b></span>
           <span className="slc-way" aria-hidden="true"><i /><i /><i /></span>
+          <span className="slc-liq" aria-hidden="true"><span className="slc-say"><b>{say}</b></span></span>
+          <span className="slc-front" aria-hidden="true"><i /><i /></span>
           <span className="slc-ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 12.5l5 5L19.5 7" pathLength={1} /></svg>{t("On its way!")}</span>
-          <button type="button" className="slc-thumb" role="slider" aria-label={p.action || t("Slide to make it")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} aria-valuetext={done ? t("On its way!") : t("Slide all the way to confirm")}
+          <button type="button" className="slc-thumb" role="slider" aria-label={say} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} aria-valuetext={done ? t("On its way!") : t("Slide all the way to confirm")}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} autoFocus>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6" /></svg>
           </button>
@@ -89,24 +127,33 @@ const CSS = `
 .slc-total span{font:600 15px Poppins,system-ui,sans-serif;color:#5B6B62}
 .slc-total b{font:800 32px/1 Poppins,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#14201A}
 .slc-have{margin:2px 0 0;font-size:13.5px;font-weight:600;color:#5B6B62;text-align:right}.slc-have.short{color:#A3271C}
-.slc-track{--at:0;position:relative;height:68px;margin:18px 0 10px;border-radius:999px;background:linear-gradient(180deg,#12965A 0%,#0C7A46 55%,#0A6A3D 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.14),0 14px 26px -14px rgba(12,122,70,.85),0 2px 4px rgba(10,60,36,.25);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;transition:box-shadow .3s}
-.slc-fill{position:absolute;inset:0 auto 0 0;width:calc(68px + (100% - 68px) * var(--at));border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.26));opacity:calc(var(--at) * 1.2)}
-.slc-say{position:absolute;inset:0;display:grid;place-items:center;padding-left:52px;pointer-events:none;white-space:nowrap;opacity:calc(1 - var(--at) * 2.4);transform:translateX(calc(var(--at) * 26px))}
-.slc-say b{font:700 17px/1 Poppins,system-ui,sans-serif;letter-spacing:.01em;color:transparent;background:linear-gradient(100deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.72) 38%,#fff 50%,rgba(255,255,255,.72) 62%,rgba(255,255,255,.72) 100%) 0 0/240% 100%;-webkit-background-clip:text;background-clip:text;animation:slc-sheen 2.4s linear infinite}
+.slc-track{--at:0;--liq:0;--amp:1;--sq:0;--tw:320px;--g:linear-gradient(180deg,#17A565 0%,#0C7A46 52%,#096238 100%);position:relative;height:68px;margin:18px 0 10px;border-radius:999px;background:linear-gradient(180deg,#EADFC6 0%,#F4ECD9 60%,#F8F2E3 100%);box-shadow:inset 0 2px 6px rgba(60,44,12,.22),inset 0 -1px 0 rgba(255,255,255,.9),0 0 0 1px rgba(20,32,26,.06);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+/* the green: a body that ends just past the handle, and a wave for its front edge */
+.slc-liq{position:absolute;inset:0 auto 0 0;width:calc(66px + (100% - 68px) * var(--liq));overflow:hidden;background:var(--g);pointer-events:none}
+.slc-liq::after{content:"";position:absolute;inset:5px 0 auto 0;height:15px;border-radius:999px 0 0 999px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0))}
+.slc-front{position:absolute;top:0;bottom:0;left:calc(65px + (100% - 68px) * var(--liq));width:18px;transform-origin:0 50%;transform:scaleX(var(--amp));pointer-events:none}
+.slc-front i{position:absolute;inset:0;background:var(--g);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='68'%3E%3Cpath d='M0 0H9C16 11.3 16 22.7 9 34C2 45.3 2 56.7 9 68H0Z'/%3E%3C/svg%3E\") 0 0/18px 68px repeat-y;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='68'%3E%3Cpath d='M0 0H9C16 11.3 16 22.7 9 34C2 45.3 2 56.7 9 68H0Z'/%3E%3C/svg%3E\") 0 0/18px 68px repeat-y;animation:slc-flow 1.5s linear infinite}
+.slc-front i:first-child{left:4px;opacity:.42;animation-duration:2.3s;animation-direction:reverse}
+.slc-say{position:absolute;inset:0;display:grid;place-items:center;padding-left:52px;pointer-events:none;white-space:nowrap;opacity:calc(1 - var(--at) * 1.5);transform:translateX(calc(var(--at) * 26px))}
+.slc-liq .slc-say{inset:0 auto 0 0;width:var(--tw)}
+.slc-say b{font:700 17px/1 Poppins,system-ui,sans-serif;letter-spacing:.01em;color:transparent;background:linear-gradient(100deg,rgba(20,32,26,.58) 0%,rgba(20,32,26,.58) 38%,#0C7A46 50%,rgba(20,32,26,.58) 62%,rgba(20,32,26,.58) 100%) 0 0/240% 100%;-webkit-background-clip:text;background-clip:text;animation:slc-sheen 2.4s linear infinite}
+.slc-liq .slc-say b{background-image:linear-gradient(100deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,.8) 38%,#fff 50%,rgba(255,255,255,.8) 62%,rgba(255,255,255,.8) 100%)}
 .slc-way{position:absolute;right:20px;top:50%;display:flex;gap:5px;transform:translateY(-50%);opacity:calc(.9 - var(--at) * 3);pointer-events:none}
-.slc-way i{width:9px;height:9px;border:solid rgba(255,255,255,.9);border-width:2.5px 2.5px 0 0;border-radius:1px;transform:rotate(45deg);animation:slc-chev 1.5s infinite}.slc-way i:nth-child(1){animation-delay:0s;opacity:.3}.slc-way i:nth-child(2){animation-delay:.18s}.slc-way i:nth-child(3){animation-delay:.36s}
-.slc-thumb{position:absolute;top:6px;left:calc(6px + (100% - 68px) * var(--at));width:56px;height:56px;border-radius:50%;border:0;padding:0;background:linear-gradient(180deg,#fff,#F1F6F2);color:#0C7A46;display:grid;place-items:center;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 6px 14px -4px rgba(4,40,22,.55),0 1px 2px rgba(4,40,22,.35);cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;transition:transform .16s,box-shadow .16s,opacity .2s}
-.slc-thumb svg{transition:transform .2s}
-.slc-track:not(.held) .slc-thumb,.slc-track:not(.held) .slc-fill{transition:left .46s cubic-bezier(.34,1.56,.64,1),width .46s cubic-bezier(.34,1.56,.64,1),transform .16s,box-shadow .16s,opacity .2s}
+.slc-way i{width:9px;height:9px;border:solid rgba(12,122,70,.85);border-width:2.5px 2.5px 0 0;border-radius:1px;transform:rotate(45deg);animation:slc-chev 1.5s infinite}.slc-way i:nth-child(1){animation-delay:0s;opacity:.3}.slc-way i:nth-child(2){animation-delay:.18s}.slc-way i:nth-child(3){animation-delay:.36s}
+/* the handle: a green drop, squeezed a little in the direction it is moving */
+.slc-thumb{position:absolute;z-index:2;top:6px;left:calc(6px + (100% - 68px) * var(--at));width:56px;height:56px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 34% 26%,#5FE0A4 0%,#1FAE6C 30%,#0C7A46 68%,#085A33 100%);color:#fff;display:grid;place-items:center;box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 9px rgba(3,40,22,.38),0 0 0 2px rgba(255,255,255,.62),0 7px 14px -5px rgba(4,40,22,.6);cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;transform:scale(calc(1 + var(--sq)),calc(1 - var(--sq) * .7));transition:box-shadow .16s,opacity .2s}
+.slc-thumb::before{content:"";position:absolute;top:8px;left:13px;width:17px;height:9px;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(1.5px);transform:rotate(-22deg);pointer-events:none}
+.slc-thumb svg{position:relative;transition:transform .2s;filter:drop-shadow(0 1px 1px rgba(3,40,22,.4))}
+.slc-track:not(.held) .slc-thumb{transition:left .46s cubic-bezier(.34,1.56,.64,1),box-shadow .16s,opacity .2s}
 .slc-track:not(.held):not(.moved):not(.done) .slc-thumb{animation:slc-nudge 2.8s 1.1s ease-in-out infinite}
-.slc-track.held .slc-thumb{cursor:grabbing;transform:scale(1.07);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 22px -6px rgba(4,40,22,.7),0 0 0 7px rgba(255,255,255,.2)}
+.slc-track.held .slc-thumb{cursor:grabbing;transform:scale(calc(1.07 + var(--sq)),calc(1.07 - var(--sq) * .7));box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 9px rgba(3,40,22,.38),0 0 0 2px rgba(255,255,255,.8),0 0 0 8px rgba(18,150,90,.2),0 10px 20px -6px rgba(4,40,22,.7)}
 .slc-track.held .slc-thumb svg{transform:translateX(2px)}
 .slc-thumb:focus-visible{outline:3px solid #F4C542;outline-offset:3px}
-.slc-ok{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;font:700 17px/1 Poppins,system-ui,sans-serif;color:#fff;opacity:0;transform:scale(.92);pointer-events:none}
+.slc-ok{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;font:700 17px/1 Poppins,system-ui,sans-serif;color:#fff;opacity:0;transform:scale(.92);pointer-events:none}
 .slc-ok path{stroke-dasharray:1;stroke-dashoffset:1}
-.slc-track.done{animation:slc-land .5s ease-out;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 0 rgba(18,150,90,0),0 14px 26px -14px rgba(12,122,70,.85)}
-.slc-track.done .slc-say,.slc-track.done .slc-way,.slc-track.done .slc-fill{opacity:0}
-.slc-track.done .slc-thumb{opacity:0;transform:scale(.4);pointer-events:none}
+.slc-track.done{animation:slc-land .5s ease-out}
+.slc-track.done .slc-say,.slc-track.done .slc-way{opacity:0}
+.slc-track.done .slc-thumb{opacity:0;transform:scale(.4);pointer-events:none;transition:opacity .2s,transform .2s}
 .slc-track.done .slc-ok{opacity:1;transform:none;transition:opacity .2s .08s,transform .32s .08s cubic-bezier(.34,1.56,.64,1)}
 .slc-track.done .slc-ok path{animation:slc-draw .34s .16s ease-out forwards}
 .slc-note{margin:0;text-align:center;text-wrap:balance;font-size:13px;font-weight:600;color:#5B6B62}
@@ -114,8 +161,9 @@ const CSS = `
 @keyframes slc-chev{0%,100%{opacity:.25}40%{opacity:1}}
 @keyframes slc-sheen{from{background-position:120% 0}to{background-position:-120% 0}}
 @keyframes slc-nudge{0%,72%,100%{transform:none}80%{transform:translateX(9px)}88%{transform:translateX(-2px)}94%{transform:translateX(3px)}}
-@keyframes slc-land{0%{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 0 rgba(18,150,90,.55)}100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 16px rgba(18,150,90,0)}}
+@keyframes slc-land{0%{box-shadow:0 0 0 0 rgba(18,150,90,.55)}100%{box-shadow:0 0 0 16px rgba(18,150,90,0)}}
+@keyframes slc-flow{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:0 -68px;mask-position:0 -68px}}
 @keyframes slc-draw{to{stroke-dashoffset:0}}
 @media(min-width:700px){.slc{place-items:center}.slc-card{border-radius:28px;padding-bottom:22px}}
-@media(prefers-reduced-motion:reduce){.slc-shade,.slc-card,.slc-say b,.slc-way i,.slc-thumb,.slc-fill,.slc-track,.slc-ok,.slc-ok path{animation:none!important;transition:none!important}.slc-say b{background:none;color:#fff}.slc-track.done .slc-ok path{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.slc-shade,.slc-card,.slc-say b,.slc-way i,.slc-thumb,.slc-front i,.slc-track,.slc-ok,.slc-ok path{animation:none!important;transition:none!important}.slc-say b{background:none;color:#14201A}.slc-liq .slc-say b{background:none;color:#fff}.slc-track.done .slc-ok path{stroke-dashoffset:0}}
 `;
