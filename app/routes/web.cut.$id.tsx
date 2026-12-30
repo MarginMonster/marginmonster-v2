@@ -14,7 +14,7 @@ import { useT } from "../lib/ui-lang";
 import { TOKEN_COST } from "../lib/plan-config";
 import { isAdminEmail } from "../lib/admin.server";
 import { HelpurrBar, HELPURR_CSS } from "../components/film/HelpurrBar";
-import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixWords, fixWantsSound, fixBig, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
+import { cleanEdl, isUntouched, piecesFromCuts, cleanSpots, joinOf, canBlend, cutSeconds, pieceSeconds, speedOf, levelAt, altPath, altOk, fixTokens, fixCharge, cutFixOpen, fixWords, fixWantsSound, fixBig, fixEngineOf, CUT_MIN_S, FIX_ENGINES, FIX_WORDS_MAX, type CutPiece, type FixEngine } from "../lib/cut-edit";
 import type { CutPrep } from "../lib/cut-prep.server";
 
 export const meta: MetaFunction = () => [{ title: "Editor · EasyMode" }];
@@ -28,13 +28,14 @@ async function videoOf(request: Request, id: string) {
   try { const m = JSON.parse(a.metaJson || "{}"); hasShots = Array.isArray(m.shots) && m.shots.length > 0; } catch { /* plain */ }
   if (!videoUrl) throw new Response("That piece is not a video", { status: 404 });
   // DESCRIBE AN EDIT sends a stretch to a video engine nobody has watched an answer from yet: the owner's door only, until one has been
-  return { shop, a, videoUrl, hasShots, canFix: isAdminEmail(account.email) };
+  const admin = isAdminEmail(account.email);
+  return { shop, a, videoUrl, hasShots, canFix: cutFixOpen(admin), admin };
 }
 /** how a job's payload names this video (the address as JSON writes it) */
 const inPayload = (videoUrl: string) => JSON.stringify(videoUrl).slice(1, -1);
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { shop, a, videoUrl, hasShots, canFix } = await videoOf(request, params.id || "");
+  const { shop, a, videoUrl, hasShots, canFix, admin } = await videoOf(request, params.id || "");
   const q = new URL(request.url).searchParams;
   // THE FIRST LOOK (the strip, the cuts, the sound) is asked for by the page once it is up: it takes a few seconds the first time
   if (q.get("prep") === "1") {
@@ -75,11 +76,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return json({ fixes, making: live.map((j) => stretch(j.payload, j.createdAt)).filter(Boolean), fails: dead.map((j) => stretch(j.payload, j.updatedAt)).filter(Boolean) });
   }
   // (opened from the Creator with a video of the maker's own — cut-upload.ts: the way back is the Creator, not the Archive)
-  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix, back: q.get("back") === "creator" ? "creator" : "" });
+  return json({ id: a.id, title: a.title || "Video", videoUrl, hasShots, cost: TOKEN_COST.videoEdit, canFix, fixFree: admin, back: q.get("back") === "creator" ? "creator" : "" });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { shop, a, videoUrl, canFix } = await videoOf(request, params.id || "");
+  const { shop, a, videoUrl, canFix, admin } = await videoOf(request, params.id || "");
   const lang = await readUiLang(request);
   const form = await request.formData();
   const intent = String(form.get("intent") || "");
@@ -88,7 +89,20 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (!canFix) return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
     const cx = Math.round(Number(form.get("a")) * 1000) / 1000, cy = Math.round(Number(form.get("b")) * 1000) / 1000;
     const which = Number.isFinite(cx) && Number.isFinite(cy) && cy > cx ? [{ payload: { contains: `"startSec":${JSON.stringify(cx)},"endSec":${JSON.stringify(cy)}` } }] : [];
-    await db.job.updateMany({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }, ...which] }, data: { status: "FAILED", lastError: "cancelled by the maker" } });
+    const theirs = { shopId: shop.id, type: "EDIT_VIDEO" as const, AND: [{ payload: { contains: '"editOp":"fix"' } }, { payload: { contains: inPayload(videoUrl) } }, ...which] };
+    // (A PAID EDIT THAT HAD NOT BEGUN GIVES ITS TOKENS BACK — 12-29, now that a member pays for one; an edit already at the engine is
+    //  being made, may still land as a take, and stays paid. Once only: the payload is rewritten as the claim.)
+    const waiting = await db.job.findMany({ where: { ...theirs, status: "PENDING", payload: { contains: '"prePaid":true' } }, select: { id: true, payload: true } });
+    await db.job.updateMany({ where: { ...theirs, status: { in: ["PENDING", "IN_PROGRESS"] } }, data: { status: "FAILED", lastError: "cancelled by the maker" } });
+    for (const j of waiting) {
+      try {
+        const p = JSON.parse(j.payload) as Record<string, unknown>;
+        const owed = typeof p.chargedTokens === "number" ? p.chargedTokens : 0;
+        if (!(owed > 0)) continue;
+        const claim = await db.job.updateMany({ where: { id: j.id, status: "FAILED", payload: j.payload }, data: { payload: JSON.stringify({ ...p, prePaid: false, refunded: true }) } });
+        if (claim.count === 1) await (await import("../lib/tokens.server")).refundTokens(shop.id, owed, typeof p.chargedFromExtra === "number" ? p.chargedFromExtra : 0);
+      } catch (e) { console.error("[cut] a cancelled edit's tokens could not be given back:", e instanceof Error ? e.message : e); }
+    }
     return json({ ok: true, did: "cancel", now: Date.now() });
   }
   if (intent !== "save" && intent !== "fix") return json({ error: tr(lang, "Unknown edit.") }, { status: 400 });
@@ -108,8 +122,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const making = await db.job.count({ where: { shopId: shop.id, type: "EDIT_VIDEO", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"editOp":"fix"' } } });
     // (the owner 12-26: "run many edits at the same time for quick video editing"; they share the render lane's seats, so three run side by side and the rest line up)
     if (making >= 6) return json({ error: tr(lang, "Six edits are already being made. Wait for one to finish.") });
-    // (free at the owner's door while it is being proven; fixTokens is what a member will pay)
-    cost = 0;
+    // (free at the owner's door while it is being proven; a member pays fixTokens — cut-edit.ts → fixCharge, CUT_FIX)
+    cost = fixCharge(admin, x, y);
     payload = { sourceVideoUrl: videoUrl, editOp: "fix", startSec: Math.round(x * 1000) / 1000, endSec: Math.round(y * 1000) / 1000, captionText: words, edl: JSON.stringify({ a: x, b: y, prompt: words, engine, ...(fixBig(form.get("big")) ? { big: true } : {}), ...(altOk(altPath(form.get("from"))) ? { from: altPath(form.get("from")) } : {}) }), title: `${title} (edit)`, cutOf: a.id };
   } else {
     const pieces = cleanEdl(form.get("edl"), dur);
@@ -175,7 +189,7 @@ const PieceCol = memo(function PieceCol({ p, i, on, take, fresh, opts, optsLabel
 });
 
 export default function CutEditor() {
-  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean; back?: string };
+  const d = useLoaderData<typeof loader>() as { id: string; title: string; videoUrl: string; hasShots: boolean; cost: number; canFix: boolean; fixFree?: boolean; back?: string };
   const t = useT();
   const look = useFetcher<{ prep: CutPrep | null; proxy?: string }>();
   const save = useFetcher<{ ok?: boolean; error?: string }>();
@@ -501,7 +515,7 @@ export default function CutEditor() {
                 ) : (<>
                   <textarea id="ce-words" value={words} maxLength={FIX_WORDS_MAX} onChange={(e) => setWords(e.target.value)} placeholder={t("Example: he looks at the door before he speaks")} rows={takes.length ? 1 : 2} />
                   <div className="ce-gorow">
-                    <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
+                    <button type="button" className="ce-go" onClick={makeEdit} disabled={words.trim().length < 3 || nWait >= 6}>{takes.length ? t("Make another take") : t("Make the edit")}<small>{nWait >= 6 ? t("Six edits are already being made. Wait for one to finish.") : d.fixFree ? t("Free for now ({n} tokens later)", { n: fixTokens(grabbed.a, grabbed.b) }) : t("{n} tokens · given back if it fails", { n: fixTokens(grabbed.a, grabbed.b) })}</small></button>
                   </div>
                 </>)}
                 {/* the owner 12-29: "edits should be done singularly and stacked on request… handed to the customer as a Helpful tip" */}

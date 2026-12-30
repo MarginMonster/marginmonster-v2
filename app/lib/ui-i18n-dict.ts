@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "{n} tokens · given back if it fails": "{n} tokens · se devuelven si falla",
   "Kind of cast": "Tipo de reparto",
   "That upload didn't arrive whole. Try again.": "La subida no llegó completa. Inténtalo de nuevo.",
   "We couldn't take your video right now because our storage is full. Please try again a little later.": "No pudimos recibir tu video ahora porque nuestro almacenamiento está lleno. Inténtalo de nuevo un poco más tarde.",
@@ -5223,6 +5224,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "{n} tokens · given back if it fails": "{n} jetons · rendus en cas d'échec",
   "Kind of cast": "Type de casting",
   "That upload didn't arrive whole. Try again.": "L'envoi n'est pas arrivé en entier. Réessayez.",
   "We couldn't take your video right now because our storage is full. Please try again a little later.": "Nous n'avons pas pu recevoir votre vidéo pour l'instant : notre stockage est plein. Réessayez un peu plus tard.",
@@ -10420,6 +10422,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "{n} tokens · given back if it fails": "{n} Tokens · bei Fehlschlag zurück",
   "Kind of cast": "Art der Besetzung",
   "That upload didn't arrive whole. Try again.": "Der Upload kam nicht vollständig an. Versuch es noch einmal.",
   "We couldn't take your video right now because our storage is full. Please try again a little later.": "Wir konnten dein Video gerade nicht annehmen, weil unser Speicher voll ist. Bitte versuch es etwas später noch einmal.",
@@ -15626,6 +15629,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "{n} tokens · given back if it fails": "{n} 代币 · 失败则退还",
   "Kind of cast": "演员类型",
   "That upload didn't arrive whole. Try again.": "上传没有完整送达，请再试一次。",
   "We couldn't take your video right now because our storage is full. Please try again a little later.": "我们的存储空间已满，暂时无法接收你的视频。请稍后再试。",
@@ -20883,6 +20887,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "{n} tokens · given back if it fails": "{n} ٹوکن · ناکامی پر واپس",
   "Kind of cast": "کاسٹ کی قسم",
   "That upload didn't arrive whole. Try again.": "اپ لوڈ مکمل نہیں پہنچا۔ دوبارہ کوشش کریں۔",
   "We couldn't take your video right now because our storage is full. Please try again a little later.": "ہماری اسٹوریج بھری ہونے کی وجہ سے ہم ابھی آپ کی ویڈیو نہیں لے سکے۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔",

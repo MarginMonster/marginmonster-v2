@@ -13,6 +13,7 @@ import { json, type LoaderFunctionArgs, type ActionFunctionArgs, type MetaFuncti
 import { useLoaderData, Link, useFetcher, useRevalidator } from "@remix-run/react";
 import { useState, useEffect, useRef } from "react";
 import { requireWebIdentity } from "../lib/web-auth.server";
+import { regenShotTokens, takeRate, takeTokens } from "../lib/film-edit-price";
 import { db } from "../db.server";
 import { editFilmShot, type ShotOp } from "../lib/film-edit.server";
 import { isAdminEmail } from "../lib/admin.server";
@@ -83,6 +84,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return json({
     id: a.id,
     title: a.title || "Film",
+    // (what a second filmed again costs, and a regenerated shot — film-edit-price.ts; the buttons say it before they are pressed)
+    takeRate: takeRate(meta), regenTokens: regenShotTokens(meta),
     filmUrl: body.videoUrl || "",
     aspect: meta.aspect === "16:9" || meta.aspect === "1:1" ? meta.aspect : "9:16",
     engine: meta.engine === "kling3" ? "Kling" : "Veo",
@@ -101,12 +104,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action(args: ActionFunctionArgs) {
+  // (not enough tokens for a take: said on the page, as every other refusal here is)
+  try { return await editAction(args); }
+  catch (e) { if (e instanceof Error && e.name === "InsufficientTokensError") return json({ ok: false, error: e.message }); throw e; }
+}
+async function editAction({ request, params }: ActionFunctionArgs) {
   const { shop, account } = await requireWebIdentity(request);
   const form = await request.formData();
   const op = String(form.get("op") || "");
   const shotIndex = parseInt(String(form.get("shotIndex") || "-1"), 10);
-  const { enqueueJob } = await import("../lib/job-queue.server");
+  const jq = await import("../lib/job-queue.server");
+  // (A NEW TAKE, A REDO, A SWAP AND A REGENERATED SHOT ARE PAID FOR — film-edit-price.ts, 2026-12-29: the seconds filmed again
+  //  at the film's own rate, taken as the ask is queued, given back if it cannot be queued or the take fails)
+  const { paidFilmEdit } = await import("../lib/film-edit-price.server");
+  const enqueueJob: typeof jq.enqueueJob = (s, type, p, ...rest) => (type === "REGEN_SHOT" ? paidFilmEdit(s, p, (q) => jq.enqueueJob(s, type, q, ...rest)) : jq.enqueueJob(s, type, p, ...rest));
   // SWAP AN ACTOR — a scene, or every scene they are in, filmed again on the worker (film-recast.server.ts)
   if (op === "recast") {
     const name = String(form.get("name") || "");
@@ -167,7 +179,9 @@ function useJobWait(filmUrl: string, revalidate: () => void) {
     return () => clearTimeout(t);
   }, [base, filmUrl, revalidate]);
   const start = () => { polls.current = 0; setSlow(false); setBase(filmUrl); };
-  return { waiting: !!base, slow, start };
+  // (an ask the action refused — not enough tokens, a take already running — is not being filmed: the wait ends)
+  const stop = () => { polls.current = 0; setSlow(false); setBase(null); };
+  return { waiting: !!base, slow, start, stop };
 }
 
 export default function FilmEditor() {
@@ -189,6 +203,7 @@ function SceneEditor() {
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (fx.state === "idle" && fx.data?.ok && !fx.data.queued) rev.revalidate(); }, [fx.state, fx.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!job.waiting) setSwapping(null); }, [job.waiting]);
+  useEffect(() => { if (fx.state === "idle" && fx.data && fx.data.ok === false) job.stop(); }, [fx.state, fx.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const src = playing ? playing.urls[playing.k] : d.filmUrl;
   const wide = d.aspect === "16:9";
   const busy = job.waiting || fx.state !== "idle";
@@ -266,7 +281,7 @@ function SceneEditor() {
               </button>
               <div className="fe-body">
                 <div className="fe-kicker fe-kick-row"><span>Scene {s.scene + 1}{s.where ? <> · <span>{s.where}</span></> : null}</span>
-                  <button type="button" className="fe-retake" disabled={busy} onClick={() => retake(s.scene)} title="Film this scene again — same words, same people">↻ New take</button></div>
+                  <button type="button" className="fe-retake" disabled={busy} onClick={() => retake(s.scene)} title={`Film this scene again — same words, same people. ${takeTokens(d.takeRate, s.seconds)} tokens, given back if the take fails.`}>↻ New take · {takeTokens(d.takeRate, s.seconds)} tokens</button></div>
                 <div className="fe-who">
                   {s.people.map((p) => (
                     <button type="button" key={p.name} className="fe-chip" disabled={busy} onClick={() => open(p, s.scene)} title={`Swap ${p.name} in this scene`}>
@@ -286,7 +301,7 @@ function SceneEditor() {
                   <div className="fe-from" role="group" aria-label={`Redo part of scene ${s.scene + 1}`}>
                     <span>Redo from</span>
                     {s.parts.slice(1).map((p) => (
-                      <button type="button" key={p.call} className="fe-retake" disabled={busy} onClick={() => retake(s.scene, p.call)}>↻ {Math.floor(p.at / 60)}:{String(Math.round(p.at % 60)).padStart(2, "0")}</button>
+                      <button type="button" key={p.call} className="fe-retake" disabled={busy} onClick={() => retake(s.scene, p.call)} title={`${takeTokens(d.takeRate, s.seconds - p.at)} tokens`}>↻ {Math.floor(p.at / 60)}:{String(Math.round(p.at % 60)).padStart(2, "0")} · {takeTokens(d.takeRate, s.seconds - p.at)}</button>
                     ))}
                   </div>
                 )}
@@ -317,10 +332,10 @@ function SceneEditor() {
                 <button type="button" className="fe-link" onClick={() => setPick({ ...pick, scene: null })}>Every scene instead</button>
               )}
               <button type="button" className="fe-go" disabled={!chosen} onClick={go}>
-                {chosen ? `Re-film with ${d.roster.find((r) => r.id === chosen)?.name}` : "Pick who plays them"}
+                {chosen ? `Re-film with ${d.roster.find((r) => r.id === chosen)?.name} · ${takeTokens(d.takeRate, d.scenes.filter((s) => (pick.scene === null || s.scene === pick.scene) && s.people.some((p) => p.name === pick.person.name)).reduce((n, s) => n + s.seconds, 0))} tokens` : "Pick who plays them"}
               </button>
             </div>
-            <p className="fe-fine">Each scene they're in is filmed again with the new face — the same words and place, a fresh take. The old cut stays one tap away.</p>
+            <p className="fe-fine">Each scene they're in is filmed again with the new face — the same words and place, a fresh take. The old cut stays one tap away. You pay for the seconds filmed again; a take that fails is given back.</p>
           </div>
         </div>
       )}
@@ -376,6 +391,8 @@ function ShotEditor() {
     const t = setTimeout(() => { regenPolls.current++; rev.revalidate(); }, slow ? 60000 : 12000);
     return () => clearTimeout(t);
   }, [regenBase, d.filmUrl, rev]);
+  // (a re-roll the action refused — not enough tokens — is not being made: the wait ends)
+  useEffect(() => { if (fx.state === "idle" && fx.data && fx.data.ok === false) { setRegenBase(null); setRegenSlow(false); regenPolls.current = 0; } }, [fx.state, fx.data]);
   const regenBusy = !!regenBase;
   // (a new re-roll starts its own count — and takes Delete's arming off, like any other edit)
   const regen = () => { if (sel < 0) return; setArmedDel(null); regenPolls.current = 0; setRegenSlow(false); setRegenBase(d.filmUrl); fx.submit({ op: "regen", shotIndex: String(sel) }, { method: "post" }); };
@@ -405,7 +422,7 @@ function ShotEditor() {
               <div className="se-shot-h"><span className="se-shot-n">Shot {cur.n}</span>{cur.speaker && <span className="se-shot-spk">{cur.speaker}</span>}</div>
               <p className="se-shot-line">{cur.line || <em>no line</em>}</p>
               <div className="se-ops">
-                {cur.hasSeed && <button type="button" className="se-op se-op-regen" disabled={busy || regenBusy || !cur.hasSeed} title="Re-roll a fresh AI take of this shot" onClick={regen}>✨ Regenerate shot</button>}
+                {cur.hasSeed && <button type="button" className="se-op se-op-regen" disabled={busy || regenBusy || !cur.hasSeed} title="Re-roll a fresh AI take of this shot" onClick={regen}>✨ Regenerate shot · {d.regenTokens} tokens</button>}
                 <button type="button" className="se-op" disabled={busy || regenBusy} onClick={() => submit("speed", { factor: "0.9" })}>🐢 Slower</button>
                 <button type="button" className="se-op" disabled={busy || regenBusy} onClick={() => submit("speed", { factor: "1.1" })}>🐇 Faster</button>
                 <button type="button" className="se-op" disabled={busy || regenBusy} onClick={() => submit("volume", { deltaDb: "3" })}>🔊 Louder</button>

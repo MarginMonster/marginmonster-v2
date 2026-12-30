@@ -48,6 +48,12 @@ import { Turntable } from "../components/film/HorrorHallV2";
  *  at the old 80 tokens, now 30) must retry at today's price, never the stale
  *  one. Callers clamp with Math.min(stored, current) so a retry is never more
  *  than either the original charge or the current price. */
+/** KINDS SOLD BY THEIR OWN MAKER'S SUM (a film's seconds × its engine's rate, a soap's length, a format's flat price):
+ *  today's price cannot be worked out again here, so a retry is what the job was charged. Before 2026-12-29 these fell
+ *  through to the Creator clip's price below — a failed 600-token film could be made again for 60. */
+const OWN_PRICED = new Set(["film", "take", "soap", "meme", "stick", "textstory", "lyricvideo"]);
+export const retryOwnPriced = (type: string, pl: Record<string, unknown>): boolean =>
+  type === "GENERATE_VIDEO_AD" && OWN_PRICED.has(String(pl.contentType || "")) && typeof pl.chargedTokens === "number" && pl.chargedTokens > 0;
 function currentRetryCost(type: string, pl: Record<string, unknown>): number {
   if (type === "GENERATE_VIDEO_AD") {
     if (pl.contentType === "faceless") return TOKEN_COST.faceless + facelessQualitySurcharge(pl.facelessQuality as string);
@@ -975,7 +981,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // charge (a pre-reprice faceless job stored 80; the current price is 30).
       const curCost = currentRetryCost(job.type, payload as Record<string, unknown>);
       const storedCost = typeof payload.chargedTokens === "number" && payload.chargedTokens > 0 ? (payload.chargedTokens as number) : curCost;
-      const cost = Math.min(storedCost, curCost);
+      const cost = retryOwnPriced(job.type, payload as Record<string, unknown>) ? storedCost : Math.min(storedCost, curCost);
       spent = cost;
       // The RE-SPEND has its own split. The refund that preceded this put
       // tokens back into whichever bucket paid the first time, but the wallet

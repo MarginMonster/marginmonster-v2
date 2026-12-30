@@ -120,7 +120,9 @@ test("a regenerate that outlives its timer says so and stays locked; the next on
   const ui = read("app", "routes", "web.filmedit.$id.tsx");
   // the silent give-up is gone: at the cap the lock is KEPT — only the new cut landing takes it off
   assert.ok(!ui.includes("if (regenPolls.current > 45) { setRegenBase(null); return; }"));
-  assert.equal(ui.split("setRegenBase(null)").length - 1, 1);
+  // (12-29: …and an ask the action REFUSED — not enough tokens, now that a re-roll is paid for — was never queued: it unlocks too)
+  assert.equal(ui.split("setRegenBase(null)").length - 1, 2);
+  assert.ok(ui.includes("useEffect(() => { if (fx.state === \"idle\" && fx.data && fx.data.ok === false) { setRegenBase(null); setRegenSlow(false); regenPolls.current = 0; } }, [fx.state, fx.data]);"));
   assert.ok(ui.includes("if (d.filmUrl !== regenBase) { setRegenBase(null); setRegenSlow(false); regenPolls.current = 0; return; }"));
   // past the cap the page says it is slow, and keeps looking — once a minute, so "it will appear here" is true
   assert.ok(ui.includes("const slow = regenPolls.current > 45; // ~9 min"));

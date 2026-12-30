@@ -150,6 +150,14 @@ export function fixWindow(a: number, b: number, dur: number, engine: FixEngine =
   if (y > dur) { y = dur; x = Math.max(0, Math.min(a, y - min)); }
   return { a: r3(x), b: r3(y), lead: r3(a - x) };
 }
+/** WHO HAS "DESCRIBE AN EDIT" — CUT_FIX: "admin" (the default: operators only, free while it is being proven), "on" (everyone:
+ *  a member pays fixTokens as the edit is queued, given back if it fails; an operator's stay free). 2026-12-29 — the owner: "you
+ *  know the cost margins, implement it": the price was set on 12-26 and is now what the action charges. */
+export type CutFixMode = "admin" | "on";
+export const cutFixMode = (env: Record<string, string | undefined> = typeof process === "undefined" ? {} : process.env): CutFixMode => (String(env.CUT_FIX ?? "").trim().toLowerCase() === "on" ? "on" : "admin");
+export const cutFixOpen = (admin: boolean, env?: Record<string, string | undefined>): boolean => !!admin || cutFixMode(env) === "on";
+/** what THIS account pays for an edit of [a, b]: nothing at the owner's door, fixTokens for a member */
+export const fixCharge = (admin: boolean, a: number, b: number): number => (admin ? 0 : fixTokens(a, b));
 /** tokens for one edit (his call 12-26): ten a second of the piece, the acted film's own rate, in fives, never under 25. The same on either engine. */
 export const FIX_TOKENS_PER_S = 10;
 export const fixTokens = (a: number, b: number): number => Math.max(25, Math.ceil(((b - a) * FIX_TOKENS_PER_S) / 5) * 5);

@@ -1393,6 +1393,8 @@ export const HALL_V2_CSS = `
    screen at once, four across (five on a wide screen), "We cast it for you", Create and Upload first; the chosen one
    ringed and ticked; Create's describe-and-make under the grid. Only the grid scrolls. */
 .fh.is-v2 .hv-pick{display:flex;flex-direction:column;min-height:0;}
+/* (the hall's "‹ Movies" sat ON the open picker's title — 12-29: while the picker is open over the hall, Done is the way out) */
+.fh.is-v2 .fh-hall:has(> .fh-drawer) > .fh-back{display:none;}
 /* (its tabs — People · Animals · Fruit, FilmRooms.tsx → CastKindTabs: the soap cast is never among the people) */
 .fh.is-v2 .fh-tray .cfr-kinds{flex:none;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);}
 .fh.is-v2 .fh-tray .cfr-kind{min-height:44px;color:var(--hv-ink2);}

@@ -151,6 +151,8 @@ export const REFUND_BY_TYPE: Record<string, number> = {
   // show for it — refundPrepaidOnce bailed out because this type was missing.
   LAUNCH_CAMPAIGN: TOKEN_COST.boost,
   FORGE_CUSTOM_AVATAR: TOKEN_COST.avatarForge,
+  // (the film editor's paid takes — film-edit-price.ts: what was charged rides in chargedTokens; this is its floor)
+  REGEN_SHOT: 10,
 };
 
 /** Keep the merchant’s chosen product page ON the finished piece.
