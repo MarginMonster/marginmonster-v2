@@ -955,6 +955,8 @@ export const FILM_PREMIERE_CSS = `
 /* (…and an iPhone in Low Power Mode lays its grey play button on a clip it will not play: the clip is not shown until it is really running) */
 .fp-loop{opacity:0;animation:none;transition:opacity .5s}.fp-loop.is-live{opacity:1}
 .fp-at{position:relative;z-index:4;margin:10px 0 0;text-align:center;font:700 13px/1 Inter,sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#7D5C12}
+/* (with the tip box off, the counter is the last thing in the panel: it keeps the room the tip's margin gave it) */
+.fp-prem:not(:has(.fp-guide)) .fp-at{margin-bottom:20px}
 .fp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:760px){.fp-cast .fp-rose{width:330px;height:330px;margin-left:-165px;bottom:-131px}}
 .fp-prem .fp-k,.fp-qc2 .fp-k{color:#7D5C12}
