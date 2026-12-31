@@ -1,0 +1,71 @@
+/* THE VOCAL TRACK of a song — separated from the music, so WHERE THE SINGING IS can be measured (mv-song.ts →
+ * sungPhrases) instead of guessed from speech recognition, which misses sung lines and hears words in an intro.
+ *
+ * ryan5453/demucs (htdemucs) on Replicate, a COMMUNITY model: version-pinned through /predictions with the version
+ * resolved at runtime, like the singing-voice models. Measured 2026-12-31 on three one-minute songs: about three
+ * seconds of GPU each. Everything here THROWS on failure — the caller falls back to the recognizer. */
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { download, runFfmpeg } from "./ugc-ad-pipeline.server";
+import { SUNG_STEP_SECONDS, realSinging, sungPhrases } from "./mv-song";
+
+const MODEL = "ryan5453/demucs";
+const RENDERS = () => path.join(process.cwd(), "data", "renders");
+const MAX_MS = 4 * 60_000;
+let version = "";
+
+const token = (): string => { const t = process.env.REPLICATE_API_TOKEN; if (!t) throw new Error("REPLICATE_API_TOKEN not set"); return t; };
+
+async function separate(songUrl: string): Promise<string> {
+  const H = { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" };
+  if (!version) {
+    const res = await fetch(`https://api.replicate.com/v1/models/${MODEL}`, { headers: H });
+    if (!res.ok) throw new Error(`${MODEL} lookup ${res.status}`);
+    version = ((await res.json()) as { latest_version?: { id?: string } }).latest_version?.id || "";
+    if (!version) throw new Error(`${MODEL} has no published version`);
+  }
+  let id = "";
+  for (let a = 0; a < 6 && !id; a++) {
+    const res = await fetch("https://api.replicate.com/v1/predictions", { method: "POST", headers: H, body: JSON.stringify({ version, input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 } }) });
+    if (res.status === 429) { await new Promise((r) => setTimeout(r, 12_000)); continue; }
+    if (!res.ok) throw new Error(`${MODEL} create ${res.status}: ${(await res.text()).slice(0, 160)}`);
+    id = ((await res.json()) as { id: string }).id;
+  }
+  if (!id) throw new Error(`${MODEL}: rate-limited too long`);
+  const t0 = Date.now();
+  while (Date.now() - t0 < MAX_MS) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await fetch(`https://api.replicate.com/v1/predictions/${id}`, { headers: H }).catch(() => null);
+    if (!res || !res.ok) continue;
+    const p = (await res.json().catch(() => null)) as { status?: string; output?: unknown; error?: string } | null;
+    if (!p) continue;
+    if (p.status === "failed" || p.status === "canceled") throw new Error(`${MODEL} ${p.status}: ${String(p.error || "").slice(0, 160)}`);
+    if (p.status === "succeeded") {
+      const o = p.output as { vocals?: string } | string | null;
+      const url = typeof o === "string" ? o : o?.vocals;
+      if (!url || !/^https:\/\//.test(url)) throw new Error(`${MODEL}: no vocal track in the answer`);
+      return url;
+    }
+  }
+  throw new Error(`${MODEL}: timed out`);
+}
+
+/** Where the singing is in a song (seconds, in order). `songUrl` is the song's public address. */
+export async function vocalPhrases(songUrl: string): Promise<Array<{ start: number; end: number }>> {
+  const stem = path.join(RENDERS(), `vocal-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.mp3`);
+  const raw = `${stem}.f32`;
+  try {
+    await download(await separate(songUrl), stem);
+    const sr = 8000;
+    const r = await runFfmpeg(["-y", "-i", stem, "-ac", "1", "-ar", String(sr), "-f", "f32le", raw]);
+    if (r.status !== 0 || !fs.existsSync(raw)) throw new Error("the vocal track could not be read");
+    const buf = fs.readFileSync(raw);
+    const n = buf.byteLength >> 2, win = Math.round(sr * SUNG_STEP_SECONDS);
+    const rms: number[] = [];
+    for (let i = 0; i + win <= n; i += win) { let s = 0; for (let k = 0; k < win; k++) { const v = buf.readFloatLE((i + k) * 4); s += v * v; } rms.push(Math.sqrt(s / win)); }
+    return realSinging(sungPhrases(rms));
+  } finally {
+    for (const f of [stem, raw]) { try { fs.unlinkSync(f); } catch { /* nothing to clean */ } }
+  }
+}

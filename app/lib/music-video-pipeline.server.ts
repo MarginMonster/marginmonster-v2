@@ -214,7 +214,14 @@ const takeWords = new Map<string, Array<{ start: number; end: number }>>();
 async function trimSongIntro(songPath: string, base: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
   try {
-    const heard = wordsFromWhisperx(await repPoll(await createWhisperx(await hostRender(base, songPath), null), 4 * 60_000, "song-intro"));
+    // WHERE THE SINGING IS is read off the song's own vocal track (vocal-track.server.ts — measured 2026-12-31: the
+    // recognizer put a last word nine seconds early, and heard words all through a 13-second instrumental opening);
+    // the recognizer is asked only when the vocal track cannot be had.
+    const songUrl = await hostRender(base, songPath);
+    let heard: Array<{ start: number; end: number }> = [];
+    try { heard = await (await import("./vocal-track.server")).vocalPhrases(songUrl); }
+    catch (e) { console.error(`[musicvideo] the vocal track could not be separated — the words are heard instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));
     const first = heard.length ? Math.min(...heard.map((w) => w.start)) : null;
     takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
     const cut = introCut(first);
@@ -237,7 +244,7 @@ async function trimSongIntro(songPath: string, base: string): Promise<{ path: st
 async function tightenBreaks(take: { path: string; sungEnd: number | null }): Promise<void> {
   try {
     const words = takeWords.get(take.path);
-    if (!words || words.length < 4) return;
+    if (!words || words.length < 2) return;
     const cuts = breakCuts({ words, beats: await songBeats(take.path) });
     if (!cuts.length) return;
     const out = path.join(RENDERS(), `mvtight-${Date.now()}-${rid()}.mp3`);

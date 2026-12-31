@@ -400,7 +400,8 @@ export const BREAK_CUTS_MAX = 3;
 export function breakCuts(o: { words: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number> }): Array<{ from: number; to: number }> {
   const w = o.words.filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end)).slice().sort((a, b) => a.start - b.start);
   const beats = o.beats;
-  if (w.length < 4 || beats.length < BREAK_BEATS + BREAK_PICKUP_BEATS + 2) return [];
+  // (two is enough: what is heard may be whole PHRASES off the vocal track — sungPhrases — not single words)
+  if (w.length < 2 || beats.length < BREAK_BEATS + BREAK_PICKUP_BEATS + 2) return [];
   // (a word or two heard far out over the outro is not a line the break leads to — sungEndOf's own rule)
   const endAt = sungEndOf(w);
   const cuts: Array<{ from: number; to: number; len: number }> = [];
@@ -450,4 +451,37 @@ export function paceOf(sungEnd: number | null | undefined, lines: number, firstW
 /** how many lines fit the video at the pace between two measured ones */
 export function linesAtMidPace(a: number, b: number, targetSecs: number, firstWord = SUNG_FROM_SECONDS): number {
   return Math.max(1, Math.floor((targetSecs - firstWord - 1.5) / Math.sqrt(a * b)));
+}
+
+/* WHERE THE SINGING IS — read off the VOCAL TRACK, not guessed from speech recognition (measured 2026-12-31 on three
+ * finished songs, the vocal separated from the music): the recognizer had put an R&B song's last word at 51 s when the
+ * singing ran to the very end of the video and was cut; it "heard" words all through a rap's 13-second instrumental
+ * opening, so the opening was never trimmed and the star stood there with nothing to sing. Loudness of the separated
+ * vocal does not have those failures: a stretch is singing when it is clearly louder than the track's quiet.
+ * `rms`: the vocal's loudness, one value every `step` seconds. */
+export const SUNG_STEP_SECONDS = 0.25;
+export function sungPhrases(rms: ArrayLike<number>, step = SUNG_STEP_SECONDS): Array<{ start: number; end: number }> {
+  const n = rms.length;
+  if (n < 8) return [];
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const loud = sorted[Math.floor(n * 0.9)];
+  if (!(loud > 1e-4)) return [];
+  const thr = loud * 0.12;
+  const bridge = Math.round(0.75 / step);
+  const runs: Array<{ start: number; end: number }> = [];
+  let a = -1, gap = 0;
+  for (let i = 0; i < n; i++) {
+    if (rms[i] > thr) { if (a < 0) a = i; gap = 0; }
+    else if (a >= 0 && ++gap > bridge) { runs.push({ start: a * step, end: (i - gap + 1) * step }); a = -1; gap = 0; }
+  }
+  if (a >= 0) runs.push({ start: a * step, end: (n - gap) * step });
+  return runs.filter((r) => r.end - r.start >= 0.75);
+}
+/** …without the stray sounds at either end: a short "ooh" or a breath well before the first line (or well after the
+ *  last) is not where the song's words start or stop. */
+export function realSinging(phrases: ReadonlyArray<{ start: number; end: number }>): Array<{ start: number; end: number }> {
+  const p = phrases.slice();
+  while (p.length > 1 && p[0].end - p[0].start < 1.6 && p[1].start - p[0].end > 2.5) p.shift();
+  while (p.length > 1 && p[p.length - 1].end - p[p.length - 1].start < 1.2 && p[p.length - 1].start - p[p.length - 2].end > 4) p.pop();
+  return p;
 }

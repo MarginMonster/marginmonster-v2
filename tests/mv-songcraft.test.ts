@@ -249,3 +249,34 @@ test("part six: a second take that over-corrects gets a third, at the pace betwe
   assert.ok(pipe.includes(`await ckpt({ ckSongKept: refit3?.kept ? refit3.kept.join(",") : "" });`), "what is sung is remembered — or forgotten, when the third take sings every line");
   assert.equal(pipe.split("await tightenBreaks(third);").length - 1, 1);
 });
+
+test("where the singing is: read off the vocal track's loudness, not guessed from the recognizer", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  // 2026-12-31, the R&B song's separated vocal, as measured: two stray sounds, then singing to the very end
+  const map = (spans: Array<[number, number]>, len: number) => Array.from({ length: Math.round(len / 0.25) }, (_, i) => (spans.some(([a, b]) => i * 0.25 >= a && i * 0.25 < b) ? 0.2 + (i % 3) * 0.02 : 0.004));
+  const rnb = m.sungPhrases(map([[0, 1.3], [4.3, 5.5], [8.8, 20], [21, 40.5], [41.5, 57.3], [58.3, 59.8]], 60));
+  assert.equal(rnb.length, 6);
+  const real = m.realSinging(rnb);
+  assert.ok(Math.abs(real[0].start - 8.75) < 0.3, `the verse starts the song, not an "ooh" before it: ${real[0].start}`);
+  assert.ok(real[real.length - 1].end > 59.4, "the singing runs to the end of the video — the recognizer had said 51 s");
+  assert.ok(m.fitRatio(m.sungEndOf(real), 60)! > 1, "…which is a song that needs fitting, not one that is fine");
+  // the rap: thirteen seconds of music before the first word — the recognizer heard words in it and nothing was trimmed
+  const rap = m.realSinging(m.sungPhrases(map([[13.3, 57.5], [58.5, 59.8]], 60)));
+  assert.ok(Math.abs(rap[0].start - 13.25) < 0.3);
+  assert.ok(m.introCut(rap[0].start) > 9, "the opening is cut down");
+  // the rock song: a hole of music between two stretches of singing is a break (and two phrases are enough to see it)
+  const rock = m.realSinging(m.sungPhrases(map([[3.3, 9.0], [27.8, 55.4], [57.9, 59.7]], 60)));
+  const beats = Array.from({ length: 96 }, (_, k) => k * 0.63);
+  assert.equal(m.breakCuts({ words: rock, beats }).length, 1);
+  // a breath between lines does not split a phrase; silence is no singing; a stray sound after the last line is dropped
+  assert.equal(m.sungPhrases(map([[5, 9], [9.5, 14]], 20)).length, 1);
+  assert.deepEqual(m.sungPhrases(new Array(240).fill(0.00001)), []);
+  assert.deepEqual(m.sungPhrases([0.2, 0.2]), []);
+  const tail = m.realSinging(m.sungPhrases(map([[4, 30], [44, 44.9]], 50)));
+  assert.equal(tail.length, 1);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes(`try { heard = await (await import("./vocal-track.server")).vocalPhrases(songUrl); }`));
+  assert.ok(pipe.includes(`if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));`), "the recognizer is the fallback, never the first word on it");
+  const vt = fs.readFileSync(new URL("../app/lib/vocal-track.server.ts", import.meta.url), "utf8");
+  assert.ok(vt.includes(`input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 }`) && vt.includes("return realSinging(sungPhrases(rms));"));
+});
