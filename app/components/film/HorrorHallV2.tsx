@@ -2241,6 +2241,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-verse-row.on .hv-vsw::after{transform:translateX(18px);}
 @media (max-width:560px){.fh.is-v2 .hv-songsrc{grid-template-columns:1fr;}}
 .fh.is-v2 .hv-place-auto{margin:7px 2px 0;font:600 13px/1.4 Inter,sans-serif;color:var(--hv-dim,#4A554E);}
+.fh.is-v2 .hv-place-auto a{display:inline-block;padding:6px 2px;margin:-6px 0;color:#0C7A46;font-weight:700;text-decoration:underline;text-underline-offset:2px;}
 .fh.is-v2 .hv-place-any .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#2a3a30,#0e1612);color:#9fe0b8;font:800 26px Poppins,sans-serif;}
 /* THE ENGINE, four ways, two by two */
 .fh.is-v2 .hv-sec-engine .mm-eng{margin:6px 0 0;}

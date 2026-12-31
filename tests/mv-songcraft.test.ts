@@ -218,8 +218,10 @@ test("part five: a long break with nobody singing is taken in — whole bars, on
   const stray = [...line(1, 5), ...line(5.5, 9), ...line(9.5, 13), { start: 40, end: 40.6 }];
   assert.deepEqual(m.breakCuts({ words: stray, beats }), [], "a stray word over the outro does not make the music before it a break");
   assert.deepEqual(m.breakCuts({ words, beats: [] }), [], "no steady beat heard: nothing is cut");
-  // a break too short to lose two whole bars and keep its pick-up stays
-  assert.deepEqual(m.breakCuts({ words: [...line(1, 5), ...line(5.5, 9), ...line(16, 20), ...line(20.5, 24)], beats }), []);
+  // a break too short to lose two whole bars and keep even HALF a bar of pick-up stays…
+  assert.deepEqual(m.breakCuts({ words: [...line(1, 5), ...line(5.5, 9), ...line(15.6, 20), ...line(20.5, 24)], beats }), []);
+  // …and one with room for the half bar loses its two bars (2026-12-31: at a slow tempo nothing under ~8.5 s was ever cut)
+  assert.equal(m.breakCuts({ words: [...line(1, 5), ...line(5.5, 9), ...line(16, 20), ...line(20.5, 24)], beats }).length, 1);
   // never more than three, the longest first
   const many = [...line(0.5, 3, 4), ...line(14, 16, 4), ...line(27, 29, 4), ...line(40, 42, 4), ...line(53, 55, 4)];
   assert.equal(m.breakCuts({ words: many, beats }).length, 3);
@@ -346,4 +348,23 @@ test("a short shout, then a long wait: the song's words start after it", async (
   // a first LINE (2.5 s or more) is kept however long the wait after it; so is a short one the song carries straight on from
   assert.equal(m.realSinging([{ start: 3.5, end: 6.2 }, { start: 11, end: 20 }])[0].start, 3.5);
   assert.equal(m.realSinging([{ start: 3.5, end: 5.4 }, { start: 8.5, end: 20 }])[0].start, 3.5);
+});
+
+test("an eight-second break at a slow tempo is still taken in: half a bar of pick-up when a whole one leaves nothing to cut", async () => {
+  // a rap on the bench, 2026-12-31: a first line to 3.8 s, then music until 11.8 s — at 95 beats a minute two bars out
+  // plus a bar kept did not fit, so nothing was cut
+  const m = await import("../app/lib/mv-song.ts");
+  const beat = 60 / 95.7;
+  const beats = Array.from({ length: 96 }, (_x, i) => 0.42 + i * beat);
+  const words = [{ start: 0, end: 3.8 }, { start: 11.8, end: 26.3 }, { start: 27.5, end: 57.8 }];
+  const cuts = m.breakCuts({ words, beats });
+  assert.equal(cuts.length, 1);
+  assert.ok(Math.abs((cuts[0].to - cuts[0].from) - 8 * beat) < 0.01, "two whole bars go");
+  assert.ok(cuts[0].from >= 3.8 + m.BREAK_RING_SECONDS - 0.02 && cuts[0].to <= 11.8 - 2 * beat + 0.02, "the last note rings; half a bar leads into the line");
+  const gap = m.afterCuts(11.8, cuts) - m.afterCuts(3.8, cuts);
+  assert.ok(gap > 2.5 && gap < 3.5, `the wait is ${gap.toFixed(1)} s, not 8`);
+  // a break with room for the whole bar keeps the whole bar (as before)
+  const roomy = m.breakCuts({ words: [{ start: 0, end: 3.8 }, { start: 14.2, end: 30 }, { start: 31, end: 57 }], beats });
+  assert.ok(roomy.length === 1 && roomy[0].to <= 14.2 - 4 * beat + 0.02);
+  assert.equal(m.BREAK_PICKUP_MIN_BEATS, 2);
 });

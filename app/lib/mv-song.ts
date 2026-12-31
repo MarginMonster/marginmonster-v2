@@ -395,6 +395,10 @@ export const BREAK_MAX_SECONDS = 6.5;
 export const BREAK_RING_SECONDS = 0.5;
 export const BREAK_BEATS = 8;
 export const BREAK_PICKUP_BEATS = 4;
+/** …or half a bar of it, when a whole bar leaves no room for the cut: at 95 beats a minute an eight-second break could
+ *  not lose two bars AND keep one, so nothing was cut and a rapper stood eight seconds with nothing to say (2026-12-31).
+ *  Whole bars still go, so the line still lands on the beat it was written on. */
+export const BREAK_PICKUP_MIN_BEATS = 2;
 export const BREAK_CUTS_MAX = 3;
 /** The stretches to take out of the song ([from, to), seconds — each starts and ends just before a beat). */
 export function breakCuts(o: { words: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number> }): Array<{ from: number; to: number }> {
@@ -412,7 +416,10 @@ export function breakCuts(o: { words: ReadonlyArray<{ start: number; end: number
     const i = beats.findIndex((t) => t >= a + BREAK_RING_SECONDS);
     if (i < 0) continue;
     let j = -1;
-    for (let n = 1; i + BREAK_BEATS * n + BREAK_PICKUP_BEATS < beats.length; n++) { if (beats[i + BREAK_BEATS * n + BREAK_PICKUP_BEATS] <= b) j = i + BREAK_BEATS * n; else break; }
+    for (const pick of [BREAK_PICKUP_BEATS, BREAK_PICKUP_MIN_BEATS]) {
+      for (let n = 1; i + BREAK_BEATS * n + pick < beats.length; n++) { if (beats[i + BREAK_BEATS * n + pick] <= b) j = i + BREAK_BEATS * n; else break; }
+      if (j >= 0) break;
+    }
     if (j < 0) continue;
     // (15 ms before the beat at both ends: the drum that starts the kept part lands where the cut one stood)
     cuts.push({ from: Math.max(0, beats[i] - 0.015), to: beats[j] - 0.015, len: beats[j] - beats[i] });
