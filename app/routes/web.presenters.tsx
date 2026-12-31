@@ -48,6 +48,16 @@ type Look = {
   /** …and the words it was made from, in full. */
   made?: string;
 };
+/** A soap actor's look as a sentence for their card: "a sleek black cat with bright green eyes with long glossy black hair with a deep
+ *  side part (human hair)" → "A sleek black cat with bright green eyes and long glossy black hair with a deep side part." */
+const soapLookLine = (look: string): string => {
+  const plain = String(look || "").replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim().replace(/[.,;]+$/, "");
+  if (!plain) return "";
+  const parts = plain.split(" with ");
+  const joined = parts.length > 2 ? `${parts[0]} with ${parts[1]} and ${parts.slice(2).join(" with ")}` : plain;
+  return `${joined.charAt(0).toUpperCase()}${joined.slice(1)}.`;
+};
+
 type Member = {
   id: string; rowId: string; name: string; custom: boolean;
   /** A person, or a character that is not one (the stock cartoon characters and monsters). */
@@ -159,7 +169,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const img = soapImg(a), cutOut = `/soaps/cut/${a.id}.webp?v=5`;
     return {
       id: `soap-${a.id}`, rowId: "", name: a.name, custom: false, kind: "cartoon" as CharacterKind, legend: false, knownFor: [],
-      vibe: a.kind, about: "", gender: a.sex, age: "", energy: "warm" as const, img, cut: cutOut,
+      // (what they LOOK like — soap-cast.ts's own words, without its notes to the picture model — is said on their card; who they are is not)
+      vibe: a.kind, about: soapLookLine(a.look), gender: a.sex, age: "", energy: "warm" as const, img, cut: cutOut,
       looks: [{ label: FIRST_STYLE_LABEL, img, cut: cutOut, spin: stockSpin(`soap-${a.id}`, 0), spinState: "none" as const }, ...extraLooks(`soap-${a.id}`)],
       cutsPending: false, since: 0, voiceId: "", voice: "", voiceOwn: false, voiceSample: "", signature: null,
       soap: a.world, species: a.kind,
@@ -949,6 +960,10 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
         <button type="button" className="pc-x" onClick={onClose} aria-label={t("Close")}><Ico n="x" size={17} /></button>
 
         <div className="pc-stage ph-bd">
+          {/* ONE BIG ROSETTE TURNS IN THE CORNER, behind the figure (the owner, 12-30: a rosette "in the bottom left of the character
+              panel turning (making it feel very alive similar to the hubs)" — and of two thin coloured ones, "those look like poop…
+              one big light purple one that quiet but there") */}
+          <span className="pc-rose" aria-hidden="true" />
           {cur?.spin && !flat ? (
             <SpinStage key={look} spin={cur.spin} name={c.name} label={t("Turn {name} around", { name: c.name })} hint={t("Drag to turn")} loadingLabel={t("Loading 3D view")} />
           ) : cur && cur.spinState === "building" ? (
@@ -1123,6 +1138,11 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
             {c.soap ? (
               <>
                 <a href={`/web/soaps?with=${encodeURIComponent(c.id.slice(5))}`} className="wb-btn pc-act-main"><Ico n="film" size={15} /> {t("Put {name} in a soap", { name: c.name })}</a>
+                {/* …and the two other things there are to do with them, as a Pro Cast member has (the owner, 12-30) */}
+                <div className="pc-act-row">
+                  <Link to="/web/film" className="pc-act"><Ico n="film" size={14} /> {t("Cast in a movie")}</Link>
+                  <button type="button" className={`pc-act${dressing ? " on" : ""}`} aria-pressed={dressing} onClick={() => setDressing((x) => !x)}><Ico n="shirt" size={14} /> {t("New outfit")}</button>
+                </div>
                 <p className="pc-fine">{t("Their voice and their clothes are made fresh for every soap, to fit the story.")}</p>
               </>
             ) : isCharacter ? (
@@ -1140,7 +1160,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
               </>
             ) : (
               <>
-                <Link to={`/web/studio?do=video&avatar=${encodeURIComponent(c.id)}`} className="wb-btn pc-act-main"><Ico n="video" size={15} /> {t("Make a video with {name}", { name: c.name })}</Link>
+                <Link to={`/web/ads?do=video&avatar=${encodeURIComponent(c.id)}`} className="wb-btn pc-act-main"><Ico n="video" size={15} /> {t("Make a video with {name}", { name: c.name })}</Link>
                 <div className="pc-act-row">
                   <Link to="/web/film" className="pc-act"><Ico n="film" size={14} /> {t("Cast in a movie")}</Link>
                   <button type="button" className={`pc-act${isBrandFace ? " on" : ""}`} disabled={busy} aria-pressed={isBrandFace}
@@ -1400,6 +1420,8 @@ ${CAST_ID_CSS}
 .pc-chg{position:relative;}
 .pc-chg::before{content:"";position:absolute;inset:-6px 0;}
 .pc-stage{position:relative;min-height:0;overflow:hidden;}
+.pc-rose{position:absolute;z-index:0;left:-250px;bottom:-270px;width:680px;height:680px;pointer-events:none;background:#B6A2F0;opacity:.42;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat;will-change:transform;animation:phspin 150s linear infinite;}
+@media(prefers-reduced-motion:reduce){.pc-rose{animation:none;}}
 .pc-still{position:absolute;left:50%;bottom:0;width:auto;height:auto;max-width:100%;max-height:94%;transform:translateX(-50%);display:block;user-select:none;-webkit-user-select:none;}
 .pc-still.raw{inset:0;left:0;transform:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center 18%;}
 /* an outfit made for them is shown WHOLE (full body since 2026-12-29), never cropped by the stage or its tile */

@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Made fresh every soap": "Nueva en cada telenovela",
+  "New outfit": "Nuevo atuendo",
   "They star in your story. We create anyone else it needs.": "Ellos protagonizan tu historia. Creamos a quien más haga falta.",
   "Free to read first · the video is {n} tokens": "Gratis para leer primero · el video cuesta {n} tokens",
   "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Artículos sobre lo que tus compradores buscan de verdad, más un flujo constante de publicaciones con imagen.",
@@ -5258,6 +5260,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Made fresh every soap": "Créée pour chaque soap",
+  "New outfit": "Nouvelle tenue",
   "They star in your story. We create anyone else it needs.": "Ils jouent dans votre histoire. Nous créons les autres personnages nécessaires.",
   "Free to read first · the video is {n} tokens": "Lecture gratuite d'abord · la vidéo coûte {n} jetons",
   "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Des articles sur ce que vos acheteurs recherchent vraiment, plus un flux régulier de publications en image.",
@@ -10490,6 +10494,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Made fresh every soap": "Für jede Soap neu gemacht",
+  "New outfit": "Neues Outfit",
   "They star in your story. We create anyone else it needs.": "Sie spielen in deiner Geschichte. Wen sie sonst braucht, erschaffen wir.",
   "Free to read first · the video is {n} tokens": "Erst kostenlos lesen · das Video kostet {n} Tokens",
   "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Artikel zu dem, was deine Käufer wirklich suchen, plus ein stetiger Strom von Bildbeiträgen.",
@@ -15732,6 +15738,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Made fresh every soap": "每部剧集全新配音",
+  "New outfit": "新服装",
   "They star in your story. We create anyone else it needs.": "他们主演你的故事。故事需要的其他人由我们来创建。",
   "Free to read first · the video is {n} tokens": "先免费阅读 · 视频需 {n} 代币",
   "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "针对买家真实搜索内容的文章，外加持续更新的图片帖子。",
@@ -21024,6 +21032,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Made fresh every soap": "ہر سوپ کے لیے نئی",
+  "New outfit": "نیا لباس",
   "They star in your story. We create anyone else it needs.": "یہ آپ کی کہانی میں کام کریں گے۔ باقی جس کی ضرورت ہو وہ ہم بنا دیں گے۔",
   "Free to read first · the video is {n} tokens": "پہلے مفت پڑھیں · ویڈیو {n} ٹوکن کی ہے",
   "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "وہ مضامین جو آپ کے خریدار واقعی تلاش کرتے ہیں، ساتھ میں تصویری پوسٹس کا مسلسل سلسلہ۔",

@@ -132,8 +132,10 @@ export const idCardOf = (c: CastCardSource, t: Tr) => ({
   age: c.age, energy: t(CAST_ENERGY[c.energy] || CAST_ENERGY.warm), voice: castVoiceWord(c, t),
   outfits: c.outfits, has3d: c.has3d,
   about: c.about,
-  // A SOAP ACTOR's card says what is TRUE of them: a name, a species, a 3D view — no voice, age or energy they do not have
-  ...(c.soap ? { kindLabel: t(c.soap === "animals" ? "Animal soap" : "Fruit soap"), role: t(c.species || ""), age: "", energy: "", voice: "", outfits: 0, about: "" } : {}),
+  // A SOAP ACTOR's card says what is TRUE of them — a name, a species, what they look like, that their voice is made for each soap, their outfits — and
+  // never an age or an energy they do not have, nor who they ARE (the owner, 12-29: that is for the maker to decide). It was a
+  // name and a species only, and beside a Pro Cast card it read as unfinished (the owner, 12-30: "things are missing").
+  ...(c.soap ? { kindLabel: t(c.soap === "animals" ? "Animal soap" : "Fruit soap"), role: t(c.species || ""), age: "", energy: "", voice: t("Made fresh every soap") } : {}),
 });
 
 const DECADE: Record<string, string> = { twenties: "20s", thirties: "30s", forties: "40s", fifties: "50s", sixties: "60s", seventies: "70s" };
