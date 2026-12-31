@@ -6535,6 +6535,11 @@ export default function FilmStudio() {
             <span className="hv-verse-tx"><b>{singVoice ? t("{name} sings in their own voice", { name: artistName || t("The star") }) : t("Use {name}'s own voice", { name: artistName || t("The star") })}</b><small>{t("Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.")}</small></span>
             <span className="hv-vsw" aria-hidden="true" />
           </button>
+        ) : artistPick && songSource !== "upload" && (d.roster.find((r) => r.img === artistPick) as { custom?: boolean; kind?: string } | undefined)?.custom && ((d.roster.find((r) => r.img === artistPick) as { kind?: string } | undefined)?.kind || "person") === "person" ? (
+          /* ONE OF THEIR OWN CAST WITH NO VOICE ON THEIR CARD (the owner, 2026-12-31, of a song his own avatar did not sing:
+             "Daniel does in fact have… a saved voice" — it was on another card of the same name; this card had none, and the
+             switch above was simply not there). Say so, and send them to the card. */
+          <p className="hv-place-auto" data-novoice="">{t("{name} has no voice on their card yet, so a studio singer sings this.", { name: artistName || t("The star") })} <a href={`/web/presenters?who=${encodeURIComponent(String((d.roster.find((r) => r.img === artistPick) as { id?: string } | undefined)?.id || ""))}`}>{t("Give them a voice")}</a></p>
         ) : null}
         {singable.length === 0 ? <p className="hv-place-auto">{songSource === "upload" ? t("Add a feature on the stage to give the second voice a face.") : t("Add a feature on the stage and you can hand them a verse here.")}</p> : null}
         {singable.map((m) => { const on = featPick.includes(m.img); const short = mvSeconds < FEATURE_MIN_SECONDS && !on; const name = m.name.trim(); return (

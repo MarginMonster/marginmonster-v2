@@ -40,7 +40,7 @@ import {
   type CastCheck,
 } from "./mv-cast";
 import { gritFilter, gritLayer } from "./mv-feature";
-import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, starOctaveShift, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
+import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, starOctaveShift, starOctaveStretches, snapStretches, STRETCH_STEP_SECONDS, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
 import { STUDIO_LOOK, isStudioSession } from "./mv-set";
@@ -284,6 +284,41 @@ async function tightenBreaks(take: { path: string; sungEnd: number | null }): Pr
   } catch (e) { console.error(`[musicvideo] could not take a long break in — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
 }
 
+/** THE STAR'S OCTAVE, STRETCH BY STRETCH (mv-feature.ts starOctaveStretches): the song's vocal track is read in half-second
+ *  slices; where the engine's singer leaps an octave out of the star's range, one more take of the song is made in the
+ *  star's voice an octave off, and heard only there — cut at the breaths. `covered` is the star's take of the whole song,
+ *  `hosted` the song it was made from. Anything that goes wrong leaves `covered` as it is. */
+async function starStretches(covered: string, hosted: string, modelUrl: string, base: -12 | 0 | 12, gender: "m" | "f" | undefined, total: number): Promise<string> {
+  let stem = "";
+  const made: string[] = [];
+  try {
+    const vt = await (await import("./vocal-track.server")).vocalTrack(hosted);
+    stem = vt.file;
+    const hz = await sceneVoiceHz(stem, Math.ceil(total / STRETCH_STEP_SECONDS), STRETCH_STEP_SECONDS);
+    const found = starOctaveStretches(hz, gender, base, STRETCH_STEP_SECONDS, total).filter((s) => Math.abs(base + s.shift) <= 12);
+    if (!found.length) return covered;
+    const stretches = snapStretches(found, vt.breaths, vt.phrases.map((p) => p.end));
+    const shifts = [...new Set(stretches.map((s) => s.shift))];
+    const args: string[] = ["-y", "-i", covered];
+    for (const sh of shifts) {
+      const take = await coverSongInVoice(hosted, modelUrl, { pitchChange: pitchChangeOf(base + sh) });
+      made.push(take);
+      args.push("-i", take);
+    }
+    const out = path.join(RENDERS(), `mvoct-${Date.now()}-${rid()}.mp3`);
+    const filter = featureMixFilter(shifts.map((sh) => stretches.filter((s) => s.shift === sh)), total);
+    const r = await runFfmpeg([...args, "-filter_complex", filter, "-map", "[a]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || Math.abs(ffprobeDuration(out) - ffprobeDuration(covered)) > 0.6) throw new Error((r.stderr || "the mix came out the wrong length").slice(-160));
+    console.log(`[musicvideo] the star's voice: ${stretches.map((s) => `${s.start.toFixed(1)}–${s.end.toFixed(1)}s an octave ${s.shift > 0 ? "up" : "down"}`).join(", ")} — the song's singer left the star's octave there`);
+    return out;
+  } catch (e) {
+    console.error(`[musicvideo] the star's octave could not be fitted stretch by stretch — sung as it came: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
+    return covered;
+  } finally {
+    for (const f of [stem, ...made]) { if (f) { try { fs.unlinkSync(f); } catch { /* nothing to clear */ } } }
+  }
+}
+
 /** THE SINGER'S GRIT, KEPT (mv-feature.ts gritLayer): the top of the ORIGINAL singer's vocal track is laid over a song
  *  that has been re-voiced as a cast member — everywhere (the star), or only inside `windows` (a featured singer).
  *  `sung` is the song before any cast voice went on it, the same length to the sample. Anything that goes wrong leaves
@@ -312,9 +347,9 @@ async function repeatToFill(take: { path: string; sungEnd: number | null }, targ
   for (let pass = 0; pass < 2; pass++) {
     try {
       const sung = takeWords.get(take.path);
-      if (!sung || sung.length < 2) return;
-      const phrases = phraseRuns(sung);
       const breaths = takeBreaths.get(take.path) || [];
+      if (!sung || !sung.length || (sung.length < 2 && !breaths.length)) return;
+      const phrases = phraseRuns(sung);
       const block = repeatBlock({ phrases, beats: await songBeats(take.path), sungEnd: take.sungEnd, total: ffprobeDuration(take.path), target: targetSec, breaths });
       if (!block) return;
       const out = path.join(RENDERS(), `mvagain-${Date.now()}-${rid()}.mp3`);
@@ -1436,7 +1471,10 @@ export async function generateMusicVideo(opts: {
         const leadHz = opts.starOctave === false ? null : await songVocalPitch(songPath, [{ start: 0, end: targetLen }]);
         const starShift = starOctaveShift(leadHz, opts.artistGender);
         if (leadHz) console.log(`[musicvideo] the star's voice: the song's vocal sits at ${Math.round(leadHz)} Hz → ${starShift ? `sung an octave ${starShift > 0 ? "up" : "down"}` : "sung where it is"}`);
-        const covered = await coverSongInVoice(await hostRender(base, songPath), model.url, { pitchChange: pitchChangeOf(starShift) });
+        const hosted = await hostRender(base, songPath);
+        let covered = await coverSongInVoice(hosted, model.url, { pitchChange: pitchChangeOf(starShift) });
+        // …and stretch by stretch (starOctaveStretches): a chorus the engine's singer took up an octave is sung in the star's
+        if (opts.starOctave !== false) covered = await starStretches(covered, hosted, model.url, starShift, opts.artistGender, targetLen);
         songPath = await keepGrit(await matchLoudness(covered, songPath), sungPath, base, genre);
         voiceMatched = true;
         await ckpt({ ckSongVoice: songPath });

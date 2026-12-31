@@ -495,7 +495,8 @@ export function breathStarts(rms: ArrayLike<number>, step = SUNG_STEP_SECONDS): 
  *  last) is not where the song's words start or stop. */
 export function realSinging(phrases: ReadonlyArray<{ start: number; end: number }>): Array<{ start: number; end: number }> {
   const p = phrases.slice();
-  while (p.length > 1 && p[0].end - p[0].start < 1.6 && p[1].start - p[0].end > 2.5) p.shift();
+  // (…or a longer shout with a long wait after it: a rap opened on 1.8 s of ad-lib, then seven seconds of music before line one — 2026-12-31)
+  while (p.length > 1 && ((p[0].end - p[0].start < 1.6 && p[1].start - p[0].end > 2.5) || (p[0].end - p[0].start < 2.5 && p[1].start - p[0].end > 4))) p.shift();
   while (p.length > 1 && p[p.length - 1].end - p[p.length - 1].start < 1.2 && p[p.length - 1].start - p[p.length - 2].end > 4) p.pop();
   return p;
 }
@@ -578,7 +579,8 @@ export function repeatBlock(o: { phrases: ReadonlyArray<{ start: number; end: nu
   const { beats, sungEnd, total, target } = o;
   if (sungEnd == null || !(total > 5) || !(target > 5) || beats.length < 16) return null;
   const P = phraseRuns(o.phrases);
-  if (P.length < 2) return null;
+  // (a rap delivered in one unbroken run is ONE phrase — 3.5–49.5 s of a 60 s song, 2026-12-31 — and is entered at a breath)
+  if (!P.length || (P.length < 2 && !(o.breaths && o.breaths.length))) return null;
   const short = total < target - 1;
   const room = target - 0.5 - sungEnd;             // the copy must be over before the video is
   if (room < 4 || (!short && room < REPEAT_MIN_ROOM)) return null;

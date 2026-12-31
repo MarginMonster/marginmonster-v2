@@ -338,3 +338,12 @@ test("a voice is not a line: ad-libs before the first line and riffs after the l
   assert.ok(pipe.includes("trimSongIntro(songPath, base, sheet)") && pipe.includes("base, sheet2)") && pipe.includes("base, sheet3)"), "every take is measured against the sheet IT was sung from");
   assert.ok(pipe.includes("} finally { try { fs.unlinkSync(vt.file); } catch { /* nothing to clean */ } }"), "the vocal track does not pile up on the disk");
 });
+
+test("a short shout, then a long wait: the song's words start after it", async () => {
+  // Daniel's rap on the bench, 2026-12-31: a voice at 0.0–1.8 s, then music until line one at 9.0 s — the opening was not cut
+  const m = await import("../app/lib/mv-song.ts");
+  assert.deepEqual(m.realSinging([{ start: 0, end: 1.8 }, { start: 9, end: 20 }, { start: 21, end: 58.8 }])[0], { start: 9, end: 20 });
+  // a first LINE (2.5 s or more) is kept however long the wait after it; so is a short one the song carries straight on from
+  assert.equal(m.realSinging([{ start: 3.5, end: 6.2 }, { start: 11, end: 20 }])[0].start, 3.5);
+  assert.equal(m.realSinging([{ start: 3.5, end: 5.4 }, { start: 8.5, end: 20 }])[0].start, 3.5);
+});

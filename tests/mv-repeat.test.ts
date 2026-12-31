@@ -93,3 +93,16 @@ test("where the singing picks up after a breath", async () => {
   assert.ok(p.includes("takeBreaths.set(out, breaths.filter((t) => t - cut > 0.2).map((t) => t - cut));"), "they move with the take when its opening is cut");
   assert.ok(p.includes("takeBreaths.set(out, (takeBreaths.get(take.path) || []).map((t) => afterCuts(t, cuts)));"), "…and when a break is taken in");
 });
+
+test("a rap in one unbroken run is entered at a breath too", async () => {
+  // the three-singer rap on the bench, 2026-12-31: one phrase 3.5–49.5 s of a 60 s song, and nothing was repeated
+  const m = await import("../app/lib/mv-song.ts");
+  const phrases = [{ start: 3.5, end: 49.5 }];
+  const beats = beatsAt(96, 60, 0.3);
+  assert.equal(m.repeatBlock({ phrases, beats, sungEnd: 49.5, total: 60, target: 60 }), null, "no breath known: nothing safe to cut at");
+  const b = m.repeatBlock({ phrases, beats, sungEnd: 49.5, total: 60, target: 60, breaths: [4, 8.3, 18.3, 26, 35.5, 39.8, 41.8, 45, 46.3] })!;
+  assert.ok(b && b.beats % 4 === 0);
+  assert.ok(b.from > 39 && b.to >= 49.5 && 49.5 + (b.to - b.from) <= 59.5, `${b.from.toFixed(1)}–${b.to.toFixed(1)}`);
+  const p = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(p.includes("if (!sung || !sung.length || (sung.length < 2 && !breaths.length)) return;"));
+});

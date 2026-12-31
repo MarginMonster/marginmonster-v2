@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "{name} has no voice on their card yet, so a studio singer sings this.": "{name} aún no tiene voz en su ficha, así que canta un cantante de estudio.",
+  "Give them a voice": "Darle una voz",
   "Save to Home Screen": "Guardar en pantalla de inicio",
   "Tap the Share button": "Toca el botón Compartir",
   "Choose “Add to Home Screen”": "Elige «Añadir a pantalla de inicio»",
@@ -5306,6 +5308,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "{name} has no voice on their card yet, so a studio singer sings this.": "{name} n'a pas encore de voix sur sa fiche : un chanteur de studio chante donc ce titre.",
+  "Give them a voice": "Lui donner une voix",
   "Save to Home Screen": "Ajouter à l’écran d’accueil",
   "Tap the Share button": "Touchez le bouton Partager",
   "Choose “Add to Home Screen”": "Choisissez « Sur l’écran d’accueil »",
@@ -10586,6 +10590,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "{name} has no voice on their card yet, so a studio singer sings this.": "{name} hat noch keine Stimme auf der Karte, deshalb singt ein Studiosänger.",
+  "Give them a voice": "Stimme geben",
   "Save to Home Screen": "Zum Home-Bildschirm",
   "Tap the Share button": "Tippe auf „Teilen“",
   "Choose “Add to Home Screen”": "Wähle „Zum Home-Bildschirm“",
@@ -15876,6 +15882,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "{name} has no voice on their card yet, so a studio singer sings this.": "{name} 的卡片上还没有声音，所以由录音室歌手演唱。",
+  "Give them a voice": "为其添加声音",
   "Save to Home Screen": "添加到主屏幕",
   "Tap the Share button": "点按“分享”按钮",
   "Choose “Add to Home Screen”": "选择“添加到主屏幕”",
@@ -21216,6 +21224,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "{name} has no voice on their card yet, so a studio singer sings this.": "{name} کے کارڈ پر ابھی کوئی آواز نہیں، اس لیے اسٹوڈیو گلوکار گا رہا ہے۔",
+  "Give them a voice": "آواز دیں",
   "Save to Home Screen": "ہوم اسکرین پر محفوظ کریں",
   "Tap the Share button": "شیئر بٹن دبائیں",
   "Choose “Add to Home Screen”": "”ہوم اسکرین میں شامل کریں“ چنیں",

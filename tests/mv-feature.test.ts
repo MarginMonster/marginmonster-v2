@@ -828,7 +828,7 @@ test("the star is fitted to their own octave too — only when clearly in the wr
   assert.ok(m.STAR_OCTAVE_MARGIN > m.OCTAVE_MARGIN);
   const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.ok(pipe.includes("const starShift = starOctaveShift(leadHz, opts.artistGender);"));
-  assert.ok(pipe.includes("const covered = await coverSongInVoice(await hostRender(base, songPath), model.url, { pitchChange: pitchChangeOf(starShift) });"));
+  assert.ok(pipe.includes("let covered = await coverSongInVoice(hosted, model.url, { pitchChange: pitchChangeOf(starShift) });") && pipe.includes("const hosted = await hostRender(base, songPath);"));
   assert.ok(pipe.includes("const leadHz = opts.starOctave === false ? null : await songVocalPitch(songPath, [{ start: 0, end: targetLen }]);"), "the bench can leave it off, to hear both");
   // the co-stars' octave is measured AFTER the star's (on the song as the star now sings it), so a woman beside a lowered man goes back up
   assert.ok(pipe.indexOf("const starShift = starOctaveShift(") < pipe.indexOf("// WHERE EACH FEATURED LINE IS REALLY SUNG"), "the star is re-voiced before the featured verses are made");
@@ -863,4 +863,62 @@ test("a featured verse gets the same count of lines as any other scene", () => {
   const eng = fs.readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.ok(eng.includes("It gets the SAME count as any other scene (${perScene}) and not a line more: a verse that runs on is still being sung after the picture has cut away, and is finished in the artist's voice."));
   assert.ok(eng.indexOf("const perScene = fullSong") < eng.indexOf("It gets the SAME count as any other scene (${perScene})"), "the count is known before it is said");
+});
+
+test("the star's octave, stretch by stretch: a chorus the engine's singer took up an octave is sung in the star's own", async () => {
+  // the owner's ears, 2026-12-31: "Fire accept for the country one" — the star, a man, at 150–220 Hz, and at 0:29–0:33 and
+  // 0:37–0:39 at 280–430 Hz. These are that song's own half-second readings (the vocal track; null = could not tell).
+  const m = await import("../app/lib/mv-feature.ts");
+  const _ = null;
+  const country: Array<number | null> = [_, _, _, _, _, _, _, _, 219, 186, 186, 219, 186, 215, 163, 152, _, _, 164, _, _, 179, 166, 164, _, _, 219, 217, 93, 148, _, _, _, _, _, _, _, 209, 221, 218, 164, 140, 136, _, _, _, _, _, _, _, 185, _, 126, _, _, _, _, _, 319, 369, 433, 368, 389, 372, 297, 287, 282, _, _, 147, 221, _, _, 220, 436, 367, 279, 279, 276, _, _, _, _, 219, 212, 186, 147, 146, 121, _, _, _, _, _, _, 222, 220, 165, 138, 136];
+  assert.deepEqual(m.starOctaveStretches(country, "m", 0), [{ start: 29, end: 33.5, shift: -12 }, { start: 37, end: 39, shift: -12 }]);
+  // nobody's sex known, or the star test switched off by an unreadable song: nothing moves
+  assert.deepEqual(m.starOctaveStretches(country, undefined, 0), []);
+  assert.deepEqual(m.starOctaveStretches([_, _, _], "m", 0), []);
+  // A VOICE NEAR THE LINE IS NOT TWO OCTAVES: a rap that hovers at 230–275 Hz (the songs he called fire) is left whole
+  const rap = Array.from({ length: 120 }, (_x, i) => 230 + ((i * 37) % 46));
+  assert.deepEqual(m.starOctaveStretches(rap, "m", 0), []);
+  // one high note (a second and a half) is singing, not a wrong octave; two seconds of it is a stretch
+  const base = Array.from({ length: 40 }, () => 170 as number | null);
+  const note = base.slice(); note[10] = 360; note[11] = 365; note[12] = 362;
+  assert.deepEqual(m.starOctaveStretches(note, "m", 0), []);
+  const run = note.slice(); run[13] = 358;
+  assert.deepEqual(m.starOctaveStretches(run, "m", 0), [{ start: 5, end: 7, shift: -12 }]);
+  // a breath inside it (up to a second) does not end it; a longer silence does
+  const breath = base.slice(); [10, 11, 12, 15, 16, 17].forEach((i) => { breath[i] = 360; }); breath[13] = _; breath[14] = _;
+  assert.deepEqual(m.starOctaveStretches(breath, "m", 0), [{ start: 5, end: 9, shift: -12 }]);
+  const apart = base.slice(); [10, 11, 12, 16, 17, 18].forEach((i) => { apart[i] = 360; }); apart[13] = _; apart[14] = _; apart[15] = _;
+  assert.deepEqual(m.starOctaveStretches(apart, "m", 0), []);
+  // a woman's song that drops under her range for a verse comes UP there
+  const her = Array.from({ length: 40 }, () => 300 as number | null); for (let i = 20; i < 28; i++) her[i] = 150;
+  assert.deepEqual(m.starOctaveStretches(her, "f", 0), [{ start: 10, end: 14, shift: 12 }]);
+  // after the whole song came down an octave (a man's song sung at 330 Hz), a verse that was already low goes back up
+  const high = Array.from({ length: 40 }, () => 330 as number | null); for (let i = 4; i < 12; i++) high[i] = 160;
+  assert.deepEqual(m.starOctaveStretches(high, "m", -12), [{ start: 2, end: 6, shift: 12 }]);
+  // when most of the song is "wrong" there is no rest to leap from: the whole-song rule decides, not this one
+  const most = Array.from({ length: 40 }, (_x, i) => (i < 30 ? 340 : 170) as number | null);
+  assert.deepEqual(m.starOctaveStretches(most, "m", 0), []);
+  // the last stretch never runs past the song
+  const tail = base.slice(); for (let i = 34; i < 40; i++) tail[i] = 360;
+  assert.deepEqual(m.starOctaveStretches(tail, "m", 0, 0.5, 19.8), [{ start: 17, end: 19.8, shift: -12 }]);
+
+  // CUT AT A BREATH: an edge moves to where singing picks up / a phrase ends when one is within reach
+  const snapped = m.snapStretches([{ start: 29, end: 33.5, shift: -12 as const }, { start: 37, end: 39, shift: -12 as const }], [3.5, 29.25, 37.0, 44], [28.5, 33.25, 39.25, 56]);
+  assert.deepEqual(snapped.map((s) => [Number(s.start.toFixed(2)), Number(s.end.toFixed(2)), s.shift]), [[29.19, 33.31, -12], [36.94, 39.31, -12]]);
+  assert.deepEqual(m.snapStretches([{ start: 10, end: 14 }], [2, 20], [5, 30]), [{ start: 9.94, end: 14.06 }], "nothing near: it stays (with its hair of room)");
+
+  const p = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(p.includes("if (opts.starOctave !== false) covered = await starStretches(covered, hosted, model.url, starShift, opts.artistGender, targetLen);"), "after the whole-song move, before the loudness match and the grit");
+  const fn = p.slice(p.indexOf("async function starStretches("), p.indexOf("/** THE SINGER'S GRIT, KEPT (mv-feature.ts gritLayer)"));
+  assert.ok(fn.includes("starOctaveStretches(hz, gender, base, STRETCH_STEP_SECONDS, total).filter((s) => Math.abs(base + s.shift) <= 12)"), "never two octaves off the song");
+  assert.ok(fn.includes("if (!found.length) return covered;"), "most songs: nothing more is made");
+  assert.ok(fn.includes("featureMixFilter(shifts.map((sh) => stretches.filter((s) => s.shift === sh)), total)") && fn.includes("return covered;\n  } finally {"), "the two takes add up to one song; a failure keeps the take as it came");
+});
+
+test("a star from the shop's own cast with no voice on their card: the room says so and links to the card", () => {
+  // the owner, 2026-12-31: his avatar's song came back in the studio singer's voice — the recorded voice was on another card
+  // of the same name, this card had none, and the "own voice" switch was simply not there
+  const page = fs.readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(page.includes(`<p className="hv-place-auto" data-novoice="">{t("{name} has no voice on their card yet, so a studio singer sings this.", { name: artistName || t("The star") })}`));
+  assert.ok(page.includes("href={`/web/presenters?who=${encodeURIComponent(String((d.roster.find((r) => r.img === artistPick) as { id?: string } | undefined)?.id || \"\"))}`}>{t(\"Give them a voice\")}</a>"));
 });

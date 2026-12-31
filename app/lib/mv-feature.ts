@@ -428,6 +428,63 @@ export function starOctaveShift(leadHz: number | null | undefined, singer: "m" |
   return stay - up > STAR_OCTAVE_MARGIN ? 12 : 0;
 }
 
+/* THE STAR'S OCTAVE, STRETCH BY STRETCH (the owner's ears, 2026-12-31: of five songs in cast voices, "Fire accept for the
+ * country one"). Measured on that song: the star, a man, sang at 150–185 Hz — and from 0:22 to 0:42 at 280–360 Hz. The
+ * engine's singer took the chorus up an octave, the cast voice was put on it up there too, and the whole-song rule above
+ * read a median of 147 Hz and moved nothing. So the vocal is also read in half-second slices, and a stretch is sung an
+ * octave off the rest of the song when ALL of this holds:
+ *   - it is clearly in the wrong octave for the star (the whole-song test, after the whole-song move);
+ *   - it is a LEAP: seven semitones or more from where the rest of the song sits. A rap that hovers at 240–270 Hz is one
+ *     voice near a line, not two octaves — flipping slices of it would be worse than leaving it (those songs he called fire);
+ *   - it lasts two seconds or more (one high note, a shout, an ad-lib is singing);
+ *   - a breath or a beat nobody could be read in (up to a second) does not end it.
+ * When most of the song is "wrong" there is no rest to leap from, and that is the whole-song rule's to decide.
+ * `hz[i]` = the lead vocal's median pitch in slice i (null = could not tell). */
+export const STRETCH_STEP_SECONDS = 0.5;
+export const STRETCH_MIN_SECONDS = 2;
+export const STRETCH_LEAP_SEMITONES = 7;
+export function starOctaveStretches(hz: ReadonlyArray<number | null | undefined>, singer: "m" | "f" | undefined, base: -12 | 0 | 12 = 0, step = STRETCH_STEP_SECONDS, total?: number): Array<{ start: number; end: number; shift: -12 | 12 }> {
+  if (singer !== "m" && singer !== "f") return [];
+  const k = Math.pow(2, base / 12);
+  const at = hz.map((v) => (typeof v === "number" && v > 60 && v < 900 ? v * k : null));
+  const first = at.map((v) => (v === null ? null : starOctaveShift(v, singer)));
+  const rest = at.filter((v, i): v is number => v !== null && first[i] === 0).sort((p, q) => p - q);
+  const read = at.filter((v) => v !== null).length;
+  if (!rest.length || rest.length < read * 0.4) return [];
+  const ref = rest[Math.floor(rest.length / 2)];
+  const s = at.map((v, i) => (v === null ? null : first[i] !== 0 && Math.abs(12 * Math.log2(v / ref)) >= STRETCH_LEAP_SEMITONES ? first[i] : 0));
+  const out: Array<{ start: number; end: number; shift: -12 | 12 }> = [];
+  for (let i = 0; i < s.length; ) {
+    const sh = s[i];
+    if (sh !== -12 && sh !== 12) { i++; continue; }
+    let last = i;
+    for (;;) {
+      let g = last + 1;
+      while (g < s.length && s[g] === null) g++;
+      if (g < s.length && s[g] === sh && (g - last - 1) * step <= 1 + 1e-9) last = g; else break;
+    }
+    const start = i * step, end = Math.min(typeof total === "number" && total > 0 ? total : Infinity, (last + 1) * step);
+    if (end - start >= STRETCH_MIN_SECONDS - 1e-9) out.push({ start, end, shift: sh });
+    i = last + 1;
+  }
+  return out;
+}
+
+/** …and each stretch is cut AT A BREATH where there is one near: the slices are half a second wide, and a join in the middle
+ *  of a held note is heard as the note dropping an octave. `starts` = where singing picks up (mv-song.ts breathStarts),
+ *  `ends` = where sung phrases end; an edge moves to the nearest within `reach` seconds, else stays. */
+export function snapStretches<T extends { start: number; end: number }>(stretches: ReadonlyArray<T>, starts: ReadonlyArray<number>, ends: ReadonlyArray<number>, reach = 0.6): T[] {
+  const near = (t: number, list: ReadonlyArray<number>): number => {
+    let best = t, far = reach + 1e-9;
+    for (const x of list) { const d = Math.abs(x - t); if (Number.isFinite(x) && d <= far) { far = d; best = x; } }
+    return best;
+  };
+  return stretches.map((s) => {
+    const start = Math.max(0, near(s.start, starts) - 0.06), end = near(s.end, ends) + 0.06;   // (a hair of room: the ramp sits in the quiet)
+    return end - start > 0.5 ? { ...s, start, end } : { ...s };
+  });
+}
+
 /* THE SINGER'S GRIT, KEPT UNDER A CAST VOICE (the owner's ears, 2026-12-31). A cast member's singing voice is their
  * SPEAKING voice put on the song's vocal, and a speaking voice has no rasp and no belt: of a rock song he said "the first
  * sample the voice has rasp and passion, raj version does not sound good". Measured on the same take, the re-voiced
