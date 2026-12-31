@@ -342,7 +342,7 @@ test("on hover: one card at a time, after a moment, only where there is a mouse 
   assert.ok(hub.includes([
     "      {pointed && hoverAt ? (",
     "        <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>",
-    '          <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}',
+    '          <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId} mark={castMarkOf(pointed)}',
     "            figure={<CastFigure spin={pointed.looks[0]?.spin} img={pointed.cut || pointed.img} name={pointed.name} />} />",
     "        </CastHoverCard>",
     "      ) : null}",

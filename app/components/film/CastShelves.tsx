@@ -20,7 +20,7 @@ export function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClos
         <button type="button" className="sc-x" onClick={onClose} aria-label={t("Close")}>×</button>
         {/* THE SAME CARD AS EVERY OTHER CAST MEMBER (the owner 12-29: "the soap cast both fruit and animal both needs the same
             style cards rotating same speed and direction as the others") — the Cast ID card, their figure turning on it */}
-        <CastIdCard size="full" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!spin}
+        <CastIdCard size="full" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!spin} mark={star.sex}
           figure={<CastFigure key={star.id} spin={spin} img={soapImg(star)} name={star.name} />}>
           <div className="sc-nav">
             <button type="button" className="sc-s" onClick={() => onStep(-1)} aria-label={t("Previous")}>‹</button>
@@ -37,7 +37,7 @@ export function StarCard({ star, onClose, onStep, t }: { star: SoapActor; onClos
 export function SoapHover({ star, anchor, t }: { star: SoapActor; anchor: HTMLElement; t: T }) {
   return (
     <CastHoverCard anchor={anchor}>
-      <CastIdCard size="mini" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!soapSpin(star.id)}
+      <CastIdCard size="mini" id={`soap-${star.id}`} name={star.name} kind={star.world === "animals" ? "monster" : "cartoon"} role={t(star.kind)} has3d={!!soapSpin(star.id)} mark={star.sex}
         figure={<CastFigure spin={soapSpin(star.id)} img={soapImg(star)} name={star.name} />} />
     </CastHoverCard>
   );

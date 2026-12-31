@@ -17,6 +17,7 @@ import { CharacterForge, FORGE_CSS } from "../components/CharacterForge";
 import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from "../lib/character-voices";
 import { SpinStage, SPIN_STAGE_CSS } from "../components/SpinStage";
 import { CastIdCard, CastFigure, CastHoverCard, useCastHover, CAST_ID_CSS, idCardOf, castVoiceWord, castAgeText, castSentence } from "../components/CastIdCard";
+import { castMarkOf } from "../components/CastIdCard";
 import { favouritesFirst, passes, NO_FILTER, type CastFilter } from "../lib/favourites";
 import { KnownForBox } from "../components/film/KnownForBox";
 import { CAST_MAKING_CSS, CastReveal, FIGURES_SECS, NowMaking, OUTFITS_SECS, useCastPct } from "../components/CastMaking";
@@ -748,7 +749,7 @@ export default function PresenterHub() {
           the cast card, which clips its contents, lifts on hover and is itself the link. */}
       {pointed && hoverAt ? (
         <CastHoverCard key={pointed.id} anchor={hoverAt.anchor}>
-          <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId}
+          <CastIdCard size="mini" {...cardOf(pointed, t)} lead={pointed.id === d.brandFaceId} mark={castMarkOf(pointed)}
             figure={<CastFigure spin={pointed.looks[0]?.spin} img={pointed.cut || pointed.img} name={pointed.name} />} />
         </CastHoverCard>
       ) : null}
@@ -962,8 +963,9 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
         <div className="pc-stage ph-bd">
           {/* ONE BIG ROSETTE TURNS IN THE CORNER, behind the figure (the owner, 12-30: a rosette "in the bottom left of the character
               panel turning (making it feel very alive similar to the hubs)" — and of two thin coloured ones, "those look like poop…
-              one big light purple one that quiet but there") */}
-          <span className="pc-rose" aria-hidden="true" />
+              one big light purple one that quiet but there" — then: "the rosette can match the color of the symbol when the card opens",
+              and a monster's is black) */}
+          <span className={`pc-rose ${castMarkOf(c) || ""}`} aria-hidden="true" />
           {cur?.spin && !flat ? (
             <SpinStage key={look} spin={cur.spin} name={c.name} label={t("Turn {name} around", { name: c.name })} hint={t("Drag to turn")} loadingLabel={t("Loading 3D view")} />
           ) : cur && cur.spinState === "building" ? (
@@ -1020,6 +1022,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           <CastIdCard
             {...cardOf(c, t)}
             lead={isBrandFace}
+            mark={castMarkOf(c)}
             nameSlot={renaming ? (
               <form className="pc-rename" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) post({ intent: "rename", name: newName.trim() }); }}>
                 <input className="wb-in" value={newName} maxLength={40} onChange={(e) => setNewName(e.target.value)} aria-label={t("Presenter name")} autoFocus />
@@ -1421,6 +1424,9 @@ ${CAST_ID_CSS}
 .pc-chg::before{content:"";position:absolute;inset:-6px 0;}
 .pc-stage{position:relative;min-height:0;overflow:hidden;}
 .pc-rose{position:absolute;z-index:0;left:-250px;bottom:-270px;width:680px;height:680px;pointer-events:none;background:#B6A2F0;opacity:.42;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat;will-change:transform;animation:phspin 150s linear infinite;}
+.pc-rose.f{background:#F08CBE;}
+.pc-rose.m{background:#86B6F2;}
+.pc-rose.skull{background:#14181A;opacity:.26;}
 @media(prefers-reduced-motion:reduce){.pc-rose{animation:none;}}
 .pc-still{position:absolute;left:50%;bottom:0;width:auto;height:auto;max-width:100%;max-height:94%;transform:translateX(-50%);display:block;user-select:none;-webkit-user-select:none;}
 .pc-still.raw{inset:0;left:0;transform:none;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center 18%;}

@@ -152,7 +152,29 @@ export const castSentence = (s: string) => {
   return x ? `${x[0].toUpperCase()}${x.slice(1)}.` : "";
 };
 
-export function CastIdCard({ id, name, kind, kindLabel, role, age, energy, voice, outfits, has3d, about, size = "full", lead, figure, nameSlot, actions, children }: {
+/** WHO THEY ARE AT A GLANCE (the owner, 12-30: "Characters need the female and male symbols easily seen… Monsters… could get a
+ *  skull symbol with black rosette"): a round badge beside the name, on a cast tile and on the ID card. A creature gets the skull;
+ *  a soap animal is cast as a woman or a man, so it gets theirs. */
+export type CastMarkKind = "f" | "m" | "skull";
+export const castMarkOf = (c: { kind?: string; gender?: string; soap?: string }): CastMarkKind | undefined =>
+  !c.soap && c.kind === "monster" ? "skull" : c.gender === "f" ? "f" : c.gender === "m" ? "m" : undefined;
+export function CastMark({ mark }: { mark?: CastMarkKind }) {
+  const t = useT();
+  if (!mark) return null;
+  return (
+    <span className={`cmark ${mark}`} role="img" aria-label={mark === "f" ? t("Female") : mark === "m" ? t("Male") : t("Creature")}>
+      {mark === "skull" ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M12 2.5c-4.7 0-8 3.2-8 7.6 0 2.6 1.1 4.3 2.7 5.5v2.6c0 .9.7 1.6 1.6 1.6h.9v-1.9h1.6v1.9h2.4v-1.9h1.6v1.9h.9c.9 0 1.6-.7 1.6-1.6v-2.6c1.6-1.2 2.7-2.9 2.7-5.5 0-4.4-3.3-7.6-8-7.6ZM8.6 9.2a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2Zm6.8 0a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2ZM12 13.6l1.2 2.2h-2.4L12 13.6Z" /></svg>
+      ) : mark === "f" ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="9" r="5.2" /><path d="M12 14.2V21.5M8.6 18h6.8" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="14" r="5.2" /><path d="M13.8 10.2 20 4M15 4h5v5" /></svg>
+      )}
+    </span>
+  );
+}
+
+export function CastIdCard({ id, name, kind, kindLabel, role, age, energy, voice, outfits, has3d, about, size = "full", lead, figure, nameSlot, actions, mark, children }: {
   /** The member's id: what the ID code is made from. */
   id: string;
   name: string;
@@ -181,6 +203,8 @@ export function CastIdCard({ id, name, kind, kindLabel, role, age, energy, voice
   nameSlot?: ReactNode;
   /** After the name, on its line: a rename pencil, a favourite star. */
   actions?: ReactNode;
+  /** The badge beside the name: a woman, a man, a creature (castMarkOf). */
+  mark?: CastMarkKind;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -209,7 +233,7 @@ export function CastIdCard({ id, name, kind, kindLabel, role, age, energy, voice
       <div className="pc-id-body">
         {figure}
         <div className="pc-id-main">
-          {nameSlot || <Name className="pc-id-name">{name}{actions}</Name>}
+          {nameSlot || <Name className="pc-id-name">{name}{mark ? <CastMark mark={mark} /> : null}{actions}</Name>}
           {role ? <p className="pc-id-role">{role}</p> : null}
           <dl className="pc-id-facts">
             {facts.map((f) => (
@@ -384,6 +408,12 @@ export function CastHoverCard({ anchor, children }: { anchor: HTMLElement; child
 }
 
 export const CAST_ID_CSS = `
+.cmark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;color:#fff;vertical-align:middle;box-shadow:0 1px 2px rgba(20,32,26,.18);}
+.cmark svg{display:block;width:64%;height:64%;}
+.cmark.f{background:#E0559B;}
+.cmark.m{background:#2F7FE0;}
+.cmark.skull{background:#14181A;}
+.pc-id.mini .cmark{width:20px;height:20px;margin-inline-start:6px;vertical-align:-3px;}
 /* ---- the cast's ID card (app/components/CastIdCard.tsx) ---- */
 .pc-id{--pc-id-accent:var(--green,#0C7A46);container-type:inline-size;position:relative;box-sizing:border-box;min-width:0;border:1px solid var(--line,#E1DECD);border-radius:16px;background:#fff;overflow:hidden;color:var(--ink,#14201A);text-align:start;box-shadow:0 1px 2px rgba(20,32,26,.04),0 14px 28px -22px rgba(20,32,26,.32);}
 /* the thin strip along the top says what kind of cast member this is — the colours the cast cards' own kind badges use */
