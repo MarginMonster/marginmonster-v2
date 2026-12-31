@@ -52,6 +52,98 @@ export const INTRO_KEEP_SECONDS = 3.5;
 
 const rateOf = (genre: string | null | undefined): number => SING_RATE[genre || ""] || DEFAULT_RATE;
 
+/* THE TEMPO DECIDES THE COUNT, AND THE RENDER CHECKS IT (measured 2026-12-31, the owner: "Needs to be able
+ * to write the song and lyrics around the time sent"). Once the song's own production brief — with its
+ * tempo — is what the singer is given, the engine keeps that tempo and sings a line in whole bars: TWO bars
+ * at 80 bpm and up (an 84 bpm country sheet 4.8-5.8 s a line on five takes — both engines, tagged or not,
+ * "a short song" asked for or not; 124 bpm pop 4.05 s; 142 bpm drill 3.3 s), ONE bar under 80 (a 65 bpm
+ * slow jam 3.6 s). A one-minute video was being given 14 lines whatever the tempo: the country song needed
+ * 80 s to sing them and lost its last hook to the cut, the drill song had sung everything by 46 s.
+ * So (1) the writer picks the tempo and takes its count from here, (2) a count that is still off moves the
+ * tempo to the lines, and (3) the render hears where the singing really ends and, when it misses badly,
+ * has the song sung once more at a corrected tempo — then nudges the last second or two. The model in (1)
+ * is rough (one sample a tempo; 74-86 bpm can go either way), which is why (3) exists. */
+
+/** The first word, once the opening is cut down, and the breath left after the last one. */
+export const SONG_LEAD_SECONDS = 5;
+/** Under this tempo the singer takes one bar a line; from it up, two. */
+export const TWO_BAR_TEMPO = 80;
+/** Seconds one sung line takes at a tempo. */
+export const lineSecondsAt = (bpm: number): number => { const b = Math.min(220, Math.max(44, bpm)); return b < TWO_BAR_TEMPO ? 240 / b : 460 / b; };
+/** The tempo a production brief asks for, as it is FELT: "84 bpm" is 84, "140 bpm half-time" about 98. */
+export function tempoOf(mood: string | null | undefined): number | null {
+  const m = /(\d{2,3})\s*-?\s*bpm/i.exec(mood || "");
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!(n >= 50 && n <= 220)) return null;
+  return Math.round(/half[- ]?time/i.test(mood || "") ? n * 0.7 : n);
+}
+/** How many lines a video of this length holds at a tempo — the song ends as the video does. */
+export const songLinesAt = (videoSecs: number, bpm: number): number => Math.max(2, Math.round((Math.max(8, videoSecs) - SONG_LEAD_SECONDS) / lineSecondsAt(bpm)));
+/** The count at each tempo, as the writer is told it. */
+export function tempoTable(videoSecs: number): string {
+  return [64, 72, 84, 96, 108, 120, 132, 144].map((b) => `${b} bpm → ${songLinesAt(videoSecs, b)} lines`).join(" · ");
+}
+/** A written song against its own tempo: how many lines it has, how many that tempo holds. A part of four
+ *  words or fewer is half a line (a short hook line, or a long line broken across two scenes). */
+export function lineFit(captions: ReadonlyArray<string | null | undefined>, mood: string | null | undefined, videoSecs: number): { lines: number; want: number | null; bpm: number | null; off: number } {
+  const lines = Math.round(captions.reduce((n: number, c) => n + (c || "").split(/\s*\/\s*/).filter((l) => l.trim()).reduce((k, l) => k + (lyricWords(l) <= 4 ? 0.5 : 1), 0), 0));
+  const bpm = tempoOf(mood);
+  const want = bpm ? songLinesAt(videoSecs, bpm) : null;
+  return { lines, want, bpm, off: want == null ? 0 : lines - want };
+}
+/** A brief's tempo, multiplied — never across the one-bar/two-bar line (a slower 100 bpm must not become a
+ *  one-bar 75 that is sung FASTER). No tempo in the brief: it is asked for in words. */
+export function tempoBy(mood: string | null | undefined, by: number): string {
+  const text = (mood || "").trim();
+  if (!(by > 0) || Math.abs(by - 1) < 0.02) return text;
+  const m = /(\d{2,3})(\s*-?\s*bpm)/i.exec(text);
+  const felt = tempoOf(text);
+  if (!m || !felt) return `${text}${text && !/[.!?]$/.test(text) ? "." : ""} ${by > 1 ? "A noticeably faster tempo." : "A noticeably slower tempo."}`.trim();
+  const written = Number(m[1]);
+  const scale = felt / written;
+  const lo = felt < TWO_BAR_TEMPO ? 50 : TWO_BAR_TEMPO + 2, hi = felt < TWO_BAR_TEMPO ? TWO_BAR_TEMPO - 1 : 200;
+  const to = Math.round(Math.min(hi, Math.max(lo, felt * by)) / scale);
+  return to === written ? text : text.slice(0, m.index) + String(to) + text.slice(m.index + m[1].length);
+}
+/** THE NET, part one — the count is off by two lines or more: the TEMPO is moved to the lines (never by more
+ *  than 18%), so the words that were written are the words that fit. The brief, or as it was. */
+export function tempoForLines(mood: string | null | undefined, lines: number, videoSecs: number): string {
+  const text = mood || "";
+  const felt = tempoOf(text);
+  if (!felt || !(lines > 1)) return text;
+  const want = songLinesAt(videoSecs, felt);
+  if (Math.abs(lines - want) < 2) return text;
+  return tempoBy(text, Math.min(1.18, Math.max(0.82, lines / want)));
+}
+/** THE NET, part two — the song is sung. How far its last word lands from the end of the video: 1 is on
+ *  it, 1.3 means it needs 30% more time than there is, 0.75 means it is over a quarter early. */
+export function fitRatio(sungEnd: number | null | undefined, targetSecs: number): number | null {
+  return Number(sungEnd) > 0 && targetSecs > 0 ? (Number(sungEnd) + 1.2) / targetSecs : null;
+}
+/** …a miss this big is sung again at a corrected tempo (once); anything nearer is left or nudged. */
+export const RESING_OVER = 1.12;
+export const RESING_UNDER = 0.8;
+export const resingAt = (ratio: number | null): number | null => (ratio == null || (ratio <= RESING_OVER && ratio >= RESING_UNDER) ? null : Math.min(1.35, Math.max(0.75, ratio)));
+/** Which of two takes to keep: the nearer to ending with the video — and running over is worse than ending early. */
+export const takeScore = (ratio: number | null): number => (ratio == null ? 1 : ratio > TEMPO_FIT_MAX ? 0.13 + (ratio - TEMPO_FIT_MAX) * 3 : Math.abs(ratio - 0.97));
+/** THE NET, part three — the last word still lands after the video ends: the song is played a little
+ *  faster (pitch kept, never more than 10%) rather than losing its ending to the cut. */
+export const TEMPO_FIT_MAX = 1.1;
+export function tempoFit(sungEnd: number | null | undefined, targetSecs: number): number {
+  const need = fitRatio(sungEnd, targetSecs);
+  return need == null || need <= 1.005 ? 1 : Math.min(TEMPO_FIT_MAX, Math.round(need * 1000) / 1000);
+}
+/** Where the singing ends, from the words that were heard: a stray word or two long after the rest (the
+ *  listener writes "Thank you." over an outro) is not the song. */
+export function sungEndOf(words: ReadonlyArray<{ start: number; end: number }>): number | null {
+  const w = words.filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end)).slice().sort((a, b) => a.start - b.start);
+  if (!w.length) return null;
+  let last = w.length - 1;
+  if (w.length >= 12) for (let i = w.length - 1; i > 0 && w.length - i <= 3; i--) if (w[i].start - w[i - 1].end > 6) last = i - 1;
+  return w[last].end;
+}
+
 /** Which engine sings a video of this length. */
 export const songEngineFor = (videoSecs: number): SongEngine => (videoSecs >= FULL_SONG_SECONDS ? "full" : "short");
 

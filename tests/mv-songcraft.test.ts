@@ -72,6 +72,78 @@ test("the song's writer thinks first, is given the craft, and its sound reaches 
   assert.ok(!eng.includes("Write a catchy ${genreLabel} SONG"));
   assert.ok(eng.includes("writeSongLog(opts.shopId, { title: String(parsed.title || \"\"), hook: hookOf("));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
-  assert.ok(pipe.includes("soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood: treatment.musicMood, noIntro })"));
+  assert.ok(pipe.includes("const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro });"));
+  assert.ok(pipe.includes("songPath = await singToDisk(sheet, soundOf(treatment.musicMood), {"), "the song's own brief is what the singer is given");
   assert.ok(pipe.includes('featureNames: opts.featureNames, songEffort: "low",'), "Start writes the song and draws its pictures in one request");
+});
+
+test("the Music room asks for the style under the beat and how it should sound, and both reach the writer", () => {
+  const ui = read("app/routes/web.film.tsx");
+  assert.ok(ui.includes('{songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? ('), "a song we write only — a brought song has its own style");
+  assert.ok(ui.includes('onClick={() => { setMvStyle(sg.key); setTreatment(null); }}>{sg.label}</button>'));
+  assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
+  assert.ok(ui.includes('<input type="text" value={mvSound} maxLength={200}'));
+  assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ').length - 1, 2, "sent with the script and with the scenes");
+  assert.equal(ui.split('songStyle: String(form.get("filmSongStyle") || "").trim().slice(0, 30), songNote: String(form.get("filmSongNote") || "").slice(0, 300)').length - 1, 2);
+  const pipe = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(pipe.includes('songEffort: "low", songStyle: opts.songStyle, songNote: opts.songNote,'));
+});
+
+test("the tempo decides the count: a line takes about two bars, and the song ends with the video", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  const eng0 = read("app/lib/film-engine.server.ts");
+  // measured 2026-12-31: 84 bpm country 4.8-5.8 s a line, 142 bpm drill 3.3 s, 140 half-time trap 4.8 s
+  assert.ok(Math.abs(m.lineSecondsAt(84) - 5.3) < 0.3);
+  assert.ok(Math.abs(m.lineSecondsAt(142) - 3.3) < 0.15);
+  assert.ok(Math.abs(m.lineSecondsAt(65) - 3.6) < 0.15, "under 80 bpm a line is one bar: the 65 bpm slow jam sang 3.6 s a line");
+  assert.equal(m.songLinesAt(60, 65), 15);
+  assert.equal(m.tempoOf("Mid-tempo 84 bpm country ballad with a brushed snare"), 84);
+  assert.equal(m.tempoOf("140 bpm half-time trap, rolling hi-hat triplets"), 98);
+  assert.equal(m.tempoOf("warm and slow"), null);
+  assert.equal(m.songLinesAt(60, 84), 10, "a slow minute holds ten lines, not fourteen");
+  assert.equal(m.songLinesAt(60, 142), 17);
+  assert.equal(m.songLinesAt(60, 98), 12);
+  assert.ok(m.songLinesAt(180, 100) > 35, "three minutes is a full song");
+  assert.match(m.tempoTable(60), /84 bpm → 10 lines/);
+  assert.ok(eng0.includes("a long line is broken at its breath across two neighbouring scenes"), "a slower song than that breaks its lines across scenes");
+  const L = "barn door groans on county road nine";
+  const country = [`${L} / ${L}`, `${L} / ${L}`, `${L} / ${L} / ${L}`, `${L} / ${L}`, `${L} / ${L}`, `${L} / ${L} / ${L}`];
+  const fit = m.lineFit(country, "Mid-tempo 84 bpm country ballad", 60);
+  assert.deepEqual([fit.lines, fit.want, fit.off], [14, 10, 4]);
+  assert.equal(m.lineFit(country, "no tempo said", 60).off, 0, "no tempo, nothing to hold it to");
+  assert.equal(m.lineFit(["ninth stop, top bill", "hold the elevator", `${L}`], "100 bpm", 60).lines, 2, "a part of four words or fewer is half a line");
+  // the net: the tempo moves to the lines (18% at most), then the sung song is nudged (10% at most)
+  assert.equal(m.tempoForLines("Mid-tempo 84 bpm country ballad", 14, 60), "Mid-tempo 99 bpm country ballad");
+  assert.equal(m.tempoForLines("Mid-tempo 84 bpm country ballad", 10, 60), "Mid-tempo 84 bpm country ballad");
+  assert.equal(m.tempoForLines("Drill at 142 bpm: sliding 808 bass", 13, 60), "Drill at 116 bpm: sliding 808 bass");
+  // the tempo is multiplied without crossing the one-bar/two-bar line
+  assert.equal(m.tempoBy("Mid-tempo 84 bpm country", 1.35), "Mid-tempo 113 bpm country");
+  assert.equal(m.tempoBy("100 bpm pop", 0.75), "82 bpm pop", "a slower 100 never becomes a one-bar 75");
+  assert.equal(m.tempoBy("Slow jam at 70 bpm", 1.3), "Slow jam at 79 bpm");
+  assert.equal(m.tempoBy("warm and slow", 1.2), "warm and slow. A noticeably faster tempo.");
+  assert.equal(m.tempoBy("Mid-tempo 84 bpm country", 1), "Mid-tempo 84 bpm country");
+  assert.equal(m.tempoForLines("Slow jam at 65 bpm", 14, 60), "Slow jam at 65 bpm", "fourteen lines fit a 65 bpm minute");
+  // the sung song: a bad miss is sung again once, a near one is left or nudged
+  assert.equal(m.resingAt(m.fitRatio(80, 60)), 1.35, "the country song that needed 80 s");
+  assert.equal(m.resingAt(m.fitRatio(42.6, 60)), 0.75, "the drill song that was over by 46 s");
+  assert.equal(m.resingAt(m.fitRatio(58, 60)), null);
+  assert.equal(m.resingAt(null), null, "no words heard: nothing is sung again");
+  assert.ok(m.takeScore(1.0) < m.takeScore(0.73) && m.takeScore(0.73) < m.takeScore(1.36), "running over is worse than ending early");
+  assert.equal(m.tempoFit(57, 60), 1, "it already ends inside the video");
+  assert.equal(m.tempoFit(61, 60), 1.037);
+  assert.equal(m.tempoFit(80, 60), m.TEMPO_FIT_MAX, "never more than a tenth faster");
+  assert.equal(m.tempoFit(null, 60), 1);
+  const w = (a: number, b: number) => ({ start: a, end: b });
+  assert.equal(m.sungEndOf([w(4, 5), w(50, 56.5), w(57, 58.2)]), 58.2);
+  const song = Array.from({ length: 14 }, (_, i) => w(4 + i * 3.7, 6 + i * 3.7));
+  assert.equal(m.sungEndOf([...song, w(71, 72)]), song[13].end, "a stray word over the outro is not the song");
+  assert.equal(m.sungEndOf([...song, w(55.2, 56), w(56.2, 57)]), 57, "the last line is the song");
+  assert.equal(m.sungEndOf([]), null);
+  const eng = read("app/lib/film-engine.server.ts");
+  assert.ok(eng.includes("THE COUNT (measured on this singer): a sung line takes about two bars — or ONE bar when the tempo is under 80 bpm"));
+  assert.ok(eng.includes("const lf = lineFit(caps, parsed.musicMood, videoSecs);"));
+  const pipe = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(pipe.includes("songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);"), "a song that runs a little long is nudged, not cut");
+  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);"), "a bad miss is sung once more at a corrected tempo");
+  assert.ok(pipe.includes("if (keep) opened = again;"));
 });

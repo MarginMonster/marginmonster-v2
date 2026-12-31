@@ -50,7 +50,7 @@ import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, t
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
-import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
+import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
 import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
@@ -1152,10 +1152,10 @@ export async function previewFilmTreatment(opts: {
   // (mv-song.ts sceneWordRange: "about 11 words" got 13-14, "about 11, never more than 13" got 7-9)
   const sceneRange = sceneWordRange(genreKey, sceneSec, videoSecs);
   const perScene = fullSong
-    ? (sceneSec === 5 ? "1 line, 2 at the very most" : "2-3 lines")
+    ? (sceneSec === 5 ? "1 line — half a line where the tempo is slow, 2 where it is fast" : "1-3 lines, by the tempo")
     : `between ${sceneRange.lo} and ${sceneRange.hi} words (${wordsAsLineCount(sceneWords)})`;
   const songShape = fullSong
-    ? `This video runs ${videoSecs} seconds and the music engine sings about one line every 4-5 seconds, so write a FULL song of about ${fullLines} short lyric lines in TOTAL (${perScene} per scene): verses that carry the story forward and a catchy chorus hook that comes back two or three times — WRITE THE CHORUS LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
+    ? `This video runs ${videoSecs} seconds and the song must END with it. THE COUNT (measured on this singer): a sung line takes about two bars — or ONE bar when the tempo is under 80 bpm — and the first word comes about four seconds in. For ${videoSecs} seconds that is: ${tempoTable(videoSecs)} (a half-time trap or drill beat counts at 0.7 of its written tempo). Choose the tempo that suits THIS song, take ITS count, and write exactly that many short lyric lines in TOTAL — one either way at most — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: at a slow tempo there are fewer lines than scenes, so a long line is broken at its breath across two neighbouring scenes — each part is its own caption, and a part of four words or fewer counts as HALF a line. COUNT your lines against your tempo before you answer, and give that tempo in bpm in musicMood. More lines than the count and the last lines are cut off by the end of the video; fewer and the singer runs out early. (About ${fullLines} lines is the middle of the road.) Verses carry the story forward and a hook comes back two or three times — WRITE THE HOOK LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
     : `This video runs ${videoSecs} seconds. In this genre the music engine sings about ${SING_RATE[genreKey] || 2.2} words a second and STOPS when the words run out, so the lyrics must be the right LENGTH: about ${songWords} words in TOTAL (${wordsAsLines(songWords)}), spread evenly — ${perScene} in every scene. Count them. Too few and the song ends before the video does; and never more than ${Math.min(SHORT_ENGINE_WORDS + 3, Math.round(songWords * 1.12))} words or 570 characters (the engine takes no more). ${shortCut ? "It is a short cut: one hook, with no verse to set it up." : "A short verse, a hook that comes back, a second short verse, the hook again — WRITE THE HOOK OUT each time it is sung."}`;
   const captionShape = fullSong
     ? `• CAPTION — the SHORT lyric line${sceneSec === 5 ? "" : "s"} sung in THIS scene (${perScene}), separated by " / ". Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} song, with the chorus written out each time it returns. EVERY scene has one — the song plays on through a cut scene — and a caption is ONLY words to be sung: never a note about the scene ("instrumental", "no chorus here", "dance break"). Authentic to ${genreLabel}.\n`
@@ -1937,6 +1937,15 @@ export async function previewFilmTreatment(opts: {
     }
   }
   if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
+  if (tmpl.lipSyncSinger && fullSong && Array.isArray(parsed.scenes)) {
+    const caps = parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""));
+    const lf = lineFit(caps, parsed.musicMood, videoSecs);
+    if (lf.want != null && Math.abs(lf.off) >= 2) {
+      const moved = tempoForLines(parsed.musicMood, lf.lines, videoSecs);
+      console.error(`[film] the song has ${lf.lines} lines and its tempo (${lf.bpm} bpm) holds ${lf.want} in ${videoSecs}s${moved !== parsed.musicMood ? " — the tempo is moved to the lines" : ""}`);
+      parsed.musicMood = moved;
+    } else if (lf.want != null) console.log(`[film] song count: ${lf.lines} lines at ${lf.bpm} bpm for ${videoSecs}s (holds ${lf.want})`);
+  }
   let fitNote: FilmTreatment["lyricFit"];
   if (tmpl.lipSyncSinger && !fullSong) {
     const sung = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);

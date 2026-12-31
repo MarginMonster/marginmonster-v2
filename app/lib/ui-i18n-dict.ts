@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "How should it sound?": "¿Cómo debe sonar?",
+  "slow and dark, heavy bass, a woman sings the hook…": "lenta y oscura, bajo pesado, una mujer canta el estribillo…",
   "Hear this part": "Oír esta parte",
   "Hear scene {n}'s part of your song": "Oír la parte de tu canción de la escena {n}",
   "Start over — new scenes": "Empezar de nuevo — escenas nuevas",
@@ -5288,6 +5290,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "How should it sound?": "Comment doit-elle sonner ?",
+  "slow and dark, heavy bass, a woman sings the hook…": "lente et sombre, grosse basse, une femme chante le refrain…",
   "Hear this part": "Écouter ce passage",
   "Hear scene {n}'s part of your song": "Écouter le passage de votre chanson pour la scène {n}",
   "Start over — new scenes": "Recommencer — nouvelles scènes",
@@ -10550,6 +10554,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "How should it sound?": "Wie soll es klingen?",
+  "slow and dark, heavy bass, a woman sings the hook…": "langsam und düster, schwerer Bass, eine Frau singt die Hook…",
   "Hear this part": "Diesen Teil anhören",
   "Hear scene {n}'s part of your song": "Den Teil deines Songs für Szene {n} anhören",
   "Start over — new scenes": "Neu starten — neue Szenen",
@@ -15822,6 +15828,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "How should it sound?": "想要什么样的声音？",
+  "slow and dark, heavy bass, a woman sings the hook…": "慢而暗，重低音，女声唱副歌…",
   "Hear this part": "听这一段",
   "Hear scene {n}'s part of your song": "听第 {n} 场对应的那段歌",
   "Start over — new scenes": "重新开始 — 新的分镜",
@@ -21144,6 +21152,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "How should it sound?": "یہ کیسا سنائی دے؟",
+  "slow and dark, heavy bass, a woman sings the hook…": "آہستہ اور گہرا، بھاری بیس، مکھڑا ایک عورت گاتی ہے…",
   "Hear this part": "یہ حصہ سنیں",
   "Hear scene {n}'s part of your song": "سین {n} والا گانے کا حصہ سنیں",
   "Start over — new scenes": "دوبارہ شروع کریں — نئے سین",

@@ -42,7 +42,7 @@ import {
 import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
-import { fitLyricLines, introCut, levelGain, songEngineFor } from "./mv-song";
+import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
 
@@ -208,19 +208,37 @@ function fullSongSheet(scenes: Array<{ caption?: string }>): string {
  *  seconds — with nothing to sing. The words are heard (whisperx), and if the first one comes later than
  *  a few seconds the song is started a few seconds before it, with a quick fade in. Anything that goes
  *  wrong leaves the song as it was. */
-async function trimSongIntro(songPath: string, base: string): Promise<string> {
+async function trimSongIntro(songPath: string, base: string): Promise<{ path: string; sungEnd: number | null }> {
+  let sungEnd: number | null = null;
   try {
     const heard = wordsFromWhisperx(await repPoll(await createWhisperx(await hostRender(base, songPath), null), 4 * 60_000, "song-intro"));
     const first = heard.length ? Math.min(...heard.map((w) => w.start)) : null;
     const cut = introCut(first);
-    if (!(cut > 0.3)) return songPath;
+    sungEnd = sungEndOf(heard);
+    if (!(cut > 0.3)) return { path: songPath, sungEnd };
     const out = path.join(RENDERS(), `mvintro-${Date.now()}-${rid()}.mp3`);
     const r = await runFfmpeg(["-y", "-ss", cut.toFixed(2), "-i", songPath, "-af", "afade=t=in:st=0:d=0.35", "-c:a", "libmp3lame", "-q:a", "2", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
-      return out;
+      return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  return { path: songPath, sungEnd };
+}
+
+/** THE ENDING (mv-song.ts tempoFit): a song whose last word would land after the video ends is played a
+ *  little faster, pitch kept, so the ending is heard instead of cut. Anything that goes wrong leaves it. */
+async function speedSongToFit(songPath: string, sungEnd: number | null, targetSec: number): Promise<string> {
+  const by = tempoFit(sungEnd, targetSec);
+  if (!(by > 1.004)) return songPath;
+  try {
+    const out = path.join(RENDERS(), `mvtempo-${Date.now()}-${rid()}.mp3`);
+    const r = await runFfmpeg(["-y", "-i", songPath, "-af", `atempo=${by.toFixed(3)}`, "-c:a", "libmp3lame", "-q:a", "2", out]);
+    if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
+      console.log(`[musicvideo] the last word came at ${sungEnd!.toFixed(1)}s of a ${targetSec}s video — the song is played ${Math.round((by - 1) * 100)}% faster so its ending is heard`);
+      return out;
+    }
+  } catch (e) { console.error(`[musicvideo] could not fit the song's ending — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   return songPath;
 }
 
@@ -768,6 +786,9 @@ export async function previewMusicVideoScenes(opts: {
   featureNames?: string[];
   /** A SONG THE MAKER BROUGHT (its /renders address): listened to, so the scenes are written for the voices on it. */
   songUrl?: string;
+  /** THE SONG'S SET-UP (mv-songcraft.ts): the subgenre picked under the beat, and the maker's words about the sound. */
+  songStyle?: string;
+  songNote?: string;
 }): Promise<{ treatment: FilmTreatment; sceneImgs: (string | null)[]; sceneFaults: (number | null)[]; sceneChecks: StillReading[]; propForScene: Record<number, string>; artistRef: string | null; castRefs: string[] }> {
   const tmpl = filmTemplate("musicvideo");
   const genre = genreOrDefault(opts.genre);
@@ -779,7 +800,7 @@ export async function previewMusicVideoScenes(opts: {
 
   let treatment: FilmTreatment = opts.treatment && opts.treatment.scenes?.length
     ? opts.treatment
-    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames, songEffort: "low", ...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split("?")[0])), N, D) } : {}) });
+    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames, songEffort: "low", songStyle: opts.songStyle, songNote: opts.songNote, ...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split("?")[0])), N, D) } : {}) });
   treatment.scenes = treatment.scenes.slice(0, N);
   const scenes = treatment.scenes;
 
@@ -1202,11 +1223,28 @@ export async function generateMusicVideo(opts: {
     // the short engine takes 590 characters and no more: a sheet over that loses whole LINES from the
     // end here, not half a word wherever the limit happens to fall
     const shortSheet = fitLyricLines(lyrics, 585);
-    songPath = await singToDisk(fullLength ? fullSongSheet(scenes) : shortSheet, soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood: treatment.musicMood, noIntro }), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
+    const sheet = fullLength ? fullSongSheet(scenes) : shortSheet;
+    const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro });
+    songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
-    songPath = await trimSongIntro(songPath, base);
+    let opened = await trimSongIntro(songPath, base);
+    // THE LENGTH, CHECKED (mv-song.ts): where the singing really ends is heard. A song that would run well
+    // past the video, or be over long before it, is sung ONCE more at a corrected tempo, and the take
+    // that ends nearer the video's end is kept; then the last second or two is nudged, never cut.
+    const off = fitRatio(opened.sungEnd, N * D);
+    const by = resingAt(off);
+    if (by != null) {
+      try {
+        const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);
+        const off2 = fitRatio(again.sungEnd, N * D);
+        const keep = takeScore(off2) < takeScore(off);
+        console.log(`[musicvideo] the song's last word came at ${opened.sungEnd!.toFixed(1)}s of a ${N * D}s video — sung again at ${Math.round(by * 100)}% of the tempo: last word at ${again.sungEnd == null ? "?" : again.sungEnd.toFixed(1)}s — the ${keep ? "second" : "first"} take is kept`);
+        if (keep) opened = again;
+      } catch (e) { console.error(`[musicvideo] the song could not be sung again to fit — the first take is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    }
+    songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);
     await ckpt({ ckSong: songPath });
   }
   // EXACT LENGTH — the finished video must be the length the merchant PICKED (and was billed for), not

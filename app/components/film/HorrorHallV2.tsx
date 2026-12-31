@@ -1223,6 +1223,10 @@ const NOISE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/s
 export const HALL_V2_CSS = `
 /* A SPOT INSIDE THE PLACE (the owner, 2026-12-16) — a row of small chips under the places, wrapping */
 .fh.is-v2 .hv-spots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;}
+.fh.is-v2 .hv-mv-sound{display:grid;gap:6px;margin-top:12px;}
+.fh.is-v2 .hv-mv-sound small{font-weight:600;color:#6B766F;margin-left:4px;}
+.fh.is-v2 .hv-mv-sound input{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid #C9D3CC;background:#fff;color:#14201A;font:500 14px/1.3 Inter,sans-serif;}
+.fh.is-v2 .hv-mv-sound input:focus-visible{outline:2px solid var(--green2,#1EA85C);outline-offset:2px;}
 .fh.is-v2 .hv-spots-h{width:100%;font:700 12.5px/1.3 Poppins,sans-serif;color:#4A554E;}
 .fh.is-v2 .hv-spot{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #C9D3CC;background:#fff;color:#14201A;font:600 13px/1.2 Poppins,sans-serif;cursor:pointer;}
 .fh.is-v2 .hv-spot.on{background:#0C7A46;border-color:#0C7A46;color:#fff;}
