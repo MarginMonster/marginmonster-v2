@@ -144,7 +144,7 @@ test("the tempo decides the count: a line takes about two bars, and the song end
   assert.ok(eng.includes("const lf = lineFit(caps, parsed.musicMood, videoSecs);"));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(pipe.includes("songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);"), "a song that runs a little long is nudged, not cut");
-  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);"), "a bad miss is sung once more at a corrected tempo");
+  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base, sheet);"), "a bad miss is sung once more at a corrected tempo");
   assert.ok(pipe.includes("if (keep) opened = again;"));
 });
 
@@ -226,9 +226,9 @@ test("part five: a long break with nobody singing is taken in — whole bars, on
   const f = m.breakCutFilter(cuts);
   assert.ok(f.startsWith(`[0:a]atrim=start=0.000:end=${c.from.toFixed(3)},asetpts=N/SR/TB[p0];[0:a]atrim=start=${c.to.toFixed(3)},asetpts=N/SR/TB[p1];[p0][p1]acrossfade=d=0.02`) && f.endsWith("[o]"), f);
   const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(pipe, /let opened = await trimSongIntro\(songPath, base\);\s+\/\/ [^\n]+\n\s+await tightenBreaks\(opened\);/);
+  assert.match(pipe, /let opened = await trimSongIntro\(songPath, base, sheet\);\s+\/\/ [^\n]+\n\s+await tightenBreaks\(opened\);/);
   assert.equal(pipe.split("await tightenBreaks(again);").length - 1, 2, "a second take is tightened before the two are compared");
-  assert.ok(pipe.includes("takeWords.set(out, heard.map((w) => ({ start: w.start - cut, end: w.end - cut })));"), "the words are kept in the trimmed song's own time");
+  assert.ok(pipe.includes("takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));"), "the words are kept in the trimmed song's own time");
   assert.ok(pipe.indexOf("if (!songPath && opts.songUrl)") < pipe.indexOf("await tightenBreaks(opened);"), "a merchant's own track is never cut");
 });
 
@@ -275,8 +275,66 @@ test("where the singing is: read off the vocal track's loudness, not guessed fro
   const tail = m.realSinging(m.sungPhrases(map([[4, 30], [44, 44.9]], 50)));
   assert.equal(tail.length, 1);
   const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.ok(pipe.includes(`try { heard = await (await import("./vocal-track.server")).vocalPhrases(songUrl); }`));
+  assert.ok(pipe.includes(`const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);`) && pipe.includes("heard = vt.phrases;"));
   assert.ok(pipe.includes(`if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));`), "the recognizer is the fallback, never the first word on it");
   const vt = fs.readFileSync(new URL("../app/lib/vocal-track.server.ts", import.meta.url), "utf8");
-  assert.ok(vt.includes(`input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 }`) && vt.includes("return realSinging(sungPhrases(rms));"));
+  assert.ok(vt.includes(`input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 }`) && vt.includes("return { phrases: realSinging(sungPhrases(rms)), file: stem };"));
+});
+
+test("the vocal track arrives INLINE (a data URI), not as an address — both are read", async () => {
+  // 2026-12-31, live: every separation was thrown away ("no vocal track in the answer") because the first build
+  // accepted only an https address; the model answers { vocals: "data:audio/mpeg;base64,…" }.
+  const vt = fs.readFileSync(new URL("../app/lib/vocal-track.server.ts", import.meta.url), "utf8");
+  const re = new RegExp(vt.match(/export const VOCAL_ANSWER = \/(.+)\/i;/)![1], "i");
+  assert.ok(re.test("data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0U"));
+  assert.ok(re.test("https://replicate.delivery/x/vocals.mp3"));
+  assert.ok(!re.test("http://insecure.example/x.mp3") && !re.test("") && !re.test("data:text/html;base64,AAAA"));
+  assert.ok(vt.includes(`if (/^data:/i.test(answer)) fs.writeFileSync(file, Buffer.from(answer.slice(answer.indexOf(",") + 1), "base64"));`));
+  assert.ok(vt.includes("await saveVocal(await separate(songUrl), stem);") && !vt.includes("await download(await separate(songUrl), stem);"));
+  assert.ok(vt.includes(`throw new Error("the vocal track came back empty")`));
+});
+
+test("a voice is not a line: ad-libs before the first line and riffs after the last are not the song's words", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  const f = await import("../app/lib/mv-feature.ts");
+  // 2026-12-31, "Count the Float" as the bench made it — the words heard on its vocal track, with their times
+  const W = (s: string) => s.split(" ").map((x) => { const [word, t] = x.split("@"); return { word, start: Number(t), end: Number(t) + 0.3 }; });
+  const rap = W("Um,@0.7 um,@3.7 yeah,@5.9 um,@6.6 yeah,@9.0 um.@9.8 Far@12.0 up@12.3 40.@12.4 Wallows@13.2 treat@13.6 my@13.8 breath@14.0 on@14.3 the@14.4 glass.@14.6 It's@15.0 got@15.1 the@15.3 pencil.@15.5 I'm@16.1 stacking@16.3 crates@16.7 on@17.0 the@17.2 map.@17.5 Two@56.5 keys@56.8 on@57.1 one@57.3 ring@57.6 and@57.9 a@58.0 black@58.2 lined@58.5 up@58.8 outside@59.0");
+  const sheet = "[Verse]\nFive-forty, Marlow Street, my breath on the glass\nSis got the pencil, I'm stacking crates on the mat\n[Chorus]\nCount the float at first light\nTwo keys on one ring, and the block lined up outside";
+  const edge = m.edgeLines(sheet)!;
+  assert.equal(edge.first, "Five-forty, Marlow Street, my breath on the glass Sis got the pencil, I'm stacking crates on the mat");
+  assert.equal(edge.last, "Two keys on one ring, and the block lined up outside");
+  assert.equal(m.denseStart(rap), 9.0, "four ad-libs in four seconds are not a line; the run that leads into the line is");
+  const phrases = [{ start: 0, end: 59.75 }];
+  const first = f.lineSpan(rap, edge.first, 0)!, last = f.lineSpan(rap, edge.last, 59.75)!;
+  assert.ok(first.score >= m.LYRIC_OPEN_MATCH && last.score >= m.LYRIC_CLOSE_MATCH, `${first.score} ${last.score}`);
+  const b = m.lyricBounds({ phrases, words: rap, firstLine: first, lastLine: last });
+  assert.ok(b.first! >= 8.5 && b.first! <= 12.1, `the song starts where its lines do: ${b.first}`);
+  assert.ok(m.introCut(b.first) > 4.5, "…so the opening is cut down — it had been left at twelve seconds of um and yeah");
+  assert.equal(b.end, 59.75, "the last line runs to the end of the voice: nothing to take off");
+  // BOTH signals or nothing: dense words from the start = no ad-libs, whatever the match says
+  const tight = m.lyricBounds({ phrases, words: rap.slice(6).map((w) => ({ ...w, start: w.start - 11.5, end: w.end - 11.5 })), firstLine: { start: 0.5, end: 6, score: 0.9 }, lastLine: null });
+  assert.equal(tight.first, 0);
+  // …sparse words but the sheet's opening is NOT heard where they turn dense = not believed (a misheard real line stays)
+  assert.equal(m.lyricBounds({ phrases, words: rap, firstLine: { start: 30, end: 36, score: 0.9 }, lastLine: null }).first, 0);
+  assert.equal(m.lyricBounds({ phrases, words: rap, firstLine: { start: 9.8, end: 17, score: 0.3 }, lastLine: null }).first, 0);
+  assert.equal(m.lyricBounds({ phrases, words: rap, firstLine: null, lastLine: null }).first, 0);
+  // the far end: the last line ends at 44 s and a voice riffs on to 62 — the words end at the line
+  const riff = [{ start: 3, end: 62 }];
+  const words2 = [...Array.from({ length: 80 }, (_, i) => ({ start: 3 + i * 0.5, end: 3.3 + i * 0.5 })), { start: 50, end: 51 }, { start: 57, end: 58 }];
+  assert.equal(m.lyricBounds({ phrases: riff, words: words2, firstLine: null, lastLine: { start: 40, end: 44, score: 0.8 } }).end, 45);
+  // …but dense words after the "last line" = it was the hook the first time round, not the end
+  const words3 = Array.from({ length: 118 }, (_, i) => ({ start: 3 + i * 0.5, end: 3.3 + i * 0.5 }));
+  assert.equal(m.lyricBounds({ phrases: riff, words: words3, firstLine: null, lastLine: { start: 40, end: 44, score: 0.8 } }).end, 62);
+  assert.equal(m.lyricBounds({ phrases: riff, words: words2, firstLine: null, lastLine: { start: 12, end: 16, score: 0.9 } }).end, 62, "a 'last line' in the first half is the wrong match");
+  assert.deepEqual(m.lyricBounds({ phrases: [] }), { first: null, end: null, adlib: 0, tail: 0 });
+  assert.equal(m.edgeLines("[Verse]\none line only"), null);
+  assert.equal(m.edgeLines("a b c d\ne f g h\nSwore I'd quit by the dead van\nI lied")!.last, "Swore I'd quit by the dead van I lied");
+  assert.equal(m.denseStart([]), null);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes("bounds = lyricBounds({ phrases: heard, words, firstLine: lineSpan(words, edge.first, voiceStart), lastLine: lineSpan(words, edge.last, voiceEnd) });"));
+  assert.ok(pipe.includes("const first = bounds?.first ?? (heard.length ? Math.min(...heard.map((w) => w.start)) : null);") && pipe.includes("sungEnd = bounds?.end ?? sungEndOf(heard);"));
+  assert.equal(pipe.split("await trimSongIntro(").length - 1, 4);
+  assert.ok(pipe.includes("trimSongIntro(songPath, base, sheet)") && pipe.includes("base, sheet2)") && pipe.includes("base, sheet3)"), "every take is measured against the sheet IT was sung from");
+  assert.ok(pipe.includes("} finally { try { fs.unlinkSync(vt.file); } catch { /* nothing to clean */ } }"), "the vocal track does not pile up on the disk");
 });

@@ -321,12 +321,12 @@ test("the song is written to the length its engine will sing it at", async () =>
   const pipe = read("app", "lib", "music-video-pipeline.server.ts");
   const gen = pipe.slice(pipe.indexOf("export async function generateMusicVideo"));
   // …only a song WE made (never a track the maker brought), before it is fit to the video's length
-  assert.match(gen, /let opened = await trimSongIntro\(songPath, base\);/);
+  assert.match(gen, /let opened = await trimSongIntro\(songPath, base, sheet\);/);
   assert.match(gen, /songPath = await speedSongToFit\(opened\.path, opened\.sungEnd, N \* D\);\s+await ckpt\(\{ ckSong: songPath \}\);/);
-  assert.ok(gen.indexOf("if (!songPath && opts.songUrl)") < gen.indexOf("trimSongIntro(songPath, base)"));
-  assert.ok(gen.indexOf("trimSongIntro(songPath, base)") < gen.indexOf("fitSongToLength(songPath, targetLen)"));
+  assert.ok(gen.indexOf("if (!songPath && opts.songUrl)") < gen.indexOf("trimSongIntro(songPath, base, sheet)"));
+  assert.ok(gen.indexOf("trimSongIntro(songPath, base, sheet)") < gen.indexOf("fitSongToLength(songPath, targetLen)"));
   const trim = pipe.slice(pipe.indexOf("async function trimSongIntro"), pipe.indexOf("/** Force the song to EXACTLY"));
-  assert.match(trim, /const cut = introCut\(first\);\s+sungEnd = sungEndOf\(heard\);\s+if \(!\(cut > 0\.3\)\) return \{ path: songPath, sungEnd \};/);
+  assert.match(trim, /const cut = introCut\(first\);\s+sungEnd = bounds\?\.end \?\? sungEndOf\(heard\);\s+if \(!\(cut > 0\.3\)\) return \{ path: songPath, sungEnd \};/);
   assert.match(trim, /return songPath;\s+\}\s*$/, "anything that goes wrong leaves the song as it was");
   // the full-length take is asked to be long enough to lose its opening and still cover the video
   assert.match(gen, /minSeconds: N \* D \+ \(fullLength \? 12 : 0\)/);

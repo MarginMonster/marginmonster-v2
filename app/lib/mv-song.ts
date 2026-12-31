@@ -485,3 +485,57 @@ export function realSinging(phrases: ReadonlyArray<{ start: number; end: number 
   while (p.length > 1 && p[p.length - 1].end - p[p.length - 1].start < 1.2 && p[p.length - 1].start - p[p.length - 2].end > 4) p.pop();
   return p;
 }
+
+/* WHERE THE LYRIC IS — not just where there is a voice. Heard on the bench 2026-12-31 (vocal tracks of two finished
+ * one-minute songs): a rap opened on ten seconds of "um… yeah… um" before its first line, and the opening had been
+ * "trimmed" to the first "um"; a voice is not a line. Two things are true of ad-libs and not of a line, and BOTH must
+ * hold before any of the opening is treated as one (cutting a real first line is the worse mistake):
+ *   · they are SPARSE — six words in eleven seconds there; a sung or rapped line packs five words into four seconds
+ *     (denseStart: the first word that has four more starting within four seconds of it);
+ *   · the sheet's own opening lines are heard starting where the words turn dense (mv-feature.ts lineSpan on the
+ *     vocal track's words — names are misheard, so two lines are matched and half their words is enough).
+ * The same at the far end: a voice riffing on well after the last line is not the song's words. Where either test
+ * fails, the voice itself (the loudness phrases) is the answer, as before. */
+export const LYRIC_OPEN_MATCH = 0.5;
+export const LYRIC_CLOSE_MATCH = 0.6;
+/** The start of the first word that has FOUR more words starting within four seconds of it (measured: the rap's
+ *  ad-libs ran "yeah 5.9 · um 6.6 · yeah 9.0 · um 9.8" — four in four seconds — and its first line began at 12.0). */
+export function denseStart(words: ReadonlyArray<{ start: number }>): number | null {
+  const t = words.map((w) => w.start).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  for (let i = 0; i + 4 < t.length; i++) if (t[i + 4] - t[i] <= 4) return t[i];
+  return null;
+}
+export function lyricBounds(o: {
+  phrases: ReadonlyArray<{ start: number; end: number }>;
+  words?: ReadonlyArray<{ start: number; end: number }>;
+  firstLine?: { start: number; end: number; score: number } | null;
+  lastLine?: { start: number; end: number; score: number } | null;
+}): { first: number | null; end: number | null; adlib: number; tail: number } {
+  const voiceEnd = sungEndOf(o.phrases);
+  if (!o.phrases.length || voiceEnd == null) return { first: null, end: null, adlib: 0, tail: 0 };
+  const voiceStart = Math.min(...o.phrases.map((p) => p.start));
+  const span = Math.max(1, voiceEnd - voiceStart);
+  const words = o.words || [];
+  let first = voiceStart, end = voiceEnd;
+  const f = o.firstLine, l = o.lastLine;
+  const dense = denseStart(words);
+  if (dense != null && f && f.score >= LYRIC_OPEN_MATCH && dense > voiceStart + 2.5 && dense <= voiceStart + span / 3 && Math.abs(f.start - dense) <= 3) {
+    const lead = words.filter((w) => w.start < dense - 0.05).length / Math.max(1, dense - voiceStart);
+    if (lead < 1) first = Math.min(dense, f.start);
+  }
+  if (l && l.score >= LYRIC_CLOSE_MATCH && l.end < voiceEnd - 3 && l.end >= voiceStart + span * 0.6 && l.end > first) {
+    const after = words.filter((w) => w.start > l.end + 0.05).length / Math.max(1, voiceEnd - l.end);
+    if (after < 1) end = l.end + 1;
+  }
+  return { first, end, adlib: first - voiceStart, tail: voiceEnd - end };
+}
+/** The opening and closing LINES of a song sheet as it is sent to the singer (section tags are not lines): the first
+ *  two lines together — one line with a street name in it is too easily misheard — and the last line (with its
+ *  neighbour when it is too short to be told from any other: "I lied"). */
+export function edgeLines(sheet: string): { first: string; last: string } | null {
+  const lines = (sheet || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^\[[^\]]*\]$/.test(l));
+  if (lines.length < 3) return null;
+  const words = (x: string) => x.split(/\s+/).filter(Boolean).length;
+  const n = lines.length;
+  return { first: `${lines[0]} ${lines[1]}`, last: words(lines[n - 1]) >= 4 ? lines[n - 1] : `${lines[n - 2]} ${lines[n - 1]}` };
+}

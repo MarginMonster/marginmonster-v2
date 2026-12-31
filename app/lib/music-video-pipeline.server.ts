@@ -39,10 +39,10 @@ import {
   MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
-import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
+import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
-import { afterCuts, breakCutFilter, breakCuts, linesAtMidPace, linesThatFit, paceOf, refitSheet, sheetLineCount } from "./mv-song";
+import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -211,7 +211,7 @@ function fullSongSheet(scenes: Array<{ caption?: string }>): string {
  *  wrong leaves the song as it was. */
 /** the words each take was heard to sing, by the file they are true of — for the break check (tightenBreaks) */
 const takeWords = new Map<string, Array<{ start: number; end: number }>>();
-async function trimSongIntro(songPath: string, base: string): Promise<{ path: string; sungEnd: number | null }> {
+async function trimSongIntro(songPath: string, base: string, sheet?: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
   try {
     // WHERE THE SINGING IS is read off the song's own vocal track (vocal-track.server.ts — measured 2026-12-31: the
@@ -219,19 +219,35 @@ async function trimSongIntro(songPath: string, base: string): Promise<{ path: st
     // the recognizer is asked only when the vocal track cannot be had.
     const songUrl = await hostRender(base, songPath);
     let heard: Array<{ start: number; end: number }> = [];
-    try { heard = await (await import("./vocal-track.server")).vocalPhrases(songUrl); }
-    catch (e) { console.error(`[musicvideo] the vocal track could not be separated — the words are heard instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    // …and WHERE THE LYRIC IS (mv-song.ts lyricBounds): the sheet's first and last lines, looked for in the words
+    // heard on the vocal track — a voice is not a line (a rap opened on ten seconds of "um, yeah").
+    let bounds: ReturnType<typeof lyricBounds> | null = null;
+    try {
+      const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);
+      try {
+        heard = vt.phrases;
+        const edge = heard.length ? edgeLines(sheet || "") : null;
+        if (edge) {
+          try {
+            const words = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(vt.file)}`, null), 4 * 60_000, "song-lines"));
+            const voiceStart = Math.min(...heard.map((p) => p.start)), voiceEnd = sungEndOf(heard) ?? 0;
+            bounds = lyricBounds({ phrases: heard, words, firstLine: lineSpan(words, edge.first, voiceStart), lastLine: lineSpan(words, edge.last, voiceEnd) });
+            if (bounds.adlib > 0 || bounds.tail > 0) console.log(`[musicvideo] the song's lines: the first is sung at ${bounds.first!.toFixed(1)}s (a voice from ${voiceStart.toFixed(1)}s), the last ends at ${bounds.end!.toFixed(1)}s (a voice until ${voiceEnd.toFixed(1)}s)`);
+          } catch (e) { console.error(`[musicvideo] the song's lines could not be heard on its vocal track — the voice is measured instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+        }
+      } finally { try { fs.unlinkSync(vt.file); } catch { /* nothing to clean */ } }
+    } catch (e) { console.error(`[musicvideo] the vocal track could not be separated — the words are heard instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));
-    const first = heard.length ? Math.min(...heard.map((w) => w.start)) : null;
+    const first = bounds?.first ?? (heard.length ? Math.min(...heard.map((w) => w.start)) : null);
     takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
     const cut = introCut(first);
-    sungEnd = sungEndOf(heard);
+    sungEnd = bounds?.end ?? sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
     const out = path.join(RENDERS(), `mvintro-${Date.now()}-${rid()}.mp3`);
     const r = await runFfmpeg(["-y", "-ss", cut.toFixed(2), "-i", songPath, "-af", "afade=t=in:st=0:d=0.35", "-c:a", "libmp3lame", "-q:a", "2", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
-      takeWords.set(out, heard.map((w) => ({ start: w.start - cut, end: w.end - cut })));
+      takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));
       return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -1265,7 +1281,7 @@ export async function generateMusicVideo(opts: {
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
-    let opened = await trimSongIntro(songPath, base);
+    let opened = await trimSongIntro(songPath, base, sheet);
     // (part five: a long music-only break between two lines is taken in first — it is measured with the rest)
     await tightenBreaks(opened);
     // THE LENGTH, CHECKED (mv-song.ts): where the singing really ends is heard. A song that would run well
@@ -1281,7 +1297,7 @@ export async function generateMusicVideo(opts: {
     if (refit && pace) {
       try {
         const sheet2 = fullLength ? fullSongSheet(refit.captions.map((caption) => ({ caption }))) : fitLyricLines(refit.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
-        const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength }), base);
+        const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength }), base, sheet2);
         await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);
@@ -1303,7 +1319,7 @@ export async function generateMusicVideo(opts: {
           const lines3 = refit3 ? sheetLineCount(refit3.captions) : sungLines;
           if (lines3 !== lines2) {
             const sheet3 = !refit3 ? sheet : fullLength ? fullSongSheet(refit3.captions.map((caption) => ({ caption }))) : fitLyricLines(refit3.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
-            const third = await trimSongIntro(await singToDisk(sheet3, soundOf(treatment.musicMood), { fullLength }), base);
+            const third = await trimSongIntro(await singToDisk(sheet3, soundOf(treatment.musicMood), { fullLength }), base, sheet3);
             await tightenBreaks(third);
             const off3 = fitRatio(third.sungEnd, N * D);
             const keep3 = takeScore(off3) < takeScore(offNow);
@@ -1319,7 +1335,7 @@ export async function generateMusicVideo(opts: {
       } catch (e) { console.error(`[musicvideo] the song could not be sung again from a refitted sheet — the take in hand is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     } else if (by != null) {
       try {
-        const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);
+        const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base, sheet);
         await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);
