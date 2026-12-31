@@ -581,7 +581,7 @@ export default function WebDashboard() {
     { key: "plan", label: t("Pick your plan"), hint: d.trialAvailable ? t("Start your 7-day free trial") : t("See plans"), done: d.launch.plan, href: "#plans" },
     { key: "social", label: t("Link your socials"), hint: t("So pieces can post themselves"), done: d.launch.social, href: "/web/connect" },
     // No "or article": the maker this opens has Video and Image tabs, and no Article tab.
-    { key: "content", label: t("Make your first piece"), hint: t("A video or image ad"), done: d.launch.content, href: "/web/studio" },
+    { key: "content", label: t("Make your first piece"), hint: t("A video or image ad"), done: d.launch.content, href: "/web/ads" },
   ];
   // A voice is saved when it has what the brand form requires (about OR tone). hasBrand alone is not that: a Brand
   // Kit logo or an empty Kit save makes the profile with voiceJson "{}", and that store must still see the form open.
@@ -623,7 +623,7 @@ export default function WebDashboard() {
             {/* The first door's cue said "Open Create" — the section is "Creator" in the nav and on every other door. */}
             {[0, 1, 2].flatMap((set) => [
               <PathImg key={`${set}-creator`} idx={1} img="creator" v={3} eyebrow={t("Free roam")} title={t("Create anything")} sub={t("Generate images, video & music from a prompt")} cue={t("Open Creator")} onClick={() => { setMode("casual"); navigate("/web/studio"); }} />,
-              <PathImg key={`${set}-marketing`} idx={2} img="marketing" v={2} cv={6} eyebrow={t("Product ads")} title={t("Ad Maker")} sub={t("Turn your product into a ready-to-post ad")} cue={t("Open Ad Maker")} onClick={() => { setMode("marketing"); navigate("/web/studio"); }} />,
+              <PathImg key={`${set}-marketing`} idx={2} img="marketing" v={2} cv={6} eyebrow={t("Product ads")} title={t("Ad Maker")} sub={t("Turn your product into a ready-to-post ad")} cue={t("Open Ad Maker")} onClick={() => { setMode("marketing"); navigate("/web/ads"); }} />,
               <PathImg key={`${set}-film`} idx={3} img="film" v={3} eyebrow={t("Entertainment")} title={t("Movie Maker")} sub={t("Films, cartoons, music videos & episodes")} cue={t("Open Movie Maker")} onClick={() => navigate("/web/film")} />,
               <PathImg key={`${set}-presenter`} idx={4} img="presenter" v={3} eyebrow={t("Your AI cast")} title={t("Presenters")} sub={t("Craft avatars, costumes & wardrobes")} cue={t("Open Presenters")} onClick={() => navigate("/web/presenters")} />,
               <PathImg key={`${set}-autopost`} idx={5} img="autopost" v={2} cv={6} eyebrow={t("Hands off")} title={t("Auto-post")} sub={t("Link your socials, run channels & campaigns that post themselves")} cue={t("Open Auto-post")} onClick={() => navigate("/web/autopost")} />,
@@ -759,7 +759,7 @@ export default function WebDashboard() {
           whichever was used last: "Make a product video" could land in Creator on "Make an image". It sets the
           Ad Maker the way the hero door does, and asks for its tab (an article has no tab there — bare link). */}
       {d.nextMove && (
-        <Link className="wd-next" to={d.nextMove.kind === "blog" ? "/web/studio" : `/web/studio?tab=${d.nextMove.kind}`} onClick={() => setMode("marketing")}>
+        <Link className="wd-next" to={d.nextMove.kind === "blog" ? "/web/ads" : `/web/ads?tab=${d.nextMove.kind}`} onClick={() => setMode("marketing")}>
           <div className="wdn-tag">{t("Your next move")}</div>
           <div className="wdn-row">
             <span className="wdn-kind"><Ico n={d.nextMove.kind === "video" ? "video" : d.nextMove.kind === "image" ? "image" : "article"} size={22} /></span>

@@ -47,11 +47,13 @@ export const meta = ({ matches }: { matches: Array<{ id: string; data: unknown }
  * articles it is not the plan its name sells, so it belongs to the embedded
  * app until the web side has a real publishing destination. */
 const PLAN_ORDER = ["SOCIAL_STEADY", "SOCIAL_VIRAL", "SOCIAL_EMPIRE"];
-const PLAN_PITCH: Record<string, { badge: string; pitch: string; worth: string }> = {
-  SOCIAL_FOUND: { badge: "SEO", pitch: "Articles targeting what your buyers actually search, plus a steady feed of image posts. The cheapest customers you will ever get.", worth: "≈ $2,000 of agency SEO content" },
-  SOCIAL_STEADY: { badge: "Balanced", pitch: "A post nearly every day across video and image, so your feed never goes quiet and buyers never forget you.", worth: "≈ a $1,500/mo retainer" },
-  SOCIAL_VIRAL: { badge: "Video-heavy", pitch: "Presenter-led videos twice a week on top of a wall of image posts. You only need one of them to hit.", worth: "≈ $1,200 in UGC video alone" },
-  SOCIAL_EMPIRE: { badge: "Max", pitch: "The whole machine. Drops every single day across every platform — some brands post, yours is simply always there.", worth: "≈ a $4,000/mo growth agency" },
+/* (NO "WORTH" LINE — the owner, 2026-12-30: "Cut the campaign value bs". Each plan carried a claim of what it would cost elsewhere
+ * ("≈ a $1,500/mo retainer", "≈ a $4,000/mo growth agency"): numbers nobody measured. A plan says what it does, and its price.) */
+const PLAN_PITCH: Record<string, { badge: string; pitch: string }> = {
+  SOCIAL_FOUND: { badge: "SEO", pitch: "Articles targeting what your buyers actually search, plus a steady feed of image posts." },
+  SOCIAL_STEADY: { badge: "Balanced", pitch: "A post nearly every day across video and image, so your feed never goes quiet and buyers never forget you." },
+  SOCIAL_VIRAL: { badge: "Video-heavy", pitch: "Presenter-led videos twice a week on top of a wall of image posts. You only need one of them to hit." },
+  SOCIAL_EMPIRE: { badge: "Max", pitch: "The whole machine. Drops every single day across every platform — some brands post, yours is simply always there." },
 };
 
 // BCP-47 locales for Intl, keyed by our UiLang codes — so month names, weekday
@@ -806,7 +808,6 @@ export default function WebCampaigns() {
                         : t("{cost} tokens — top up to run this", { cost: p.cost.toLocaleString(localeOf(uiLang)) })}
                   </span>
                 </span>
-                <span className="wc-worth">{t(p.worth)}</span>
               </button>
             ))}
           </div>
@@ -834,7 +835,7 @@ export default function WebCampaigns() {
           {d.catalog.length === 0 ? (
             <p className="wc-hint">
               {/* "Import your store" is a tab of the Ad Maker only: arriving in Creator, ?tab=import falls back to Image */}
-              {t("No products imported yet —")} <Link to="/web/studio?tab=import" onClick={() => shell?.setMode("marketing")}>{t("pull your store in")}</Link> {t("and they will appear here.")}
+              {t("No products imported yet —")} <Link to="/web/ads?tab=import" onClick={() => shell?.setMode("marketing")}>{t("pull your store in")}</Link> {t("and they will appear here.")}
             </p>
           ) : (
             <div className="wc-prods">
@@ -1027,7 +1028,6 @@ const WC_STYLE = `
 .wc-plan-foot .ok{color:var(--green);font-weight:700}
 .wc-plan-foot .warn{color:var(--gold-deep);font-weight:700}
 .wc-plan-foot .bad{color:#A33232;font-weight:700}
-.wc-worth{font-size:11px;color:var(--ink3,#8A938D);border-top:1px solid var(--line,#E4DFCF);padding-top:7px}
 
 /* cast + products */
 /* A soft right-edge fade hints the presenter strip scrolls past the fold —

@@ -144,7 +144,7 @@ export default function Meme() {
         <textarea id="mp-idea" rows={4} maxLength={MEME_IDEA_MAX} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={real ? t("e.g. a kind stranger") : t("e.g. he texts his boss by mistake")} />
         <h2>{t("Who's in it")} <small>{cast.length ? cast.map((c) => memeActor(c)?.name).join(" + ") + (cast.length === 1 ? ` + ${t("one we pick")}` : "") : t("Tap two, or let us pick")}</small></h2>
         <div className="mp-cast">{MEME_CAST.map((c) => <button key={c.id} type="button" className={cast.includes(c.id) ? "on" : ""} aria-pressed={cast.includes(c.id)} onClick={() => pick(c.id)}><img src={memeImg(c.id, "calm")} alt="" loading="lazy" /><b>{c.name}</b></button>)}</div>
-        <button type="button" className="mp-go" disabled={!ready} onClick={write}>{writing ? (real ? t("Looking for a good one…") : t("Writing your story")) : story ? t("Write another") : real ? t("Find my story") : t("Write my story")}<small>{t("Free to read first")}</small></button>
+        <button type="button" className="mp-go" disabled={!ready} onClick={write}>{writing ? (real ? t("Looking for a good one…") : t("Writing your story")) : story ? t("Write another") : real ? t("Find my story") : t("Write my story")}<small>{d.free ? t("Free to read first") : t("Free to read first · the video is {n} tokens", { n: MEME_TOKENS })}</small></button>
         {!d.canFilm ? <p className="mp-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
         {said ? <p className="mp-err" role="alert">{said}</p> : null}
       </section>

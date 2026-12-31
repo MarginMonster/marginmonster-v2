@@ -1300,6 +1300,8 @@ ${CAST_ID_CSS}
 .ph-lk{position:absolute;left:9px;bottom:9px;z-index:2;display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;border-radius:999px;padding:3px 8px;line-height:1.2;background:rgba(122,79,194,.92);color:#fff;}
 .ph-lk svg{stroke:#fff;stroke-width:2;fill:none;}
 .ph-face-img .ph-3d + .ph-lk{left:54px;}
+/* (a finger needs more than 26–30 px: the two round buttons keep their size and take a wider touch — the launch walk, 12-30) */
+.ph-hear::after,.ph-fav::after{content:"";position:absolute;inset:-7px;border-radius:50%;}
 .ph-fav{position:absolute;top:7px;right:7px;z-index:3;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;padding:0;border:1px solid rgba(20,32,26,.10);background:rgba(255,255,255,.92);color:#6F7972;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.14);transition:transform .12s,color .12s,background .12s;}
 .ph-fav::before{content:"";position:absolute;inset:-7px;border-radius:50%;} /* a 44px thumb target round the 30px dot */
 .ph-fav:hover{transform:scale(1.08);color:#A87A08;}

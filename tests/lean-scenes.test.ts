@@ -905,3 +905,22 @@ test("a person is found by the word the script calls them — \"SIGNORA CONTI\" 
   assert.ok(calls.every((c) => c.elements.some((e) => e.id === "rosa")), "she is an element wherever she is");
   assert.ok(calls.some((c) => c.voiced.includes("CONTI")), "her lines are hers");
 });
+
+/* ---- 12-30 (the owner: "If the story involves multiple people but they only cast one person then we create the others or add from
+ *      cast to fill appropriately"): the pair who STOOD in the room play the idea's people where they fit, before anybody else ---- */
+import { shownForLook } from "../app/lib/lean-scenes.ts";
+test("shownForLook: whoever stood in the room plays a role they fit — the same sex, an adult, within twenty years; else nobody", () => {
+  const stood = ROSTER.filter((r) => r.id === "mei" || r.id === "omar");
+  assert.equal(shownForLook("Sam, a night guard, a man in his forties in a grey uniform", [], stood), "omar");
+  assert.equal(shownForLook("Nora, his sister, a woman of thirty in a raincoat", [], stood), "mei");
+  assert.equal(shownForLook("Nora, his sister, a woman of thirty in a raincoat", ["mei"], stood), "", "already in the film: not twice");
+  assert.equal(shownForLook("a stern woman in her seventies with silver curls", [], stood), "", "fifty years apart: not her");
+  assert.equal(shownForLook("a scruffy kid of eight", [], stood), "", "a child is drawn");
+  assert.equal(shownForLook("the landlord", [], stood), "", "no sex said: none");
+  assert.equal(shownForLook("a tall man", [], stood), "omar", "no age said: the sex is enough");
+  // …and the page asks them first, and only for a pair that was the room's own and set aside by the idea's own people
+  const page = fs.readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const at = page.indexOf("const shown = ownPeople && form.get(\"filmCastOurs\") === \"1\" ?");
+  assert.ok(at > 0 && page.indexOf("const id = shownForLook(f.look, [...taken, ...Object.values(figureStock)], shown);") > at);
+  assert.ok(page.indexOf("const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster);") > page.indexOf("const id = shownForLook("), "anybody else of ours only after");
+});

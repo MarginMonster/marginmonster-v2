@@ -286,13 +286,13 @@ export function adCards(v: Pick<Viewer, "ads" | "products">): DeckCard[] {
   // (said as it is — the Studio's own words are "a few minutes" for a video: no promise of speed in a selling line)
   if (!v.ads) return [{ ...base, ...hero, key: "ads:locked", idea: "Ads for your own products, made for you", href: "/web#plans", handoff: false, cta: "See plans", locked: true }];
   const products = v.products.filter((p) => !!p.title.trim() && !!p.imageUrl).slice(0, 6);
-  if (!products.length) return [{ ...base, ...hero, key: "ads:import", idea: "Bring in your products and we'll pitch ads for them", href: "/web/studio?tab=import", handoff: false, mode: "marketing", cta: "Add your products" }];
+  if (!products.length) return [{ ...base, ...hero, key: "ads:import", idea: "Bring in your products and we'll pitch ads for them", href: "/web/ads?tab=import", handoff: false, mode: "marketing", cta: "Add your products" }];
   // (each product starts at another angle, so the first few cards are never the same angle twice)
   const out: DeckCard[] = [];
   products.forEach((p, i) => {
     for (let k = 0; k < AD_ANGLES.length; k++) {
       const angle = AD_ANGLES[(k + i) % AD_ANGLES.length];
-      out.push({ ...base, key: `ads:${i}:${k}`, whose: p.title, how: angle.tab === "video" ? "Video ad" : "Image ad", idea: angle.text, still: p.imageUrl, href: `/web/studio?tab=${angle.tab}&product=${encodeURIComponent(p.title)}&idea=1`, handoff: true, mode: "marketing" });
+      out.push({ ...base, key: `ads:${i}:${k}`, whose: p.title, how: angle.tab === "video" ? "Video ad" : "Image ad", idea: angle.text, still: p.imageUrl, href: `/web/ads?tab=${angle.tab}&product=${encodeURIComponent(p.title)}&idea=1`, handoff: true, mode: "marketing" });
     }
   });
   return out;

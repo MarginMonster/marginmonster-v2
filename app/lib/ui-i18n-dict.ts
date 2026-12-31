@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "They star in your story. We create anyone else it needs.": "Ellos protagonizan tu historia. Creamos a quien más haga falta.",
+  "Free to read first · the video is {n} tokens": "Gratis para leer primero · el video cuesta {n} tokens",
+  "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Artículos sobre lo que tus compradores buscan de verdad, más un flujo constante de publicaciones con imagen.",
   "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Elige el ritmo, la duración y el formato aquí mismo. Empezar crea la canción y sus escenas, gratis.",
   "One line is enough. The beat and the cut are just below.": "Con una línea basta. El ritmo y el montaje están justo debajo.",
   "Helpurr pitches you ideas": "Helpurr te propone ideas",
@@ -5255,6 +5258,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "They star in your story. We create anyone else it needs.": "Ils jouent dans votre histoire. Nous créons les autres personnages nécessaires.",
+  "Free to read first · the video is {n} tokens": "Lecture gratuite d'abord · la vidéo coûte {n} jetons",
+  "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Des articles sur ce que vos acheteurs recherchent vraiment, plus un flux régulier de publications en image.",
   "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Choisissez le style, la durée et le format ici même. Démarrer crée la chanson et ses scènes, gratuitement.",
   "One line is enough. The beat and the cut are just below.": "Une ligne suffit. Le style et le montage sont juste en dessous.",
   "Helpurr pitches you ideas": "Helpurr vous propose des idées",
@@ -10484,6 +10490,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "They star in your story. We create anyone else it needs.": "Sie spielen in deiner Geschichte. Wen sie sonst braucht, erschaffen wir.",
+  "Free to read first · the video is {n} tokens": "Erst kostenlos lesen · das Video kostet {n} Tokens",
+  "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "Artikel zu dem, was deine Käufer wirklich suchen, plus ein stetiger Strom von Bildbeiträgen.",
   "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Wähle Beat, Länge und Format gleich hier. Start macht den Song und seine Szenen, kostenlos.",
   "One line is enough. The beat and the cut are just below.": "Eine Zeile reicht. Beat und Schnitt stehen gleich darunter.",
   "Helpurr pitches you ideas": "Helpurr schlägt dir Ideen vor",
@@ -15723,6 +15732,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "They star in your story. We create anyone else it needs.": "他们主演你的故事。故事需要的其他人由我们来创建。",
+  "Free to read first · the video is {n} tokens": "先免费阅读 · 视频需 {n} 代币",
+  "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "针对买家真实搜索内容的文章，外加持续更新的图片帖子。",
   "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "就在这里选好节奏、时长和画面比例。点击开始即可免费生成歌曲和场景。",
   "One line is enough. The beat and the cut are just below.": "一句话就够了。节奏和剪辑就在下面。",
   "Helpurr pitches you ideas": "Helpurr 为你出点子",
@@ -21012,6 +21024,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "They star in your story. We create anyone else it needs.": "یہ آپ کی کہانی میں کام کریں گے۔ باقی جس کی ضرورت ہو وہ ہم بنا دیں گے۔",
+  "Free to read first · the video is {n} tokens": "پہلے مفت پڑھیں · ویڈیو {n} ٹوکن کی ہے",
+  "Articles targeting what your buyers actually search, plus a steady feed of image posts.": "وہ مضامین جو آپ کے خریدار واقعی تلاش کرتے ہیں، ساتھ میں تصویری پوسٹس کا مسلسل سلسلہ۔",
   "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "بیٹ، دورانیہ اور شکل یہیں چنیں۔ شروع کرنے پر گانا اور اس کے مناظر مفت بنتے ہیں۔",
   "One line is enough. The beat and the cut are just below.": "ایک سطر کافی ہے۔ بیٹ اور کٹ بالکل نیچے ہیں۔",
   "Helpurr pitches you ideas": "Helpurr آپ کو آئیڈیاز دیتا ہے",

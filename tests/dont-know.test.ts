@@ -209,7 +209,7 @@ test("every link is a real page — `idea=1` where an idea rides along, the idea
     const q = new URL(c.href, "https://x.test").searchParams;
     // (the Movie Maker and the Studio read an idea only where the address says `idea=1`; Found Footage has always read
     //  its handoff on arriving, and its links — the houses' specials' own — carry no flag: film-genre-houses.test.ts)
-    if (c.href.startsWith("/web/film?") || c.href.startsWith("/web/studio?")) assert.equal(c.handoff, q.get("idea") === "1", `${c.key}: an idea that rides along says so`);
+    if (c.href.startsWith("/web/film?") || c.href.startsWith("/web/studio?") || c.href.startsWith("/web/ads?")) assert.equal(c.handoff, q.get("idea") === "1", `${c.key}: an idea that rides along says so`);
     else assert.equal(q.get("idea"), null, c.key);
     if (c.href.startsWith("/web/film")) {
       const r = roomOf(rooms, q.get("room"));
@@ -221,6 +221,8 @@ test("every link is a real page — `idea=1` where an idea rides along, the idea
       assert.ok(CAUGHT_ON_CAM.cameras.some((x) => x.key === q.get("camera")) || q.get("camera") === "bare", c.key);
       if (q.get("scare")) assert.equal(c.handoff, false, `${c.key}: a set premise is never replaced by words`);
     }
+    // (the Ad Maker is its own page since 12-30: /web/ads, and every card of it is the marketing side)
+    if (c.href.startsWith("/web/ads")) assert.ok(c.mode === "marketing" && ["image", "video", "import"].includes(String(q.get("tab"))), c.key);
     if (c.href.startsWith("/web/studio")) {
       assert.ok(["create", "video", "music", "faceless", null].includes(q.get("do")) && ["image", "video", "import", null].includes(q.get("tab")), c.key);
       assert.ok(c.mode === (q.get("do") ? "casual" : "marketing"), `${c.key}: the Studio's side`);

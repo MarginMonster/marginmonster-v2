@@ -220,7 +220,7 @@ export default function ProductChannels() {
           <div><b>{t("Import your store first.")}</b><p>{t("Product Channels feature your real products — bring your catalogue in and you're ready.")}</p></div>
           {/* This opened the maker on its default Video tab — and on Creator, which has no Import tab at all,
               if that was the maker last used. It now opens the Ad Maker ON "Import your store". */}
-          <Link to="/web/studio?tab=import" className="pc-go sm" onClick={() => shell?.setMode("marketing")}>{t("Import store")}</Link>
+          <Link to="/web/ads?tab=import" className="pc-go sm" onClick={() => shell?.setMode("marketing")}>{t("Import store")}</Link>
         </div>
       )}
 
@@ -381,7 +381,7 @@ function ChannelCard({ s, tokens, facelessCost }: { s: Series; tokens: number; f
         <div className="pc-paused-note">{reasonText[s.pauseReason] || t("Paused")}
           {s.pauseReason === "out-of-tokens" && <> — <Link to="/web#plans" className="pc-link">{t("top up")}</Link></>}
           {s.pauseReason === "no-accounts" && <> — <Link to="/web/connect" className="pc-link">{t("connect")}</Link></>}
-          {s.pauseReason === "no-products" && <> — <Link to="/web/studio?tab=import" className="pc-link" onClick={() => shell?.setMode("marketing")}>{t("import store")}</Link></>}
+          {s.pauseReason === "no-products" && <> — <Link to="/web/ads?tab=import" className="pc-link" onClick={() => shell?.setMode("marketing")}>{t("import store")}</Link></>}
         </div>
       )}
       {/* Resume (below) is off whenever the wallet cannot pay for one video — but the reason was said only

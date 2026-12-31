@@ -236,7 +236,11 @@ export default function WebLayout() {
   // (owner report 2026-11-18: "it shows loading on video section instead of the actual image section").
   // Now a cookie carries it, so the server renders the right maker from the first paint; localStorage
   // stays as the fallback for browsers that chose a mode before the cookie existed.
-  const [mode, setMode] = useState<ShellMode>(savedMode || "marketing");
+  const [pickedMode, setMode] = useState<ShellMode>(savedMode || "marketing");
+  // (THE ADDRESS SAYS WHICH MAKER — the owner, 2026-12-30: "Split them, admaker should be its own dedicated page". /web/ads is
+  //  the Ad Maker and /web/studio is Creator, whatever was last picked; the stored pick only speaks for the other pages.)
+  const routeMode: ShellMode | null = loc.pathname === "/web/ads" ? "marketing" : loc.pathname === "/web/studio" ? "casual" : null;
+  const mode: ShellMode = routeMode || pickedMode;
   useEffect(() => {
     if (savedMode) { try { localStorage.setItem("emMode", savedMode); } catch { /* */ } return; }
     try {
@@ -268,9 +272,9 @@ export default function WebLayout() {
                   (they cross-link inside the Social surface); Helpurr is the floating
                   orb, bottom-right, so it's dropped from the nav. */}
               <Link className={tab("/web")} to="/web">{t("Dashboard")}</Link>
-              <Link className={`wb-tab${loc.pathname === "/web/studio" && mode === "casual" ? " on" : ""}`} to="/web/studio" onClick={() => chooseMode("casual")}>{t("Creator")}</Link>
+              <Link className={`wb-tab${loc.pathname === "/web/studio" ? " on" : ""}`} to="/web/studio" onClick={() => chooseMode("casual")}>{t("Creator")}</Link>
               <Link className={tab("/web/film")} to="/web/film">{t("Movie Maker")}</Link>
-              <Link className={`wb-tab${loc.pathname === "/web/studio" && mode === "marketing" ? " on" : ""}`} to="/web/studio" onClick={() => chooseMode("marketing")}>{t("Ad Maker")}</Link>
+              <Link className={`wb-tab${loc.pathname === "/web/ads" ? " on" : ""}`} to="/web/ads" onClick={() => chooseMode("marketing")}>{t("Ad Maker")}</Link>
               <Link className={tab("/web/presenters")} to="/web/presenters">{t("Presenters")}</Link>
               <Link className={`wb-tab${AUTOPOST_PATHS.includes(loc.pathname) ? " on" : ""}`} to="/web/autopost">{t("Auto-post")}</Link>
               <Link className={tab("/web/archive")} to="/web/archive">{t("Archive")}</Link>
@@ -317,9 +321,9 @@ export default function WebLayout() {
         {authed && loc.pathname !== "/web/home" && (
           <nav className="wb-bottom" aria-label={t("Primary")}>
             <Link to="/web" className={`wb-bt wb-bt-mid${loc.pathname === "/web" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="grid" size={22} /></span><span>{t("Dashboard")}</span></Link>
-            <Link to="/web/studio" onClick={() => chooseMode("casual")} className={`wb-bt${loc.pathname === "/web/studio" && mode === "casual" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="palette" size={22} /></span><span>{t("Creator")}</span></Link>
+            <Link to="/web/studio" onClick={() => chooseMode("casual")} className={`wb-bt${loc.pathname === "/web/studio" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="palette" size={22} /></span><span>{t("Creator")}</span></Link>
             <Link to="/web/film" className={`wb-bt${loc.pathname === "/web/film" || loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts" || loc.pathname === "/web/stick" || loc.pathname === "/web/soaps" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="filmreel" size={22} /></span><span>{t("Movie Maker")}</span></Link>
-            <Link to="/web/studio" onClick={() => chooseMode("marketing")} className={`wb-bt${loc.pathname === "/web/studio" && mode === "marketing" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="megaphone" size={22} /></span><span>{t("Ad Maker")}</span></Link>
+            <Link to="/web/ads" onClick={() => chooseMode("marketing")} className={`wb-bt${loc.pathname === "/web/ads" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="megaphone" size={22} /></span><span>{t("Ad Maker")}</span></Link>
             <Link to="/web/presenters" className={`wb-bt${loc.pathname === "/web/presenters" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="presenter" size={22} /></span><span>{t("Presenters")}</span></Link>
             <Link to="/web/autopost" className={`wb-bt${AUTOPOST_PATHS.includes(loc.pathname) ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="rocket" size={22} /></span><span>{t("Auto-post")}</span></Link>
             <Link to="/web/archive" className={`wb-bt${loc.pathname === "/web/archive" ? " on" : ""}`}><span className="wb-bt-ic"><Ico n="bookcase" size={22} /></span><span>{t("Archive")}</span></Link>

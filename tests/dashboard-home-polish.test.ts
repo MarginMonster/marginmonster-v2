@@ -27,7 +27,7 @@ const rule = (selector: string) => {
 test("1 · \"Your next move\" opens the Ad Maker on the tab it names", () => {
   // A bare /web/studio: the shell's mode picks the maker, so after a Creator session "Make a product video"
   // landed in Creator on "Make an image". The hero's Ad Maker door sets the mode the same way.
-  assert.ok(dash.includes('<Link className="wd-next" to={d.nextMove.kind === "blog" ? "/web/studio" : `/web/studio?tab=${d.nextMove.kind}`} onClick={() => setMode("marketing")}>'));
+  assert.ok(dash.includes('<Link className="wd-next" to={d.nextMove.kind === "blog" ? "/web/ads" : `/web/ads?tab=${d.nextMove.kind}`} onClick={() => setMode("marketing")}>'));
   assert.ok(!dash.includes('<Link className="wd-next" to="/web/studio">'));
   // the kinds are tabs the maker reads (an article has no tab there, so it keeps the bare link)
   assert.ok(dash.includes('let nextMove: { kind: "video" | "image" | "blog"; reason: string; cost: number } | null = null;'));

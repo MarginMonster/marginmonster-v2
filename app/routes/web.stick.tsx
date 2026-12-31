@@ -134,7 +134,7 @@ export default function Stick() {
           <div className="sk-ideas">{STICK_IDEAS.map((x) => <button key={x} type="button" onClick={() => setTopic(t(x))}>{t(x)}</button>)}</div>
           <b className="sk-h">{t("Who tells it?")}</b>
           <div className="sk-voices">{STICK_VOICES.map(([id, n]) => <span key={id} className={voice === id ? "on" : ""}><button type="button" onClick={() => hear(id)} aria-label={playing === id ? t("Stop") : t("Hear {name}", { name: t(n) })}>{playing === id ? "■" : "▶\uFE0E"}</button><button type="button" aria-pressed={voice === id} onClick={() => { setVoice(id); setJob(""); setVideo(""); }}>{t(n)}</button></span>)}</div>
-          <button type="button" className="sk-go" disabled={!d.canFilm || writing} onClick={() => { setErr(""); writer.submit({ intent: "write", topic }, { method: "post" }); }}>{writing ? t("Reading up on it…") : story ? t("Write another") : t("Write my script")}<small>{t("Free to read first")}</small></button>
+          <button type="button" className="sk-go" disabled={!d.canFilm || writing} onClick={() => { setErr(""); writer.submit({ intent: "write", topic }, { method: "post" }); }}>{writing ? t("Reading up on it…") : story ? t("Write another") : t("Write my script")}<small>{d.free ? t("Free to read first") : t("Free to read first · the video is {n} tokens", { n: STICK_TOKENS })}</small></button>
           {!d.canFilm ? <p className="sk-err"><Link to="/web#plans">{t("Pick a plan to make this.")}</Link></p> : null}
           {said ? <p className="sk-err" role="alert">{said}</p> : null}
         </div>

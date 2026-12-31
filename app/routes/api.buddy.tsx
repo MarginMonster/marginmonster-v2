@@ -302,12 +302,12 @@ const BUDDY_TOOLS: ToolDef[] = [
 // spend is never a surprise.
 type PendingAction = { label: string; to: string; cost: number; kind: string };
 const TASK_SPECS: Record<string, { tab?: string; to: string; cost: number; verb: string; product: boolean }> = {
-  image_ad:   { tab: "image",    to: "/web/studio", cost: TOKEN_COST.image,    verb: "Make an image ad",     product: true },
+  image_ad:   { tab: "image",    to: "/web/ads", cost: TOKEN_COST.image,    verb: "Make an image ad",     product: true },
   // Plain "image" is the Creator-mode text-to-image path (the Studio reads emMode);
   // make_content handles images in-chat in marketing, so this is the casual door.
   image:      { tab: "image",    to: "/web/studio", cost: TOKEN_COST.image,    verb: "Make an image",        product: false },
-  video:      { tab: "video",    to: "/web/studio", cost: TOKEN_COST.video,    verb: "Make a product video", product: true },
-  blog:       { tab: "blog",     to: "/web/studio", cost: TOKEN_COST.blog,     verb: "Write a blog post",    product: true },
+  video:      { tab: "video",    to: "/web/ads", cost: TOKEN_COST.video,    verb: "Make a product video", product: true },
+  blog:       { tab: "blog",     to: "/web/ads", cost: TOKEN_COST.blog,     verb: "Write a blog post",    product: true },
   faceless:   { tab: "faceless", to: "/web/studio", cost: TOKEN_COST.faceless, verb: "Make a faceless video", product: false },
   music:      { tab: "music",    to: "/web/studio", cost: TOKEN_COST.music,    verb: "Make a track",         product: false },
   photo_edit: { to: "/web/studio?do=edit&tab=image", cost: TOKEN_COST.quickEdit, verb: "Edit a photo",        product: false },
@@ -329,7 +329,7 @@ function buildTask(input: Record<string, unknown>, lang: UiLang): { toolResult: 
   return {
     action,
     toolResult: JSON.stringify({
-      setUp: true, label, approxCost: spec.cost, opensInStudio: to.startsWith("/web/studio"),
+      setUp: true, label, approxCost: spec.cost, opensInStudio: to.startsWith("/web/studio") || to.startsWith("/web/ads"),
       note: "A confirm button is now shown to the user. Tell them briefly what you lined up and that tapping it opens it in the Studio to make (where they approve the spend). Do NOT claim it is already made or that tokens were spent.",
     }),
   };
@@ -1049,7 +1049,7 @@ async function computeProactive(id: WebId, mode: "marketing" | "casual", lang: U
     ]);
     const tokens = tokensRemainingLive(id.shop.activePlan);
     if (catCount === 0) {
-      return { reply: tr(lang, "Hey {first}! 🐾 I don't see your products yet — pull your store in and I'll start turning your real catalogue into ads.", { first }), pendingAction: { label: tr(lang, "Import my products"), to: "/web/studio?tab=import", cost: 0, kind: "import" } };
+      return { reply: tr(lang, "Hey {first}! 🐾 I don't see your products yet — pull your store in and I'll start turning your real catalogue into ads.", { first }), pendingAction: { label: tr(lang, "Import my products"), to: "/web/ads?tab=import", cost: 0, kind: "import" } };
     }
     if (tokens < TOKEN_COST.image) {
       return { reply: tr(lang, "Hey {first}! 🐾 You're low on tokens ({tokens} left) — top up and I'll help you turn your products into a whole week of content.", { first, tokens }), pendingAction: { label: tr(lang, "Add tokens"), to: "/web#plans", cost: 0, kind: "plans" } };

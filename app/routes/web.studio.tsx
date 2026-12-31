@@ -7,7 +7,7 @@
  * name + photo (upload, URL, or scraped from any store's product page). */
 
 import { HeroVideo } from "../components/HeroVideo";
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
+import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
 import { trimToWord, trimTitle } from "../lib/text-trim";
 import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigate, useNavigation, useOutletContext, useRevalidator, useSearchParams, useSubmit } from "@remix-run/react";
 // ("DON'T KNOW" — dont-know.ts, web.ideas.tsx: an idea brought here rides this tab's sessionStorage, the Movie Maker's handoff)
@@ -229,6 +229,12 @@ const decodeEntities = (s: string) => s
   .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)));
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  // (THE AD MAKER HAS ITS OWN PAGE — /web/ads, web.ads.tsx, 2026-12-30. This address is Creator. An older link to one of the
+  //  Ad Maker's own tabs — its store import, its blog — is sent on to it, with everything it asked for.)
+  {
+    const u = new URL(request.url);
+    if (u.pathname === "/web/studio" && ["import", "blog"].includes(u.searchParams.get("tab") || "")) { u.searchParams.delete("_data"); return redirect(`/web/ads${u.search}`); }
+  }
   const lang = readUiLang(request);
   const { account, shop } = await requireWebIdentity(request);
   const { customCastFor, favouritesFor } = await import("../lib/custom-avatars.server");
@@ -2639,12 +2645,17 @@ export default function WebStudio() {
   useEffect(() => {
     const arriving = !lockGateRanRef.current;
     lockGateRanRef.current = true;
+    // (sent here from the Ad Maker's own page, which this plan has not got: said once, on arrival — see below)
+    if (arriving && !socialUnlocked) { try { if (sessionStorage.getItem("em-adlock") === "1") { sessionStorage.removeItem("em-adlock"); setSocialLockOpen(true); } } catch { /* storage is a nicety */ } }
     if (socialUnlocked || mode === "casual") return;
     let pickedAdMaker = false;
     try { pickedAdMaker = /(?:^|;\s*)emMode=marketing(?:;|$)/.test(document.cookie) || localStorage.getItem("emMode") === "marketing"; } catch { /* storage is a nicety */ }
     const creatorLink = arriving && doParam !== "presenter" && (initTab === "video" || initTab === "image" || initTab === "music" || initTab === "faceless");
     if (pickedAdMaker && !creatorLink) setSocialLockOpen(true);
     setMode("casual"); // (after the read above — this stores "casual" as the pick)
+    // (THE AD MAKER'S OWN ADDRESS, /web/ads, is the Ad Maker whatever is stored: a plan without it is taken to Creator, and
+    //  told why there — the note crosses in this tab's sessionStorage, because Creator is another page and starts afresh)
+    if (window.location.pathname === "/web/ads") { try { sessionStorage.setItem("em-adlock", "1"); } catch { /* still taken there */ } navigateIdea("/web/studio", { replace: true }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socialUnlocked, mode]);
   // "Commercial look" is an ad treatment — clear it on entering casual so a value

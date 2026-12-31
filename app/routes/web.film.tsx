@@ -22,7 +22,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, placedAtHome, stockForLook, thingIn, turnsOf } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, childLook, leanFiguresOf, leanRunSeconds, leanShotCount, personName, placedAtHome, shownForLook, stockForLook, thingIn, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -1034,6 +1034,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           const figureStock: Record<string, string> = {};
           const back = seriesHit?.figures;
           for (const f of figs) if (back?.figureStock[f.id] && roster.some((x) => x.id === back.figureStock[f.id])) figureStock[f.id] = back.figureStock[f.id];
+          // (THE ROOM'S OWN PAIR FIRST — lean-scenes.ts → shownForLook, the owner 12-30: the two who stood on the stage were set aside
+          //  because the idea says who is in it; its people are played by THEM where they fit, and by anybody else of ours only after)
+          const shown = ownPeople && form.get("filmCastOurs") === "1" ? roster.filter((r) => castSent.some((c) => !isThing(c) && stockIdOfFace(String((c as { faceUrl?: string }).faceUrl || "")) === r.id)) : [];
+          if (shown.length) for (const f of figs) { if (f.other || figureStock[f.id] || back?.faces[f.id]) continue; const id = shownForLook(f.look, [...taken, ...Object.values(figureStock)], shown); if (id) figureStock[f.id] = id; }
           for (const f of figs) { if (f.other || figureStock[f.id] || back?.faces[f.id]) continue; const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id; }
           // (EVERY ROLE IS CAST — the owner, 2026-12-07: "if the writer writes a scene… with a designated character it actually
           //  require select or choose someone from cast for the role (That way reference photos + voices would be there)". A role

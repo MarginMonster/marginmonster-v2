@@ -183,10 +183,10 @@ test("6 · a link opens what its words say", () => {
   // Maker only: arriving in Creator, ?tab=import falls back to Image.
   assert.match(studio, /\(\[[^\]]*"import"[^\]]*\] as const\)\.find\(\(t\) => t === searchParams\.get\("tab"\)\)/, "the maker reads ?tab=import");
   assert.ok(studio.includes('["import", "Import your store"]'), "…and it is the Ad Maker's tab row that has it");
-  assert.ok(pc.includes('<Link to="/web/studio?tab=import" className="pc-go sm" onClick={() => shell?.setMode("marketing")}>{t("Import store")}</Link>'));
-  assert.ok(pc.includes('<Link to="/web/studio?tab=import" className="pc-link" onClick={() => shell?.setMode("marketing")}>{t("import store")}</Link>'));
+  assert.ok(pc.includes('<Link to="/web/ads?tab=import" className="pc-go sm" onClick={() => shell?.setMode("marketing")}>{t("Import store")}</Link>'));
+  assert.ok(pc.includes('<Link to="/web/ads?tab=import" className="pc-link" onClick={() => shell?.setMode("marketing")}>{t("import store")}</Link>'));
   assert.ok(!pc.includes('to="/web/studio"'), "no bare link to the maker is left on Product Channels");
-  assert.ok(camp.includes('<Link to="/web/studio?tab=import" onClick={() => shell?.setMode("marketing")}>{t("pull your store in")}</Link>'), "Campaigns' own import link had the tab and not the maker");
+  assert.ok(camp.includes('<Link to="/web/ads?tab=import" onClick={() => shell?.setMode("marketing")}>{t("pull your store in")}</Link>'), "Campaigns' own import link had the tab and not the maker");
 
   // "Open Creator →" and "Create" opened the Ad Maker unless Creator was the last one used
   assert.ok(dash.includes('<Link to="/web/studio" className="wb-btn ghost wd-solo-cta" onClick={() => setMode("casual")}>{t("Open Creator")} →</Link>'));

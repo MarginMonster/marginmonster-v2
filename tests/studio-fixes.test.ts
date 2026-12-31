@@ -308,7 +308,7 @@ test("8 — an account without the Ad Maker is told so when it picks the Ad Make
   assert.ok(shell.includes("useState<ShellMode>(savedMode || \"marketing\")"), "the default the gate must not mistake for a pick");
   assert.ok(shell.includes("const chooseMode = (m: ShellMode) => { setMode(m); writeModeCookie(m); try { localStorage.setItem(\"emMode\", m); } catch { /* ignore */ } };"));
   assert.ok(shell.includes("document.cookie = `emMode=${m}; Path=/;"));
-  assert.ok(shell.includes("to=\"/web/studio\" onClick={() => chooseMode(\"marketing\")}>{t(\"Ad Maker\")}</Link>"));
+  assert.ok(shell.includes("to=\"/web/ads\" onClick={() => chooseMode(\"marketing\")}>{t(\"Ad Maker\")}</Link>"));
   // …and the gate reads it BEFORE it sends them back to Creator (which stores "casual" as the pick)
   assert.ok(gate.includes("pickedAdMaker = /(?:^|;\\s*)emMode=marketing(?:;|$)/.test(document.cookie) || localStorage.getItem(\"emMode\") === \"marketing\";"));
   assert.ok(gate.indexOf("pickedAdMaker = ") < gate.indexOf("setMode(\"casual\");"));

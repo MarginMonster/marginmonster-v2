@@ -260,6 +260,17 @@ export function stockForLook(look: string, taken: ReadonlyArray<string>, roster:
   return best;
 }
 
+/** WHOEVER STOOD IN THE ROOM PLAYS IT WHERE THEY FIT (the owner, 2026-12-30: "If there is a singular person casted and the story is
+ *  alone then that's what it is. If the story involves multiple people but they only cast one person then we create the others or
+ *  add from cast to fill appropriately"). Found walking the rooms as a customer: MEI and OMAR stood on the stage, the idea said who
+ *  was in it ("a night guard and his sister"), so the story was cast with its own people — and they were then played by COLE and
+ *  ESTHER, two actors nobody had seen. Of the people who STOOD THERE, the one a written role fits: the same sex, an adult, and within
+ *  twenty years of the role when both ages are said. "" when none of them fits — then anybody of ours, as before (stockForLook). */
+export function shownForLook(look: string, taken: ReadonlyArray<string>, shown: ReadonlyArray<{ id: string; desc: string }>): string {
+  const age = ageOf(look);
+  return stockForLook(look, taken, shown.filter((r) => { const a = ageOf(r.desc); return age === null || a === null || Math.abs(a - age) <= 20; }));
+}
+
 /** TWO FACES KLING WILL BLEND (2026-12-07 — the owner: "there are two Omar's again": the client recast as COLE, "a rugged white man
  *  in his early thirties", came out as a second OMAR, "a warm Middle Eastern man in his late thirties with a groomed beard"):
  *  the same sex, fewer than 9 years apart, and the same kind of hair (dark, unless a description says silver, grey, blonde, red or
