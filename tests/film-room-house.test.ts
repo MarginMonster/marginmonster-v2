@@ -208,8 +208,13 @@ test("the page: the house is the WHOLE page, dark by the page's one switch — a
   assert.equal(count(sw, "<FilmRoom key={room.key} room={room} framed={(theme === \"dark\") !== !!room.dark}"), 1);
   for (const same of ["topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}", "pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}",
     "onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}", "rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}",
-    "samples={roomSamples(room)} length={roomLength}", "shape={roomShape}", "total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === \"room:surprise\", onTap: surpriseRoom } : null}",
+    "total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === \"room:surprise\", onTap: surpriseRoom } : null}",
     "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />"]) assert.equal(count(sw, same), 2, same);
+  // (12-31: a music video's length and shape are the builder's own — mvSeconds, mvAspect — on the same slider card: the house is handed those in the Music room, the room's everywhere else)
+  assert.equal(count(sw, "samples={roomSamples(room)} length={roomLength}"), 1);
+  assert.equal(count(sw, "samples={roomSamples(room)} length={mvLength || roomLength}"), 1);
+  assert.equal(count(sw, "shape={roomShape}"), 1);
+  assert.equal(count(sw, "shape={mvShape || roomShape}"), 1);
   // the entrance plays when a house is walked into, not when its room is come back to from its builder
   assert.ok(ui.includes("useEffect(() => { if (!roomKey) houseSeen.current = null; else if (house) houseSeen.current = roomKey; }, [roomKey, house]);"));
   assert.ok(sw.includes("arrive={houseSeen.current !== room.key}"));

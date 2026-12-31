@@ -1974,6 +1974,10 @@ function thingSaid(thing: { name: string; picked: boolean }, start = false): str
 //  house", and a carpark would have lit "Car" and "Park", seen 2026-11-22 — is film-flow.ts → backdropIs, which
 //  the scene board asks; the page's own copy went with the editor it served.)
 
+/** PROPS, in a music video — hidden for now (the owner, 2026-12-31: "Also props. I think we may need to hide that for now.
+ *  Couldn't they just describe the type of video in a prompt and the writer deliver?"). Nothing is deleted: the step, the
+ *  builder's card and what is sent all come back with this one switch. */
+const MV_PROPS_ON: boolean = false;
 // The Music Video's EXACT-length tiers are picked in SECONDS (MV_SECONDS in mv-pace.ts); each scene is
 // one generated clip of 5 or 10 seconds (the pace decides), and the engine fits the song to EXACTLY
 // scenes × that — the picked length is what renders (and what's billed).
@@ -4671,6 +4675,26 @@ export default function FilmStudio() {
     armed: wipeArm.startsWith("shape:") ? wipeArm.slice(6) : null,
     onPick: (key) => { const a = ROOM_SHAPES.find((s) => s.key === key)?.key; if (a) orArm(`shape:${a}`, filmAspect !== a && (!!seeds || frames.some(Boolean)), () => setFilmAspect(a)); },
   } : null;
+  /* A MUSIC VIDEO'S LENGTH AND SHAPE ARE THE OTHER MOVIES' (the owner, 2026-12-31: "the cut how long doesn't make any sense -
+   * no visuals, difficult to even judge"; the shape "same as Shape selector with the info"): the film kit's own slider on the
+   * music video's stops — what each length costs and how long it takes to make — with the shape, its icons and what each is
+   * for, in its foot. The state is the builder's own (mvSeconds, mvAspect and its "tap again"). */
+  const mvLength = mvStage ? {
+    stops: MV_SECONDS.filter((x) => x <= MV_MAX_SECONDS),
+    value: mvSeconds,
+    onChange: (x: number) => setMvSeconds(x),
+    secondsOf: (x: number) => x,
+    tokensOf: (x: number) => filmQuote({ way: "acted", scenes: sceneCountFor(x, mvSceneSec), mvSeconds: x, engine: actedEngine }).tokens,
+    minutesOf: (x: number): [number, number] => sungFilmMinutes(sceneCountFor(x, mvSceneSec), { lipSync: true, sceneSec: mvSceneSec }),
+    unit: "seconds" as const,
+    free: cost === 0,
+  } : null;
+  const mvShape: RoomShape | null = mvStage ? {
+    value: mvAspect,
+    options: ROOM_SHAPES,
+    armed: shapeArm || null,
+    onPick: (key) => { if (key === "9:16" || key === "16:9" || key === "1:1") pickMvAspect(key); },
+  } : null;
   /* THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "I don't see engine selection options here?"): the builder's own pick
    * (filmEngine, pickEngine) and its own options; each says what THIS length comes to on it. Not where today's engine films it
    * whatever is picked (a drawn film, a sung one). */
@@ -6346,9 +6370,17 @@ export default function FilmStudio() {
     </div>
     <div className="fh-sec hv-sec-extras hv-mv-song">
       <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-song">{t("The song")}</span></div>
-      <div className="hv-spots" role="group" aria-labelledby="fh-h-song">
-        <button type="button" className={`hv-spot${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => setSongSource("write")}>{t("We produce it")} · {t("free")}</button>
-        <button type="button" className={`hv-spot${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => setSongSource("upload")}>{t("I have a track")}</button>
+      {/* (the owner, 2026-12-31: "more human and cool, not two robot gag tabs" — two cards, each saying what happens next) */}
+      <div className="hv-songsrc" role="group" aria-labelledby="fh-h-song">
+        <button type="button" data-src="write" className={`hv-src${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => setSongSource("write")}>
+          <span className="hv-src-ico" aria-hidden="true"><Ico n="wand" size={22} /></span>
+          <span className="hv-src-tx"><b>{t("Make me a song")}</b><small>{t("We write it, sing it and produce it around your idea.")}</small></span>
+          <em>{t("free")}</em>
+        </button>
+        <button type="button" data-src="upload" className={`hv-src${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => setSongSource("upload")}>
+          <span className="hv-src-ico" aria-hidden="true"><Ico n="music" size={22} /></span>
+          <span className="hv-src-tx"><b>{t("Use my own song")}</b><small>{t("Bring your track. We build the video around it.")}</small></span>
+        </button>
       </div>
       {songSource === "upload" ? (
         <div className="fs-songup" style={{ marginTop: 12 }}>
@@ -6358,52 +6390,48 @@ export default function FilmStudio() {
           </button>
           {filmSongUrl ? <p className="hv-place-auto">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p> : null}
         </div>
-      ) : <p className="hv-place-auto">{t("We write and produce the whole song. You can swap in your own lyrics after Start.")}</p>}
+      ) : <p className="hv-place-auto">{t("You can swap in your own lyrics after Start.")}</p>}
+      {/* WHO SINGS (the owner, 2026-12-31, of the "Two voices" switch: "ass — needs to come across more as give the features bars
+          or lyrics to sing. More descriptive better"): a row for each feature on the stage — hand them a verse, by name. The
+          builder's own picks (featPick, toggleFeat): nothing is kept twice. */}
+      <div className="hv-verse" role="group" aria-label={t("Who sings?")}>
+        <span className="hv-spots-h">{t("Who sings?")}</span>
+        <p className="hv-place-auto">{t("{star} sings the whole song unless you hand someone a verse.", { star: artistName || t("The star") })}</p>
+        {singable.length === 0 ? <p className="hv-place-auto">{t("Add a feature on the stage and you can hand them a verse here.")}</p> : null}
+        {singable.map((m) => { const on = featPick.includes(m.img); const short = mvSeconds < FEATURE_MIN_SECONDS && !on; const name = m.name.trim(); return (
+          <button type="button" key={m.img} role="switch" aria-checked={on} data-verse="" className={`hv-verse-row${on ? " on" : ""}`} disabled={short} onClick={() => toggleFeat(m.img)}>
+            <img className="hv-verse-face" src={m.img} alt="" loading="lazy" />
+            <span className="hv-verse-tx"><b>{on ? t("{name} sings a verse", { name }) : t("Give {name} a verse", { name })}</b><small>{short ? t("A verse needs a video of 20 seconds or more") : t("{name} sings one verse in their own voice while they're on screen.", { name })}</small></span>
+            <span className="hv-vsw" aria-hidden="true" />
+          </button>
+        ); })}
+      </div>
     </div>
-    <div className="fh-sec hv-sec-extras hv-mv-cut">
-      <div className="fh-lab"><i>{step(3)}</i><span>{t("The cut")}</span></div>
-      <div className="hv-spots" role="group" aria-label={t("Video length")}>
-        <span className="hv-spots-h">{t("How long?")}</span>
-        {MV_SECONDS.filter((s) => s <= MV_MAX_SECONDS).map((s) => (
-          <button type="button" key={s} className={`hv-spot${mvSeconds === s ? " on" : ""}`} aria-pressed={mvSeconds === s} onClick={() => setMvSeconds(s)}>{lengthLabel(s)}</button>
+    {/* LYRICS ON SCREEN — the other movies' caption cards (the owner, 2026-12-31: "needs to be the identical captions selector from
+        the other movies"), with the styles a song's lyrics are drawn in (film-captions.server.ts → captionLyrics) */}
+    <div className="fh-sec hv-sec-extras hv-mv-lyrics">
+      <div className="fh-lab"><i>{step(3)}</i><span id="fh-h-lyr">{t("Lyrics on screen")}</span></div>
+      <div className="hv-caps" role="group" aria-labelledby="fh-h-lyr">
+        {CAPTION_STYLES.filter((c) => c.key !== "highlight").map((c) => (
+          <button type="button" key={c.key} className={`hv-cap${mvLyrics === c.key ? " on" : ""}`} aria-pressed={mvLyrics === c.key} title={t(c.blurb)} onClick={() => setMvLyrics(c.key)}>
+            <span className="hv-cap-demo is-shot" aria-hidden="true" style={{ backgroundImage: `url(/film-samples/cap-${c.key}.jpg)` }} />
+            <b>{t(c.label)}</b>
+            <small className="hv-cap-where">{t(c.key === "off" ? "No words on screen" : c.key === "subtitles" ? "A small line at the bottom" : "Big, low in the middle")}</small>
+          </button>
         ))}
       </div>
-      <div className="hv-spots" role="group" aria-label={t("Pace")}>
-        <span className="hv-spots-h">{t("How fast should it cut?")}</span>
+    </div>
+    <div className="fh-sec hv-sec-extras hv-mv-cut">
+      <div className="fh-lab"><i>{step(4)}</i><span id="fh-h-pace">{t("How fast should it cut?")}</span></div>
+      <div className="hv-spots" role="group" aria-labelledby="fh-h-pace">
         <button type="button" className={`hv-spot${pacePick ? "" : " on"}`} aria-pressed={!pacePick} onClick={() => setPacePick("")}>{t("Let the genre decide")} · {t(PACES[paceFor(filmGenre, "")].label)}</button>
         {PACE_KEYS.map((p) => (
           <button type="button" key={p} className={`hv-spot${pacePick === p ? " on" : ""}`} aria-pressed={pacePick === p} title={t(PACES[p].blurb)} onClick={() => setPacePick(p)}>{t(PACES[p].label)}</button>
         ))}
       </div>
-      <div className="hv-spots" role="group" aria-label={t("Shape")}>
-        <span className="hv-spots-h">{t("Shape")}</span>
-        {([["9:16", "Vertical"], ["16:9", "Wide"], ["1:1", "Square"]] as const).map(([a, name]) => (
-          <button type="button" key={a} className={`hv-spot${mvAspect === a ? " on" : ""}`} aria-pressed={mvAspect === a} onClick={() => pickMvAspect(a)}>{shapeArm === a ? t("Tap again to redraw") : <>{t(name)} {a}</>}</button>
-        ))}
-      </div>
-      <div className="hv-spots" role="group" aria-label={t("Lyrics on screen")}>
-        <span className="hv-spots-h">{t("Lyrics on screen")}</span>
-        {(["off", "bold", "subtitles"] as const).map((k) => (
-          <button type="button" key={k} className={`hv-spot${mvLyrics === k ? " on" : ""}`} aria-pressed={mvLyrics === k} onClick={() => setMvLyrics(k)}>{k === "bold" ? t("Big words") : k === "subtitles" ? t("Subtitles") : t("Off")}</button>
-        ))}
-      </div>
-      {singable.length > 0 ? (
-        <button type="button" role="switch" aria-checked={featured.length > 0} className={`mm-twovoice${featured.length > 0 ? " on" : ""}`} disabled={mvSeconds < FEATURE_MIN_SECONDS && featured.length === 0}
-          // (through the who-sings pill's own toggle: the builder's switch stays the one place that sets it outright — tests/mv-feature.test.ts)
-          onClick={() => (featured.length > 0 ? featured.forEach((m) => toggleFeat(m.img)) : toggleFeat(singable[0].img))}>
-          <span className="mm-switch" aria-hidden="true" />
-          <span className="mm-twovoice-txt">
-            <b>{t("Two voices")}</b>
-            <span>{featured.length > 0
-              ? t("On — {name} sings one verse in their own voice, while they are on screen. {star} sings the rest.", { name: featured.map((m) => m.name.trim()).join(" & "), star: artistName || t("The star") })
-              : mvSeconds < FEATURE_MIN_SECONDS
-              ? t("A verse needs a video of 20 seconds or more")
-              : t("Off — {star} sings the whole song. Turn on to give a co-star a verse.", { star: artistName || t("The star") })}</span>
-          </span>
-        </button>
-      ) : null}
+      <p className="hv-place-auto" aria-live="polite">{t(PACES[mvPace].blurb)}</p>
     </div>
-    <div className="fh-sec hv-sec-extras hv-sec-where hv-mv-props">
+    <div className="fh-sec hv-sec-extras hv-sec-where hv-mv-props" hidden={!MV_PROPS_ON} style={MV_PROPS_ON ? undefined : { display: "none" }}>
       <div className="fh-lab"><i>{step(4)}</i><span id="fh-h-props">{t("Props")}</span></div>
       <input ref={propPhotoRef} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden onChange={(e) => { uploadPropPhoto(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
       <div className="hv-where-wrap">
@@ -6644,10 +6672,10 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
-            extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={roomLenStep}
+            extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? ideaStep + 5 : roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
-            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            samples={roomSamples(room)} length={mvLength || roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={mvShape || roomShape}
             engine={!studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
             extrasTop={roomExtrasTop} topSteps={roomTop}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
@@ -6866,7 +6894,7 @@ export default function FilmStudio() {
               <span className="mm-val">{songSource === "upload" ? (filmSongUrl ? <><Ico n="check" size={12} /> {songName || t("Song uploaded")}</> : t("Upload your own track")) : <>{t("We write + produce it ·")} <b className="mm-free">{t("free")}</b></>}</span>
             </button>
             {/* 4 · Props */}
-            <button type="button" style={{ order: 7 }} className={`mm-card${openCard === "props" ? " on" : ""}${stepsDone.props ? " done" : ""}`} onClick={() => tapCard("props")}>
+            <button type="button" style={{ order: 7, ...(MV_PROPS_ON ? {} : { display: "none" }) }} className={`mm-card${openCard === "props" ? " on" : ""}${stepsDone.props ? " done" : ""}`} onClick={() => tapCard("props")}>
               <span className="mm-step" aria-hidden="true">{stepsDone.props ? <Ico n="check" size={13} /> : 4}</span>
               <span className="mm-card-top">{filmProps.length > 0 ? <span className="mm-card-face" style={{ backgroundImage: `url(${propThumb(filmProps[0])})` }} aria-hidden="true" /> : <span className="mm-card-ico c3"><Ico n="gem" size={20} /></span>}<span className="mm-card-ttl"><span className="mm-card-kick">{t("The extras")}</span><b>{t("Props")}</b></span></span>
               {filmProps.length > 0 ? (
@@ -6875,13 +6903,13 @@ export default function FilmStudio() {
             </button>
             {/* 5 · Length */}
             <button type="button" style={{ order: 9 }} className={`mm-card${openCard === "length" ? " on" : ""}${stepsDone.length ? " done" : ""}`} onClick={() => tapCard("length")}>
-              <span className="mm-step" aria-hidden="true">{stepsDone.length ? <Ico n="check" size={13} /> : 5}</span>
+              <span className="mm-step" aria-hidden="true">{stepsDone.length ? <Ico n="check" size={13} /> : MV_PROPS_ON ? 5 : 4}</span>
               <span className="mm-card-top"><span className="mm-card-ico c4"><Ico n="film" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The cut")}</span><b>{t("Length")}</b></span></span>
               <span className="mm-val">{mvSceneCount === 1 ? t("{len} · 1 scene", { len: lengthLabel(mvSceneCount * mvSceneSec) }) : t("{len} · {n} scenes", { len: lengthLabel(mvSceneCount * mvSceneSec), n: mvSceneCount })}</span>
             </button>
             {/* 6 · Pace — how fast it is cut. Rap cuts fast, a country ballad lingers; the genre picks, you can overrule. */}
             <button type="button" style={{ order: 11 }} className={`mm-card${openCard === "pace" ? " on" : ""}${stepsDone.pace ? " done" : ""}`} onClick={() => tapCard("pace")}>
-              <span className="mm-step" aria-hidden="true">{stepsDone.pace ? <Ico n="check" size={13} /> : 6}</span>
+              <span className="mm-step" aria-hidden="true">{stepsDone.pace ? <Ico n="check" size={13} /> : MV_PROPS_ON ? 6 : 5}</span>
               <span className="mm-card-top"><span className="mm-card-ico c1"><Ico n="scissors" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The edit")}</span><b>{t("Pace")}</b></span></span>
               <span className="mm-val">{t(PACES[mvPace].label)} · {pacePick ? t("your pick") : t("set by the genre")}</span>
             </button>
@@ -7172,7 +7200,7 @@ export default function FilmStudio() {
               <input type="hidden" name="filmSceneSeconds" value={String(mvSceneSec)} />
               <input type="hidden" name="filmCaptions" value={mvLyrics} />
               {songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
-              {filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
+              {MV_PROPS_ON && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
               {customProps.length > 0 && <input type="hidden" name="filmCustomProps" value={JSON.stringify(customProps)} />}
               {artistPick && <input type="hidden" name="filmHeroUrl" value={artistPick} />}
               {castExtra.length > 0 && <input type="hidden" name="filmCastExtra" value={JSON.stringify(castExtra)} />}
@@ -7945,7 +7973,7 @@ export default function FilmStudio() {
                   {filmSongUrl && <p className="fs-hint">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p>}
                 </div>
               )}
-              <div className="fs-propsbox">
+              <div className="fs-propsbox" style={MV_PROPS_ON ? undefined : { display: "none" }}>
                 <span className="fs-songsrc-cap">{t("Props")} <span className="fs-free" style={{ marginLeft: 4 }}>{t("optional")}</span></span>
                 <p className="fs-hint" style={{ margin: "6px 0 0" }}>{t("Extras to weave into the scenes — pick a few.")}</p>
                 <div className="fs-genres" style={{ marginTop: 9 }}>
@@ -8034,7 +8062,7 @@ export default function FilmStudio() {
           {isStoryboard && storyGenders.length > 0 && <input type="hidden" name="filmCastGenders" value={JSON.stringify(storyGenders)} />}
           {tmpl?.lipSyncSinger && <input type="hidden" name="filmGenre" value={filmGenre} />}
           {tmpl?.lipSyncSinger && songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
-          {tmpl?.lipSyncSinger && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
+          {MV_PROPS_ON && tmpl?.lipSyncSinger && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
           <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
           <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}{goreOn ? <input type="hidden" name="filmGore" value="1" /> : null}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductTitle" value={prodTitle} />}

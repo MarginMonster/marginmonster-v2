@@ -443,7 +443,7 @@ test("ONE LIMIT: every acted format is five minutes long through one constant, a
   // …and a genre added from the Short Film inherits it (film-genres.ts → genreTemplate)
   assert.ok(eng.includes("for (const g of GENRE_FILMS) FILM_TEMPLATES[g.key] = genreTemplate(FILM_TEMPLATES.testmovie, g);"));
   // the sung formats keep their own (a music video is a song's length)
-  assert.ok(eng.includes("    defaultScenes: 3,\n    minScenes: 1,\n    maxScenes: 24,"), "Music Video");
+  assert.ok(eng.includes("    defaultScenes: 3,\n    minScenes: 1,\n    maxScenes: 36,"), "Music Video");
   assert.ok(eng.includes("    defaultScenes: 4,\n    minScenes: 2,\n    maxScenes: 8,"), "Kids Music Video");
   // the writer's clamp — and, whatever a template says, an acted format's ceiling is the shared one
   assert.ok(eng.includes("if (t.dialogue && !t.lipSyncSinger && !t.sung) return clampShots(\"acted\", n, { min: t.minScenes, fallback: t.defaultScenes });"));

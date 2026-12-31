@@ -226,10 +226,10 @@ test("the scene length rides from the page to the render, and an old job is stil
   const fal = read("app", "lib", "fal-video-body.ts"); // where the request is built (tests/fal-video-body.test.ts)
   // (Kling 2.5 Turbo — the music video's engine — takes "5" or "10"; the request snaps to the nearer one)
   assert.match(fal, /duration: String\(klingTwoSeconds\(opts\.durationSec\)\)/);
-  // the format allows two minutes of five-second scenes
+  // the format allows three minutes of five-second scenes (12-31: "Music videos can be up to 3 minutes"; it was two)
   const engine = read("app", "lib", "film-engine.server.ts");
-  const mv = engine.slice(engine.indexOf('key: "musicvideo"'), engine.indexOf('key: "musicvideo"') + 1400);
-  assert.match(mv, /maxScenes: 24,/);
+  const mv = engine.slice(engine.indexOf('key: "musicvideo"'), engine.indexOf('key: "musicvideo"') + 1600);
+  assert.match(mv, /maxScenes: 36,/);
   assert.match(mv, /minScenes: 1,/);
 });
 

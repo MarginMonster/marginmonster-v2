@@ -9,6 +9,17 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Make me a song": "Hazme una canción",
+  "We write it, sing it and produce it around your idea.": "La escribimos, la cantamos y la producimos a partir de tu idea.",
+  "Use my own song": "Usar mi propia canción",
+  "Bring your track. We build the video around it.": "Trae tu pista. Montamos el video a su alrededor.",
+  "You can swap in your own lyrics after Start.": "Puedes poner tu propia letra después de Empezar.",
+  "Who sings?": "¿Quién canta?",
+  "{star} sings the whole song unless you hand someone a verse.": "{star} canta toda la canción, salvo que le des una estrofa a alguien.",
+  "Add a feature on the stage and you can hand them a verse here.": "Añade un invitado en el escenario y podrás darle una estrofa aquí.",
+  "Give {name} a verse": "Dale una estrofa a {name}",
+  "{name} sings a verse": "{name} canta una estrofa",
+  "{name} sings one verse in their own voice while they're on screen.": "{name} canta una estrofa con su propia voz mientras está en pantalla.",
   "Already your star": "Ya es tu estrella",
   "Already a feature": "Ya es invitado",
   "Already in spot {n}": "Ya está en el puesto {n}",
@@ -5267,6 +5278,17 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Make me a song": "Créez-moi une chanson",
+  "We write it, sing it and produce it around your idea.": "Nous l'écrivons, la chantons et la produisons autour de votre idée.",
+  "Use my own song": "Utiliser ma propre chanson",
+  "Bring your track. We build the video around it.": "Apportez votre morceau. Nous construisons la vidéo autour.",
+  "You can swap in your own lyrics after Start.": "Vous pourrez mettre vos propres paroles après Démarrer.",
+  "Who sings?": "Qui chante ?",
+  "{star} sings the whole song unless you hand someone a verse.": "{star} chante toute la chanson, sauf si vous confiez un couplet à quelqu'un.",
+  "Add a feature on the stage and you can hand them a verse here.": "Ajoutez un featuring sur la scène et vous pourrez lui confier un couplet ici.",
+  "Give {name} a verse": "Donner un couplet à {name}",
+  "{name} sings a verse": "{name} chante un couplet",
+  "{name} sings one verse in their own voice while they're on screen.": "{name} chante un couplet avec sa propre voix pendant qu'on le voit à l'écran.",
   "Already your star": "Déjà votre star",
   "Already a feature": "Déjà en featuring",
   "Already in spot {n}": "Déjà à la place {n}",
@@ -10508,6 +10530,17 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Make me a song": "Mach mir einen Song",
+  "We write it, sing it and produce it around your idea.": "Wir schreiben, singen und produzieren ihn rund um deine Idee.",
+  "Use my own song": "Meinen eigenen Song nehmen",
+  "Bring your track. We build the video around it.": "Bring deinen Track mit. Wir bauen das Video darum herum.",
+  "You can swap in your own lyrics after Start.": "Nach dem Start kannst du deinen eigenen Text einsetzen.",
+  "Who sings?": "Wer singt?",
+  "{star} sings the whole song unless you hand someone a verse.": "{star} singt den ganzen Song, es sei denn, du gibst jemandem eine Strophe.",
+  "Add a feature on the stage and you can hand them a verse here.": "Füge auf der Bühne ein Feature hinzu, dann kannst du ihm hier eine Strophe geben.",
+  "Give {name} a verse": "{name} eine Strophe geben",
+  "{name} sings a verse": "{name} singt eine Strophe",
+  "{name} sings one verse in their own voice while they're on screen.": "{name} singt eine Strophe mit eigener Stimme, während {name} im Bild ist.",
   "Already your star": "Schon dein Star",
   "Already a feature": "Schon ein Feature",
   "Already in spot {n}": "Schon auf Platz {n}",
@@ -15759,6 +15792,17 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Make me a song": "为我做一首歌",
+  "We write it, sing it and produce it around your idea.": "我们围绕你的想法作词、演唱并制作。",
+  "Use my own song": "用我自己的歌",
+  "Bring your track. We build the video around it.": "带上你的曲目，我们围绕它制作视频。",
+  "You can swap in your own lyrics after Start.": "开始后可以换成你自己的歌词。",
+  "Who sings?": "谁来唱？",
+  "{star} sings the whole song unless you hand someone a verse.": "{star} 演唱整首歌，除非你把一段主歌交给别人。",
+  "Add a feature on the stage and you can hand them a verse here.": "在舞台上添加一位客串，就能在这里给他一段主歌。",
+  "Give {name} a verse": "给 {name} 一段主歌",
+  "{name} sings a verse": "{name} 唱一段主歌",
+  "{name} sings one verse in their own voice while they're on screen.": "{name} 出现在画面中时，用自己的声音唱一段主歌。",
   "Already your star": "已是你的主角",
   "Already a feature": "已是客串",
   "Already in spot {n}": "已在 {n} 号位",
@@ -21060,6 +21104,17 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Make me a song": "میرے لیے گانا بنائیں",
+  "We write it, sing it and produce it around your idea.": "ہم اسے آپ کے خیال کے مطابق لکھتے، گاتے اور تیار کرتے ہیں۔",
+  "Use my own song": "اپنا گانا استعمال کریں",
+  "Bring your track. We build the video around it.": "اپنا ٹریک لائیں۔ ہم ویڈیو اسی کے گرد بناتے ہیں۔",
+  "You can swap in your own lyrics after Start.": "شروع کے بعد آپ اپنے بول لگا سکتے ہیں۔",
+  "Who sings?": "کون گائے گا؟",
+  "{star} sings the whole song unless you hand someone a verse.": "{star} پورا گانا گاتا ہے، جب تک آپ کسی کو ایک بند نہ دیں۔",
+  "Add a feature on the stage and you can hand them a verse here.": "اسٹیج پر کوئی فیچر شامل کریں، پھر یہاں اسے ایک بند دے سکتے ہیں۔",
+  "Give {name} a verse": "{name} کو ایک بند دیں",
+  "{name} sings a verse": "{name} ایک بند گاتا ہے",
+  "{name} sings one verse in their own voice while they're on screen.": "{name} اسکرین پر ہوتے ہوئے اپنی آواز میں ایک بند گاتا ہے۔",
   "Already your star": "پہلے سے آپ کا اسٹار",
   "Already a feature": "پہلے سے فیچر میں",
   "Already in spot {n}": "پہلے سے جگہ {n} پر",

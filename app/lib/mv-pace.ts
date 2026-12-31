@@ -47,12 +47,13 @@ export const sceneSecondsFor = (pace: Pace): SceneSeconds => SCENE_SECONDS[pace]
 export const sceneSecondsOf = (v: unknown): SceneSeconds => (v === 5 || v === "5" ? 5 : 10);
 
 /** The lengths a music video can be picked at, in seconds. */
-export const MV_SECONDS = [10, 20, 30, 60, 90, 120];
-export const MV_MAX_SECONDS = 120;
+// (up to THREE minutes — the owner, 2026-12-31: "Music videos can be up to 3 minutes"; it was two)
+export const MV_SECONDS = [10, 20, 30, 60, 90, 120, 150, 180];
+export const MV_MAX_SECONDS = 180;
 export const MV_DEFAULT_SECONDS = 30;
 
 /** How many scenes make a video of `seconds` out of scenes `sceneSec` long (never fewer than one, never
- *  more than two minutes' worth). */
+ *  more than three minutes' worth). */
 export const sceneCountFor = (seconds: number, sceneSec: number): number =>
   Math.max(1, Math.round(Math.max(sceneSec, Math.min(MV_MAX_SECONDS, seconds || 0)) / sceneSec));
 

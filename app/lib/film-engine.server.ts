@@ -268,13 +268,14 @@ export const FILM_TEMPLATES: Record<string, FilmTemplate> = {
     brief: "a full ~2-minute MUSIC VIDEO — ONE artist actually sings a real genre song on camera (lip-synced) across several vivid settings, like a real DaBaby / Oliver Tree video",
     sceneHint: "a vivid, cinematic, stylized music-video scene full of energy and mood, featuring the SAME artist performing to camera — dynamic lighting, strong composition; NO on-screen text, logos or real named people",
     musicHint: "a catchy full-length genre song with clear sung/rapped vocals, real music-video energy",
-    // EXACT LENGTH, PICKED IN SECONDS (10s→2:00). Each scene is one generated clip of 10 seconds (a slow
+    // EXACT LENGTH, PICKED IN SECONDS (10s→3:00). Each scene is one generated clip of 10 seconds (a slow
     // video) or 5 (a medium or fast one — see SCENE_SECONDS in mv-pace.ts), so N = seconds ÷ scene length:
-    // min 1 (a 10s single-shot video is valid), max 24 (two minutes of five-second scenes). The song is fit
+    // min 1 (a 10s single-shot video is valid), max 36 (three minutes of five-second scenes — the owner, 2026-12-31:
+    // "Music videos can be up to 3 minutes"; it was 24, two minutes). The song is fit
     // to EXACTLY that many seconds, so the finished video lands on the picked length.
     defaultScenes: 3,
     minScenes: 1,
-    maxScenes: 24,
+    maxScenes: 36,
     captions: false, // a performance music video, not a lyric/karaoke video
     castBible: true,
     referenceSeed: true,

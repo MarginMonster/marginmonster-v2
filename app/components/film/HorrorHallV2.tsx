@@ -2210,6 +2210,32 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-place-own .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#0C7A46,#064d2b);color:#fff;font:700 28px Poppins,sans-serif;}
 .fh.is-v2 .hv-place-box{display:block;width:100%;box-sizing:border-box;margin:6px 0 2px;padding:10px 12px;border:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #0C7A46;font:500 14px/1.4 Poppins,sans-serif;color:#14201A;resize:vertical;}
 .fh.is-v2 .hv-easy{display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden;}
+/* THE SONG'S TWO WAYS IN (the owner, 2026-12-31: "more human and cool, not two robot gag tabs") — two cards, each with what happens next */
+.fh.is-v2 .hv-songsrc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;}
+.fh.is-v2 .hv-src{position:relative;display:flex;align-items:center;gap:12px;min-height:78px;padding:12px 14px;border:0;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px #C9D3CC;text-align:start;cursor:pointer;font-family:Poppins,sans-serif;color:#14201A;transition:transform .14s,box-shadow .14s,background .14s;}
+.fh.is-v2 .hv-src:hover{transform:translateY(-1px);box-shadow:inset 0 0 0 1px #0C7A46,0 6px 14px rgba(12,122,70,.12);}
+.fh.is-v2 .hv-src.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;}
+.fh.is-v2 .hv-src-ico{flex:0 0 auto;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#E3ECE6;color:#0C7A46;}
+.fh.is-v2 .hv-src.on .hv-src-ico{background:#0C7A46;color:#fff;}
+.fh.is-v2 .hv-src-tx{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.fh.is-v2 .hv-src-tx b{font:700 15px/1.2 Poppins,sans-serif;}
+.fh.is-v2 .hv-src-tx small{font:500 12.5px/1.35 Inter,sans-serif;color:#4A554E;}
+.fh.is-v2 .hv-src em{position:absolute;top:8px;inset-inline-end:10px;padding:2px 8px;border-radius:999px;background:#F3D98C;color:#5B4300;font:700 10.5px/1.4 Poppins,sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.04em;}
+/* WHO SINGS: a row for each feature on the stage — hand them a verse, by name */
+.fh.is-v2 .hv-verse{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
+.fh.is-v2 .hv-verse .hv-place-auto{margin-top:0;}
+.fh.is-v2 .hv-verse-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px #C9D3CC;text-align:start;cursor:pointer;font-family:Poppins,sans-serif;color:#14201A;}
+.fh.is-v2 .hv-verse-row.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;}
+.fh.is-v2 .hv-verse-row:disabled{opacity:.6;cursor:not-allowed;}
+.fh.is-v2 .hv-verse-face{flex:0 0 auto;width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#E3ECE6;}
+.fh.is-v2 .hv-verse-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;}
+.fh.is-v2 .hv-verse-tx b{font:700 14px/1.25 Poppins,sans-serif;}
+.fh.is-v2 .hv-verse-tx small{font:500 12.5px/1.35 Inter,sans-serif;color:#4A554E;}
+.fh.is-v2 .hv-vsw{flex:0 0 auto;position:relative;width:42px;height:24px;border-radius:999px;background:#C9D3CC;transition:background .15s;}
+.fh.is-v2 .hv-vsw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s;}
+.fh.is-v2 .hv-verse-row.on .hv-vsw{background:#0C7A46;}
+.fh.is-v2 .hv-verse-row.on .hv-vsw::after{transform:translateX(18px);}
+@media (max-width:560px){.fh.is-v2 .hv-songsrc{grid-template-columns:1fr;}}
 .fh.is-v2 .hv-place-auto{margin:7px 2px 0;font:600 13px/1.4 Inter,sans-serif;color:var(--hv-dim,#4A554E);}
 .fh.is-v2 .hv-place-any .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#2a3a30,#0e1612);color:#9fe0b8;font:800 26px Poppins,sans-serif;}
 /* THE ENGINE, four ways, two by two */
