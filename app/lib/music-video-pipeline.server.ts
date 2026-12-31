@@ -1123,6 +1123,10 @@ export async function generateMusicVideo(opts: {
   approvedSceneImgs?: (string | null)[];
   /** LYRICS ON SCREEN — "bold" (big words in time) | "subtitles" (each line along the bottom) | "off". */
   captions?: "off" | "bold" | "subtitles";
+  /** JUST THE SONG (an operator's bench — api.lab-mv-song.tsx): stop once the song is finished — written, sung, fit to
+   *  length, in the artist's own voice and with the featured verses where those were asked for — before any picture or
+   *  clip is made. Resolves to JSON { songPath, voiceMatched, featuredNames, featuredWhole, seconds } instead of an asset id. */
+  songOnly?: boolean;
   resume?: { ckTreatment?: string; ckSong?: string; ckArtist?: string; [k: string]: string | undefined };
 }): Promise<string> {
   const tmpl = filmTemplate("musicvideo");
@@ -1279,6 +1283,7 @@ export async function generateMusicVideo(opts: {
   }
   const songDur = ffprobeDuration(songPath);
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
+  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, seconds: Math.round(songDur * 10) / 10 });
 
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the

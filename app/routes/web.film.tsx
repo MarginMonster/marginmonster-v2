@@ -2893,6 +2893,10 @@ export default function FilmStudio() {
   // BYO-song (Music Video): "write" = auto-generate the song, "upload" = merchant's own track.
   const [songSource, setSongSource] = useState<"write" | "upload">("write");
   const [filmSongUrl, setFilmSongUrl] = useState("");
+  const hearRef = useRef<HTMLAudioElement | null>(null);
+  const hearStop = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hearAt = useRef(-1);
+  useEffect(() => () => { if (hearStop.current) clearTimeout(hearStop.current); hearRef.current?.pause(); }, []);
   const [songName, setSongName] = useState("");
   const [songBusy, setSongBusy] = useState(false);
   const songInputRef = useRef<HTMLInputElement | null>(null);
@@ -5306,13 +5310,25 @@ export default function FilmStudio() {
     return (<>
       <button type="button" className="mm-preview-btn" onClick={makeStoryboard} disabled={busy || !d.hasPlan}>
         {busy ? (writing ? <>… {tmpl?.lipSyncSinger ? t("Writing your song") : t("Writing your story")}</> : <>… {tmpl?.lipSyncSinger ? t("Building the scenes") : t("Drawing the scenes")}</>)
-          : hasStills ? <><Ico n="refresh" size={13} /> {tmpl?.lipSyncSinger ? t("Start over — new song + scenes") : t("Start over — a new story")}</>
+          : hasStills ? <><Ico n="refresh" size={13} /> {tmpl?.lipSyncSinger ? (songSource === "upload" && filmSongUrl ? t("Start over — new scenes") : t("Start over — new song + scenes")) : t("Start over — a new story")}</>
           : tmpl?.lipSyncSinger ? <><Ico n="wand" size={14} /> {t("Make the scenes — free")}</>
           : <><Ico n="wand" size={14} /> {t("Write it and draw it — free")}</>}
       </button>
       {sceneSeedsFetcher.data?.error && <p className="fs-err">{sceneSeedsFetcher.data.error}</p>}
       {seedBusy && !hasStills && seedProgressUI()}
     </>);
+  };
+  // A BROUGHT SONG, PART BY PART: play scene i's own stretch of it (i × the scene's seconds), and stop at its end
+  const hearScene = (i: number) => {
+    if (!filmSongUrl || typeof Audio === "undefined") return;
+    const a = (hearRef.current = hearRef.current || new Audio());
+    if (hearStop.current) { clearTimeout(hearStop.current); hearStop.current = null; }
+    const from = i * mvSceneSec;
+    if (!a.paused && hearAt.current === i) { a.pause(); hearAt.current = -1; return; }
+    if (a.src !== new URL(filmSongUrl, window.location.href).href) a.src = filmSongUrl;
+    hearAt.current = i;
+    const go = () => { try { a.currentTime = from; } catch { /* not seekable yet */ } void a.play().catch(() => {}); hearStop.current = setTimeout(() => { a.pause(); hearAt.current = -1; }, mvSceneSec * 1000); };
+    if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, { once: true });
   };
   const storyboard = (autofill = false, makeFn?: () => void, filmstripOnly = false) => {
     // AUTOPOPULATE (autofill flows, e.g. Music Video): the filmstrip fills from the STORY the moment
@@ -5345,7 +5361,7 @@ export default function FilmStudio() {
       {!filmstripOnly && (<>
       <button type="button" className="mm-preview-btn" onClick={makeFn || previewScenes} disabled={busy || !d.hasPlan}>
         {busy ? (makeFn && writing ? <>… {t("Writing your song")}</> : <>… {t("Building the scenes")}</>)
-          : hasStills ? <><Ico n="refresh" size={13} /> {makeFn ? t("Start over — new song + scenes") : t("Re-roll the scenes")}</>
+          : hasStills ? <><Ico n="refresh" size={13} /> {makeFn ? (songSource === "upload" && filmSongUrl ? t("Start over — new scenes") : t("Start over — new song + scenes")) : t("Re-roll the scenes")}</>
           : strip ? <><Ico n="image" size={13} /> {t("Add the visuals — free")}</>
           : makeFn ? <><Ico n="wand" size={14} /> {t("Make the scenes — free")}</>
           : <><Ico n="film" size={13} /> {t("Preview the scenes — free")}</>}
@@ -5467,7 +5483,12 @@ export default function FilmStudio() {
                       : <span className="mm-sc-num">{t("Scene {n}", { n: i + 1 })}</span>}
                     <textarea className="mm-sc-what" value={sc?.visual || ""} onChange={(e) => editSceneText(i, "visual", e.target.value)} rows={2} maxLength={400} placeholder={t("what we see in this scene…")} aria-label={t("Scene {n} — what we see", { n: i + 1 })} />
                     {isMv
-                      ? (perform && <div className="mm-sc-lyr"><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words sung here…")} aria-label={t("Scene {n} — the words", { n: i + 1 })} /></div>)
+                      ? (songSource === "upload" && filmSongUrl
+                        /* A BROUGHT SONG's words are its own (the owner's five-minute walk, 2026-12-31: the storyboard showed lines the
+                           writer made up under a song that says something else). Each scene plays ITS stretch of the track instead —
+                           how the maker checks who sings there before switching the singer. */
+                        ? <button type="button" className="mm-sc-type mm-sc-hear" onClick={() => hearScene(i)} aria-label={t("Hear scene {n}'s part of your song", { n: i + 1 })}><Ico n="music" size={11} /> {t("Hear this part")}</button>
+                        : perform && <div className="mm-sc-lyr"><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words sung here…")} aria-label={t("Scene {n} — the words", { n: i + 1 })} /></div>)
                       : narrated
                       ? <div className="mm-sc-lyr mm-sc-told"><span className="mm-sc-lyr-ico" aria-hidden="true"><Ico n="mic" size={12} /></span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={4} maxLength={480} placeholder={t("what the narrator says over this picture…")} aria-label={t("Scene {n} — the narrator's words", { n: i + 1 })} /></div>
                       : ((sc?.caption != null) && <div className="mm-sc-lyr"><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words / lyrics…")} aria-label={t("Scene {n} — the words", { n: i + 1 })} /></div>)}

@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Hear this part": "Oír esta parte",
+  "Hear scene {n}'s part of your song": "Oír la parte de tu canción de la escena {n}",
+  "Start over — new scenes": "Empezar de nuevo — escenas nuevas",
   "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} canta toda tu canción. Si hay una segunda voz, elige aquí quién la interpreta. Tu pista nunca se cambia.",
   "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Escuchamos dónde cambia la voz y mostramos a {name} cantando ahí. Puedes cambiar quién canta cualquier escena en el guion gráfico.",
   "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Escuchamos tu canción. Si en ella canta una segunda voz, el invitado que elijas aquí aparece cantando esas partes. Tu pista nunca se cambia.",
@@ -5285,6 +5288,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Hear this part": "Écouter ce passage",
+  "Hear scene {n}'s part of your song": "Écouter le passage de votre chanson pour la scène {n}",
+  "Start over — new scenes": "Recommencer — nouvelles scènes",
   "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} chante toute votre chanson. S'il y a une deuxième voix, choisissez ici qui l'incarne. Votre morceau n'est jamais modifié.",
   "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Nous repérons où la voix change et montrons {name} en train d'y chanter. Vous pouvez changer qui chante chaque scène sur le storyboard.",
   "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Nous écoutons votre chanson. Si une deuxième voix y chante, l'invité que vous choisissez ici apparaît en train de chanter ces passages. Votre morceau n'est jamais modifié.",
@@ -10544,6 +10550,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Hear this part": "Diesen Teil anhören",
+  "Hear scene {n}'s part of your song": "Den Teil deines Songs für Szene {n} anhören",
+  "Start over — new scenes": "Neu starten — neue Szenen",
   "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} singt deinen ganzen Song. Gibt es eine zweite Stimme, wähle hier, wer sie spielt. Dein Track wird nie verändert.",
   "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Wir hören, wo die Stimme wechselt, und zeigen {name} dort singend. Im Storyboard kannst du ändern, wer eine Szene singt.",
   "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Wir hören uns deinen Song an. Singt darauf eine zweite Stimme, ist der Gast, den du hier wählst, bei diesen Stellen singend zu sehen. Dein Track wird nie verändert.",
@@ -15813,6 +15822,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Hear this part": "听这一段",
+  "Hear scene {n}'s part of your song": "听第 {n} 场对应的那段歌",
+  "Start over — new scenes": "重新开始 — 新的分镜",
   "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} 唱完你的整首歌。如果歌里有第二个声音，在这里选谁来演。你的音轨绝不会被改动。",
   "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "我们会听出声音在哪里变化，并让 {name} 在那里出镜演唱。你可以在分镜里更换任何一场戏的演唱者。",
   "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "我们会听你的歌。如果歌里有第二个声音在唱，你在这里选的嘉宾会出镜唱那些部分。你的音轨绝不会被改动。",
@@ -21132,6 +21144,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Hear this part": "یہ حصہ سنیں",
+  "Hear scene {n}'s part of your song": "سین {n} والا گانے کا حصہ سنیں",
+  "Start over — new scenes": "دوبارہ شروع کریں — نئے سین",
   "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} آپ کا پورا گانا گاتا ہے۔ اگر اس میں دوسری آواز ہے تو یہاں چنیں کہ اسے کون نبھائے۔ آپ کا ٹریک کبھی نہیں بدلا جاتا۔",
   "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "ہم سنتے ہیں کہ آواز کہاں بدلتی ہے اور {name} کو وہاں گاتے دکھاتے ہیں۔ آپ اسٹوری بورڈ پر کسی بھی سین کا گلوکار بدل سکتے ہیں۔",
   "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "ہم آپ کا گانا سنتے ہیں۔ اگر اس میں دوسری آواز گاتی ہے تو آپ کا یہاں چنا ہوا مہمان وہ حصے گاتا دکھائی دیتا ہے۔ آپ کا ٹریک کبھی نہیں بدلا جاتا۔",
