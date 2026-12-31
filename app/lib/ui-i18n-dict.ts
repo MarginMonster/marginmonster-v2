@@ -9,6 +9,13 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Already your star": "Ya es tu estrella",
+  "Already a feature": "Ya es invitado",
+  "Already in spot {n}": "Ya está en el puesto {n}",
+  "{name} is already your star.": "{name} ya es tu estrella.",
+  "{name} is already a feature.": "{name} ya es un invitado.",
+  "{name} is already cast, in spot {n}.": "{name} ya está en el reparto, en el puesto {n}.",
+  "Tap their spot to change that.": "Toca su puesto para cambiarlo.",
   "Made fresh every soap": "Nueva en cada telenovela",
   "New outfit": "Nuevo atuendo",
   "They star in your story. We create anyone else it needs.": "Ellos protagonizan tu historia. Creamos a quien más haga falta.",
@@ -5260,6 +5267,13 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Already your star": "Déjà votre star",
+  "Already a feature": "Déjà en featuring",
+  "Already in spot {n}": "Déjà à la place {n}",
+  "{name} is already your star.": "{name} est déjà votre star.",
+  "{name} is already a feature.": "{name} est déjà en featuring.",
+  "{name} is already cast, in spot {n}.": "{name} est déjà au casting, à la place {n}.",
+  "Tap their spot to change that.": "Touchez sa place pour changer cela.",
   "Made fresh every soap": "Créée pour chaque soap",
   "New outfit": "Nouvelle tenue",
   "They star in your story. We create anyone else it needs.": "Ils jouent dans votre histoire. Nous créons les autres personnages nécessaires.",
@@ -10494,6 +10508,13 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Already your star": "Schon dein Star",
+  "Already a feature": "Schon ein Feature",
+  "Already in spot {n}": "Schon auf Platz {n}",
+  "{name} is already your star.": "{name} ist schon dein Star.",
+  "{name} is already a feature.": "{name} ist schon ein Feature.",
+  "{name} is already cast, in spot {n}.": "{name} ist schon besetzt, auf Platz {n}.",
+  "Tap their spot to change that.": "Tippe auf den Platz, um das zu ändern.",
   "Made fresh every soap": "Für jede Soap neu gemacht",
   "New outfit": "Neues Outfit",
   "They star in your story. We create anyone else it needs.": "Sie spielen in deiner Geschichte. Wen sie sonst braucht, erschaffen wir.",
@@ -15738,6 +15759,13 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Already your star": "已是你的主角",
+  "Already a feature": "已是客串",
+  "Already in spot {n}": "已在 {n} 号位",
+  "{name} is already your star.": "{name} 已经是你的主角。",
+  "{name} is already a feature.": "{name} 已经是客串。",
+  "{name} is already cast, in spot {n}.": "{name} 已在演员表中，位于 {n} 号位。",
+  "Tap their spot to change that.": "点按其位置即可更改。",
   "Made fresh every soap": "每部剧集全新配音",
   "New outfit": "新服装",
   "They star in your story. We create anyone else it needs.": "他们主演你的故事。故事需要的其他人由我们来创建。",
@@ -21032,6 +21060,13 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Already your star": "پہلے سے آپ کا اسٹار",
+  "Already a feature": "پہلے سے فیچر میں",
+  "Already in spot {n}": "پہلے سے جگہ {n} پر",
+  "{name} is already your star.": "{name} پہلے سے آپ کا اسٹار ہے۔",
+  "{name} is already a feature.": "{name} پہلے سے فیچر میں ہے۔",
+  "{name} is already cast, in spot {n}.": "{name} پہلے سے کاسٹ میں ہے، جگہ {n} پر۔",
+  "Tap their spot to change that.": "اسے بدلنے کے لیے ان کی جگہ پر ٹیپ کریں۔",
   "Made fresh every soap": "ہر سوپ کے لیے نئی",
   "New outfit": "نیا لباس",
   "They star in your story. We create anyone else it needs.": "یہ آپ کی کہانی میں کام کریں گے۔ باقی جس کی ضرورت ہو وہ ہم بنا دیں گے۔",

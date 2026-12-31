@@ -469,7 +469,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   const roomState = ui.slice(ui.indexOf("  const pageHasWork = "), ui.indexOf("  const roomRateOf = ")).match(/const \[\w+, \w+\] = useState[^;]*;/g) || [];
   // (12-29: …and one more yes/no, `castExact` — a sender’s people are the cast exactly, the hall stands nobody beside them; still not a cast)
   assert.deepEqual(roomState, ["const [castExact, setCastExact] = useState(false);", "const [hallTurn, setHallTurn] = useState(0);", "const [hallHeld, setHallHeld] = useState(false);", "const [hallSaved, setHallSaved] = useState(false);"]);
-  assert.equal(count(view, "useState"), 3, "imported, the open tray, and the picker's tab (12-29: People · Animals · Fruit)");
+  // (12-31: …and the note for a tap on somebody already cast in another place — useAlreadyCast)
+  assert.equal(count(view, "useState"), 4, "imported, the open tray, the picker's tab (12-29: People · Animals · Fruit), and the already-cast note (12-31)");
   assert.ok(view.includes("const [open, setOpen] = useState<number | \"monster\" | null>(null);"));
   // …so what is SENT is what it always was: the Cast step's picks, in the builder's own hidden fields
   assert.ok(ui.includes("{isStoryboard && pickedCast.length > 0 && <input type=\"hidden\" name=\"filmCast\" value={filmCastJson} />}"));
@@ -507,7 +508,7 @@ test("PHASE ONE, the view: slots that swap, the story's own cast first, found fo
   // (2026-12-01: in a house's hall a place BEHIND the lit ones is not cast by us — its first tile is "Leave it empty")
   assert.ok(tray.indexOf('label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('t("We cast it for you"), tap:') < tray.indexOf("{roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => {"));
   assert.ok(view.includes('const extra = at !== null && typeof casting.lit === "number" && at >= casting.lit;'), "…only where the caller says which places are lit: a plain room's are all ones we cast");
-  assert.ok(tray.includes("tap: () => casting.onStar(at, f.id) });"));
+  assert.ok(tray.includes("tap: () => { already.mark(f.id, at); casting.onStar(at, f.id); } });"));
   // the monster's own row, only where the page says the film has one — "We pick one for you" first, under the tray's
   // own question, "Choose your monster" (what the monster IS in the film is the small line under it)
   assert.ok(pick.includes("{monster ? (") && pick.includes('<b>{monster.picked ? monster.picked.name : t("We pick one for you")}</b>'));

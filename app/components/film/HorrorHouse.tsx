@@ -63,7 +63,7 @@ import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
 import type { GenreScene, SpecialItem } from "../../lib/film-houses";
 import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
-import { CastFaceRow, CastKindTabs, RoomCastTray, castKindFor, castKindOf, castKindsOf, type CastKind, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomEngines, type RoomShape } from "./FilmRooms";
+import { CastFaceRow, CastKindTabs, RoomCastTray, useAlreadyCast, castKindFor, castKindOf, castKindsOf, type CastKind, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomEngines, type RoomShape } from "./FilmRooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { useFigureLife } from "./figure-life";
 import { lengthEnergy } from "../../lib/length-energy";
@@ -499,6 +499,8 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   const [tray, setTray] = useState<Tray>(null);
   /** (the picker's tab the member tapped, and for which place — FilmRooms.tsx → CastKindTabs: People · Animals · Fruit) */
   const [pickKind, setPickKind] = useState<{ slot: number; kind: CastKind } | null>(null);
+  // (a tap on somebody already cast in another place says where they are — FilmRooms.tsx → useAlreadyCast)
+  const already = useAlreadyCast(casting?.stars || [], tray && typeof tray.slot === "number" ? tray.slot : null, casting?.armed ?? null);
   // (a closed picker asks again: the tap it was waiting on is dropped — RoomCasting.disarm, 12-20)
   useEffect(() => { if (!tray) casting?.disarm?.(); }, [tray]); // eslint-disable-line react-hooks/exhaustive-deps
   /** (v2) whose cast file is open: their place in the hall */
@@ -878,16 +880,23 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
     // (soap actors are never among the people: one kind on the screen at a time, a tab each)
     const kinds = castKindsOf(c.roster);
     const kind = castKindFor(kinds, pickKind, slot, inSlot);
+    // (already cast in another place, and the tap changed nothing: said on their tile and under the bar — a music
+    //  video's places have names, the star and the features; everywhere else a place has its number)
+    const dupFace = already.dup && c.armed === null ? c.roster.find((f) => f.id === already.dup!.id) || null : null;
+    const music = room.kind === "music";
+    const dupShort = (at: number) => (music ? (at === 0 ? t("Already your star") : t("Already a feature")) : t("Already in spot {n}", { n: at + 1 }));
+    const dupLine = dupFace ? (music ? (already.dup!.slot === 0 ? t("{name} is already your star.", { name: plainName(dupFace.name) }) : t("{name} is already a feature.", { name: plainName(dupFace.name) })) : t("{name} is already cast, in spot {n}.", { name: plainName(dupFace.name), n: already.dup!.slot + 1 })) : "";
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
         <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : room.kind === "music" ? (stars?.[0] ? t("Add a feature") : t("Pick your star")) : extra ? t("Add someone") : t("Pick who plays them")}</b>{inSlot ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onStar(slot, null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
         {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+        {dupLine ? <p className="fr-note fr-warn" data-dup="" role="status">{dupLine} {t("Tap their spot to change that.")}</p> : null}
         <CastKindTabs kinds={kinds} kind={kind} roster={c.roster} onKind={(k) => setPickKind({ slot, kind: k })} t={t} />
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
           auto={kind ? null : { label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
           create={kind ? null : c.maker?.create} upload={kind ? null : c.maker?.upload}
-          faces={c.roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); return { key: f.id, img: f.img, name: plainName(f.name), on: where === slot, note: where >= 0 && where !== slot ? t("in the film") : undefined }; })}
-          onPick={(f) => c.onStar(slot, f.key)} />
+          faces={c.roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); const told = !!dupFace && dupFace.id === f.id; return { key: f.id, img: f.img, name: plainName(f.name), on: where === slot, note: where >= 0 && where !== slot ? (told ? dupShort(where) : t("in the film")) : undefined, ...(told ? { extra: { "data-dup": "" } } : {}) }; })}
+          onPick={(f) => { already.mark(f.key, slot); c.onStar(slot, f.key); }} />
       </div>
     );
   };

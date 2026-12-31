@@ -226,7 +226,8 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   assert.ok(roomView.includes('aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>'));
   assert.ok(roomView.includes('{t("A new shape draws every scene again, and your scene edits start over.")}'));
   // (12-29: …and which TAB of the picker was tapped — People · Animals · Fruit, CastKindTabs)
-  assert.equal(count(view, "useState"), 3, "the view still keeps only which slot's tray is open, and its tab");
+  // (12-31: …and who was tapped while already cast in another place — useAlreadyCast, a line on the screen, not a cast)
+  assert.equal(count(view, "useState"), 4, "the view still keeps only which slot's tray is open, its tab, and the already-cast note");
   assert.ok(!/localStorage|sessionStorage|fetch\(|useFetcher|<form|\.submit\(/.test(view));
   assert.ok(/min-height:44px/.test(rule(".fr .fr-chip{")) && rule(".fr .fr-shapes{").includes("grid-template-columns:repeat(3,minmax(0,1fr));"));
   // the slider's look is the kit's: the room's sheet says nothing of it but how wide it runs on a wide screen

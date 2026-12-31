@@ -332,6 +332,20 @@ export function CastKindTabs({ kinds, kind, roster, onKind, t }: { kinds: readon
   );
 }
 
+/** A TAP ON SOMEBODY WHO IS ALREADY CAST IN ANOTHER PLACE SAYS SO (the owner, 2026-12-31: "if you try to put the same
+ *  character into a different slot you can click on them but nothing happens (there needs to be at least something like
+ *  'Daniel is already selected in slot x')"). Some such taps move them and some do nothing — it is the page's call —
+ *  so the picker says where they stand whenever the tap changed nobody's place: `mark` before the tap; the note is
+ *  dropped as soon as the places change, another place's picker opens, or a tap is waiting for its second. */
+export function useAlreadyCast(stars: ReadonlyArray<RoomPickFace | null>, open: number | null, armed: string | null) {
+  const [dup, setDup] = useState<{ id: string; slot: number } | null>(null);
+  const sig = stars.map((s) => s?.id || "").join("|");
+  useEffect(() => { setDup(null); }, [sig, open]);
+  useEffect(() => { if (armed !== null) setDup(null); }, [armed]);
+  const mark = (id: string, at: number) => { const where = stars.findIndex((s) => s?.id === id); setDup(where >= 0 && where !== at ? { id, slot: where } : null); };
+  return { dup, mark };
+}
+
 /** THE CAST TRAY — who can stand in a slot, and the monsters: "We cast it for you" first, then the cast. It keeps
  *  nothing: which tray is open is its caller's (`open`: a slot's number, "monster", or null), and every tap is the
  *  page's (`casting`). ONE tray for the page: a phase-one room's cast row opens it, and so does a house's hall
@@ -345,8 +359,10 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
   const inSlot = at === null ? null : stars[at];
   // (a house's place behind the lit ones: nobody is cast there by us — it is added to, or left empty)
   const extra = at !== null && typeof casting.lit === "number" && at >= casting.lit;
-  const face =(f: RoomPickFace, o: { on: boolean; arm: boolean; note?: string; tap: () => void }) => (
-    <button type="button" key={f.id} data-face={f.id} className={`fr-face${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
+  const already = useAlreadyCast(stars, at, armed);
+  const dupFace = already.dup && armed === null ? roster.find((f) => f.id === already.dup!.id) || null : null;
+  const face =(f: RoomPickFace, o: { on: boolean; arm: boolean; dup?: boolean; note?: string; tap: () => void }) => (
+    <button type="button" key={f.id} data-face={f.id} data-dup={o.dup ? "" : undefined} className={`fr-face${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
       <i className="fr-face-pic"><img src={f.img} alt="" loading="lazy" decoding="async" onError={hide} /></i>
       <b>{f.name}</b>
       {o.note ? <small>{o.note}</small> : null}
@@ -364,11 +380,13 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
         <div className="fr-tray" role="group" aria-label={t("Who's in it")}>
           <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
           <CastKindTabs kinds={kinds} kind={kind} roster={roster} onKind={(k) => setTapped({ slot: at, kind: k })} t={t} />
+          {dupFace ? <p className="fr-note fr-warn" data-dup="" role="status">{t("{name} is already cast, in spot {n}.", { name: dupFace.name, n: already.dup!.slot + 1 })} {t("Tap their spot to change that.")}</p> : null}
           <div className="fr-faces">
             {kind ? null : invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null) })}
             {roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => {
               const where = stars.findIndex((s) => s?.id === f.id);
-              return face(f, { on: where === at, arm: where !== at && armed === f.id, note: where >= 0 && where !== at ? t("in the film") : undefined, tap: () => casting.onStar(at, f.id) });
+              const told = !!dupFace && dupFace.id === f.id;
+              return face(f, { on: where === at, arm: where !== at && armed === f.id, dup: told, note: where >= 0 && where !== at ? (told ? t("Already in spot {n}", { n: where + 1 }) : t("in the film")) : undefined, tap: () => { already.mark(f.id, at); casting.onStar(at, f.id); } });
             })}
           </div>
           {armed !== null && !armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
@@ -770,6 +788,11 @@ export const FILM_ROOMS_CSS = `
 /* ("We cast it for you" / "We pick one for you" are sentences, not names: they take the lines they need) */
 .fr .fr-face.is-auto{flex-basis:94px;}
 .fr .fr-face.is-auto b,.fr .fr-slot.is-open b{white-space:normal;overflow:visible;text-overflow:clip;}
+/* (somebody tapped who is already cast in another place: their tile nudges once, and its line says where) */
+.fr .fr-face[data-dup],.fr .fs-rface[data-dup]{animation:fr-dup .45s ease;}
+.fr .fr-tray .fr-face[data-dup] small,.fr .fr-tray .fs-rface[data-dup] .cfr-note{display:inline-block;max-width:100%;margin-top:2px;padding:1px 5px;border-radius:6px;background:var(--fr-gold);color:var(--fr-goldink);font-weight:700;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;}
+@keyframes fr-dup{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}60%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.fr .fr-face[data-dup],.fr .fs-rface[data-dup]{animation:none;}}
 .fr .fr-warn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--fr-gold);color:var(--fr-goldink);font-weight:600;}
 .fr .fr-sum{margin:20px 16px 0;font-size:13px;font-weight:600;line-height:1.4;color:var(--fr-ink);}
 .fr .fr-sum + .fr-start{margin-top:10px;}
