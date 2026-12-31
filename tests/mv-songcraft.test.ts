@@ -147,3 +147,47 @@ test("the tempo decides the count: a line takes about two bars, and the song end
   assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);"), "a bad miss is sung once more at a corrected tempo");
   assert.ok(pipe.includes("if (keep) opened = again;"));
 });
+
+test("part four: a bad miss is refitted to the singer's measured pace — fewer lines, or the hook again", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  // 2026-12-31, the bench's R&B duet: twelve lines, last word at 112.4 s of a 60 s video
+  const slow = m.linesThatFit({ sungEnd: 112.4, lines: 12, targetSecs: 60 })!;
+  assert.ok(Math.abs(slow.per - 9.08) < 0.05 && slow.fit === 6, JSON.stringify(slow));
+  const rnb = ["Marlowe Street empty, one-forty on the dash", "Your wristband still on, setlist folded in the cup", "We cracked that bridge in song two, you laughed it off", "I wasn't laughing, I just held your note too long",
+    "Take the high part, I'll take the road", "Sing it soft like the crowd went home", "Radio's off, so hum it back to me, slow", "Gas station coffee going cold between our hands",
+    "Your porch light's two exits gone, I missed them both", "Truth is, the wrong note was me not saying so", "Take the high part, I'll take the road", "Sing it once more, let's miss the turn home"];
+  const singers = [-1, -1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1];
+  const short = m.refitSheet({ captions: rnb, singers, fit: slow.fit })!;
+  assert.equal(short.kept!.length, 6);
+  assert.ok(short.kept!.includes(0) && short.kept!.includes(11), "the opening and the closing line stay");
+  assert.ok(short.kept!.includes(3) && short.kept!.includes(6), "every line a featured singer has stays first");
+  assert.ok(short.kept!.includes(4) || short.kept!.includes(10), "the hook is still in the song");
+  assert.deepEqual(short.captions, short.kept!.map((i) => rnb[i]), "sung in the song's own order");
+  assert.equal(short.added, 0);
+  // a trap verse that ran twice as fast as its sheet: line 7 of 12 at 19.6 s → the whole sheet over by ~36 s
+  const fast = m.linesThatFit({ sungEnd: 36, lines: 12, targetSecs: 60 })!;
+  assert.ok(fast.fit >= 19, JSON.stringify(fast));
+  const rap = ["Five-forty, Dellwood Ave, grate goin' up loud", "Keiko on the till, countin' quarters, no crowd", "Empty shelves, one fridge hummin', that was the start", "You said wait a year — I already cut the keys",
+    "Flip the sign before the sun", "First bell rings, that's everyone", "Now the night nurse knows my name, two sugars, no lid", "Two years later, four aisles, Mama's writing on the board",
+    "Line out to the curb 'fore the streetlights quit", "Never said it, sis — half this place is yours", "Flip the sign before the sun", "Both our names on it — here they come"];
+  const long = m.refitSheet({ captions: rap, fit: fast.fit })!;
+  assert.equal(long.kept, null, "nothing is dropped");
+  assert.ok(long.added >= 2 && long.added <= 12, `the hook comes round again, never more than as much again: ${long.added}`);
+  assert.equal(long.captions.length, 12 + long.added);
+  assert.equal(long.captions.filter((c) => c === "Flip the sign before the sun").length, 2 + long.added, "what is repeated is the hook");
+  assert.equal(long.captions[0], rap[0]);
+  // a small miss is left to the tempo and the nudge
+  assert.equal(m.refitSheet({ captions: rnb, singers, fit: 11 }), null);
+  assert.equal(m.refitSheet({ captions: rnb, singers, fit: 14 }), null);
+  assert.equal(m.linesThatFit({ sungEnd: null, lines: 12, targetSecs: 60 }), null, "no words heard: nothing is refitted");
+  assert.deepEqual(m.chorusScenes(rnb), [4, 10]);
+  // never fewer than four lines, and a two-line scene counts as two
+  const tiny = m.refitSheet({ captions: rnb, singers, fit: 1 })!;
+  assert.ok(tiny.kept!.length >= 4);
+  assert.deepEqual(m.keepLines({ captions: ["a b / c d", "", "e f", "g h / i j"], keep: 4 }), [0, 3]);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes("const pace = by != null ? linesThatFit({ sungEnd: opened.sungEnd, lines: sungLines, targetSecs: N * D }) : null;"));
+  assert.ok(pipe.includes("} else if (by != null) {"), "a miss the sheet cannot explain is still sung again at a corrected tempo");
+  assert.ok(pipe.includes("if (refit.kept) { sungOnly = new Set(refit.kept.map((i) => scenes[i])); await ckpt({ ckSongKept: refit.kept.join(\",\") }); }"), "what was dropped is remembered across a restart");
+  assert.ok(pipe.includes("lyricLinesOf(sungOnly ? scenes.filter((s) => sungOnly!.has(s)) : scenes)"), "the lyrics on screen are the lines that were sung");
+});

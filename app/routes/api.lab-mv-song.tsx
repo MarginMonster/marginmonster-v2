@@ -105,8 +105,8 @@ export async function action({ request }: ActionFunctionArgs) {
         castExtra: feats.map((m) => ({ img: m.img, name: m.name })),
         ...(starVoice ? { singVoice: true, artistVoiceId: starVoice.voiceId } : {}),
         featureVoices,
-      })) as { songPath: string; voiceMatched: boolean; featuredNames: string[]; featuredWhole: boolean | null; featuredMoves?: Array<{ name: string; from: number; to: number; at: number }>; seconds: number };
-      put({ state: "done", song: `/renders/${path.basename(out.songPath)}`, songSeconds: out.seconds, starVoiceApplied: out.voiceMatched, featuredHeard: out.featuredNames, featuredWhole: out.featuredWhole, featuredMoves: out.featuredMoves || [] });
+      })) as { songPath: string; voiceMatched: boolean; featuredNames: string[]; featuredWhole: boolean | null; featuredMoves?: Array<{ name: string; from: number; to: number; at: number }>; songRefit?: string; seconds: number };
+      put({ state: "done", song: `/renders/${path.basename(out.songPath)}`, songSeconds: out.seconds, starVoiceApplied: out.voiceMatched, featuredHeard: out.featuredNames, featuredWhole: out.featuredWhole, featuredMoves: out.featuredMoves || [], songRefit: out.songRefit || "" });
     } catch (e) {
       put({ state: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 400) });
     }

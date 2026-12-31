@@ -1,6 +1,8 @@
 /* SOAPS (lib/soap-story.ts — the owner, 2026-12-23): food or animals, who is in it, a scandal of theirs or one of ours, every line and shot
  * changed if they like, the episode FILMED, and the next one from where it stopped. Writing is free; making it is the only thing that costs. */
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import { SCRIPT_STATE_INTENT, useScriptJob } from "../components/film/useScriptJob";
+import type { ShouldRevalidateFunction } from "@remix-run/react";
 import { Link, useFetcher, useLoaderData } from "@remix-run/react";
 import { useEffect, useRef, useState } from "react";
 import { db } from "../db.server";
@@ -40,6 +42,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   const lang = await readUiLang(request);
   const form = await request.formData();
+  // THE STORY IS WRITTEN IN THE BACKGROUND (lib/script-jobs.server.ts — the launch must-do of 2026-12-18): the page gets a
+  // ticket at once and asks after it here; no request is held open while the writer thinks.
+  if (form.get("intent") === SCRIPT_STATE_INTENT) return json({ script: (await import("../lib/script-jobs.server")).scriptJobState(shop.id, form.get("id")) });
   const admin = isAdminEmail(account.email);
   if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) return json({ error: tr(lang, "Pick a plan to make this.") }, { status: 403 });
   // (their own creatures are read off the account, never off the form)
@@ -58,11 +63,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // (what their last soaps said is not said again)
     const lately = await db.asset.findMany({ where: { shopId: shop.id, type: "VIDEO_AD", title: { startsWith: "Soap — " } }, orderBy: { createdAt: "desc" }, take: 6, select: { metaJson: true } }).catch(() => []);
     const used = [...new Set(lately.flatMap((r) => { try { return ((JSON.parse(r.metaJson || "{}") as { soap?: { shots?: Array<{ say?: unknown }> } }).soap?.shots || []).map((x) => String(x?.say || "").trim()); } catch { return []; } }).filter(Boolean))].slice(0, 40);
-    try { return json({ story: await writeSoap({ used, world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), keepLook: form.get("clothes") !== "story", after, own, ...(own2 && !after ? { shown: stood } : {}) }) }); }
-    catch (e) {
-      console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
-      return json({ error: tr(lang, "The story didn't come through. Try again.") });
-    }
+    const write = async (): Promise<Response> => {
+      try { return json({ story: await writeSoap({ used, world: after?.world ?? soapWorld(form.get("world")), idea: String(form.get("idea") || "").slice(0, SOAP_IDEA_MAX), cast, seconds: after?.seconds ?? soapLengthOf(form.get("seconds")), lang: askedContentLang(form.get("lang")) || normalizeContentLang(shop.contentLang), captions: captionStyleOf(form.get("captions"), "bold"), place: String(form.get("place") || "").slice(0, SOAP_PLACE_MAX), keepLook: form.get("clothes") !== "story", after, own, ...(own2 && !after ? { shown: stood } : {}) }) }); }
+      catch (e) {
+        console.error(`[soap] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
+        return json({ error: tr(lang, "The story didn't come through. Try again.") });
+      }
+    };
+    if (form.get("bg") === "1") return json({ scriptJob: (await import("../lib/script-jobs.server")).startScriptJob(shop.id, "soap", write, { error: tr(lang, "The story didn't come through. Try again.") }) });
+    return write();
   }
   const story = soapStoryIn(form.get("story"), own);
   if (!story) return json({ error: tr(lang, "Every shot needs something to see.") }, { status: 400 });
@@ -85,6 +94,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") });
   }
 };
+
+// (asking after a story being written reloads nothing on the page — only its answer does)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) => (formData?.get("intent") === SCRIPT_STATE_INTENT ? false : defaultShouldRevalidate);
 
 type Answer = { story?: SoapStory; job?: string; error?: string };
 
@@ -139,7 +151,7 @@ export default function Soaps() {
    *  writers' room, then the script, then the film rolling. Back is the set-up again, everything as it was. */
   const [inside, setInside] = useState(false);
   const [sentAt, setSentAt] = useState(0);
-  const writer = useFetcher<Answer>();
+  const writer = useScriptJob<Answer>("soap", t("We restarted while this was being written — press Start again."));
   const maker = useFetcher<Answer>();
   const writing = writer.state !== "idle", sending = maker.state !== "idle";
   const script = useRef<HTMLElement>(null), tray = useRef<HTMLDivElement>(null);
@@ -152,6 +164,8 @@ export default function Soaps() {
     show();
   }, [writer.data]);
   useEffect(() => { if (maker.data?.job) { setJob(maker.data.job); setSentAt(Date.now()); setErr(""); show(); } }, [maker.data]);
+  // (a story still being written when the page was closed: back in the writers' room, the idea in its box — useScriptJob)
+  useEffect(() => { if (!writer.resumed) return; const was = writer.asked?.idea; if (was) setIdea(was); show(); }, [writer.resumed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!job || video) return;
     let off = false;
@@ -181,7 +195,7 @@ export default function Soaps() {
   const ready = !!story && over <= 0 && !!story.place.trim() && story.shots.every((s) => s.see.trim() && (!s.by || s.say.trim())) && story.shots.some((s) => s.by);
   const stars = cast.map((id) => soapActor(id, d.own)).filter((a): a is SoapActor => !!a);
   // (the next episode is being written: it is that soap that is named, not the pair on the stage)
-  const shown = story && (!writing || writer.formData?.get("after")) ? inIt : stars;
+  const shown = story && (!writing || writer.sent?.after) ? inIt : stars;
   const open = (i: number) => { setSlot((s) => (s === i ? null : i)); if (stars[i]) setKind(stars[i].kind); window.setTimeout(() => tray.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60); };
   // (a tap in the tray: into the place that was tapped; somebody already on the stage trades places)
   const put = (id: string) => { setTouched(true); setCast((c) => { const n = [...c], at = slot === null ? n.length : Math.min(slot, n.length), was = n.indexOf(id); if (was >= 0 && at < n.length) n[was] = n[at]; else if (was >= 0) return c; n[at] = id; return n.slice(0, SOAP_PICK_MAX); }); setSlot(null); };

@@ -42,6 +42,7 @@ import {
 import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
+import { linesThatFit, refitSheet } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -1201,6 +1202,10 @@ export async function generateMusicVideo(opts: {
   // 2) SONG — one coherent genre track; measure its REAL length (the 2-min target
   //    is only as long as minimax gives) and split into N contiguous segments.
   let songPath = resume.ckSong && fs.existsSync(resume.ckSong) ? resume.ckSong : "";
+  // (THE LINES THAT ARE SUNG, when the second take was sung from a shorter sheet — mv-song.ts, the net's part four: the
+  //  scenes themselves, so a featured scene that changes places later is still the same scene; null = every line)
+  let sungOnly: Set<object> | null = resume.ckSongKept ? new Set(resume.ckSongKept.split(",").map((i) => scenes[Number(i)]).filter(Boolean)) : null;
+  let songRefit = "";
   if (!songPath && opts.songUrl) {
     // BYO-song: the merchant uploaded their OWN track — use it instead of generating one. The
     // upload endpoint wrote it to this server's /renders, so it's usually already local.
@@ -1235,7 +1240,26 @@ export async function generateMusicVideo(opts: {
     // that ends nearer the video's end is kept; then the last second or two is nudged, never cut.
     const off = fitRatio(opened.sungEnd, N * D);
     const by = resingAt(off);
-    if (by != null) {
+    // PART FOUR — a bad miss is first REFITTED to the pace just measured (this singer's seconds a line): fewer lines
+    // when there is no time for them all, the hook again when the song would be over long before the video.
+    const sungLines = scenes.reduce((n, s) => n + (s.caption || "").split(/\s*\/\s*/).filter((l) => l.trim()).length, 0);
+    const pace = by != null ? linesThatFit({ sungEnd: opened.sungEnd, lines: sungLines, targetSecs: N * D }) : null;
+    const refit = pace ? refitSheet({ captions: scenes.map((s) => s.caption || ""), singers: scenes.map((s) => singerOf(s, extraNames)), fit: pace.fit }) : null;
+    if (refit && pace) {
+      try {
+        const sheet2 = fullLength ? fullSongSheet(refit.captions.map((caption) => ({ caption }))) : fitLyricLines(refit.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
+        const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength }), base);
+        const off2 = fitRatio(again.sungEnd, N * D);
+        const keep = takeScore(off2) < takeScore(off);
+        const how = refit.kept ? `from ${refit.kept.length} of its ${scenes.filter((s) => (s.caption || "").trim()).length} scenes' lines` : `with the hook round again (${refit.added} more lines)`;
+        console.log(`[musicvideo] the song's last word came at ${opened.sungEnd!.toFixed(1)}s of a ${N * D}s video — about ${pace.per.toFixed(1)}s a line, time for ${pace.fit} of ${sungLines} — sung again ${how}: last word at ${again.sungEnd == null ? "?" : again.sungEnd.toFixed(1)}s — the ${keep ? "second" : "first"} take is kept`);
+        if (keep) {
+          opened = again;
+          songRefit = refit.kept ? `kept ${refit.kept.length} scenes' lines` : `hook again, ${refit.added} more lines`;
+          if (refit.kept) { sungOnly = new Set(refit.kept.map((i) => scenes[i])); await ckpt({ ckSongKept: refit.kept.join(",") }); }
+        }
+      } catch (e) { console.error(`[musicvideo] the song could not be sung again from a refitted sheet — the first take is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    } else if (by != null) {
       try {
         const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);
         const off2 = fitRatio(again.sungEnd, N * D);
@@ -1303,7 +1327,7 @@ export async function generateMusicVideo(opts: {
         singers = scenes.map((s) => singerOf(s, extraNames));
         propForScene = placeProps(scenes, propList, D, extraNames);
         await ckpt({ ckTreatment: JSON.stringify(treatment) });
-        console.log(`[musicvideo] featured lines found in the song: ${featuredMoves.map((m) => `${m.name}'s scene ${m.from} → ${m.to} (her line is sung at ${m.at}s)`).join(", ")}`);
+        console.log(`[musicvideo] featured lines found in the song: ${featuredMoves.map((m) => `${m.name}'s scene ${m.from} → ${m.to} (the line is sung at ${m.at}s)`).join(", ")}`);
       } else console.log("[musicvideo] featured lines are sung in the scenes they were written on (or could not be found for sure) — nothing moved");
     } catch (e) { console.error(`[musicvideo] could not look for the featured lines in the song — the scenes stay as written: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   }
@@ -1352,7 +1376,7 @@ export async function generateMusicVideo(opts: {
   }
   const songDur = ffprobeDuration(songPath);
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
-  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, seconds: Math.round(songDur * 10) / 10 });
+  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, seconds: Math.round(songDur * 10) / 10 });
 
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the
@@ -1523,7 +1547,7 @@ export async function generateMusicVideo(opts: {
   if (opts.captions && opts.captions !== "off") {
     const { captionLyrics } = await import("./film-captions.server");
     const { lyricLinesOf } = await import("./lyric-sync");
-    captions = await captionLyrics({ filmPath: outPath, lyricLines: opts.songUrl ? [] : lyricLinesOf(scenes), style: opts.captions, jobId });
+    captions = await captionLyrics({ filmPath: outPath, lyricLines: opts.songUrl ? [] : lyricLinesOf(sungOnly ? scenes.filter((s) => sungOnly!.has(s)) : scenes), style: opts.captions, jobId });
   }
   const finalDur = ffprobeDuration(outPath);
   try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ }

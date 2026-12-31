@@ -5535,7 +5535,10 @@ export default function FilmStudio() {
                            writer made up under a song that says something else). Each scene plays ITS stretch of the track instead —
                            how the maker checks who sings there before switching the singer. */
                         ? <button type="button" className="mm-sc-type mm-sc-hear" onClick={() => hearScene(i)} aria-label={t("Hear scene {n}'s part of your song", { n: i + 1 })}><Ico n="music" size={11} /> {t("Hear this part")}</button>
-                        : perform && <div className="mm-sc-lyr"><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words sung here…")} aria-label={t("Scene {n} — the words", { n: i + 1 })} /></div>)
+                        /* EVERY SCENE SHOWS ITS LINE OF THE SONG (the five-minute walk, 2026-12-31: a 6-scene song showed 2 of its 6
+                           lines — the song goes on over a cut scene, and "Tap any line to change it" hid the rest). A Performance is
+                           sung to camera; a Cut scene's line is heard over it, shown quieter. */
+                        : (perform || !!sc?.caption) && <div className={`mm-sc-lyr${perform ? "" : " mm-sc-over"}`}><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words sung here…")} aria-label={perform ? t("Scene {n} — the words", { n: i + 1 }) : t("Scene {n} — the words heard over it", { n: i + 1 })} /></div>)
                       : narrated
                       ? <div className="mm-sc-lyr mm-sc-told"><span className="mm-sc-lyr-ico" aria-hidden="true"><Ico n="mic" size={12} /></span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={4} maxLength={480} placeholder={t("what the narrator says over this picture…")} aria-label={t("Scene {n} — the narrator's words", { n: i + 1 })} /></div>
                       : ((sc?.caption != null) && <div className="mm-sc-lyr"><span className="mm-sc-lyr-ico" aria-hidden="true">♪</span><textarea className="mm-sc-words" value={sc?.caption || ""} onChange={(e) => editSceneText(i, "caption", e.target.value)} rows={1} maxLength={300} placeholder={t("the words / lyrics…")} aria-label={t("Scene {n} — the words", { n: i + 1 })} /></div>)}
@@ -9608,6 +9611,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-sc-what::placeholder,.mm-sc-words::placeholder{color:var(--ink3,#9AA39B);}
 .mm-sc-what{font-size:12.5px;line-height:1.4;color:var(--ink,#14201A);font-weight:500;}
 .mm-sc-lyr{display:flex;align-items:flex-start;gap:2px;}
+.mm-sc-over .mm-sc-words,.mm-sc-over .mm-sc-lyr-ico{color:var(--ink-2,#5b6a62);font-weight:500;}
 .mm-sc-lyr-ico{flex:none;font-size:12px;line-height:1;color:#1EA85C;padding:5px 0 0;}
 .mm-sc-words{font-size:12.5px;line-height:1.38;color:var(--green-d,#0A5E37);font-style:italic;font-weight:600;}
 .mm-sc-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;}

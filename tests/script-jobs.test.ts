@@ -108,7 +108,7 @@ test("the Movie Maker's Start is written in the background, and a deploy waits f
   // a page that was closed while its script was written comes back the way Start left it
   assert.ok(ui.includes("if (!treatmentFetcher.resumed || resumedOnce.current || entered) return;"));
   assert.ok(ui.includes("const id = window.setTimeout(() => startRoomNow.current(), 350);"));
-  assert.ok(hook.includes('state: main.state !== "idle" || job ? "submitting" : "idle"'), "the page waits until the answer is in");
+  assert.ok(hook.includes('const busy = main.state !== "idle" || !!job;') && hook.includes('state: busy ? "submitting" : "idle"'), "the page waits until the answer is in");
   const status = read("app/routes/art-status.tsx");
   assert.ok(status.includes("busy: { running: running + kits + scripts.running, waiting: waiting + scripts.waiting }"));
 });
@@ -126,4 +126,17 @@ test("a kept ticket is read back with what was asked — while it is young, and 
   assert.ok(!ticketNote(id, { big: "x".repeat(70_000) }, now).includes("fields"), "too big to keep: the ticket alone");
   assert.notEqual(ticketKey("script", "/web/film?room=horror"), ticketKey("script", "/web/film?room=comedy"), "a horror room never opens a comedy's script");
   assert.notEqual(ticketKey("script", "/web/film?room=music"), ticketKey("scenes", "/web/film?room=music"));
+});
+
+test("the small makers write in the background too: Soaps, Meme, Texts, Stick", () => {
+  for (const [name, kind] of [["soaps", "soap"], ["meme", "meme"], ["texts", "text"], ["stick", "stick"]]) {
+    const src = read(`app/routes/web.${name}.tsx`);
+    assert.ok(src.includes(`if (form.get("intent") === SCRIPT_STATE_INTENT) return json({ script: (await import("../lib/script-jobs.server")).scriptJobState(shop.id, form.get("id")) });`), `${name}: the ticket is asked after`);
+    assert.ok(src.includes(`startScriptJob(shop.id, "${kind}", write, { error: tr(lang, "The story didn't come through. Try again.") })`), `${name}: the writer is started as a job`);
+    assert.ok(src.includes("    return write();"), `${name}: an old page (no bg) is still answered in the request`);
+    assert.ok(src.includes(`const writer = useScriptJob<Answer>("${kind}", t("We restarted while this was being written — press Start again."));`), `${name}: the page uses the ticket`);
+    assert.ok(src.includes(`formData?.get("intent") === SCRIPT_STATE_INTENT ? false : defaultShouldRevalidate`), `${name}: asking after it reloads nothing`);
+    // the day's count and every refusal said before writing stay in the request itself
+    assert.ok(src.indexOf("WRITES.set(shop.id, { day, n: n + 1 });") < src.indexOf("const write = async (): Promise<Response> => {"), `${name}: counted once, before the job`);
+  }
 });

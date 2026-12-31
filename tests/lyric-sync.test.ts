@@ -62,7 +62,7 @@ test("a music video can carry its lyrics, off unless the maker picks a style", (
   const read = (p: string) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   const mv = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(mv.includes("captionLyrics({ filmPath: outPath"), "burned after the cut");
-  assert.ok(mv.includes("opts.songUrl ? [] : lyricLinesOf(scenes)"), "a merchant's own track is captioned from what is heard");
+  assert.ok(mv.includes("opts.songUrl ? [] : lyricLinesOf(sungOnly ? scenes.filter((s) => sungOnly!.has(s)) : scenes)"), "a merchant's own track is captioned from what is heard");
   const q = read("app/lib/job-queue.server.ts");
   assert.ok(q.includes('captions: payload.filmCaptions === "bold" || payload.filmCaptions === "subtitles" ? payload.filmCaptions : "off"'));
   const ui = read("app/routes/web.film.tsx");

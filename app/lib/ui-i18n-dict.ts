@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Scene {n} — the words heard over it": "Escena {n}: la letra que se oye encima",
   "We restarted while this was being written — press Start again.": "Reiniciamos mientras se escribía — pulsa Empezar de nuevo.",
   "How should it sound?": "¿Cómo debe sonar?",
   "slow and dark, heavy bass, a woman sings the hook…": "lenta y oscura, bajo pesado, una mujer canta el estribillo…",
@@ -5291,6 +5292,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Scene {n} — the words heard over it": "Scène {n} — les paroles entendues par-dessus",
   "We restarted while this was being written — press Start again.": "Nous avons redémarré pendant l'écriture — appuyez de nouveau sur Démarrer.",
   "How should it sound?": "Comment doit-elle sonner ?",
   "slow and dark, heavy bass, a woman sings the hook…": "lente et sombre, grosse basse, une femme chante le refrain…",
@@ -10556,6 +10558,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Scene {n} — the words heard over it": "Szene {n} — der Text, der darüber zu hören ist",
   "We restarted while this was being written — press Start again.": "Wir haben während des Schreibens neu gestartet — drücke noch einmal auf Start.",
   "How should it sound?": "Wie soll es klingen?",
   "slow and dark, heavy bass, a woman sings the hook…": "langsam und düster, schwerer Bass, eine Frau singt die Hook…",
@@ -15831,6 +15834,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Scene {n} — the words heard over it": "场景 {n} — 画面上听到的歌词",
   "We restarted while this was being written — press Start again.": "写作过程中我们重启了——请再按一次开始。",
   "How should it sound?": "想要什么样的声音？",
   "slow and dark, heavy bass, a woman sings the hook…": "慢而暗，重低音，女声唱副歌…",
@@ -21156,6 +21160,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Scene {n} — the words heard over it": "منظر {n} — اس پر سنائی دینے والے بول",
   "We restarted while this was being written — press Start again.": "لکھنے کے دوران ہم دوبارہ شروع ہوئے — دوبارہ اسٹارٹ دبائیں۔",
   "How should it sound?": "یہ کیسا سنائی دے؟",
   "slow and dark, heavy bass, a woman sings the hook…": "آہستہ اور گہرا، بھاری بیس، مکھڑا ایک عورت گاتی ہے…",

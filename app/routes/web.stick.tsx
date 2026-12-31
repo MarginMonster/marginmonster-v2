@@ -1,6 +1,8 @@
 /* STICK FIGURES (lib/stick-story.ts — the owner, 2026-12-23): a question, looked up and written, every line and drawing changed if they like,
  * a voice, the video made. Writing is free; making it is the only thing that costs. */
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import { SCRIPT_STATE_INTENT, useScriptJob } from "../components/film/useScriptJob";
+import type { ShouldRevalidateFunction } from "@remix-run/react";
 import { Link, useFetcher, useLoaderData } from "@remix-run/react";
 import { SlideConfirm } from "../components/SlideConfirm";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +32,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   const lang = await readUiLang(request);
   const form = await request.formData();
+  // THE STORY IS WRITTEN IN THE BACKGROUND (lib/script-jobs.server.ts — the launch must-do of 2026-12-18): the page gets a
+  // ticket at once and asks after it here; no request is held open while the writer thinks.
+  if (form.get("intent") === SCRIPT_STATE_INTENT) return json({ script: (await import("../lib/script-jobs.server")).scriptJobState(shop.id, form.get("id")) });
   const admin = isAdminEmail(account.email);
   if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) return json({ error: tr(lang, "Pick a plan to make this.") }, { status: 403 });
   const code = normalizeContentLang(shop.contentLang), spoken = LANGS[code] ? code : "en";
@@ -38,12 +43,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (n >= WRITES_A_DAY && !admin) return json({ error: tr(lang, "That's a lot of looking up for one day. Come back tomorrow.") }, { status: 429 });
     WRITES.set(shop.id, { day, n: n + 1 });
     const { NoSource, writeStick } = await import("../lib/stick-story.server");
-    try { return json({ story: await writeStick({ topic: String(form.get("topic") || "").slice(0, STICK_TOPIC_MAX), lang: LANGS[spoken] }) }); }
-    catch (e) {
-      if (e instanceof NoSource) return json({ error: tr(lang, "We couldn't find enough facts with a source for that. Try a more specific topic.") });
-      console.error(`[stick] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
-      return json({ error: tr(lang, "The story didn't come through. Try again.") });
-    }
+    const write = async (): Promise<Response> => {
+      try { return json({ story: await writeStick({ topic: String(form.get("topic") || "").slice(0, STICK_TOPIC_MAX), lang: LANGS[spoken] }) }); }
+      catch (e) {
+        if (e instanceof NoSource) return json({ error: tr(lang, "We couldn't find enough facts with a source for that. Try a more specific topic.") });
+        console.error(`[stick] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
+        return json({ error: tr(lang, "The story didn't come through. Try again.") });
+      }
+    };
+    if (form.get("bg") === "1") return json({ scriptJob: (await import("../lib/script-jobs.server")).startScriptJob(shop.id, "stick", write, { error: tr(lang, "The story didn't come through. Try again.") }) });
+    return write();
   }
   const story = stickStoryIn(form.get("story"));
   if (!story) return json({ error: tr(lang, "Give the story at least two lines.") }, { status: 400 });
@@ -66,6 +75,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 };
 
+// (asking after a story being written reloads nothing on the page — only its answer does)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) => (formData?.get("intent") === SCRIPT_STATE_INTENT ? false : defaultShouldRevalidate);
+
 type Answer = { story?: StickStory; job?: string; error?: string };
 
 export default function Stick() {
@@ -80,7 +92,7 @@ export default function Stick() {
   const [video, setVideo] = useState("");
   const [err, setErr] = useState("");
   const [playing, setPlaying] = useState("");
-  const writer = useFetcher<Answer>();
+  const writer = useScriptJob<Answer>("stick", t("We restarted while this was being written — press Start again."));
   const maker = useFetcher<Answer>();
   const writing = writer.state !== "idle", sending = maker.state !== "idle";
   const script = useRef<HTMLElement>(null);

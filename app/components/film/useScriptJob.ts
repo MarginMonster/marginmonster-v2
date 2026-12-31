@@ -39,7 +39,7 @@ export const ticketNote = (id: string, fields: Fields | null, now: number): stri
   return full.length <= 60_000 ? full : JSON.stringify({ id, at: now });
 };
 
-export function useScriptJob<T extends { error?: string }>(name: string, lostMessage: string): { data: T | undefined; state: "idle" | "submitting"; submit: (fields: Fields, opts?: Opts) => void; ahead: number; resumed: boolean; asked: Fields | null } {
+export function useScriptJob<T extends { error?: string }>(name: string, lostMessage: string): { data: T | undefined; state: "idle" | "submitting"; submit: (fields: Fields, opts?: Opts) => void; ahead: number; resumed: boolean; asked: Fields | null; sent: Fields | null } {
   const main = useFetcher<T & { scriptJob?: string }>();
   const poll = useFetcher<{ script?: Answer }>();
   const revalidator = useRevalidator();
@@ -127,5 +127,7 @@ export function useScriptJob<T extends { error?: string }>(name: string, lostMes
     done();
     main.submit({ ...fields, bg: "1" }, { method: "post" });
   };
-  return { data, state: main.state !== "idle" || job ? "submitting" : "idle", submit, ahead, resumed, asked: resumed ? last.current : null };
+  const busy = main.state !== "idle" || !!job;
+  // (`sent`: what is being written right now — a fetcher's `formData`, for a page that reads what it asked)
+  return { data, state: busy ? "submitting" : "idle", submit, ahead, resumed, asked: resumed ? last.current : null, sent: busy ? last.current : null };
 }

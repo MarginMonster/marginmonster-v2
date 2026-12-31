@@ -288,3 +288,96 @@ export function withoutStageNotes(captions: Array<string | null | undefined>): {
   const fixed: number[] = [];
   return { captions: clean.map((c, i) => { if (!isStageNote(c)) return c; fixed.push(i); return hook; }), fixed };
 }
+
+/* THE NET, part four — THE SHEET IS REFITTED TO THE SINGER (measured on the bench, 2026-12-31, after part one shipped):
+ * the engine does not hold a pace per line. An R&B duet at 96 bpm took about NINE seconds a line (twelve lines, last
+ * word at 112 s of a 60 s video — and sung again 35% faster it still ended at 94 s); a rock song briefed at 132 bpm
+ * came back at 95; a trap verse ran twice as fast as its sheet and was done by the middle of the video. Tempo cannot
+ * close gaps like those. So the first take is MEASURED — how long this singer, in this style, really takes over a
+ * line — and when it misses badly the second take is sung from a sheet that fits that pace:
+ *   · too slow → only the lines there is time for (the opening, every featured singer's line, the hook, the
+ *     closing line — the middle of the verses goes first);
+ *   · too fast → the hook comes round again after each chorus and once more at the end, as a song's does.
+ * The scenes keep their pictures either way; what is on screen as lyrics is what was sung. */
+export const REFIT_SLOW = 2;
+export const REFIT_FAST = 3;
+/** the first word of a song as it is used: the opening is cut down to this (introCut) */
+export const SUNG_FROM_SECONDS = 3.5;
+/** How many lines this singer gets through in the video, by the pace of the take just heard (null: not measurable). */
+export function linesThatFit(o: { sungEnd: number | null | undefined; lines: number; targetSecs: number; firstWord?: number }): { per: number; fit: number } | null {
+  const end = Number(o.sungEnd), first = Math.max(0, o.firstWord ?? SUNG_FROM_SECONDS);
+  if (!(end > first + 2) || !(o.lines >= 2) || !(o.targetSecs > first + 6)) return null;
+  const per = (end - first) / o.lines;
+  return { per, fit: Math.max(1, Math.floor((o.targetSecs - first - 1.5) / per)) };
+}
+const sheetLines = (caption: string): string[] => String(caption || "").split(/\s*\/\s*/).map((l) => l.trim()).filter(Boolean);
+const sheetNorm = (l: string): string => l.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+/** the scenes whose lines are the song's hook: mostly lines that are sung somewhere else too */
+export function chorusScenes(captions: ReadonlyArray<string>): number[] {
+  const seen = new Map<string, number>();
+  for (const c of captions) for (const l of sheetLines(c)) seen.set(sheetNorm(l), (seen.get(sheetNorm(l)) || 0) + 1);
+  return captions.map((c, i) => { const ls = sheetLines(c); return ls.length && ls.filter((l) => (seen.get(sheetNorm(l)) || 0) > 1).length * 2 >= ls.length ? i : -1; }).filter((i) => i >= 0);
+}
+/** TOO SLOW: which scenes' lines stay, for `keep` lines — the opening and the closing line, a line for every featured
+ *  singer, the hook once (where it last comes round), then the rest spread as evenly as the song allows. */
+export function keepLines(o: { captions: ReadonlyArray<string>; singers?: ReadonlyArray<number>; keep: number }): number[] {
+  const units = o.captions.map((c) => sheetLines(c).length);
+  const have = units.map((u, i) => (u > 0 ? i : -1)).filter((i) => i >= 0);
+  const total = have.reduce((n, i) => n + units[i], 0);
+  if (!have.length || total <= o.keep) return have;
+  const first = have[0], last = have[have.length - 1];
+  const order: number[] = [first, last];
+  const whos = [...new Set((o.singers || []).filter((w) => w >= 0))];
+  for (const w of whos) { const i = have.find((k) => (o.singers || [])[k] === w); if (i != null) order.push(i); }
+  const hooks = chorusScenes(o.captions).filter((i) => i !== last);
+  if (hooks.length) order.push(hooks[hooks.length - 1]);
+  for (const i of have) if ((o.singers || [])[i] >= 0) order.push(i);
+  // the rest: each time, the scene farthest from everything already kept (so no long stretch of the song goes missing)
+  const rest = have.filter((i) => !order.includes(i));
+  while (rest.length) {
+    const chosen = [...new Set(order)];
+    let best = 0, far = -1;
+    rest.forEach((i, k) => { const d = Math.min(...chosen.map((c) => Math.abs(c - i))); if (d > far) { far = d; best = k; } });
+    order.push(rest.splice(best, 1)[0]);
+  }
+  const kept: number[] = [];
+  let n = 0;
+  for (const i of [...new Set(order)]) { if (n + units[i] > Math.max(o.keep, 2) && kept.length >= 2) continue; kept.push(i); n += units[i]; }
+  return kept.sort((a, b) => a - b);
+}
+/** THE SECOND TAKE'S SHEET, in the order it is sung: `kept` says which scenes' lines are still in it (null: all of them). */
+export function refitSheet(o: { captions: ReadonlyArray<string>; singers?: ReadonlyArray<number>; fit: number }): { captions: string[]; kept: number[] | null; added: number } | null {
+  const units = o.captions.map((c) => sheetLines(c).length);
+  const total = units.reduce((a, b) => a + b, 0);
+  if (total < 2) return null;
+  if (o.fit <= total - REFIT_SLOW) {
+    const kept = keepLines({ captions: o.captions, singers: o.singers, keep: Math.max(4, o.fit) });
+    return kept.length < units.filter((u) => u > 0).length ? { captions: kept.map((i) => o.captions[i]), kept, added: 0 } : null;
+  }
+  if (o.fit >= total + REFIT_FAST) {
+    // (at most as much again: a hook heard four times running is not a song)
+    let need = Math.min(o.fit - total, total);
+    const ch = chorusScenes(o.captions);
+    const sung = o.captions.map((_, i) => i).filter((i) => units[i] > 0);
+    // a song with no line sung twice: its closing two lines are what comes round
+    const hook = ch.length ? ch : sung.slice(-2);
+    const isHook = (i: number) => hook.includes(i);
+    const out: string[] = [];
+    let added = 0, block: number[] = [];
+    for (const i of sung) {
+      out.push(o.captions[i]);
+      if (isHook(i)) block.push(i);
+      const ends = block.length && !isHook(sung[sung.indexOf(i) + 1] ?? -1);
+      if (ends) {
+        const n = block.reduce((a, k) => a + units[k], 0);
+        if (need >= n && i !== sung[sung.length - 1]) { for (const k of block) out.push(o.captions[k]); need -= n; added += n; }
+        block = [];
+      }
+    }
+    const lastBlock = hook.filter((i) => units[i] > 0).slice(-2);
+    const n = lastBlock.reduce((a, k) => a + units[k], 0);
+    if (n && need >= n) { for (const k of lastBlock) out.push(o.captions[k]); need -= n; added += n; }
+    return added ? { captions: out, kept: null, added } : null;
+  }
+  return null;
+}

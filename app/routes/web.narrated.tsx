@@ -6,6 +6,8 @@
  * written, and STORIES made up from the member's idea. A cover opens its panel: the topic, who tells it, the length, the shape. "Write
  * my script" hands all of it to the film page in this tab (packTell), which opens on the script being written. NOTHING IS SPENT here. */
 import { json, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import { SCRIPT_STATE_INTENT, useScriptJob } from "../components/film/useScriptJob";
+import type { ShouldRevalidateFunction } from "@remix-run/react";
 import { Link, useFetcher, useLoaderData, useNavigate, useSearchParams } from "@remix-run/react";
 import { useEffect, useRef, useState } from "react";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -37,6 +39,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   const lang = await readUiLang(request);
   const form = await request.formData();
+  // THE LOOK-UP RUNS IN THE BACKGROUND (lib/script-jobs.server.ts — the launch must-do of 2026-12-18): the page gets a
+  // ticket at once and asks after it here; no request is held open while sources are read.
+  if (form.get("intent") === SCRIPT_STATE_INTENT) return json({ script: (await import("../lib/script-jobs.server")).scriptJobState(shop.id, form.get("id")) });
   const f = tellFormat(form.get("format"));
   const idea = String(form.get("idea") || "").replace(/\s+/g, " ").trim().slice(0, 400);
   if (!f?.truth || idea.length < 4) return json({ error: tr(lang, "Tell us what it's about first.") }, { status: 400 });
@@ -47,14 +52,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (n >= LOOKS_A_DAY && !isAdminEmail(account.email)) return json({ error: tr(lang, "That's a lot of looking up for one day. Come back tomorrow.") }, { status: 429 });
   LOOKS.set(shop.id, { day, n: n + 1 });
   const { NoFacts, findFacts } = await import("../lib/story-facts.server");
-  try {
-    return json({ facts: await findFacts({ format: f.key, idea, secs: Math.max(8, Math.min(300, Number(form.get("secs")) || 30)) }), idea });
-  } catch (e) {
-    if (e instanceof NoFacts) return json({ error: tr(lang, "We couldn't find enough facts with a source for that. Try a more specific topic.") });
-    console.error(`[facts] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
-    return json({ error: tr(lang, "The look-up didn't go through. Try again.") });
-  }
+  const find = async (): Promise<Response> => {
+    try {
+      return json({ facts: await findFacts({ format: f.key, idea, secs: Math.max(8, Math.min(300, Number(form.get("secs")) || 30)) }), idea });
+    } catch (e) {
+      if (e instanceof NoFacts) return json({ error: tr(lang, "We couldn't find enough facts with a source for that. Try a more specific topic.") });
+      console.error(`[facts] ${e instanceof Error ? e.message.slice(0, 300) : e}`);
+      return json({ error: tr(lang, "The look-up didn't go through. Try again.") });
+    }
+  };
+  if (form.get("bg") === "1") return json({ scriptJob: (await import("../lib/script-jobs.server")).startScriptJob(shop.id, "facts", find, { error: tr(lang, "The look-up didn't go through. Try again.") }) });
+  return find();
 };
+
+// (asking after a look-up reloads nothing on the page — only its answer does)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) => (formData?.get("intent") === SCRIPT_STATE_INTENT ? false : defaultShouldRevalidate);
 
 const LINE = "The night shift was supposed to be easy, but at three in the morning the call light in room nine came on, and room nine had been empty for years.".split(" ");
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -78,7 +90,9 @@ export default function Narrated() {
   const [caps, setCaps] = useState<CaptionStyle>("highlight");
   const [lang, setLang] = useState(d.lang);
   const langFetcher = useFetcher();
-  const look = useFetcher<{ facts?: Fact[]; idea?: string; error?: string }>();
+  const look = useScriptJob<{ facts?: Fact[]; idea?: string; error?: string }>("facts", t("The look-up didn't go through. Try again."));
+  // (a look-up still running when the page was closed: its idea is back in the box, so its facts show when they land)
+  useEffect(() => { const was = look.resumed ? look.asked?.idea : ""; if (was) setIdea(was); }, [look.resumed]); // eslint-disable-line react-hooks/exhaustive-deps
   const engine = full ? TELL_ENGINES.full : TELL_ENGINES.hd;
   const rate = filmQuote({ way: "narrated", still, scenes: 6, ...(still ? {} : { engine }) }).rate;
   const secs = STOPS[at];
