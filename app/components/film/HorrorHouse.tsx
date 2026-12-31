@@ -1184,7 +1184,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
 
             {/* (v2, the way already chosen: this step was only the shape, and the shape is in the length card — 2026-12-23) */}
             {v2 && lockWay && shape ? null : <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 ? t("Type of video") : t(room.pick)}</span>
+              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 && room.kind !== "anime" ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}

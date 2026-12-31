@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILL_FRAME, RIDE_CAM, RIDE_MAX_COSTARS, SENSE_RULES, carInScene, hasBars, highScene, momentLine, rideFrame, rideScene, sameCar, senseMotion, senseStill } from "../app/lib/mv-sense.ts";
+import { FILL_FRAME, RIDE_CAM, RIDE_MAX_COSTARS, SENSE_RULES, carInScene, hasBars, highScene, momentLine, rideFrame, rideScene, sameCar, senseMotion, senseStill, unnamedExtras } from "../app/lib/mv-sense.ts";
 import { CAST_PROMPT_MAX, SOLO_EDIT_MAX, castCheckPrompt, castFaults, castFix, castStillPrompt, defaultCostars, parseCastCheck, sceneCast, soloEditPrompt } from "../app/lib/mv-cast.ts";
 import { SHOT_NOTES } from "../app/lib/mv-pace.ts";
 import { FEATURE_VOCAL_TRIM_DB } from "../app/lib/mv-feature.ts";
@@ -442,4 +442,30 @@ test("everyone a scene names is drawn — so the writer names nobody as the owne
   assert.ok(ui.includes("if (c.bars === true) return t(\"Bars round the picture\");") && !ui.includes("t(\"Black bars\")"));
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   assert.equal(dict.split(`\n  ${JSON.stringify("Bars round the picture")}:`).length - 1, 5);
+});
+
+/* ---- 12-30: nobody but the cast has a name ---- */
+test("a solo video's invented extras lose their names; the cast's names and ordinary words are untouched", () => {
+  const live = [
+    "A sprawling city rooftop glows under night sky, string lights glittering, OMAR small in frame walking across the open deck toward the skyline view",
+    "OMAR sings straight to camera on the rooftop, string lights behind him, Dasha and Kian dancing softly in the blurred background near the railing, at night.",
+    "Dasha and Kian dance freely across the open rooftop floor, arms moving to the beat, OMAR nearby stepping in rhythm, city lights sparkling behind them, at night.",
+    "OMAR leans on the bar beside Dasha, her glass raised. Kian's jacket hangs on a stool.",
+  ];
+  const out = unnamedExtras(live, ["OMAR"]);
+  assert.equal(out[0], live[0]);
+  assert.equal(out[1], "OMAR sings straight to camera on the rooftop, string lights behind him, two friends dancing softly in the blurred background near the railing, at night.");
+  assert.ok(out[2].startsWith("Two friends dance freely across the open rooftop floor"));
+  assert.equal(out[3], "OMAR leans on the bar beside a friend, her glass raised. A friend's jacket hangs on a stool.");
+  assert.ok(!/Dasha|Kian/.test(out.join(" ")));
+  // the cast keep their names — picked co-stars, in any case
+  const cast = ["OMAR and Valentina dance by the pool while MEI and KEIKO laugh at the bar."];
+  assert.deepEqual(unnamedExtras(cast, ["Omar", "VALENTINA", "Mei", "Keiko"]), cast);
+  // places and things are not people: nothing they do makes them one, and a word also written small is a word
+  const places = ["Brooklyn and Manhattan glitter across the river.", "Gold and Silver chains swing as OMAR dances; gold light everywhere, silver rims."];
+  assert.deepEqual(unnamedExtras(places, ["OMAR"]), places);
+  // three of them
+  assert.equal(unnamedExtras(["OMAR raps while Jay, Tino and Rae cheer behind him."], ["OMAR"])[0], "OMAR raps while three friends cheer behind him.");
+  const eng = read("app", "lib", "film-engine.server.ts");
+  assert.ok(eng.includes("const plain = unnamedExtras(list.map((s) => s.visual), [artistName, ...castNames, ...castPicked.map((c) => c?.name)]);"));
 });

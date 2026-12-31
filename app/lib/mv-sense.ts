@@ -271,6 +271,46 @@ export function sameCar(visuals: string[]): string[] {
 }
 
 /** The same rules as the song WRITER is given them — before a scene is written. */
+/* NOBODY BUT THE CAST HAS A NAME (2026-12-30, the launch walk). A solo video with OMAR was written "Dasha and Kian dancing softly
+ * in the blurred background" — two people nobody cast, named, in words the maker reads and edits. The writer is told never to
+ * name them and still does, so the words are put right here: a run of given names ("Dasha and Kian", "Dasha, Kian and Lou")
+ * that are not the cast's, where the words make them PEOPLE (they dance, laugh, stand…, or someone is with / beside them),
+ * is said by what they are — "two friends" — and a later lone "Dasha" is "a friend". A word that also appears in lower case
+ * anywhere in the scenes is an ordinary word, never a name; the cast's own names are never touched. */
+const EXTRA_DOES = "danc|sway|laugh|cheer|clap|sing|walk|step|jump|lean|stand|sit|wav|toast|rais|spin|groov|bounc|nod|join|vib|mov|pos|play|run|hug|smil|watch|hold|turn|point|shout|whisper|grin";
+const COUNT_WORD = ["", "a", "two", "three", "four", "five"];
+export function unnamedExtras(visuals: string[], cast: ReadonlyArray<string | null | undefined>): string[] {
+  const known = new Set(cast.map((c) => (c || "").trim().toLowerCase()).filter(Boolean));
+  const all = visuals.join("\n");
+  const NAME = "\\p{Lu}\\p{Ll}{2,11}";
+  const isName = (w: string) => !known.has(w.toLowerCase()) && !new RegExp(`(?<![\\p{L}])${w.toLowerCase()}(?![\\p{L}])`, "u").test(all);
+  const run = new RegExp(`(?<![\\p{L}'’])(${NAME}(?:, ${NAME})*,? and ${NAME})(?![\\p{L}])`, "gu");
+  const found = new Set<string>();
+  const sayRun = (text: string): string => text.replace(run, (m: string, _g: string, at: number) => {
+    const names = m.split(/, | and |,/).map((x) => x.trim()).filter(Boolean);
+    if (names.length > 5 || !names.every(isName)) return m;
+    const before = text.slice(Math.max(0, at - 24), at);
+    const after = text.slice(at + m.length, at + m.length + 48).split(/[.;]/)[0];
+    const people = new RegExp(`^,?\\s+(?:(?:are|both|all)\\s+)?(?:\\p{Ll}+ly\\s+)?(?:${EXTRA_DOES})\\p{Ll}*`, "u").test(after) || /\b(?:beside|alongside|joins?|hugs?|friends?)\s+$/i.test(before);
+    if (!people) return m;
+    names.forEach((n) => found.add(n));
+    const said = `${COUNT_WORD[names.length]} friends`;
+    return /(?:^|[.!?]\s+)$/.test(text.slice(0, at)) ? said[0].toUpperCase() + said.slice(1) : said;
+  });
+  const out = visuals.map((v) => sayRun(v || ""));
+  if (!found.size) return visuals;
+  return out.map((v) => {
+    let o = v;
+    for (const n of found) {
+      o = o.replace(new RegExp(`(^|[.!?]\\s+)${n}['’]s(?![\\p{L}])`, "gu"), "$1A friend's")
+        .replace(new RegExp(`(?<![\\p{L}])${n}['’]s(?![\\p{L}])`, "gu"), "a friend's")
+        .replace(new RegExp(`(^|[.!?]\\s+)${n}(?![\\p{L}])`, "gu"), "$1A friend")
+        .replace(new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])`, "gu"), "a friend");
+    }
+    return o;
+  });
+}
+
 export const SENSE_RULES =
   `REAL-WORLD SENSE — every VISUAL must be something a real crew could film with real people. The AI video model animates exactly what you write, so anything that makes no physical sense comes out absurd:\n` +
   `  • A CAR (or truck, bike…): people in it SIT in its seats — nobody stands, dances or walks in or on a vehicle. Film it PARKED (leaning on it, sitting on the hood, stepping out of it) or from INSIDE, close on the faces with the lights passing — never a wide shot of people riding along in an open car. Say what KIND of car it is (e.g. "a black 1969 Mustang convertible") and use those SAME words every time it appears in a VISUAL — never shortened to "the Mustang" or "the car"; the same person drives it throughout. (That is for the pictures: the LYRICS never need to name the car at all.)\n` +

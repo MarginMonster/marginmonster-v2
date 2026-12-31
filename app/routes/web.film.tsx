@@ -6587,7 +6587,8 @@ export default function FilmStudio() {
           title card, into THAT format's builder (no doom-scroll past tiles you aren't using). */}
       {/* A MUSIC VIDEO IN THE MAKING IS KEPT (mv-draft.ts): found in this browser on arrival, offered back
           with one tap. "Not now" only puts the card away — nothing is thrown out. */}
-      {draft && !seeds && (
+      {/* (…offered in the lobby and in the Music room — it stood on top of every other room and its builder too, 12-30) */}
+      {draft && !seeds && (!room || room.kind === "music") && (
         <div className="mm-kept" role="status">
           {draft.seeds.imgs.find(Boolean) ? <img className="mm-kept-pic" src={draft.seeds.imgs.find(Boolean) as string} alt="" /> : null}
           <div className="mm-kept-txt">

@@ -50,7 +50,7 @@ import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, t
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles } from "./mv-feature";
 import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
-import { SENSE_RULES, sameCar, sameTime } from "./mv-sense";
+import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
 import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
@@ -2559,6 +2559,9 @@ export async function previewFilmTreatment(opts: {
     // was drawn at sunset in a night video
     const timed = sameTime(list.map((s) => s.visual));
     list = list.map((s, i) => ({ ...s, visual: timed[i] || s.visual }));
+    // …and NOBODY BUT THE CAST HAS A NAME (mv-sense.ts unnamedExtras): "Dasha and Kian dancing" in a solo video is "two friends dancing"
+    const plain = unnamedExtras(list.map((s) => s.visual), [artistName, ...castNames, ...castPicked.map((c) => c?.name)]);
+    list = list.map((s, i) => ({ ...s, visual: plain[i] || s.visual }));
   }
   // THE STAR TELLS IT: the words are "I", the pictures are still drawn from a NAME (character-series.ts)
   if (teller) list = list.map((s) => ({ ...s, visual: tellerVisual(s.visual, teller) }));
