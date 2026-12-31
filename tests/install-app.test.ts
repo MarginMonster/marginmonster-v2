@@ -41,8 +41,8 @@ test("on the dashboard, under the hero — drawn only after the page is awake, 4
   assert.ok(page.includes("<style dangerouslySetInnerHTML={{ __html: INSTALL_CSS }} />"));
   const c = read("app/components/InstallApp.tsx");
   assert.ok(c.includes("const [way, setWay] = useState<\"prompt\" | \"ios\" | null>(null);") && c.includes("if (!way) return null;"), "nothing on the server or the first pass");
-  assert.ok(c.includes(".em-inst-btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;"));
-  assert.ok(c.includes(".em-inst-x{width:44px;height:44px;"));
+  assert.ok(c.includes(".em-inst-btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;white-space:nowrap;"));
+  assert.ok(c.includes(".em-inst-x{flex:0 0 44px;width:44px;height:44px;"));
   assert.ok(c.includes(`window.addEventListener("appinstalled", done);`));
-  assert.ok(c.includes(`{t("Save EasyMode to your Home Screen")}`) && c.includes(`{t("Tap the Share button")}`) && c.includes(`{t("Choose “Add to Home Screen”")}`));
+  assert.ok(c.includes(`{t("Save to Home Screen")}`) && c.includes(`{t("Tap the Share button")}`) && c.includes(`{t("Choose “Add to Home Screen”")}`));
 });

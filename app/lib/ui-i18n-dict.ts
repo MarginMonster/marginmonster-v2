@@ -9,7 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
-  "Save EasyMode to your Home Screen": "Guarda EasyMode en tu pantalla de inicio",
+  "Save to Home Screen": "Guardar en pantalla de inicio",
   "Tap the Share button": "Toca el botón Compartir",
   "Choose “Add to Home Screen”": "Elige «Añadir a pantalla de inicio»",
   "Studio session": "Sesión de estudio",
@@ -5306,7 +5306,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
-  "Save EasyMode to your Home Screen": "Ajoutez EasyMode à votre écran d’accueil",
+  "Save to Home Screen": "Ajouter à l’écran d’accueil",
   "Tap the Share button": "Touchez le bouton Partager",
   "Choose “Add to Home Screen”": "Choisissez « Sur l’écran d’accueil »",
   "Studio session": "Session studio",
@@ -10586,7 +10586,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
-  "Save EasyMode to your Home Screen": "EasyMode zum Home-Bildschirm hinzufügen",
+  "Save to Home Screen": "Zum Home-Bildschirm",
   "Tap the Share button": "Tippe auf „Teilen“",
   "Choose “Add to Home Screen”": "Wähle „Zum Home-Bildschirm“",
   "Studio session": "Studio-Session",
@@ -15876,7 +15876,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
-  "Save EasyMode to your Home Screen": "把 EasyMode 添加到主屏幕",
+  "Save to Home Screen": "添加到主屏幕",
   "Tap the Share button": "点按“分享”按钮",
   "Choose “Add to Home Screen”": "选择“添加到主屏幕”",
   "Studio session": "录音棚现场",
@@ -21216,7 +21216,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
-  "Save EasyMode to your Home Screen": "EasyMode کو اپنی ہوم اسکرین پر محفوظ کریں",
+  "Save to Home Screen": "ہوم اسکرین پر محفوظ کریں",
   "Tap the Share button": "شیئر بٹن دبائیں",
   "Choose “Add to Home Screen”": "”ہوم اسکرین میں شامل کریں“ چنیں",
   "Studio session": "اسٹوڈیو سیشن",

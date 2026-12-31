@@ -52,7 +52,7 @@ export function InstallApp() {
       <div className="em-inst-row">
         <button type="button" className="em-inst-btn" onClick={tap} aria-expanded={way === "ios" ? open : undefined}>
           <img src="/app/icon-192.png?v=1" alt="" width={28} height={28} />
-          <span>{t("Save EasyMode to your Home Screen")}</span>
+          <span>{t("Save to Home Screen")}</span>
         </button>
         <button type="button" className="em-inst-x" onClick={dismiss} aria-label={t("Dismiss")}>✕</button>
       </div>
@@ -73,11 +73,11 @@ export function InstallApp() {
 export const INSTALL_CSS = `
 .em-inst{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;}
 .em-inst-row{display:inline-flex;align-items:center;gap:4px;}
-.em-inst-btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:6px 16px 6px 8px;border-radius:999px;border:1px solid var(--line2,#D7DCCB);background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 6px 16px -12px rgba(20,32,26,.55);transition:border-color .14s,transform .14s;}
+.em-inst-btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;white-space:nowrap;padding:6px 16px 6px 8px;border-radius:999px;border:1px solid var(--line2,#D7DCCB);background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 6px 16px -12px rgba(20,32,26,.55);transition:border-color .14s,transform .14s;}
 .em-inst-btn:hover{border-color:#0C7A46;}
 .em-inst-btn:active{transform:scale(.98);}
 .em-inst-btn img{width:28px;height:28px;border-radius:8px;display:block;box-shadow:0 0 0 1px rgba(20,32,26,.1);}
-.em-inst-x{width:44px;height:44px;border:0;background:none;color:var(--ink2,#4A554E);font-size:13px;cursor:pointer;border-radius:999px;}
+.em-inst-x{flex:0 0 44px;width:44px;height:44px;border:0;background:none;color:var(--ink2,#4A554E);font-size:13px;cursor:pointer;border-radius:999px;}
 .em-inst-x:hover{color:var(--ink,#14201A);}
 .em-inst-steps{list-style:none;margin:0;padding:10px 14px;display:flex;flex-direction:column;gap:8px;border-radius:14px;border:1px solid var(--line2,#D7DCCB);background:var(--card,#fff);color:var(--ink,#14201A);font-size:13.5px;text-align:left;}
 .em-inst-steps li{display:flex;align-items:center;gap:10px;}
