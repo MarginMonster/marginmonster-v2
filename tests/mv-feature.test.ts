@@ -796,3 +796,14 @@ test("where a featured line is really sung: her scene changes places with the sc
   assert.ok(pipe.includes("scenes.forEach((s, i) => { s.kind = rolesNow[i]; });"), "a scene keeps its kind where it goes");
   assert.ok(pipe.indexOf("const moves = featureMoves(") < pipe.indexOf("const mixed = await mixFeaturedVoices("), "before the voices are mixed");
 });
+
+test("the star's own voice: a switch in the room, and whose voice it is is decided on the server", () => {
+  const ui = read("app", "routes", "web.film.tsx");
+  // the page asks; it never says which voice
+  assert.ok(ui.includes(`{tmpl?.lipSyncSinger && singVoice && artistPick && songSource !== "upload" && <input type="hidden" name="filmSingVoice" value="1" />}`));
+  assert.ok(ui.includes(`<button type="button" role="switch" aria-checked={singVoice} data-starvoice=""`), "the star's row under Who sings?");
+  assert.ok(ui.includes(`{artistPick && songSource !== "upload" && canSingImg(artistPick) ? (`), "only a star who has a voice of their own, never over a brought song");
+  const act = ui.slice(ui.indexOf(`const genSingVoice = ((form.get("filmSingVoice") as string) || "") === "1";`), ui.indexOf("// Pre-approved per-scene STILLS"));
+  assert.ok(act.includes(`let genArtistVoiceId = "";`) && !act.includes(`form.get("filmArtistVoiceId")`), "an id the page sends is never used");
+  assert.ok(act.includes(`const v = await (await import("../lib/mv-voices.server")).singVoiceForImg(shop.id, star); if (v) genArtistVoiceId = v.voiceId;`));
+});

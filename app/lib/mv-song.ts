@@ -435,3 +435,19 @@ export function breakCutFilter(cuts: ReadonlyArray<{ from: number; to: number }>
   for (let k = 1; k <= cuts.length; k++) { const out = k === cuts.length ? "o" : `x${k}`; parts.push(`[${last}][p${k}]acrossfade=d=0.02:c1=tri:c2=tri[${out}]`); last = out; }
   return parts.join(";");
 }
+
+/* THE NET, part six — A THIRD TAKE WHEN THE SECOND OVER-CORRECTS (seen live the day part four shipped, 2026-12-31): the
+ * engine does not sing at the same pace from take to take either — a rock song measured 5.0 s a line and ran to 83 s;
+ * its refitted second take sang 2.9 s a line and was over at 32 s of a 60 s video. One measurement is not the singer's
+ * pace. When the second take is still a bad miss, the two measured paces are averaged (their geometric mean) and the
+ * sheet is refitted once more; the best of the three takes is kept. Never a fourth. */
+export const sheetLineCount = (captions: ReadonlyArray<string>): number => captions.reduce((n, c) => n + sheetLines(c).length, 0);
+/** seconds a line, as a take was heard to sing its sheet (null: not measurable) */
+export function paceOf(sungEnd: number | null | undefined, lines: number, firstWord = SUNG_FROM_SECONDS): number | null {
+  const end = Number(sungEnd);
+  return end > firstWord + 2 && lines >= 2 ? (end - firstWord) / lines : null;
+}
+/** how many lines fit the video at the pace between two measured ones */
+export function linesAtMidPace(a: number, b: number, targetSecs: number, firstWord = SUNG_FROM_SECONDS): number {
+  return Math.max(1, Math.floor((targetSecs - firstWord - 1.5) / Math.sqrt(a * b)));
+}

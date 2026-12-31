@@ -231,3 +231,21 @@ test("part five: a long break with nobody singing is taken in — whole bars, on
   assert.ok(pipe.includes("takeWords.set(out, heard.map((w) => ({ start: w.start - cut, end: w.end - cut })));"), "the words are kept in the trimmed song's own time");
   assert.ok(pipe.indexOf("if (!songPath && opts.songUrl)") < pipe.indexOf("await tightenBreaks(opened);"), "a merchant's own track is never cut");
 });
+
+test("part six: a second take that over-corrects gets a third, at the pace between the two", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  // 2026-12-31, live: a rock song — 16 lines, last word at 83.5 s (5.0 s a line); refitted to 10 lines it ended at 32.2 s
+  const p1 = m.paceOf(83.5, 16)!, p2 = m.paceOf(32.2, 10)!;
+  assert.ok(Math.abs(p1 - 5.0) < 0.01 && Math.abs(p2 - 2.87) < 0.01);
+  const fit = m.linesAtMidPace(p1, p2, 60);
+  assert.ok(fit >= 13 && fit <= 15, `between ten lines (too few) and sixteen (too many): ${fit}`);
+  assert.equal(m.paceOf(null, 12), null);
+  assert.equal(m.paceOf(4, 12), null, "a take with next to nothing sung is not a measurement");
+  assert.equal(m.sheetLineCount(["a b / c d", "", "e f"]), 3);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes("if (per2 != null && resingAt(offNow) != null) {"), "only when the second take is still a bad miss");
+  assert.ok(pipe.includes("if (lines3 !== lines2) {"), "never the same sheet a third time");
+  assert.ok(pipe.includes("const keep3 = takeScore(off3) < takeScore(offNow);"), "the best of the three is kept");
+  assert.ok(pipe.includes(`await ckpt({ ckSongKept: refit3?.kept ? refit3.kept.join(",") : "" });`), "what is sung is remembered — or forgotten, when the third take sings every line");
+  assert.equal(pipe.split("await tightenBreaks(third);").length - 1, 1);
+});

@@ -42,7 +42,7 @@ import {
 import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
-import { afterCuts, breakCutFilter, breakCuts, linesThatFit, refitSheet } from "./mv-song";
+import { afterCuts, breakCutFilter, breakCuts, linesAtMidPace, linesThatFit, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -1285,7 +1285,31 @@ export async function generateMusicVideo(opts: {
           songRefit = refit.kept ? `kept ${refit.kept.length} scenes' lines` : `hook again, ${refit.added} more lines`;
           if (refit.kept) { sungOnly = new Set(refit.kept.map((i) => scenes[i])); await ckpt({ ckSongKept: refit.kept.join(",") }); }
         }
-      } catch (e) { console.error(`[musicvideo] the song could not be sung again from a refitted sheet — the first take is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+        // PART SIX — the second take is still a bad miss (the singer's pace changed between the two): the sheet is
+        // refitted once more to the pace BETWEEN the two measured, and the best of the three takes is kept.
+        const lines2 = sheetLineCount(refit.captions);
+        const per2 = paceOf(again.sungEnd, lines2);
+        const offNow = keep ? off2 : off;
+        if (per2 != null && resingAt(offNow) != null) {
+          const caps = scenes.map((s) => s.caption || "");
+          const refit3 = refitSheet({ captions: caps, singers: scenes.map((s) => singerOf(s, extraNames)), fit: linesAtMidPace(pace.per, per2, N * D) });
+          const lines3 = refit3 ? sheetLineCount(refit3.captions) : sungLines;
+          if (lines3 !== lines2) {
+            const sheet3 = !refit3 ? sheet : fullLength ? fullSongSheet(refit3.captions.map((caption) => ({ caption }))) : fitLyricLines(refit3.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
+            const third = await trimSongIntro(await singToDisk(sheet3, soundOf(treatment.musicMood), { fullLength }), base);
+            await tightenBreaks(third);
+            const off3 = fitRatio(third.sungEnd, N * D);
+            const keep3 = takeScore(off3) < takeScore(offNow);
+            console.log(`[musicvideo] the second take sang about ${per2.toFixed(1)}s a line (the first ${pace.per.toFixed(1)}s) — sung a third time from ${lines3} of ${sungLines} lines: last word at ${third.sungEnd == null ? "?" : third.sungEnd.toFixed(1)}s — ${keep3 ? "the third take is kept" : "the earlier take is kept"}`);
+            if (keep3) {
+              opened = third;
+              songRefit = !refit3 ? "third take, every line" : refit3.kept ? `third take, kept ${refit3.kept.length} scenes' lines` : `third take, hook again, ${refit3.added} more lines`;
+              sungOnly = refit3?.kept ? new Set(refit3.kept.map((i) => scenes[i])) : null;
+              await ckpt({ ckSongKept: refit3?.kept ? refit3.kept.join(",") : "" });
+            }
+          }
+        }
+      } catch (e) { console.error(`[musicvideo] the song could not be sung again from a refitted sheet — the take in hand is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     } else if (by != null) {
       try {
         const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);

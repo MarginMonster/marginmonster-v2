@@ -1642,7 +1642,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const genCastGenders = parseCastGenders(form.get("filmCastGenders") as string);
     // Avatar-voice singing (opt-in beta) — sing the song in the picked avatar's OWN voice (seed-vc).
     const genSingVoice = ((form.get("filmSingVoice") as string) || "") === "1";
-    const genArtistVoiceId = ((form.get("filmArtistVoiceId") as string) || "").trim().slice(0, 80);
+    // (THE STAR'S OWN VOICE — the owner, 2026-12-31: "incorporate the byo voice… or use actors saved voices". The page
+    //  says only that it is wanted; WHOSE voice is read here from the star's own picture — the voice they were cast with,
+    //  or the one this shop gave them (their own recorded voice included): mv-voices.server.ts. An id the page sends is
+    //  never used: it could be another shop's.)
+    let genArtistVoiceId = "";
+    // (never over a song they brought: their track is not re-voiced)
+    if (tmpl.lipSyncSinger && genSingVoice && !filmSongUrl) {
+      const star = ((form.get("filmHeroUrl") as string) || "").trim().slice(0, 2000);
+      if (star) { const v = await (await import("../lib/mv-voices.server")).singVoiceForImg(shop.id, star); if (v) genArtistVoiceId = v.voiceId; }
+    }
     // A FEATURED VERSE (Music Video) — the co-stars who sing a verse in their OWN voice. The page says
     // only WHO; whose voice that is, is decided here from the co-star's own picture (the voice they were
     // cast with, or the one this shop gave them — mv-voices.server.ts), never from an id the page sends.
@@ -6502,6 +6511,16 @@ export default function FilmStudio() {
         {/* (A SONG OF THEIR OWN already has its voices: the owner, 2026-12-31 — "it would need to judge voices for the parts to make
             sure they are sang properly". We listen to it; a second voice heard is the feature's, and nothing of it is re-voiced.) */}
         <p className="hv-place-auto">{songSource === "upload" ? t("{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.", { star: artistName || t("The star") }) : t("{star} sings the whole song unless you hand someone a verse.", { star: artistName || t("The star") })}</p>
+        {/* THE STAR'S OWN VOICE (the owner, 2026-12-31: "incorporate the byo voice" · "or use actors saved voices"): off, the
+            song's own singer sings it; on, the song is sung in the voice the star speaks in — the one they were cast with, or
+            the one given to them on their page (a recorded voice included). The builder's own switch (singVoice). */}
+        {artistPick && songSource !== "upload" && canSingImg(artistPick) ? (
+          <button type="button" role="switch" aria-checked={singVoice} data-starvoice="" className={`hv-verse-row${singVoice ? " on" : ""}`} onClick={() => setSingVoice((v) => !v)}>
+            <img className="hv-verse-face" src={artistPick} alt="" loading="lazy" />
+            <span className="hv-verse-tx"><b>{singVoice ? t("{name} sings in their own voice", { name: artistName || t("The star") }) : t("Use {name}'s own voice", { name: artistName || t("The star") })}</b><small>{t("Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.")}</small></span>
+            <span className="hv-vsw" aria-hidden="true" />
+          </button>
+        ) : null}
         {singable.length === 0 ? <p className="hv-place-auto">{songSource === "upload" ? t("Add a feature on the stage to give the second voice a face.") : t("Add a feature on the stage and you can hand them a verse here.")}</p> : null}
         {singable.map((m) => { const on = featPick.includes(m.img); const short = mvSeconds < FEATURE_MIN_SECONDS && !on; const name = m.name.trim(); return (
           <button type="button" key={m.img} role="switch" aria-checked={on} data-verse="" className={`hv-verse-row${on ? " on" : ""}`} disabled={short} onClick={() => toggleFeat(m.img)}>
@@ -7317,7 +7336,7 @@ export default function FilmStudio() {
               {tmpl?.lipSyncSinger && <input type="hidden" name="filmArtistGender" value={artistGender} />}
               {tmpl?.lipSyncSinger && castGenders.length > 0 && <input type="hidden" name="filmCastGenders" value={JSON.stringify(castGenders)} />}
               {tmpl?.lipSyncSinger && <input type="hidden" name="filmAspect" value={mvAspect} />}
-              {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmSingVoice" value="1" />}
+              {tmpl?.lipSyncSinger && singVoice && artistPick && songSource !== "upload" && <input type="hidden" name="filmSingVoice" value="1" />}
               {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmArtistVoiceId" value={artistVoiceId} />}
               {tmpl?.lipSyncSinger && singingNow.length > 0 && <input type="hidden" name="filmFeature" value={featureAllJson} />}
               <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />

@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "{name} sings in their own voice": "{name} canta con su propia voz",
+  "Use {name}'s own voice": "Usar la voz propia de {name}",
+  "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Desactivado, canta un cantante de estudio. Activado, se canta con la voz con la que habla. El primer video con una voz nueva tarda unos 8 minutos más.",
   "Scene {n} — the words heard over it": "Escena {n}: la letra que se oye encima",
   "We restarted while this was being written — press Start again.": "Reiniciamos mientras se escribía — pulsa Empezar de nuevo.",
   "How should it sound?": "¿Cómo debe sonar?",
@@ -5292,6 +5295,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "{name} sings in their own voice": "{name} chante avec sa propre voix",
+  "Use {name}'s own voice": "Utiliser la propre voix de {name}",
+  "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Désactivé, un chanteur de studio la chante. Activé, elle est chantée avec la voix qu'il ou elle a en parlant. La première vidéo avec une nouvelle voix prend environ 8 minutes de plus.",
   "Scene {n} — the words heard over it": "Scène {n} — les paroles entendues par-dessus",
   "We restarted while this was being written — press Start again.": "Nous avons redémarré pendant l'écriture — appuyez de nouveau sur Démarrer.",
   "How should it sound?": "Comment doit-elle sonner ?",
@@ -10558,6 +10564,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "{name} sings in their own voice": "{name} singt mit der eigenen Stimme",
+  "Use {name}'s own voice": "Die eigene Stimme von {name} verwenden",
+  "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Aus: Ein Studiosänger singt. An: Es wird mit der Sprechstimme gesungen. Das erste Video mit einer neuen Stimme dauert etwa 8 Minuten länger.",
   "Scene {n} — the words heard over it": "Szene {n} — der Text, der darüber zu hören ist",
   "We restarted while this was being written — press Start again.": "Wir haben während des Schreibens neu gestartet — drücke noch einmal auf Start.",
   "How should it sound?": "Wie soll es klingen?",
@@ -15834,6 +15843,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "{name} sings in their own voice": "{name} 用自己的声音演唱",
+  "Use {name}'s own voice": "使用 {name} 自己的声音",
+  "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "关闭时由录音室歌手演唱。开启后用其说话的声音演唱。新声音的第一个视频大约多花 8 分钟。",
   "Scene {n} — the words heard over it": "场景 {n} — 画面上听到的歌词",
   "We restarted while this was being written — press Start again.": "写作过程中我们重启了——请再按一次开始。",
   "How should it sound?": "想要什么样的声音？",
@@ -21160,6 +21172,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "{name} sings in their own voice": "{name} اپنی آواز میں گاتے ہیں",
+  "Use {name}'s own voice": "{name} کی اپنی آواز استعمال کریں",
+  "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "بند ہو تو اسٹوڈیو گلوکار گاتا ہے۔ آن ہو تو اسی آواز میں گایا جاتا ہے جس میں وہ بولتے ہیں۔ نئی آواز والی پہلی ویڈیو میں تقریباً 8 منٹ زیادہ لگتے ہیں۔",
   "Scene {n} — the words heard over it": "منظر {n} — اس پر سنائی دینے والے بول",
   "We restarted while this was being written — press Start again.": "لکھنے کے دوران ہم دوبارہ شروع ہوئے — دوبارہ اسٹارٹ دبائیں۔",
   "How should it sound?": "یہ کیسا سنائی دے؟",
