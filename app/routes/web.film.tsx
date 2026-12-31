@@ -2317,7 +2317,9 @@ function LyricVideoBuilder({ t }: { t: ReturnType<typeof useT> }) {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [err, setErr] = useState("");
-  const [linkOpen, setLinkOpen] = useState(false);
+  // (THE LINK BOX IS OPEN FROM THE START — the owner, 2026-12-31: "Lyric video maker also needs to be able to take a link for a
+  //  song … Without that it's basically useless bro": it could, behind a small "Have a YouTube link?" nobody saw)
+  const [linkOpen, setLinkOpen] = useState(true);
   const [link, setLink] = useState("");
   const [linkNote, setLinkNote] = useState("");
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -2413,7 +2415,7 @@ function LyricVideoBuilder({ t }: { t: ReturnType<typeof useT> }) {
           {song.link ? <span className="lv-song-src">{t("from YouTube")}</span> : null}
           {clockOf(song.seconds) ? <span className="lv-song-len">{clockOf(song.seconds)}</span> : null}
           {/* another song is another confirmation */}
-          <button type="button" className="lv-song-x" onClick={() => { setSong(null); setTitle(""); setRights(false); setRightsNeed(false); }}>{t("Change")}</button>
+          <button type="button" className="lv-song-x" onClick={() => { setSong(null); setTitle(""); setRights(false); setRightsNeed(false); setLinkOpen(true); }}>{t("Change")}</button>
         </div>
       ) : (
         <div className={`lv-drop${drag ? " drag" : ""}${busy ? " busy" : ""}`} role="button" tabIndex={0} aria-busy={busy}
@@ -4253,6 +4255,19 @@ export default function FilmStudio() {
    * what this route's root carries, so the dark is the Movie Maker's own theater, and the shell's dark that comes with it. */
   const [fromRoom, setFromRoom] = useState<string | null>(null);
   useEffect(() => { if (!entered && anim !== "in") setFromRoom(null); }, [entered]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* THE LYRIC VIDEO OPENS ITS OWN BUILDER (the owner, 2026-12-31, of the Music room with "Lyric Video" picked and a box asking
+   * "What's the song about?": "needs to be able to take a link for a song"). A lyric video is made FROM a song — a file or a
+   * link — and its builder is where that is asked, so the pick goes straight there: the room's idea box is the sung video's.
+   * Once per pick (Back from the builder lands in the room and stays there; another type and back to it opens it again). */
+  const lyricOpened = useRef(false);
+  useEffect(() => {
+    const isLyric = !!room && room.options.find((op) => op.key === roomPick)?.heroId === LYRIC_HERO.id;
+    if (!isLyric) { lyricOpened.current = false; return; }
+    if (lyricOpened.current || entered || anim === "in" || d.openEpisode || d.openStory) return;
+    lyricOpened.current = true;
+    setFromRoom(room!.key);
+    enterFormat(LYRIC_HERO.id);
+  }, [roomPick, roomKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /* THE HOUSE IS THE WHOLE PAGE, DARK (film-rooms.ts → isHouse; the owner, of the plain dark room on a cream page: "on
    * desktop the room is smaller than the page view, looks off"). While a house is open the page's `look` is the dark —
    * the very switch a dark room's builder uses, so the shell, the header and this route's root go dark the one way they

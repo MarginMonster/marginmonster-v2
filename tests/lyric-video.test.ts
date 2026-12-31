@@ -740,3 +740,27 @@ test("the Archive knows a lyric video: under Films, and its in-progress card exp
   assert.ok(src.includes('"avatardialogue", "enginetest", "lyricvideo"]);'));
   assert.ok(src.includes(': (j.type === "GENERATE_VIDEO_AD" && p.contentType === "lyricvideo") ? lyricEtaMinutes(typeof p.lyricSeconds === "number" ? p.lyricSeconds : 180) * 60'));
 });
+
+/* ---------------------------------------------------------------- the link, where he looks for it (2026-12-31) */
+// The owner, of the Music room with "Lyric Video" picked and a box asking what the song is about: "Lyric video maker
+// also needs to be able to take a link for a song and make lyric video. Without that it's basically useless bro".
+test("the Lyric Video pick opens ITS builder, whose link box is open from the start — and an operator can ask whether a link is readable without fetching a song", () => {
+  const ui = read("app", "routes", "web.film.tsx");
+  assert.ok(ui.includes("const [linkOpen, setLinkOpen] = useState(true);"), "the link box is not behind a small button");
+  assert.ok(ui.includes('setRights(false); setRightsNeed(false); setLinkOpen(true); }}>{t("Change")}</button>'), "another song: the box is open again, and the word on whose it is asked again");
+  const eff = ui.slice(ui.indexOf("const lyricOpened = useRef(false);"), ui.indexOf("const lyricOpened = useRef(false);") + 700);
+  assert.ok(eff.includes("room.options.find((op) => op.key === roomPick)?.heroId === LYRIC_HERO.id"));
+  assert.ok(eff.includes("if (!isLyric) { lyricOpened.current = false; return; }"), "another type, and the pick opens it again");
+  assert.ok(eff.includes("if (lyricOpened.current || entered || anim === \"in\" || d.openEpisode || d.openStory) return;"), "once per pick: Back from the builder stays in the room");
+  assert.ok(eff.includes("enterFormat(LYRIC_HERO.id);") && eff.includes("}, [roomPick, roomKey]);"));
+  // THE CHECK fetches nothing: the tool's facts for one YouTube video, by the same address rule as a fetch
+  const s = read("app", "lib", "lyric-video.server.ts");
+  const chk = s.slice(s.indexOf("export async function linkCheck("), s.indexOf("/* ----", s.indexOf("export async function linkCheck(")));
+  assert.ok(chk.includes("const id = youTubeId(link);") && chk.indexOf('if (!id) return { ok: false, why: "notYouTube"') < chk.indexOf("runTool(bin,"));
+  assert.ok(chk.includes('asks.splice(asks.indexOf("--"), 0, "--skip-download", "--print",') && chk.includes('args.filter((a) => a !== "--write-info-json")'));
+  assert.ok(!chk.includes("fetchedAt") && !chk.includes("renameSync") && !chk.includes("RENDERS()"), "nothing kept, none of the day's fetches used");
+  assert.ok(chk.includes("const proxy = !!process.env.YT_DLP_PROXY;"), "whether a proxy is set — never its value");
+  const r = read("app", "routes", "api.lyric-link-check.tsx");
+  assert.ok(r.includes('if (!isAdminEmail(id.account.email)) return json({ error: "Not found" }, { status: 404 });'));
+  assert.ok(r.includes("return json(await linkCheck(link),") && !r.includes("enqueueJob") && !r.includes("rights"));
+});

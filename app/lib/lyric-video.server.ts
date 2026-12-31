@@ -159,6 +159,28 @@ export async function songFromLink(link: string, o: { shopId?: string; log?: (s:
   }
 }
 
+/** CAN OUR SERVER READ A YOUTUBE LINK TODAY? An operator's check (2026-12-31 — YouTube refused this server's own address
+ *  on 2026-11-24; the tool is the newest at every deploy, so the answer can change). The tool is asked for one video's
+ *  FACTS and fetches nothing: no audio, no file on the disk, nothing made — so nobody's word on whose song it is is
+ *  needed, and no fetch of the day is used. Same address rule as a fetch: a YouTube video's id or nothing. */
+export async function linkCheck(link: string): Promise<{ ok: boolean; why?: string; seconds?: number | null; title?: string; detail?: string; proxy: boolean; took: number }> {
+  const proxy = !!process.env.YT_DLP_PROXY;
+  const id = youTubeId(link);
+  if (!id) return { ok: false, why: "notYouTube", proxy, took: 0 };
+  const bin = ytDlpBin();
+  if (!fs.existsSync(bin)) return { ok: false, why: "noTool", proxy, took: 0 };
+  const pot = potBin();
+  const args = ytDlpArgs(youTubeWatch(id), "-", { potCli: fs.existsSync(pot) ? pot : undefined, verbose: true, proxy: process.env.YT_DLP_PROXY || undefined });
+  const asks = args.filter((a) => a !== "--write-info-json");
+  asks.splice(asks.indexOf("--"), 0, "--skip-download", "--print", "%(duration)s\t%(title)s");
+  const t0 = Date.now();
+  const ran = await runTool(bin, asks, LINK_TIMEOUT_MS);
+  const took = Math.round((Date.now() - t0) / 100) / 10;
+  const line = ran.out.split(/\r?\n/).map((l) => l.trim()).find((l) => /^\d+(?:\.\d+)?\t/.test(l));
+  if (ran.code === 0 && line) { const [sec, ...rest] = line.split("\t"); return { ok: true, seconds: Number(sec) || null, title: rest.join(" ").slice(0, 120), proxy, took }; }
+  return { ok: false, why: linkFailure(ran), detail: toolDetail(ran.out, ran.err), proxy, took };
+}
+
 /* ---------------------------------------------------------------------------------------------------------
  * 2. THE WORDS
  * ------------------------------------------------------------------------------------------------------- */
