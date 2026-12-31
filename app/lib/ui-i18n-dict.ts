@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Save EasyMode to your Home Screen": "Guarda EasyMode en tu pantalla de inicio",
+  "Tap the Share button": "Toca el botón Compartir",
+  "Choose “Add to Home Screen”": "Elige «Añadir a pantalla de inicio»",
   "Studio session": "Sesión de estudio",
   "Your artist records the song in a studio booth, filmed on a phone.": "Tu artista graba la canción en una cabina de estudio, filmado con un móvil.",
   "The video": "El vídeo",
@@ -5303,6 +5306,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Save EasyMode to your Home Screen": "Ajoutez EasyMode à votre écran d’accueil",
+  "Tap the Share button": "Touchez le bouton Partager",
+  "Choose “Add to Home Screen”": "Choisissez « Sur l’écran d’accueil »",
   "Studio session": "Session studio",
   "Your artist records the song in a studio booth, filmed on a phone.": "Votre artiste enregistre la chanson en cabine de studio, filmé au téléphone.",
   "The video": "La vidéo",
@@ -10580,6 +10586,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Save EasyMode to your Home Screen": "EasyMode zum Home-Bildschirm hinzufügen",
+  "Tap the Share button": "Tippe auf „Teilen“",
+  "Choose “Add to Home Screen”": "Wähle „Zum Home-Bildschirm“",
   "Studio session": "Studio-Session",
   "Your artist records the song in a studio booth, filmed on a phone.": "Dein Artist nimmt den Song in der Studiokabine auf, mit dem Handy gefilmt.",
   "The video": "Das Video",
@@ -15867,6 +15876,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Save EasyMode to your Home Screen": "把 EasyMode 添加到主屏幕",
+  "Tap the Share button": "点按“分享”按钮",
+  "Choose “Add to Home Screen”": "选择“添加到主屏幕”",
   "Studio session": "录音棚现场",
   "Your artist records the song in a studio booth, filmed on a phone.": "你的歌手在录音棚里录这首歌，用手机拍摄。",
   "The video": "视频",
@@ -21204,6 +21216,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Save EasyMode to your Home Screen": "EasyMode کو اپنی ہوم اسکرین پر محفوظ کریں",
+  "Tap the Share button": "شیئر بٹن دبائیں",
+  "Choose “Add to Home Screen”": "”ہوم اسکرین میں شامل کریں“ چنیں",
   "Studio session": "اسٹوڈیو سیشن",
   "Your artist records the song in a studio booth, filmed on a phone.": "آپ کا فنکار اسٹوڈیو بوتھ میں گانا ریکارڈ کرتا ہے، فون سے فلمایا گیا۔",
   "The video": "ویڈیو",

@@ -9,6 +9,7 @@ import { db } from "../db.server";
 import { Ico } from "../lib/icons";
 import { Familiar } from "../components/Familiar";
 import { MEME_CSS, MemeBanner } from "../components/film/MemeStage";
+import { INSTALL_CSS, InstallApp } from "../components/InstallApp";
 import { useT } from "../lib/ui-lang";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import {
@@ -617,6 +618,8 @@ export default function WebDashboard() {
         </div>
         {/* "DON'T KNOW" — one gold pill, its own page (not a seventh card, not Helpurr's): an operator's, behind its switch */}
         {d.dontKnow ? <Link className="wd-dk" to="/web/ideas"><span className="wd-dk-spark" aria-hidden="true">✦</span>{t("Don't know what to make? Get ideas")}<span className="wd-dk-go" aria-hidden="true">›</span></Link> : null}
+        {/* SAVE IT TO THE HOME SCREEN — shown only where a tap can do it (components/InstallApp.tsx) */}
+        <InstallApp />
         <div className="wd-hero-paths">
           <span className="wd-hero-paths-h">{t("…or drive it yourself")}</span>
           <div className="wd-hero-cards" ref={cardsRef}>
@@ -634,6 +637,7 @@ export default function WebDashboard() {
       </section>
       {/* MEME STORIES on the app's own first page (the owner, 2026-12-23: "a viral styling also and needs focus on the apps main pages") */}
       <style dangerouslySetInnerHTML={{ __html: MEME_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: INSTALL_CSS }} />
       <MemeBanner t={t} />
       {/* One trial per account. This line promised a "free 7-day trial" to everybody without a plan —
           including an account whose trial is spent, on the page whose plan cards tell that same account

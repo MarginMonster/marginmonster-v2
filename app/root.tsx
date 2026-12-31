@@ -45,6 +45,8 @@ export const links: LinksFunction = () => [
   { rel: "icon", href: "/favicon.ico?v=5", sizes: "32x32" },
   { rel: "icon", type: "image/png", href: "/helpurr-icon.png?v=3" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=2" },
+  // SAVE TO THE HOME SCREEN (components/InstallApp.tsx): the manifest is what lets a phone add the site as an app.
+  { rel: "manifest", href: "/manifest.webmanifest?v=1" },
   // Open the font connections before the CSS that needs them is parsed.
   // These were @import-ed from inside an injected <style>, which cost
   // three sequential round trips before any text rendered in Poppins.
@@ -105,6 +107,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const headers: HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
+const INSTALL_CATCH = "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__emInstall=e;window.dispatchEvent(new Event('em-install'));});";
+
 export default function App() {
   const { uiLang } = useLoaderData<typeof loader>();
   return (
@@ -112,8 +116,11 @@ export default function App() {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="apple-mobile-web-app-title" content="EasyMode" />
         <Meta />
         <Links />
+        {/* the browser's install prompt can arrive before React is awake: it is kept for components/InstallApp.tsx */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_CATCH }} />
       </head>
       <body>
         <UiLangProvider lang={uiLang}>

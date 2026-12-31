@@ -1,0 +1,17 @@
+{
+  "name": "EasyMode",
+  "short_name": "EasyMode",
+  "description": "Make movies, ads, songs and pictures — on easy mode.",
+  "id": "/web",
+  "start_url": "/web?source=homescreen",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F1E3",
+  "theme_color": "#0C7A46",
+  "icons": [
+    { "src": "/app/icon-192.png?v=1", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icon-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icon-maskable-512.png?v=1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
