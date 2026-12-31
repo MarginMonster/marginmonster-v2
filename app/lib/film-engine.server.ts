@@ -49,7 +49,7 @@ import { dropOrgEndorsementPossessive } from "./ad-claims";
 import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, type ShotRole } from "./mv-pace";
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
-import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
+import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
 import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
@@ -1135,7 +1135,7 @@ export async function previewFilmTreatment(opts: {
     ? `This video runs ${videoSecs} seconds and the music engine sings about one line every 4-5 seconds, so write a FULL song of about ${fullLines} short lyric lines in TOTAL (${perScene} per scene): verses that carry the story forward and a catchy chorus hook that comes back two or three times — WRITE THE CHORUS LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
     : `This video runs ${videoSecs} seconds. In this genre the music engine sings about ${SING_RATE[genreKey] || 2.2} words a second and STOPS when the words run out, so the lyrics must be the right LENGTH: about ${songWords} words in TOTAL (${wordsAsLines(songWords)}), spread evenly — ${perScene} in every scene. Count them. Too few and the song ends before the video does; and never more than ${Math.min(SHORT_ENGINE_WORDS + 3, Math.round(songWords * 1.12))} words or 570 characters (the engine takes no more). ${shortCut ? "It is a short cut: one hook, with no verse to set it up." : "A short verse, a hook that comes back, a second short verse, the hook again — WRITE THE HOOK OUT each time it is sung."}`;
   const captionShape = fullSong
-    ? `• CAPTION — the SHORT lyric line${sceneSec === 5 ? "" : "s"} sung in THIS scene (${perScene}), separated by " / ". Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} song, with the chorus written out each time it returns. Authentic to ${genreLabel}.\n`
+    ? `• CAPTION — the SHORT lyric line${sceneSec === 5 ? "" : "s"} sung in THIS scene (${perScene}), separated by " / ". Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} song, with the chorus written out each time it returns. EVERY scene has one — the song plays on through a cut scene — and a caption is ONLY words to be sung: never a note about the scene ("instrumental", "no chorus here", "dance break"). Authentic to ${genreLabel}.\n`
     // (both ends of the range are said: fewer and the song runs out before the video, more and each
     //  scene's words are sung a scene late — both seen on live featured tests)
     : `• CAPTION — the lyric sung in THIS scene: ${perScene}, its lines separated by " / ". COUNT the words of every caption — fewer than ${sceneRange.lo} and the song runs out before the video ends, more than ${sceneRange.hi} and they cannot be sung while the scene is on screen. EVERY scene has one — a cut scene too: the song does not stop for it. Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} ${shortCut ? "hook" : "song"}. Authentic to ${genreLabel}.\n`;
@@ -1898,6 +1898,14 @@ export async function previewFilmTreatment(opts: {
   // scene's lyric at THREE lengths and each scene keeps whichever version is nearest the length it needs
   // (pickLyric) — twice at most, and only if the sheet then fits better. What happened rides back on the
   // treatment ("lyricFit"), so a sheet that would not come right is seen.
+  // A STAGE NOTE IS NOT A LYRIC (mv-song.ts → withoutStageNotes): a caption that is a note to us would be sung.
+  if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) {
+    const swept = withoutStageNotes(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : "")));
+    if (swept.fixed.length) {
+      for (const i of swept.fixed) if (parsed.scenes[i]) parsed.scenes[i].caption = swept.captions[i];
+      console.error(`[film] a song sheet came back with ${swept.fixed.length} stage note(s) in place of lyrics (scene ${swept.fixed.map((i) => i + 1).join(", ")}) — the hook is sung there`);
+    }
+  }
   let fitNote: FilmTreatment["lyricFit"];
   if (tmpl.lipSyncSinger && !fullSong) {
     const sung = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);

@@ -173,3 +173,26 @@ export function introCut(firstWord: number | null | undefined): number {
   if (firstWord == null || !Number.isFinite(firstWord) || firstWord <= INTRO_MAX_SECONDS) return 0;
   return Math.max(0, firstWord - INTRO_KEEP_SECONDS);
 }
+
+/* A STAGE NOTE IS NOT A LYRIC. Read on the first song the owner's bench wrote (2026-12-31, a 1:00 rap): two cut scenes
+ * came back with the caption "No chorus here — dance scene." — a note to us, in the field that is SUNG. Every caption is
+ * part of the song (the song plays on through a cut scene), so a note would be sung as a line of it. */
+export function isStageNote(caption: string | null | undefined): boolean {
+  const c = (caption || "").trim();
+  if (!c) return false;
+  if (/^[\[(].*[\])]$/.test(c)) return true; // a whole caption in brackets: "(instrumental)", "[dance break]"
+  return /\b(?:no (?:chorus|lyrics?|vocals?|singing|words)\b[^/]*\bhere|instrumental(?: break| only)?|dance (?:scene|break)|cut scene|b-?roll|music only)\b/i.test(c) && lyricWords(c) <= 9;
+}
+/** The captions with every stage note replaced by the song's HOOK — the line the song itself repeats most (so the cut
+ *  scene carries the chorus, as a real video's does) — or by "" when the song repeats nothing. `fixed` = which were. */
+export function withoutStageNotes(captions: Array<string | null | undefined>): { captions: string[]; fixed: number[] } {
+  const norm = (l: string) => l.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+  const clean = captions.map((c) => (c || "").trim());
+  const seen = new Map<string, { n: number; line: string }>();
+  for (const c of clean) if (c && !isStageNote(c)) { const k = norm(c); if (k) seen.set(k, { n: (seen.get(k)?.n || 0) + 1, line: seen.get(k)?.line || c }); }
+  let hook = "";
+  let best = 1;
+  for (const v of seen.values()) if (v.n > best) { best = v.n; hook = v.line; }
+  const fixed: number[] = [];
+  return { captions: clean.map((c, i) => { if (!isStageNote(c)) return c; fixed.push(i); return hook; }), fixed };
+}

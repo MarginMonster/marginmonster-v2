@@ -29,3 +29,21 @@ test("a brought song's storyboard plays each scene's own stretch and shows no ma
   assert.ok(ui.includes("const from = i * mvSceneSec;"));
   assert.equal(ui.split('(songSource === "upload" && filmSongUrl ? t("Start over — new scenes") : t("Start over — new song + scenes"))').length - 1, 2);
 });
+
+test("a stage note in the lyric field is never sung: the hook is", async () => {
+  const { isStageNote, withoutStageNotes } = await import("../app/lib/mv-song.ts");
+  // read on the first bench song (2026-12-31, a 1:00 rap)
+  assert.equal(isStageNote("No chorus here — dance scene."), true);
+  for (const n of ["(instrumental)", "[Dance break]", "Instrumental break", "no lyrics here", "cut scene", "B-roll — no vocals here"]) assert.equal(isStageNote(n), true, n);
+  for (const l of ["Came up from nothing, now the city screams my name.", "We dance all night under city lights", "No chorus could hold what I feel for you tonight, so here I am singing anyway", "", "My name in lights, it's finally my turn."]) assert.equal(isStageNote(l), false, l);
+  const sheet = ["Started from the bottom, now I own the night.", "Came up from nothing, now the city screams my name.", "No chorus here — dance scene.", "First night headlining, this my own hometown.", "Came up from nothing, now the city screams my name."];
+  const out = withoutStageNotes(sheet);
+  assert.deepEqual(out.fixed, [2]);
+  assert.equal(out.captions[2], "Came up from nothing, now the city screams my name.");
+  assert.deepEqual(out.captions.filter((_, i) => i !== 2), sheet.filter((_, i) => i !== 2));
+  // nothing repeats: the note is dropped, not sung
+  assert.deepEqual(withoutStageNotes(["one line", "(instrumental)", "another line"]).captions, ["one line", "", "another line"]);
+  const eng = read("app/lib/film-engine.server.ts");
+  assert.ok(eng.includes("const swept = withoutStageNotes(parsed.scenes.map("));
+  assert.ok(eng.includes('a caption is ONLY words to be sung: never a note about the scene'));
+});
