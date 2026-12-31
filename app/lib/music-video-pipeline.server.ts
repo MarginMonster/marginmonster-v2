@@ -39,7 +39,7 @@ import {
   MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
-import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
+import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
@@ -1190,10 +1190,10 @@ export async function generateMusicVideo(opts: {
   // is part of a co-star's featured verse (mv-feature.ts).
   const extras = (opts.castExtra || []).filter((m) => m && m.img).slice(0, MAX_COSTARS);
   const extraNames = extras.map((m) => (m.name || "").trim());
-  const singers = scenes.map((s) => singerOf(s, extraNames));
+  let singers = scenes.map((s) => singerOf(s, extraNames));
   // Prop PLACEMENT (placeProps): props land only on shots where one fits, round-robin among the picks,
   // one a scene at most — a recurring motif, not a herd.
-  const propForScene = placeProps(scenes, propList, D, extraNames);
+  let propForScene = placeProps(scenes, propList, D, extraNames);
   const artistBible = (treatment.cast && treatment.cast[0]) || `a charismatic ${g.label} artist`;
   const lyrics = scenes.map((s) => (s.caption || "").replace(/\s*\/\s*/g, "\n")).filter(Boolean).join("\n");
   if (!lyrics.trim()) throw new Error("[musicvideo] no lyrics");
@@ -1277,6 +1277,36 @@ export async function generateMusicVideo(opts: {
       }
     }
   }
+  // WHERE EACH FEATURED LINE IS REALLY SUNG (mv-feature.ts featureMoves, 2026-12-31): the song is sung and fit
+  // by now, and it does not keep to the scenes it was written on — the engine adds a break, or runs a
+  // scene late. A featured singer's voice goes with her PICTURE, so her picture is moved to her LINE: her
+  // performance changes places with the artist's scene that is on screen while her line is sung (the
+  // approved still and the maker's cast picks for the two scenes go with them). Not for a song the maker
+  // brought (heardPlan dealt that), and not again on a resume that already has the featured take.
+  let approvedImgs = opts.approvedSceneImgs && opts.approvedSceneImgs.length === N ? opts.approvedSceneImgs.slice() : null;
+  let castForScene = opts.castForScene ? { ...opts.castForScene } : undefined;
+  let featuredMoves: Array<{ name: string; from: number; to: number; at: number }> = [];
+  if (featuredIn(singers).length && !opts.songUrl && !(resume.ckSongFeat && fs.existsSync(resume.ckSongFeat))) {
+    try {
+      const heardNow = wordsFromWhisperx(await repPoll(await createWhisperx(await hostRender(base, songPath), null), 4 * 60_000, "feature-lines"));
+      const rolesNow = scenes.map((s, i) => shotFor(s, i, scenes.length, D).role);
+      const moves = featureMoves({ captions: scenes.map((s) => s.caption || ""), singers, roles: rolesNow, D, heard: heardNow });
+      if (moves.length) {
+        // (a scene keeps its kind where it goes: without one written on it, a scene's kind is its place's)
+        scenes.forEach((s, i) => { s.kind = rolesNow[i]; });
+        for (const m of moves) {
+          [scenes[m.from], scenes[m.to]] = [scenes[m.to], scenes[m.from]];
+          if (approvedImgs) [approvedImgs[m.from], approvedImgs[m.to]] = [approvedImgs[m.to], approvedImgs[m.from]];
+          if (castForScene) { const a = castForScene[m.from], b = castForScene[m.to]; if (b) castForScene[m.from] = b; else delete castForScene[m.from]; if (a) castForScene[m.to] = a; else delete castForScene[m.to]; }
+        }
+        featuredMoves = moves.map((m) => ({ name: extraNames[m.who] || "", from: m.from + 1, to: m.to + 1, at: m.at }));
+        singers = scenes.map((s) => singerOf(s, extraNames));
+        propForScene = placeProps(scenes, propList, D, extraNames);
+        await ckpt({ ckTreatment: JSON.stringify(treatment) });
+        console.log(`[musicvideo] featured lines found in the song: ${featuredMoves.map((m) => `${m.name}'s scene ${m.from} → ${m.to} (her line is sung at ${m.at}s)`).join(", ")}`);
+      } else console.log("[musicvideo] featured lines are sung in the scenes they were written on (or could not be found for sure) — nothing moved");
+    } catch (e) { console.error(`[musicvideo] could not look for the featured lines in the song — the scenes stay as written: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  }
   // A FEATURED VERSE (mv-feature.ts) — a co-star sings part of the song in THEIR voice, "like real
   // music". The song stays one track; a second take of it is re-voiced as the co-star, and the two are
   // cross-faded so the co-star's take is heard for their verse. Runs on the finished lead track (fit to
@@ -1322,14 +1352,14 @@ export async function generateMusicVideo(opts: {
   }
   const songDur = ffprobeDuration(songPath);
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
-  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, seconds: Math.round(songDur * 10) / 10 });
+  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, seconds: Math.round(songDur * 10) / 10 });
 
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the
   //      SHARED seed path the preview uses (hero + prop anchors + vision-gated per-scene edits).
-  const sceneImgs = opts.approvedSceneImgs && opts.approvedSceneImgs.length === N
-    ? opts.approvedSceneImgs.map((u) => abs(u))
-    : (await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, aspect: opts.aspect, sceneSeconds: D, jobId, resume, base })).sceneImgs;
+  const sceneImgs = approvedImgs
+    ? approvedImgs.map((u) => abs(u))
+    : (await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, aspect: opts.aspect, sceneSeconds: D, jobId, resume, base })).sceneImgs;
 
   // WHO is in each scene's picture beside whoever leads it (mv-cast.ts sceneCast — the same answer the
   // storyboard was drawn from): the video model is told how many people there are and that only the one
@@ -1346,7 +1376,7 @@ export async function generateMusicVideo(opts: {
   const besideIn = (i: number): number => {
     if (!extras.length) return 0;
     const shot = shotFor(scenes[i], i, scenes.length, D);
-    const picked = opts.castForScene ? opts.castForScene[i] : undefined;
+    const picked = castForScene ? castForScene[i] : undefined;
     return sceneCast({ scene: scenes[i], role: shot.role, slot: shot.slot, names: extraNames, listed: picked ? picked.map(whoOfImg).filter((w): w is number => w != null) : undefined }).others.length;
   };
 

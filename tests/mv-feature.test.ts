@@ -401,7 +401,7 @@ test("the render: the verse is re-voiced and mixed, the co-star leads their shot
   const gen = pipe.slice(pipe.indexOf("export async function generateMusicVideo"));
   const mix = pipe.slice(pipe.indexOf("async function mixFeaturedVoices"), pipe.indexOf("export async function generateMusicVideo"));
   // who sings each scene comes off the scenes; the mix runs on the FINISHED lead track
-  assert.match(gen, /const singers = scenes\.map\(\(s\) => singerOf\(s, extraNames\)\);/);
+  assert.match(gen, /let singers = scenes\.map\(\(s\) => singerOf\(s, extraNames\)\);/);
   assert.ok(gen.indexOf("fitSongToLength(songPath, targetLen)") < gen.indexOf("mixFeaturedVoices({"), "the song is fit to length before the verse is mixed");
   assert.ok(gen.indexOf("ckSongVoice") < gen.indexOf("mixFeaturedVoices({"), "the artist's own voice goes on first");
   assert.ok(gen.indexOf("mixFeaturedVoices({") < gen.indexOf("sliceAudio(songPath, i * D, D)"), "the lip-sync hears the finished track");
@@ -436,7 +436,8 @@ test("the render: the verse is re-voiced and mixed, the co-star leads their shot
   assert.match(mix, /catch \(e\) \{ console\.error\(`\[musicvideo\] could not hear the words for the featured verse/);
   // a prop is the artist's: a co-star's own shot has none, in the storyboard and the render alike
   assert.match(pipe, /return !!shot\.propOk && !\(shot\.role === "perform" && singerOf\(scenes\[i\], castNames\) >= 0\);/);
-  assert.equal(pipe.split("placeProps(scenes, propList, D,").length - 1, 2, "one rule for the storyboard and the render");
+  // (…and the render deals them again when a featured scene has moved to its line — featureMoves, 2026-12-31)
+  assert.equal(pipe.split("placeProps(scenes, propList, D,").length - 1, 3, "one rule for the storyboard and the render");
   // what was made is recorded
   assert.ok(gen.includes("...(featuredNames.length ? { featured: featuredNames, "), "who sang a verse is kept with the finished video");
 });
@@ -752,4 +753,46 @@ test("a feature has bars: in a video of a minute or more a featured singer takes
   assert.equal(featureShare(featureRoles(cadence(sceneCountFor(30, 5), 5)), 5, 1), 1, "a short video: one, as before");
   assert.equal(featureShare(r60, 5, 0), 1);
   assert.equal(FEATURE_BARS_SECONDS, 60);
+});
+
+test("where a featured line is really sung: her scene changes places with the scene on screen while it is sung", async () => {
+  // 2026-12-31, the bench's three-person rock song: the engine put a break in the middle — ADITI's line, dealt to
+  // scene 7 (30–35 s), was sung at 42–46 s in the artist's voice, and her voice went on over the guitar break
+  const { FEATURE_LINE_MATCH, featureMoves, lineSpan } = await import("../app/lib/mv-feature.ts");
+  const say = (t0: number, line: string, per = 0.42) => line.split(" ").map((w, i) => ({ word: w, start: t0 + i * per, end: t0 + i * per + 0.3 }));
+  const heard = [
+    ...say(3.5, "mile marker 212 the engine coughs and quits"), ...say(8, "set list on the dash says we open with the loud one"),
+    ...say(12.6, "hazard's blinking in time we're still on at nine"), ...say(15.6, "I'll carry my snare on foot just count me in"),
+    ...say(39, "Didi's phone at 9% calling every cab"), ...say(42.4, "9% is plenty I already got us a ride"),
+    ...say(46.5, "tail lights of a tow truck swinging round the bend"), ...say(52.6, "hazard's blinking in time we're still on at 9"),
+  ];
+  const hers = "Nine percent is plenty, I already got us a ride";
+  const span = lineSpan(heard, hers, 32.5)!;
+  assert.ok(span.score >= FEATURE_LINE_MATCH && Math.abs(span.start - 42.4) < 0.9, `found where it is sung: ${JSON.stringify(span)}`);
+  const P = "perform" as const, B = "broll" as const;
+  const roles = [B, P, B, P, B, B, P, B, B, P, B, P];
+  const singers = [-1, -1, -1, 1, -1, -1, 0, -1, -1, -1, -1, -1];
+  const captions = ["Mile marker two-twelve, the engine coughs and quits", "Setlist on the dash says we open with the loud one", "Hazards blinking in time / we're still on at nine",
+    "I'll carry my snare on foot, just count me in", "Two hours of asphalt, one bar of signal left", "Aditi's phone at nine percent, calling every cab", hers,
+    "Tail lights of a tow truck swinging round the bend", "Leave the van, take the gear, leave the pride", "Hazards blinking in time / we're still on at nine", "Hazards blinking in time", "We'll walk on late, but we walk on at nine"];
+  const moves = featureMoves({ captions, singers, roles, D: 5, heard });
+  assert.deepEqual(moves.map((m) => [m.who, m.from, m.to]), [[0, 6, 8]], "ADITI's scene 7 goes to scene 9, where her line is sung; DESMOND's is sung in its own scene and stays");
+  // a hook sung twice: the stretch nearest her own scene
+  const twice = [...say(10, "we're still on at nine tonight yeah"), ...say(40, "we're still on at nine tonight yeah")];
+  assert.ok(Math.abs(lineSpan(twice, "we're still on at nine tonight", 42)!.start - 40) < 0.5);
+  assert.ok(Math.abs(lineSpan(twice, "we're still on at nine tonight", 8)!.start - 10) < 0.5);
+  // not found for sure: nothing moves
+  assert.deepEqual(featureMoves({ captions, singers, roles, D: 5, heard: say(40, "something else entirely was sung here by nobody") }), []);
+  assert.deepEqual(featureMoves({ captions, singers, roles, D: 5, heard: [] }), []);
+  assert.equal(lineSpan(heard, "ok", 0), null, "two words are not a line");
+  // never onto the artist's opening performance, never onto another featured singer's scene
+  const early = [...say(5.2, "9% is plenty I already got us a ride")];
+  assert.deepEqual(featureMoves({ captions, singers, roles, D: 5, heard: early }), [], "scene 2 is the artist's opening performance");
+  const onHis = [...say(15.6, "9% is plenty I already got us a ride")];
+  assert.deepEqual(featureMoves({ captions, singers, roles, D: 5, heard: onHis }), [], "scene 4 is DESMOND's");
+  const pipe = read("app", "lib", "music-video-pipeline.server.ts");
+  assert.ok(pipe.includes("[scenes[m.from], scenes[m.to]] = [scenes[m.to], scenes[m.from]];"), "the scenes change places…");
+  assert.ok(pipe.includes("if (approvedImgs) [approvedImgs[m.from], approvedImgs[m.to]] = [approvedImgs[m.to], approvedImgs[m.from]];"), "…and the approved stills go with them");
+  assert.ok(pipe.includes("scenes.forEach((s, i) => { s.kind = rolesNow[i]; });"), "a scene keeps its kind where it goes");
+  assert.ok(pipe.indexOf("const moves = featureMoves(") < pipe.indexOf("const mixed = await mixFeaturedVoices("), "before the voices are mixed");
 });

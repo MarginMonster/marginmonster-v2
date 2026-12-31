@@ -101,7 +101,29 @@ test("the Movie Maker's Start is written in the background, and a deploy waits f
   const hook = read("app/components/film/useScriptJob.ts");
   assert.ok(hook.includes('main.submit({ ...fields, bg: "1" }, { method: "post" });'));
   assert.ok(hook.includes("if (last.current && !again.current) { again.current = true;"), "a lost ticket is asked again once");
+  assert.ok(hook.includes('if (s.state !== "lost") return;'), "a ticket this account does not have is dropped, never asked again");
+  assert.ok(hook.includes('if (s.state === "waiting" || s.state === "writing" || s.state === "done" || s.state === "lost") setResumed(true);') && hook.includes("else last.current = null;"), "…and puts nothing back on the page");
+  assert.ok(!hook.includes("setResumed(true); setJob(kept.id);"), "never resumed before the server has answered");
+  assert.ok(hook.includes("window.localStorage.setItem(keptAt.current, ticketNote(id, last.current, Date.now()));"), "what was asked is kept with the ticket");
+  // a page that was closed while its script was written comes back the way Start left it
+  assert.ok(ui.includes("if (!treatmentFetcher.resumed || resumedOnce.current || entered) return;"));
+  assert.ok(ui.includes("const id = window.setTimeout(() => startRoomNow.current(), 350);"));
   assert.ok(hook.includes('state: main.state !== "idle" || job ? "submitting" : "idle"'), "the page waits until the answer is in");
   const status = read("app/routes/art-status.tsx");
   assert.ok(status.includes("busy: { running: running + kits + scripts.running, waiting: waiting + scripts.waiting }"));
+});
+
+test("a kept ticket is read back with what was asked — while it is young, and only if it is a ticket", async () => {
+  const { SCRIPT_TICKET_MS, keptTicket, ticketKey, ticketNote } = await import("../app/components/film/useScriptJob.ts");
+  const id = "9c6dfc289767ce52dd25968d";
+  const now = 1_800_000_000_000;
+  const note = ticketNote(id, { intent: "previewFilmTreatment", filmTopic: "two roommates and the last slice" }, now);
+  assert.deepEqual(keptTicket(note, now + 60_000), { id, fields: { intent: "previewFilmTreatment", filmTopic: "two roommates and the last slice" } });
+  assert.deepEqual(keptTicket(note, now + SCRIPT_TICKET_MS + 1), { id: "", fields: null }, "too old: not picked up");
+  assert.deepEqual(keptTicket('{"id":"../../x","at":' + now + "}", now), { id: "", fields: null });
+  assert.deepEqual(keptTicket("not json", now), { id: "", fields: null });
+  assert.deepEqual(keptTicket(JSON.stringify({ id, at: now }), now), { id, fields: null }, "an older note, without what was asked");
+  assert.ok(!ticketNote(id, { big: "x".repeat(70_000) }, now).includes("fields"), "too big to keep: the ticket alone");
+  assert.notEqual(ticketKey("script", "/web/film?room=horror"), ticketKey("script", "/web/film?room=comedy"), "a horror room never opens a comedy's script");
+  assert.notEqual(ticketKey("script", "/web/film?room=music"), ticketKey("scenes", "/web/film?room=music"));
 });

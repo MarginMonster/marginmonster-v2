@@ -376,7 +376,9 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   assert.ok(pipe.includes("if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, realism: REALISM }), STYLE_PROMPT_MAX);"));
   assert.ok(pipe.includes("const { styled } = await styleMember(p.heroUrl, g.perform);") && pipe.includes("ref = styled || picked;"));
   assert.ok(pipe.includes("const { styled, own: src } = await styleMember(m.img);"));
-  assert.equal(pipe.split("castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs,").length - 1, 2, "the storyboard and the render both hand the pictures on");
+  // (the render hands on the picks as they stand after a featured scene has moved to its line — featureMoves, 2026-12-31)
+  assert.equal(pipe.split("castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs,").length - 1, 1, "the storyboard hands the pictures on…");
+  assert.equal(pipe.split("castExtra: opts.castExtra, castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs,").length - 1, 1, "…and so does the render");
   assert.doesNotMatch(pipe, /keep this outfit consistent in every shot/);
   assert.ok(read("app", "lib", "job-queue.server.ts").includes("outfitImgs: (payload.filmOutfitImgs && typeof payload.filmOutfitImgs === \"object\") ? (payload.filmOutfitImgs as Record<string, string>) : undefined,"));
 

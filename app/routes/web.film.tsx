@@ -4557,6 +4557,21 @@ export default function FilmStudio() {
   /* a room's Start asked for the script (startRoom): written once the builder it opened is the dialogue one, with the
    * idea in its box and no script yet — the same request the "Write the dialogue" button makes */
   const roomWrites = useRef(false);
+  // A SCRIPT STILL BEING WRITTEN WHEN THE PAGE WAS CLOSED (useScriptJob → resumed, 2026-12-31): the page comes back the way
+  // Start left it — the idea in its box and the room started — so the script arrives on its storyboard exactly as it would
+  // have. (Start is pressed for the maker a moment after the room has put its remembered cast back; the script is being
+  // written or already kept, so nothing is written twice: the effect below finds `writing` and stands down.)
+  const startRoomNow = useRef(startRoom);
+  startRoomNow.current = startRoom;
+  const resumedOnce = useRef(false);
+  useEffect(() => {
+    if (!treatmentFetcher.resumed || resumedOnce.current || entered) return;
+    resumedOnce.current = true;
+    const idea = String(treatmentFetcher.asked?.filmTopic || "");
+    if (idea) { setTopic(idea); sentTopic.current = idea; }
+    const id = window.setTimeout(() => startRoomNow.current(), 350);
+    return () => window.clearTimeout(id);
+  }, [treatmentFetcher.resumed]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!roomWrites.current || !entered || !isStoryboard || narrated) return;
     if (treatment || writing || !topic.trim()) { if (treatment || writing) roomWrites.current = false; return; }

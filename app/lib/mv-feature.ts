@@ -344,3 +344,68 @@ export function heardPlan(cadence: ShotRole[], hz: ReadonlyArray<number | null |
   if (mine.length && !mine.some((i) => roles[i] === "perform")) roles[mine.find((i) => at(i) !== null) ?? mine[0]] = "perform";
   return { roles, singers, split: true, other };
 }
+
+/* WHERE A FEATURED LINE IS REALLY SUNG (2026-12-31 — heard on the bench songs of a minute: the full-length
+ * engine put a twelve-second break in a rock song and ran a rap a scene late, so a featured singer's voice —
+ * which goes with her PICTURE, the scene she was dealt — landed on the line before hers, or on a guitar
+ * break, and her own written line was sung by the artist. Two of three featured songs.)
+ *
+ * The voice still goes with the picture. What moves is the PICTURE: once the song is sung, her written line
+ * is found among the words that were heard, and her performance scene changes places with the artist's
+ * scene that is on screen while that line is sung. Voice, face and words are then in the same five seconds.
+ * A line that cannot be found for sure (the listener mishears sung words) moves nothing. */
+
+const lineTokens = (s: string): string[] => (s || "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+
+/** How much of a line must be heard in one place for the place to be believed. */
+export const FEATURE_LINE_MATCH = 0.6;
+
+/** Where a written line is sung, among the heard words: the stretch that holds most of its words (`score` =
+ *  the share of them found there). Sung twice — a hook — the stretch nearest `near` seconds is taken. */
+export function lineSpan(heard: ReadonlyArray<{ word: string; start: number; end: number }>, caption: string, near = 0): { start: number; end: number; score: number } | null {
+  const want = lineTokens((caption || "").replace(/\s*\/\s*/g, " "));
+  const words = heard.map((w) => ({ t: lineTokens(w.word).join(""), start: w.start, end: w.end })).filter((w) => w.t);
+  if (want.length < 3 || words.length < 3) return null;
+  const sizes = [...new Set([want.length, Math.max(2, Math.round(want.length * 0.75)), Math.round(want.length * 1.3)])];
+  let best: { start: number; end: number; score: number } | null = null;
+  for (let a = 0; a < words.length; a++) {
+    for (const L of sizes) {
+      const b = Math.min(words.length, a + L);
+      if (b - a < 2) continue;
+      const bag = new Map<string, number>();
+      for (let k = a; k < b; k++) bag.set(words[k].t, (bag.get(words[k].t) || 0) + 1);
+      let hit = 0;
+      for (const w of want) { const n = bag.get(w) || 0; if (n > 0) { hit++; bag.set(w, n - 1); } }
+      const score = hit / want.length - Math.max(0, b - a - want.length) * 0.01;
+      const cand = { start: words[a].start, end: words[b - 1].end, score };
+      const mid = (c: { start: number; end: number }) => Math.abs((c.start + c.end) / 2 - near);
+      // (the fuller match wins; two as full as each other — a hook sung twice — the nearer one)
+      if (!best || score > best.score + 0.02 || (Math.abs(score - best.score) <= 0.02 && mid(cand) < mid(best))) best = cand;
+    }
+  }
+  return best;
+}
+
+/** Which featured performances change places with which of the artist's scenes: `from` the scene she was
+ *  dealt, `to` the scene on screen while her line is sung. Never the artist's opening performance, never
+ *  another featured singer's scene, and nothing when the line is not found for sure. */
+export function featureMoves(o: {
+  captions: ReadonlyArray<string | null | undefined>; singers: Who[]; roles: ShotRole[]; D: number;
+  heard: ReadonlyArray<{ word: string; start: number; end: number }>;
+}): Array<{ who: Who; from: number; to: number; at: number; score: number }> {
+  const n = o.singers.length;
+  const first = o.roles.findIndex((r) => r === "perform");
+  const taken = new Set<number>();
+  const moves: Array<{ who: Who; from: number; to: number; at: number; score: number }> = [];
+  for (let i = 0; i < n; i++) {
+    if (!(o.singers[i] >= 0) || o.roles[i] !== "perform") continue;
+    const span = lineSpan(o.heard, o.captions[i] || "", (i + 0.5) * o.D);
+    if (!span || span.score < FEATURE_LINE_MATCH) continue;
+    const to = Math.min(n - 1, Math.max(0, Math.floor((span.start + span.end) / 2 / o.D)));
+    if (to === i) { taken.add(i); continue; }
+    if (to === first || o.singers[to] >= 0 || taken.has(to)) continue;
+    moves.push({ who: o.singers[i], from: i, to, at: Math.round(span.start * 10) / 10, score: Math.round(span.score * 100) / 100 });
+    taken.add(to);
+  }
+  return moves;
+}
