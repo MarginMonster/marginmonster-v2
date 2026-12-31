@@ -223,6 +223,12 @@ export function localMedia(url: string | null | undefined): string | null {
  *  day, "A" for both (COVER_STYLE). The set stays, for the next family that is redrawn. */
 export const COVER_HELD: ReadonlySet<string> = new Set<string>();
 
+/** WHAT A VIDEO SHOWS ON THE ARCHIVE SHELF. The owner, 2026-12-30, of the drawn covers (marquees, title cards, posters): "The archive
+ *  cover images over the video is ass homie. I used to like them but they truly are not good. It genuinely looks better when it's
+ *  just a snip of the video." So a video's face is a FRAME of it, its title in plain type under the tile; no cover is drawn for one.
+ *  A track has no picture, so it still wears its sleeve. "cover" brings the drawn faces back. */
+export const ARCHIVE_VIDEO_FACE: "frame" | "cover" = "frame";
+
 export function coverAsk(o: { kind: CoverKind | null; media: string | null | undefined; expired: boolean; poster: string | null; cover: { v: number } | null }): boolean {
   if (!o.kind || o.expired || !localMedia(o.media)) return false;
   if (COVER_HELD.has(o.kind.family)) return false;

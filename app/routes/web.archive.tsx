@@ -95,7 +95,7 @@ import { sungFilmMinutes } from "../lib/film-length";
 import { cleanFootageOutline, footageFilmEta, momentSeconds } from "../lib/footage-film";
 import type { CameraLook } from "../lib/camera-dress";
 // (2026-11-24) …and every other video and track wears a cover in its family's style, made by the Archive itself
-import { COVER_LABEL, coverAsk, coverKind, coverOf, coverSaysTitle, type CoverFamily } from "../lib/archive-cover";
+import { ARCHIVE_VIDEO_FACE, COVER_LABEL, coverAsk, coverKind, coverOf, coverSaysTitle, type CoverFamily } from "../lib/archive-cover";
 import { coverFailedLately } from "../lib/archive-cover.server";
 // (2026-11-24) a series is ONE card on the shelf — its cover, and how many episodes are inside
 import { archiveShelf, episodeOwnLabel, episodesOf, seriesNeedle, seriesOnShelf, seriesRefs, seriesTags, type SeriesItem } from "../lib/archive-series";
@@ -729,6 +729,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           let m: Record<string, unknown> = {};
           try { m = JSON.parse(a.metaJson || "{}") || {}; } catch { /* no meta: the title is all there is */ }
           const kind = coverKind({ type: a.type, title: a.title, meta: m, body });
+          // (a video wears no cover while the shelf shows frames: none is offered, none is asked for — a track keeps its sleeve)
+          if (a.type === "VIDEO_AD" && ARCHIVE_VIDEO_FACE === "frame") return { family: kind ? kind.family : null, cover: null as string | null, coverAsk: false };
           const cover = coverOf(m);
           const ask = coverAsk({ kind, media: rawMedia, expired, poster: a.type === "VIDEO_AD" ? posterOf(m) : null, cover }) && !coverFailedLately(a.id);
           return { family: kind ? kind.family : null, cover: cover ? cover.src : null, coverAsk: ask };
@@ -2904,7 +2906,10 @@ export default function WebArchive() {
   // A PIECE'S FACE ON THE SHELF (archive-cover.ts): the cover made for it — on this visit, or before — else
   // its own poster, else (the tile's own fallback) its first frame. A series' card is built from the same faces.
   const [madeCovers, setMadeCovers] = useState<Record<string, string>>({});
-  const faceOf = <P extends { id: string; poster: string | null; cover: string | null }>(p: P): P => {
+  // (2026-12-30, the owner: "It genuinely looks better when it's just a snip of the video" — a VIDEO's face is a frame of it
+  //  (archive-cover.ts → ARCHIVE_VIDEO_FACE): its poster is left off the tile, and stays in the viewer for the maker to keep)
+  const faceOf = <P extends { id: string; poster: string | null; cover: string | null; isVideo?: boolean }>(p: P): P => {
+    if (ARCHIVE_VIDEO_FACE === "frame" && p.isVideo) return p.poster ? { ...p, poster: null } : p;
     const c = madeCovers[p.id] || p.cover;
     return c && c !== p.poster ? { ...p, poster: c } : p;
   };
