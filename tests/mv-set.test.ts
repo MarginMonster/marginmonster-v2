@@ -63,3 +63,25 @@ test("the Music house's first template card is the studio session — a card wit
   const house = read("app/components/film/HorrorHouse.tsx");
   assert.equal(house.split(`if (item.go.kind === "set")`).length - 1, 3, "every door that hands a card on walks back to the builder for a template");
 });
+
+test("a studio session is the artist AT THE MICROPHONE: most scenes are sung, one in four is a break, and it ends on a performance", async () => {
+  // the first live studio test (2026-12-31, 3 scenes) came back on the everyday cadence: one scene sung, two of the artist standing about
+  const m = await import("../app/lib/mv-set.ts");
+  const deal = (n: number) => Array.from({ length: n }, (_, i) => (m.studioRole(i, n) === "perform" ? "P" : "b")).join("");
+  assert.equal(deal(1), "P");
+  assert.equal(deal(3), "PPP");
+  assert.equal(deal(6), "PPbPPP");
+  assert.equal(deal(12), "PPbPPPbPPPbP");
+  assert.equal(deal(7), "PPbPPPP", "the last scene is never the break");
+  for (let n = 1; n <= 24; n++) { const d = deal(n); assert.ok(d.endsWith("P") && d.startsWith("P")); assert.ok(d.split("b").length - 1 <= Math.ceil(n / 4)); }
+  // each performance is another angle of the same session — never the same line twice in a row
+  const notes = Array.from({ length: 12 }, (_, i) => m.studioShotNote(m.studioRole(i, 12), i));
+  notes.forEach((x, i) => { if (i) assert.notEqual(x, notes[i - 1]); });
+  assert.ok(notes.filter((x) => x.startsWith("PERFORMANCE — the artist sings at the")).length === 9);
+  assert.ok(notes.filter((x) => x.startsWith("CUT SCENE — a break in the session")).every((x) => x.endsWith("not singing")));
+  assert.ok(!notes.join(" ").match(/dancing|walking|arriving|striking place|glass/), "none of the everyday shot list's places, dancing or arriving — and nothing shot through glass");
+  const eng = read("app/lib/film-engine.server.ts");
+  assert.ok(eng.includes(`const studioSet = !!tmpl.lipSyncSinger && mvSetOf(opts.mvSet) === "studio";`));
+  assert.ok(eng.includes("Array.from({ length: n }, (_, i) => (studioSet ? studioRole(i, n) : defaultRole(i, n, sceneSec)))"), "the roles are dealt for a studio BEFORE the song is written, and travel with each scene (kind)");
+  assert.ok(eng.includes("${studioSet ? studioShotNote(roles[i], i) : SHOT_NOTES[shotSlot(roles[i], i)]}"));
+});

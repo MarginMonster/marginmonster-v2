@@ -50,7 +50,7 @@ import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, t
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
-import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioVisualRule } from "./mv-set";
+import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
 import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
@@ -1181,7 +1181,9 @@ export async function previewFilmTreatment(opts: {
   // (mv-feature.ts → heardPlan): on the stretches a clear step away from the artist's voice. No clear step, and the feature
   // is dealt the plan a song of ours gets; the maker switches who sings a scene on the storyboard. Nothing is re-voiced.
   const brought = !!tmpl.lipSyncSinger && Array.isArray(opts.songHz) && askedFeat.length > 0;
-  const cadenceFor = (n: number): ShotRole[] => Array.from({ length: n }, (_, i) => defaultRole(i, n, sceneSec));
+  // (a STUDIO SESSION — mv-set.ts — is the artist at the microphone: its own cadence and its own shot list)
+  const studioSet = !!tmpl.lipSyncSinger && mvSetOf(opts.mvSet) === "studio";
+  const cadenceFor = (n: number): ShotRole[] => Array.from({ length: n }, (_, i) => (studioSet ? studioRole(i, n) : defaultRole(i, n, sceneSec)));
   const heardFor = (n: number) => heardPlan(featureRoles(cadenceFor(n)), (opts.songHz || []).slice(0, n), {
     artist: opts.artistGender, feature: castList.indexOf(askedFeat[0]),
     featureGender: (opts.castGenders || []).find((c) => c && singerOf({ singer: c.name }, [askedFeat[0]]) === 0)?.gender,
@@ -1208,7 +1210,7 @@ export async function previewFilmTreatment(opts: {
     const who = roles[i] === "perform" && featPlan[i] >= 0 ? castList[featPlan[i]] : "";
     return who
       ? `  ${i + 1}. PERFORMANCE — ${who}'S VERSE: ${who} sings straight to camera, ALONE in the shot (the artist is not in it); "singer": "${who}"`
-      : `  ${i + 1}. ${SHOT_NOTES[shotSlot(roles[i], i)]}`;
+      : `  ${i + 1}. ${studioSet ? studioShotNote(roles[i], i) : SHOT_NOTES[shotSlot(roles[i], i)]}`;
   };
   const shotPlan = tmpl.lipSyncSinger ? Array.from({ length: scenes }, (_, i) => shotLine(i)).join("\n") : "";
   const hasCoStars = castNames.length > 0;

@@ -539,3 +539,67 @@ export function edgeLines(sheet: string): { first: string; last: string } | null
   const n = lines.length;
   return { first: `${lines[0]} ${lines[1]}`, last: words(lines[n - 1]) >= 4 ? lines[n - 1] : `${lines[n - 2]} ${lines[n - 1]}` };
 }
+
+/* THE NET, part seven — A SONG THAT IS OVER EARLY SINGS ITS LAST BLOCK AGAIN (measured 2026-12-31, the day the owner said
+ * "Needs to be able to write the song and lyrics around the time sent"). Every earlier part of the net deals with a song
+ * that runs LONG. The other miss was left to chance: a country song's best take was over at 37 s of a 60 s video and the
+ * whole file was 44 s long — so the old fit LOOPED it: ten seconds of music with nobody singing, then the first verse
+ * again from the top, cut off in the middle of a word. Real songs do not restart; they sing the chorus again.
+ *
+ * So the last BLOCK of singing — a whole number of bars, from the start of one sung phrase to the end of the last — is
+ * played twice, joined on the beat (the same 20 ms cross-fade as part five). Tried on that song: 32 beats repeated,
+ * the largest beat-interval error at the join 0.016 s, and the singing ends at 57 s instead of 37 s.
+ * It is done when the file is shorter than the video (the loop is the alternative), or when the singing would stop
+ * REPEAT_MIN_ROOM seconds or more before the video does. Never when the block would run past the video. */
+export const REPEAT_MIN_ROOM = 8;
+/** sung spans closer than `gap` are one phrase (heard WORDS are run together into the phrases they make) */
+export function phraseRuns(spans: ReadonlyArray<{ start: number; end: number }>, gap = 0.75): Array<{ start: number; end: number }> {
+  const s = spans.filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start).slice().sort((a, b) => a.start - b.start);
+  const out: Array<{ start: number; end: number }> = [];
+  for (const x of s) { const last = out[out.length - 1]; if (last && x.start - last.end < gap) last.end = Math.max(last.end, x.end); else out.push({ start: x.start, end: x.end }); }
+  return out;
+}
+/** the block to play twice — { from, to } in seconds of the song, or null when there is nothing safe to repeat */
+export function repeatBlock(o: { phrases: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number>; sungEnd: number | null; total: number; target: number }): { from: number; to: number; beats: number } | null {
+  const { beats, sungEnd, total, target } = o;
+  if (sungEnd == null || !(total > 5) || !(target > 5) || beats.length < 16) return null;
+  const P = phraseRuns(o.phrases);
+  if (P.length < 2) return null;
+  const short = total < target - 1;
+  const room = target - 0.5 - sungEnd;             // the copy must be over before the video is
+  if (room < 4 || (!short && room < REPEAT_MIN_ROOM)) return null;
+  const need = Math.max(0, target - total);
+  const want = Math.min(room, Math.max(need + 1.5, room - 3));
+  const at = (t: number): number => { let k = 0; for (let i = 0; i < beats.length; i++) if (beats[i] <= t + 0.12) k = i; return k; };  // the beat a phrase starts on
+  let after = beats.findIndex((b) => b >= P[P.length - 1].end + 0.15);
+  if (after < 0) after = beats.length - 1;
+  let best: { from: number; to: number; beats: number; score: number } | null = null;
+  // The block always runs from the start of a sung PHRASE (never from inside a word) to the END of the singing — the
+  // part worth hearing twice — and is rounded up to whole bars with the beats of music that follow the last word, so
+  // the downbeat stays where it was. (A block from the middle of the song would say a verse twice in a row.)
+  for (const i of [...new Set(P.map((p) => at(p.start)))]) {
+    const j = after + ((4 - ((after - i) % 4)) % 4);
+    if (j <= i || j >= beats.length) continue;
+    const len = beats[j] - beats[i], nb = j - i;
+    if (len < 4 || len > room) continue;
+    const score = Math.abs(len - want) + (nb % 8 ? 0.4 : 0);
+    if (!best || score < best.score) best = { from: Math.max(0, beats[i] - 0.015), to: beats[j] - 0.015, beats: nb, score };
+  }
+  return best ? { from: best.from, to: best.to, beats: best.beats } : null;
+}
+/** the ffmpeg filter that plays [from, to] twice */
+export function repeatFilter(b: { from: number; to: number }): string {
+  return `[0:a]atrim=start=0:end=${b.to.toFixed(3)},asetpts=N/SR/TB[x];[0:a]atrim=start=${b.from.toFixed(3)},asetpts=N/SR/TB[y];[x][y]acrossfade=d=0.02:c1=tri:c2=tri[o]`;
+}
+/** where a time in the song falls once the block is repeated (everything from `to` on is later by the block's length) */
+export function afterRepeat(t: number, b: { from: number; to: number }): number { return t >= b.to ? t + (b.to - b.from) : t; }
+/** how far the beat is off at a join: the largest beat-interval error within 4 s of it, in seconds (0 = seamless) */
+export function joinDrift(beats: ReadonlyArray<number>, at: number): number {
+  const g = beats.slice(1).map((t, i) => t - beats[i]);
+  if (g.length < 8) return Infinity;
+  const med = g.slice().sort((a, b) => a - b)[g.length >> 1];
+  let worst = 0;
+  beats.forEach((t, k) => { if (k < g.length && Math.abs(t - at) < 4) worst = Math.max(worst, Math.abs(g[k] - med)); });
+  return worst;
+}
+export const REPEAT_MAX_DRIFT = 0.08;

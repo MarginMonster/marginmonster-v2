@@ -37,3 +37,27 @@ export function isStudioSession(visuals: ReadonlyArray<string | null | undefined
   const hits = v.filter((x) => /\b(?:recording studio|vocal booth|control room|studio booth)\b/i.test(x)).length;
   return hits >= Math.max(1, Math.ceil(v.length * 0.7));
 }
+
+/* WHAT EACH SCENE IS in a studio session. The everyday shot list is three performances in eight scenes, the rest cut
+ * scenes of places, dancing and arriving — and the first live studio test (2026-12-31, 3 scenes) came back with ONE scene
+ * sung and two of the artist standing about. Someone recording a song is AT THE MICROPHONE: here every scene is a
+ * performance but one in four, which is a break in the session — and the video always ends on a performance. */
+export function studioRole(i: number, n: number): "perform" | "broll" {
+  return i % 4 === 2 && i !== n - 1 ? "broll" : "perform";
+}
+const STUDIO_PERFORM = [
+  "PERFORMANCE — the artist sings at the studio microphone, medium shot from the front-left, turned three-quarters to the phone",
+  "PERFORMANCE — the artist sings at the microphone, a closer shot from the other side, the pop filter beside the mouth",
+  "PERFORMANCE — the artist sings at the microphone, a wider shot from the booth doorway that shows the room",
+  "PERFORMANCE — the artist sings at the microphone, a low angle from beside the music stand, the face clear",
+];
+const STUDIO_BREAK = [
+  "CUT SCENE — a break in the session: in the control room hearing the take back at the mixing desk; not singing",
+  "CUT SCENE — a break in the session: in the booth, headphones round the neck, reading over the lyric sheet on the music stand; not singing",
+];
+/** the line of the shot list for scene i (each performance and each break a different angle from the last) */
+export function studioShotNote(role: "perform" | "broll", i: number): string {
+  const pool = role === "perform" ? STUDIO_PERFORM : STUDIO_BREAK;
+  const k = role === "perform" ? i - Math.floor((i + 1) / 4) : Math.floor(i / 4);
+  return pool[((k % pool.length) + pool.length) % pool.length];
+}

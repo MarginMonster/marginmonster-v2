@@ -44,6 +44,7 @@ import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseM
 import { medianHz, trackF0 } from "./pitch";
 import { STUDIO_LOOK, isStudioSession } from "./mv-set";
 import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
+import { REPEAT_MAX_DRIFT, joinDrift, phraseRuns, repeatBlock, repeatFilter } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -273,6 +274,32 @@ async function tightenBreaks(take: { path: string; sungEnd: number | null }): Pr
     take.sungEnd = take.sungEnd == null ? null : afterCuts(take.sungEnd, cuts);
     take.path = out;
   } catch (e) { console.error(`[musicvideo] could not take a long break in — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+}
+
+/** OVER EARLY (mv-song.ts, part seven): a take whose singing stops long before the video does — or whose whole file is
+ *  shorter than the video, which the exact-length fit below would LOOP from the top — plays its last block of singing
+ *  twice, joined on the beat. The join is measured on the result and the take is left alone if the beat slips. At most
+ *  twice. Anything that goes wrong leaves the song as it came. */
+async function repeatToFill(take: { path: string; sungEnd: number | null }, targetSec: number): Promise<void> {
+  for (let pass = 0; pass < 2; pass++) {
+    try {
+      const sung = takeWords.get(take.path);
+      if (!sung || sung.length < 2) return;
+      const phrases = phraseRuns(sung);
+      const block = repeatBlock({ phrases, beats: await songBeats(take.path), sungEnd: take.sungEnd, total: ffprobeDuration(take.path), target: targetSec });
+      if (!block) return;
+      const out = path.join(RENDERS(), `mvagain-${Date.now()}-${rid()}.mp3`);
+      const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", repeatFilter(block), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+      if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
+      const drift = joinDrift(await songBeats(out), block.to);
+      if (!(drift <= REPEAT_MAX_DRIFT)) { console.log(`[musicvideo] the song is over early, but its last block does not join on the beat (off by ${Number.isFinite(drift) ? drift.toFixed(3) : "?"}s) — it is used as it came`); return; }
+      const len = block.to - block.from;
+      console.log(`[musicvideo] the singing was over at ${take.sungEnd!.toFixed(1)}s of a ${targetSec}s video — its last block (${block.from.toFixed(1)}–${block.to.toFixed(1)}s, ${block.beats} beats) is sung again on the beat: the singing now ends at ${(take.sungEnd! + len).toFixed(1)}s`);
+      takeWords.set(out, [...phrases.filter((p) => p.start < block.to), ...phrases.filter((p) => p.end > block.from).map((p) => ({ start: Math.max(block.from, p.start) + len, end: p.end + len }))]);
+      take.sungEnd = take.sungEnd! + len;
+      take.path = out;
+    } catch (e) { console.error(`[musicvideo] could not sing the last block again — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return; }
+  }
 }
 
 /** THE ENDING (mv-song.ts tempoFit): a song whose last word would land after the video ends is played a
@@ -1348,6 +1375,8 @@ export async function generateMusicVideo(opts: {
         if (keep) opened = again;
       } catch (e) { console.error(`[musicvideo] the song could not be sung again to fit — the first take is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
+    // (part seven: a take that is over early sings its last block again — never a loop from the top)
+    await repeatToFill(opened, N * D);
     songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);
     await ckpt({ ckSong: songPath });
   }
