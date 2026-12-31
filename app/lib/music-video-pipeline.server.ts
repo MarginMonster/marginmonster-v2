@@ -39,6 +39,7 @@ import {
   MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
+import { gritFilter, gritLayer } from "./mv-feature";
 import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, starOctaveShift, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
@@ -213,6 +214,8 @@ function fullSongSheet(scenes: Array<{ caption?: string }>): string {
  *  wrong leaves the song as it was. */
 /** the words each take was heard to sing, by the file they are true of — for the break check (tightenBreaks) */
 const takeWords = new Map<string, Array<{ start: number; end: number }>>();
+/** …and every place its singing picks up after a breath (mv-song.ts breathStarts) — for the over-early repeat */
+const takeBreaths = new Map<string, number[]>();
 async function trimSongIntro(songPath: string, base: string, sheet?: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
   try {
@@ -221,6 +224,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     // the recognizer is asked only when the vocal track cannot be had.
     const songUrl = await hostRender(base, songPath);
     let heard: Array<{ start: number; end: number }> = [];
+    let breaths: number[] = [];
     // …and WHERE THE LYRIC IS (mv-song.ts lyricBounds): the sheet's first and last lines, looked for in the words
     // heard on the vocal track — a voice is not a line (a rap opened on ten seconds of "um, yeah").
     let bounds: ReturnType<typeof lyricBounds> | null = null;
@@ -228,6 +232,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
       const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);
       try {
         heard = vt.phrases;
+        breaths = vt.breaths;
         const edge = heard.length ? edgeLines(sheet || "") : null;
         if (edge) {
           try {
@@ -242,6 +247,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));
     const first = bounds?.first ?? (heard.length ? Math.min(...heard.map((w) => w.start)) : null);
     takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
+    takeBreaths.set(songPath, breaths);
     const cut = introCut(first);
     sungEnd = bounds?.end ?? sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
@@ -250,6 +256,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
       takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));
+      takeBreaths.set(out, breaths.filter((t) => t - cut > 0.2).map((t) => t - cut));
       return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -271,9 +278,30 @@ async function tightenBreaks(take: { path: string; sungEnd: number | null }): Pr
     const gone = cuts.reduce((n, c) => n + (c.to - c.from), 0);
     console.log(`[musicvideo] ${cuts.length === 1 ? "a long break" : `${cuts.length} long breaks`} with nobody singing taken in on the beat: ${cuts.map((c) => `${c.from.toFixed(1)}–${c.to.toFixed(1)}s`).join(", ")} (${gone.toFixed(1)}s of music out)`);
     takeWords.set(out, words.map((w) => ({ start: afterCuts(w.start, cuts), end: afterCuts(w.end, cuts) })));
+    takeBreaths.set(out, (takeBreaths.get(take.path) || []).map((t) => afterCuts(t, cuts)));
     take.sungEnd = take.sungEnd == null ? null : afterCuts(take.sungEnd, cuts);
     take.path = out;
   } catch (e) { console.error(`[musicvideo] could not take a long break in — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+}
+
+/** THE SINGER'S GRIT, KEPT (mv-feature.ts gritLayer): the top of the ORIGINAL singer's vocal track is laid over a song
+ *  that has been re-voiced as a cast member — everywhere (the star), or only inside `windows` (a featured singer).
+ *  `sung` is the song before any cast voice went on it, the same length to the sample. Anything that goes wrong leaves
+ *  the re-voiced song as it is. */
+async function keepGrit(mix: string, sung: string, base: string, genre: string, windows?: ReadonlyArray<{ start: number; end: number }> | null): Promise<string> {
+  let stem = "";
+  try {
+    const g = gritLayer(genre);
+    stem = (await (await import("./vocal-track.server")).vocalTrack(await hostRender(base, sung))).file;
+    const out = path.join(RENDERS(), `mvgrit-${Date.now()}-${rid()}.mp3`);
+    const r = await runFfmpeg(["-y", "-i", mix, "-i", stem, "-filter_complex", gritFilter(g, windows), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 3) {
+      console.log(`[musicvideo] the singer's own top end (above ${g.hz} Hz) is kept over the cast voice${windows && windows.length ? ` in ${windows.map((w) => `${w.start.toFixed(1)}–${w.end.toFixed(1)}s`).join(", ")}` : ""}`);
+      return out;
+    }
+  } catch (e) { console.error(`[musicvideo] the singer's top end could not be kept — the cast voice is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  finally { if (stem) { try { fs.unlinkSync(stem); } catch { /* nothing to clear */ } } }
+  return mix;
 }
 
 /** OVER EARLY (mv-song.ts, part seven): a take whose singing stops long before the video does — or whose whole file is
@@ -286,7 +314,8 @@ async function repeatToFill(take: { path: string; sungEnd: number | null }, targ
       const sung = takeWords.get(take.path);
       if (!sung || sung.length < 2) return;
       const phrases = phraseRuns(sung);
-      const block = repeatBlock({ phrases, beats: await songBeats(take.path), sungEnd: take.sungEnd, total: ffprobeDuration(take.path), target: targetSec });
+      const breaths = takeBreaths.get(take.path) || [];
+      const block = repeatBlock({ phrases, beats: await songBeats(take.path), sungEnd: take.sungEnd, total: ffprobeDuration(take.path), target: targetSec, breaths });
       if (!block) return;
       const out = path.join(RENDERS(), `mvagain-${Date.now()}-${rid()}.mp3`);
       const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", repeatFilter(block), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
@@ -296,6 +325,7 @@ async function repeatToFill(take: { path: string; sungEnd: number | null }, targ
       const len = block.to - block.from;
       console.log(`[musicvideo] the singing was over at ${take.sungEnd!.toFixed(1)}s of a ${targetSec}s video — its last block (${block.from.toFixed(1)}–${block.to.toFixed(1)}s, ${block.beats} beats) is sung again on the beat: the singing now ends at ${(take.sungEnd! + len).toFixed(1)}s`);
       takeWords.set(out, [...phrases.filter((p) => p.start < block.to), ...phrases.filter((p) => p.end > block.from).map((p) => ({ start: Math.max(block.from, p.start) + len, end: p.end + len }))]);
+      takeBreaths.set(out, [...breaths.filter((t) => t < block.to), ...breaths.filter((t) => t >= block.from).map((t) => t + len)]);
       take.sungEnd = take.sungEnd! + len;
       take.path = out;
     } catch (e) { console.error(`[musicvideo] could not sing the last block again — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return; }
@@ -1394,6 +1424,8 @@ export async function generateMusicVideo(opts: {
   // Fully guarded — any hiccup keeps the normal sung track, so a render never fails over this. Cached so a
   // resume doesn't redo it.
   let voiceMatched = false;
+  // (the song as the engine's own singer sang it — what the cast voices are laid over, and where their grit comes from)
+  const sungPath = songPath;
   if (opts.singVoice && opts.artistVoiceId) {
     if (resume.ckSongVoice && fs.existsSync(resume.ckSongVoice)) { songPath = resume.ckSongVoice; voiceMatched = true; }
     else {
@@ -1405,7 +1437,7 @@ export async function generateMusicVideo(opts: {
         const starShift = starOctaveShift(leadHz, opts.artistGender);
         if (leadHz) console.log(`[musicvideo] the star's voice: the song's vocal sits at ${Math.round(leadHz)} Hz → ${starShift ? `sung an octave ${starShift > 0 ? "up" : "down"}` : "sung where it is"}`);
         const covered = await coverSongInVoice(await hostRender(base, songPath), model.url, { pitchChange: pitchChangeOf(starShift) });
-        songPath = await matchLoudness(covered, songPath);
+        songPath = await keepGrit(await matchLoudness(covered, songPath), sungPath, base, genre);
         voiceMatched = true;
         await ckpt({ ckSongVoice: songPath });
         console.log(`[musicvideo] avatar voice applied in ${Math.round((Date.now() - t0) / 1000)}s (${model.trained ? "trained a new voice model" : "reused the saved voice model"})`);
@@ -1476,7 +1508,8 @@ export async function generateMusicVideo(opts: {
           const t0 = Date.now();
           const mixed = await mixFeaturedVoices({ songPath, base, singers, roles, D, featured: cast, shots: shotTimes(editPlan(roles, D, pace, beats), roles.length) });
           if (!mixed) break; // nothing of theirs to hear (their scenes were removed)
-          songPath = mixed.path;
+          // (a featured take is re-voiced from the whole song, so its stretches lose the grit again: it goes back on them)
+          songPath = await keepGrit(mixed.path, sungPath, base, genre, mixed.windows);
           featuredNames = mixed.names;
           featuredWhole = mixed.whole;
           await ckpt({ ckSongFeat: songPath, ckFeatNames: mixed.names.join("|") });

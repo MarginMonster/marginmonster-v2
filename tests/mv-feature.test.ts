@@ -835,3 +835,32 @@ test("the star is fitted to their own octave too — only when clearly in the wr
   assert.equal(m.octaveShiftFor(152, "f"), 12);
   assert.equal(m.octaveShiftFor(152, "m"), 0);
 });
+
+test("the singer's grit is kept over a cast voice — every genre, at the strength the owner picked", async () => {
+  // the owner's ears, 2026-12-31: "the first sample the voice has rasp and passion, raj version does not sound good" → "Rock 5 much better"
+  const m = await import("../app/lib/mv-feature.ts");
+  assert.deepEqual(m.gritLayer("rock"), { hz: 2500, gain: 0.8 });
+  assert.deepEqual(m.gritLayer("Rock "), { hz: 2500, gain: 0.8 });
+  // (pop and R&B were sent both ways — the air alone, and this: "Definitely better that way")
+  for (const g of ["pop", "rap", "rnb", "country", "", undefined]) assert.deepEqual(m.gritLayer(g as string), { hz: 2500, gain: 0.8 }, String(g));
+  assert.equal(m.gritFilter(m.gritLayer("rock")), "[1:a]highpass=f=2500:poles=2,volume=0.8[g];[0:a][g]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.97[o]");
+  // a featured singer: the layer is heard ONLY in their stretches (outside them the song is the singer already)
+  assert.equal(m.gritFilter(m.gritLayer("rock"), [{ start: 15, end: 20 }, { start: 29.8, end: 34.9 }]),
+    "[1:a]highpass=f=2500:poles=2,volume=volume='if(between(t,15.00,20.00)+between(t,29.80,34.90),0.8,0)':eval=frame[g];[0:a][g]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.97[o]");
+  assert.equal(m.gritFilter(m.gritLayer("pop"), []), m.gritFilter(m.gritLayer("pop")));
+  assert.equal(m.gritFilter(m.gritLayer("pop"), [{ start: 5, end: 5 }, { start: NaN, end: 9 }]), m.gritFilter(m.gritLayer("pop")), "a stretch with no length is no stretch");
+  const p = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(p.includes("  const sungPath = songPath;\n  if (opts.singVoice && opts.artistVoiceId) {"), "the song as the engine's own singer sang it is kept");
+  assert.ok(p.includes("songPath = await keepGrit(await matchLoudness(covered, songPath), sungPath, base, genre);"), "over the star's whole vocal");
+  assert.ok(p.includes("songPath = await keepGrit(mixed.path, sungPath, base, genre, mixed.windows);"), "and put back on a featured singer's stretches");
+  const fn = p.slice(p.indexOf("async function keepGrit("), p.indexOf("/** OVER EARLY"));
+  assert.ok(fn.includes("return mix;") && fn.includes("finally { if (stem) { try { fs.unlinkSync(stem); }"), "a failure keeps the cast voice as it came; the vocal track is cleared");
+});
+
+test("a featured verse gets the same count of lines as any other scene", () => {
+  // heard 2026-12-31: a featured singer was written two lines for a five-second scene — her second line was sung after
+  // the picture had cut away, in the artist's voice
+  const eng = fs.readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(eng.includes("It gets the SAME count as any other scene (${perScene}) and not a line more: a verse that runs on is still being sung after the picture has cut away, and is finished in the artist's voice."));
+  assert.ok(eng.indexOf("const perScene = fullSong") < eng.indexOf("It gets the SAME count as any other scene (${perScene})"), "the count is known before it is said");
+});

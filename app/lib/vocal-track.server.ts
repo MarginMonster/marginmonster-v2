@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { download, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { SUNG_STEP_SECONDS, realSinging, sungPhrases } from "./mv-song";
+import { SUNG_STEP_SECONDS, breathStarts, realSinging, sungPhrases } from "./mv-song";
 
 const MODEL = "ryan5453/demucs";
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -63,7 +63,7 @@ async function separate(songUrl: string): Promise<string> {
 /** Where the singing is in a song (seconds, in order), and the vocal track itself — a file in /renders the CALLER
  *  removes when done with it (the words on it can be heard far better than on the full mix). `songUrl` is the
  *  song's public address. */
-export async function vocalTrack(songUrl: string): Promise<{ phrases: Array<{ start: number; end: number }>; file: string }> {
+export async function vocalTrack(songUrl: string): Promise<{ phrases: Array<{ start: number; end: number }>; file: string; breaths: number[] }> {
   const stem = path.join(RENDERS(), `vocal-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.mp3`);
   const raw = `${stem}.f32`;
   let ok = false;
@@ -78,7 +78,7 @@ export async function vocalTrack(songUrl: string): Promise<{ phrases: Array<{ st
     const rms: number[] = [];
     for (let i = 0; i + win <= n; i += win) { let s = 0; for (let k = 0; k < win; k++) { const v = buf.readFloatLE((i + k) * 4); s += v * v; } rms.push(Math.sqrt(s / win)); }
     ok = true;
-    return { phrases: realSinging(sungPhrases(rms)), file: stem };
+    return { phrases: realSinging(sungPhrases(rms)), file: stem, breaths: breathStarts(rms) };
   } finally {
     for (const f of ok ? [raw] : [stem, raw]) { try { fs.unlinkSync(f); } catch { /* nothing to clean */ } }
   }

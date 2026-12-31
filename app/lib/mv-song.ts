@@ -477,6 +477,20 @@ export function sungPhrases(rms: ArrayLike<number>, step = SUNG_STEP_SECONDS): A
   if (a >= 0) runs.push({ start: a * step, end: (n - gap) * step });
   return runs.filter((r) => r.end - r.start >= 0.75);
 }
+/** EVERY PLACE THE SINGING PICKS UP AGAIN after a breath — any quiet step at all, where sungPhrases only parts a phrase
+ *  at three quarters of a second. A singer who runs four lines together is one "phrase" fifteen seconds long, and
+ *  these are the starts of its lines (part seven uses them when no whole phrase fits). */
+export function breathStarts(rms: ArrayLike<number>, step = SUNG_STEP_SECONDS): number[] {
+  const n = rms.length;
+  if (n < 8) return [];
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const loud = sorted[Math.floor(n * 0.9)];
+  if (!(loud > 1e-4)) return [];
+  const thr = loud * 0.12;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (rms[i] > thr && (i === 0 || !(rms[i - 1] > thr)) && i + 1 < n && rms[i + 1] > thr) out.push(i * step);
+  return out;
+}
 /** …without the stray sounds at either end: a short "ooh" or a breath well before the first line (or well after the
  *  last) is not where the song's words start or stop. */
 export function realSinging(phrases: ReadonlyArray<{ start: number; end: number }>): Array<{ start: number; end: number }> {
@@ -560,7 +574,7 @@ export function phraseRuns(spans: ReadonlyArray<{ start: number; end: number }>,
   return out;
 }
 /** the block to play twice — { from, to } in seconds of the song, or null when there is nothing safe to repeat */
-export function repeatBlock(o: { phrases: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number>; sungEnd: number | null; total: number; target: number }): { from: number; to: number; beats: number } | null {
+export function repeatBlock(o: { phrases: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number>; sungEnd: number | null; total: number; target: number; /** where the singing picks up after a breath (breathStarts) — tried when no whole phrase fits */ breaths?: ReadonlyArray<number> }): { from: number; to: number; beats: number } | null {
   const { beats, sungEnd, total, target } = o;
   if (sungEnd == null || !(total > 5) || !(target > 5) || beats.length < 16) return null;
   const P = phraseRuns(o.phrases);
@@ -573,19 +587,25 @@ export function repeatBlock(o: { phrases: ReadonlyArray<{ start: number; end: nu
   const at = (t: number): number => { let k = 0; for (let i = 0; i < beats.length; i++) if (beats[i] <= t + 0.12) k = i; return k; };  // the beat a phrase starts on
   let after = beats.findIndex((b) => b >= P[P.length - 1].end + 0.15);
   if (after < 0) after = beats.length - 1;
-  let best: { from: number; to: number; beats: number; score: number } | null = null;
+  type Block = { from: number; to: number; beats: number; score: number };
+  const found: Block[] = [];   // (the best so far, held in a list: a closure cannot narrow a `let`)
   // The block always runs from the start of a sung PHRASE (never from inside a word) to the END of the singing — the
   // part worth hearing twice — and is rounded up to whole bars with the beats of music that follow the last word, so
   // the downbeat stays where it was. (A block from the middle of the song would say a verse twice in a row.)
-  for (const i of [...new Set(P.map((p) => at(p.start)))]) {
-    const j = after + ((4 - ((after - i) % 4)) % 4);
-    if (j <= i || j >= beats.length) continue;
-    const len = beats[j] - beats[i], nb = j - i;
-    if (len < 4 || len > room) continue;
-    const score = Math.abs(len - want) + (nb % 8 ? 0.4 : 0);
-    if (!best || score < best.score) best = { from: Math.max(0, beats[i] - 0.015), to: beats[j] - 0.015, beats: nb, score };
-  }
-  return best ? { from: best.from, to: best.to, beats: best.beats } : null;
+  const tryFrom = (times: ReadonlyArray<number>): void => {
+    for (const i of [...new Set(times.map((t) => at(t)))]) {
+      const j = after + ((4 - ((after - i) % 4)) % 4);
+      if (j <= i || j >= beats.length) continue;
+      const len = beats[j] - beats[i], nb = j - i;
+      if (len < 4 || len > room) continue;
+      const score = Math.abs(len - want) + (nb % 8 ? 0.4 : 0);
+      if (!found.length || score < found[0].score) found[0] = { from: Math.max(0, beats[i] - 0.015), to: beats[j] - 0.015, beats: nb, score };
+    }
+  };
+  tryFrom(P.map((p) => p.start));
+  // (a last phrase longer than the room left — four lines run together — is entered at one of its own breaths)
+  if (!found.length && o.breaths && o.breaths.length) tryFrom(o.breaths.filter((t) => Number.isFinite(t) && t > P[0].start && t < P[P.length - 1].end));
+  return found.length ? { from: found[0].from, to: found[0].to, beats: found[0].beats } : null;
 }
 /** the ffmpeg filter that plays [from, to] twice */
 export function repeatFilter(b: { from: number; to: number }): string {

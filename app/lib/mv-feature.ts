@@ -427,3 +427,27 @@ export function starOctaveShift(leadHz: number | null | undefined, singer: "m" |
   if (down < up) return stay - down > STAR_OCTAVE_MARGIN ? -12 : 0;
   return stay - up > STAR_OCTAVE_MARGIN ? 12 : 0;
 }
+
+/* THE SINGER'S GRIT, KEPT UNDER A CAST VOICE (the owner's ears, 2026-12-31). A cast member's singing voice is their
+ * SPEAKING voice put on the song's vocal, and a speaking voice has no rasp and no belt: of a rock song he said "the first
+ * sample the voice has rasp and passion, raj version does not sound good". Measured on the same take, the re-voiced
+ * vocal was 2–3 dB duller above 4 kHz and 8 kHz than the engine's singer. Five versions of that take were sent; his pick —
+ * "Rock 5 much better" — was the cast voice with the ORIGINAL SINGER'S vocal layered back on top above 2.5 kHz: the
+ * rasp, the breath and the bite live up there, the identity of a voice below it.
+ *
+ * So wherever a cast voice is put on the song (the star's whole vocal, a featured singer's windows), the top of the
+ * singer's own vocal track is laid over it. EVERY genre, at the strength he picked: pop and R&B were sent both ways
+ * (the air alone above 6.5 kHz, and this) and of this he said "Definitely better that way". */
+export type Grit = { hz: number; gain: number };
+export function gritLayer(_genre?: string | null): Grit {
+  return { hz: 2500, gain: 0.8 };
+}
+/** The ffmpeg filter: input 0 = the re-voiced song, input 1 = the original singer's vocal track (the same song to the
+ *  sample). With `windows`, the layer is heard only inside them (a featured singer's stretches). */
+export function gritFilter(g: Grit, windows?: ReadonlyArray<{ start: number; end: number }> | null): string {
+  const w = (windows || []).filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+  const gain = w.length
+    ? `volume=volume='if(${w.map((x) => `between(t,${x.start.toFixed(2)},${x.end.toFixed(2)})`).join("+")},${g.gain},0)':eval=frame`
+    : `volume=${g.gain}`;
+  return `[1:a]highpass=f=${g.hz}:poles=2,${gain}[g];[0:a][g]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.97[o]`;
+}

@@ -66,3 +66,30 @@ test("the pipeline sings the block again BEFORE the exact-length fit, checks the
   assert.ok(p.includes("takeWords.set(out, [...phrases.filter((p) => p.start < block.to), ...phrases.filter((p) => p.end > block.from).map((p) => ({ start: Math.max(block.from, p.start) + len, end: p.end + len }))]);"));
   assert.ok(p.includes("for (let pass = 0; pass < 2; pass++) {"), "at most twice");
 });
+
+test("a last phrase longer than the room left is entered at one of its own breaths", async () => {
+  // the rock song as measured (2026-12-31): phrases 3.5–8.3, 10.3–30.5, 31.5–46.8; the singing over at 46.8 s of 60
+  const m = await import("../app/lib/mv-song.ts");
+  const phrases = [{ start: 3.5, end: 8.3 }, { start: 10.3, end: 30.5 }, { start: 31.5, end: 46.8 }];
+  const beats = beatsAt(133, 60, 0.4);
+  assert.equal(m.repeatBlock({ phrases, beats, sungEnd: 46.8, total: 60, target: 60 }), null, "no whole phrase fits");
+  const b = m.repeatBlock({ phrases, beats, sungEnd: 46.8, total: 60, target: 60, breaths: [3.5, 6.3, 10.3, 17.5, 19, 22.8, 25, 31.5, 36.5, 44] })!;
+  assert.ok(b, "a breath inside the last phrase is where the block starts");
+  assert.ok(Math.abs(b.from - 36.5) < 0.6, `from the breath at 36.5 s (${b.from.toFixed(2)})`);
+  assert.equal(b.beats % 4, 0);
+  assert.ok(b.to >= 46.8 && 46.8 + (b.to - b.from) <= 59.5, "it still ends where the singing ends, and the copy is over before the video is");
+  // a whole phrase that fits is still preferred to a breath
+  const country = [{ start: 3.5, end: 7.5 }, { start: 8.5, end: 16.5 }, { start: 18.3, end: 21.3 }, { start: 22.3, end: 33.3 }, { start: 34.3, end: 37.3 }];
+  const cb = beatsAt(97.5, 44.3);
+  assert.deepEqual(m.repeatBlock({ phrases: country, beats: cb, sungEnd: 37.3, total: 44.3, target: 60, breaths: [3.5, 8.5, 12, 18.3, 22.3, 26, 30, 34.3] }), m.repeatBlock({ phrases: country, beats: cb, sungEnd: 37.3, total: 44.3, target: 60 }));
+});
+
+test("where the singing picks up after a breath", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  const rms = [0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1];   // one value every 0.25 s
+  assert.deepEqual(m.breathStarts(rms), [0.5, 1.5, 3.25], "a lone blip (2.75 s) is not a line starting");
+  assert.deepEqual(m.breathStarts([0, 0, 0]), []);
+  const p = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(p.includes("takeBreaths.set(out, breaths.filter((t) => t - cut > 0.2).map((t) => t - cut));"), "they move with the take when its opening is cut");
+  assert.ok(p.includes("takeBreaths.set(out, (takeBreaths.get(take.path) || []).map((t) => afterCuts(t, cuts)));"), "…and when a break is taken in");
+});

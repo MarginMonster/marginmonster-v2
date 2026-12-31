@@ -278,7 +278,7 @@ test("where the singing is: read off the vocal track's loudness, not guessed fro
   assert.ok(pipe.includes(`const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);`) && pipe.includes("heard = vt.phrases;"));
   assert.ok(pipe.includes(`if (!heard.length) heard = wordsFromWhisperx(await repPoll(await createWhisperx(songUrl, null), 4 * 60_000, "song-intro"));`), "the recognizer is the fallback, never the first word on it");
   const vt = fs.readFileSync(new URL("../app/lib/vocal-track.server.ts", import.meta.url), "utf8");
-  assert.ok(vt.includes(`input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 }`) && vt.includes("return { phrases: realSinging(sungPhrases(rms)), file: stem };"));
+  assert.ok(vt.includes(`input: { audio: songUrl, isolate_stem: "vocals", format: "mp3", shifts: 0 }`) && vt.includes("return { phrases: realSinging(sungPhrases(rms)), file: stem, breaths: breathStarts(rms) };"));
 });
 
 test("the vocal track arrives INLINE (a data URI), not as an address — both are read", async () => {
