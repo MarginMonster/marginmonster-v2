@@ -4416,6 +4416,10 @@ export default function FilmStudio() {
     //  LETTER typed in the builder; pressed for a narrated telling, which never writes here, it stayed up for the next
     //  acted builder opened by any other door. With no idea the builder's own "Write the dialogue" is the next step.)
     roomWrites.current = startWrites(topic, heroById(go.heroId)?.told);
+    // (THE MUSIC ROOM'S START MAKES THE SCENES, 2026-12-30: the room now asks the genre, the song, the length and the shape, so
+    //  the page after it has nothing left to ask before its own "Make the scenes — free" — the same free step, done at Start.
+    //  Its cards stand ticked, each still a tap from being changed. Not with an empty idea, nor "I have a track" with no file.)
+    if (mvStage) { setStepsDone((sd) => ({ ...sd, artist: true, genre: true, song: true, props: true, length: true, pace: true })); roomSongs.current = !!topic.trim() && (songSource !== "upload" || !!filmSongUrl); }
     // (…AND A TOLD ONE IS WRITTEN AND DRAWN — the owner, 2026-12-16, of page two's "Write it and draw it — free": "im still
     //  getting the second layer option here. It should be direct to prompt writing." In the v2 studio, Start IS that button.)
     roomDraws.current = studioV2On && heroById(go.heroId)?.told !== "acted" && !!topic.trim();
@@ -4530,6 +4534,15 @@ export default function FilmStudio() {
     setChainToScenes(true);
     writeTreatment();
   };
+  /* the Music room's Start asked for the song and its scenes (startRoom): made once its builder is up, the same free
+   * request its "Make the scenes" button makes — and only if nothing is written, drawn or being made already */
+  const roomSongs = useRef(false);
+  useEffect(() => {
+    if (!roomSongs.current || !entered || !tmpl?.lipSyncSinger) return;
+    roomSongs.current = false;
+    if (treatment || seeds || writing || seedBusy) return;
+    makeStoryboard();
+  });
   // (the room's Start asked for the story and its pictures — startRoom → roomDraws: done once the told builder it opened is up)
   const roomDraws = useRef(false);
   useEffect(() => {
@@ -6301,7 +6314,115 @@ export default function FilmStudio() {
     </div>
   </>) : null;
   const roomLenStep = ideaStep + 2 + roomTop + (roomEngineChips ? 1 : 0);
+  /* THE MUSIC ROOM ASKS FOR THE SONG AND THE CUT (the owner, 2026-12-30: "He music video thing is still missing all the old
+   * controls"). The room had the artist, the idea and Start; the genre, the song, the length, the pace, the shape, the lyrics
+   * on screen, two voices and the props were a page later. They are the builder's OWN state, shown here too: nothing is kept
+   * twice, and the builder's cards open on what was picked here. */
+  const stripGo = (e: { currentTarget: HTMLElement }, dir: -1 | 1) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: dir * r.clientWidth * 0.8, behavior: "smooth" }); };
+  const roomMusic = studioV2On && mvStage ? (<>
+    <div className="fh-sec hv-sec-extras hv-sec-where hv-mv-beat">
+      <div className="fh-lab"><i>{step(1)}</i><span id="fh-h-beat">{t("The beat")}</span></div>
+      <div className="hv-where-wrap">
+        <button type="button" className="hv-where-arrow is-prev" aria-label={t("Previous")} onClick={(e) => stripGo(e, -1)}>‹</button>
+        <div className="hv-where" role="group" aria-labelledby="fh-h-beat">
+          {(d.genres || []).map((gr) => (
+            <button type="button" key={gr.key} className={`hv-place${filmGenre === gr.key ? " on" : ""}`} aria-pressed={filmGenre === gr.key} onClick={() => { setFilmGenre(gr.key); setTreatment(null); }}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/genreimg/${gr.key})` }} /><b>{t(gr.label)}</b></button>
+          ))}
+        </div>
+        <button type="button" className="hv-where-arrow is-next" aria-label={t("Next")} onClick={(e) => stripGo(e, 1)}>›</button>
+      </div>
+    </div>
+    <div className="fh-sec hv-sec-extras hv-mv-song">
+      <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-song">{t("The song")}</span></div>
+      <div className="hv-spots" role="group" aria-labelledby="fh-h-song">
+        <button type="button" className={`hv-spot${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => setSongSource("write")}>{t("We produce it")} · {t("free")}</button>
+        <button type="button" className={`hv-spot${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => setSongSource("upload")}>{t("I have a track")}</button>
+      </div>
+      {songSource === "upload" ? (
+        <div className="fs-songup" style={{ marginTop: 12 }}>
+          <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => uploadSong(e.currentTarget.files?.[0])} />
+          <button type="button" className="fs-songup-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>
+            {songBusy ? <>… {t("Uploading")}</> : filmSongUrl ? <><Ico n="check" size={14} /> {songName || t("Song uploaded")}</> : <><Ico n="music" size={14} /> {t("Choose a song file")}</>}
+          </button>
+          {filmSongUrl ? <p className="hv-place-auto">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p> : null}
+        </div>
+      ) : <p className="hv-place-auto">{t("We write and produce the whole song. You can swap in your own lyrics after Start.")}</p>}
+    </div>
+    <div className="fh-sec hv-sec-extras hv-mv-cut">
+      <div className="fh-lab"><i>{step(3)}</i><span>{t("The cut")}</span></div>
+      <div className="hv-spots" role="group" aria-label={t("Video length")}>
+        <span className="hv-spots-h">{t("How long?")}</span>
+        {MV_SECONDS.filter((s) => s <= MV_MAX_SECONDS).map((s) => (
+          <button type="button" key={s} className={`hv-spot${mvSeconds === s ? " on" : ""}`} aria-pressed={mvSeconds === s} onClick={() => setMvSeconds(s)}>{lengthLabel(s)}</button>
+        ))}
+      </div>
+      <div className="hv-spots" role="group" aria-label={t("Pace")}>
+        <span className="hv-spots-h">{t("How fast should it cut?")}</span>
+        <button type="button" className={`hv-spot${pacePick ? "" : " on"}`} aria-pressed={!pacePick} onClick={() => setPacePick("")}>{t("Let the genre decide")} · {t(PACES[paceFor(filmGenre, "")].label)}</button>
+        {PACE_KEYS.map((p) => (
+          <button type="button" key={p} className={`hv-spot${pacePick === p ? " on" : ""}`} aria-pressed={pacePick === p} title={t(PACES[p].blurb)} onClick={() => setPacePick(p)}>{t(PACES[p].label)}</button>
+        ))}
+      </div>
+      <div className="hv-spots" role="group" aria-label={t("Shape")}>
+        <span className="hv-spots-h">{t("Shape")}</span>
+        {([["9:16", "Vertical"], ["16:9", "Wide"], ["1:1", "Square"]] as const).map(([a, name]) => (
+          <button type="button" key={a} className={`hv-spot${mvAspect === a ? " on" : ""}`} aria-pressed={mvAspect === a} onClick={() => pickMvAspect(a)}>{shapeArm === a ? t("Tap again to redraw") : <>{t(name)} {a}</>}</button>
+        ))}
+      </div>
+      <div className="hv-spots" role="group" aria-label={t("Lyrics on screen")}>
+        <span className="hv-spots-h">{t("Lyrics on screen")}</span>
+        {(["off", "bold", "subtitles"] as const).map((k) => (
+          <button type="button" key={k} className={`hv-spot${mvLyrics === k ? " on" : ""}`} aria-pressed={mvLyrics === k} onClick={() => setMvLyrics(k)}>{k === "bold" ? t("Big words") : k === "subtitles" ? t("Subtitles") : t("Off")}</button>
+        ))}
+      </div>
+      {singable.length > 0 ? (
+        <button type="button" role="switch" aria-checked={featured.length > 0} className={`mm-twovoice${featured.length > 0 ? " on" : ""}`} disabled={mvSeconds < FEATURE_MIN_SECONDS && featured.length === 0}
+          // (through the who-sings pill's own toggle: the builder's switch stays the one place that sets it outright — tests/mv-feature.test.ts)
+          onClick={() => (featured.length > 0 ? featured.forEach((m) => toggleFeat(m.img)) : toggleFeat(singable[0].img))}>
+          <span className="mm-switch" aria-hidden="true" />
+          <span className="mm-twovoice-txt">
+            <b>{t("Two voices")}</b>
+            <span>{featured.length > 0
+              ? t("On — {name} sings one verse in their own voice, while they are on screen. {star} sings the rest.", { name: featured.map((m) => m.name.trim()).join(" & "), star: artistName || t("The star") })
+              : mvSeconds < FEATURE_MIN_SECONDS
+              ? t("A verse needs a video of 20 seconds or more")
+              : t("Off — {star} sings the whole song. Turn on to give a co-star a verse.", { star: artistName || t("The star") })}</span>
+          </span>
+        </button>
+      ) : null}
+    </div>
+    <div className="fh-sec hv-sec-extras hv-sec-where hv-mv-props">
+      <div className="fh-lab"><i>{step(4)}</i><span id="fh-h-props">{t("Props")}</span></div>
+      <input ref={propPhotoRef} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden onChange={(e) => { uploadPropPhoto(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
+      <div className="hv-where-wrap">
+        <button type="button" className="hv-where-arrow is-prev" aria-label={t("Previous")} onClick={(e) => stripGo(e, -1)}>‹</button>
+        <div className="hv-where" role="group" aria-labelledby="fh-h-props">
+          <button type="button" className={`hv-place hv-place-own${propMakerOpen ? " on" : ""}`} aria-pressed={propMakerOpen} onClick={() => setPropMakerOpen((v) => !v)}><span className="hv-place-pic" aria-hidden="true"><Ico n="wand" size={22} /></span><b>{t("Create AI prop")}</b></button>
+          <button type="button" className="hv-place hv-place-own" onClick={() => propPhotoRef.current?.click()}><span className="hv-place-pic" aria-hidden="true"><Ico n="camera" size={22} /></span><b>{propPhotoBusy ? t("Adding…") : t("Add a photo")}</b></button>
+          {customProps.map((cp) => (
+            <button type="button" key={cp.key} className={`hv-place${filmProps.includes(cp.key) ? " on" : ""}`} aria-pressed={filmProps.includes(cp.key)} onClick={() => toggleProp(cp.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(${cp.img})` }} /><b>{cp.label}</b></button>
+          ))}
+          {(d.props || []).map((pr) => (
+            <button type="button" key={pr.key} className={`hv-place${filmProps.includes(pr.key) ? " on" : ""}`} aria-pressed={filmProps.includes(pr.key)} onClick={() => toggleProp(pr.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/propimg/${pr.key})` }} /><b>{t(pr.name)}</b></button>
+          ))}
+        </div>
+        <button type="button" className="hv-where-arrow is-next" aria-label={t("Next")} onClick={(e) => stripGo(e, 1)}>›</button>
+      </div>
+      {propMakerOpen ? (
+        <div className="mm-propmaker">
+          <input value={propDesc} onChange={(e) => setPropDesc(e.target.value)} maxLength={120} placeholder={t("e.g. a vintage gold microphone, a pet wolf, a neon skateboard")} aria-label={t("Create AI prop")}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); makeAiProp(); } }} />
+          <button type="button" onClick={makeAiProp} disabled={!propDesc.trim() || makingProp}>
+            {makingProp ? <>… {t("Making")}</> : <><Ico n="wand" size={13} /> {t("Make it — free")}</>}
+          </button>
+        </div>
+      ) : null}
+      {propMakerFetcher.data?.error ? <p className="fs-err">{propMakerFetcher.data.error}</p> : null}
+      <p className="hv-place-auto">{filmProps.length ? t("{n} of 6 picked. We work them into the scenes.", { n: filmProps.length }) : t("Optional. Tap up to 6 and we work them into the scenes.")}</p>
+    </div>
+  </>) : null;
   const roomExtras = studioV2On ? (<>
+    {roomMusic}
     <div className="fh-sec hv-sec-extras hv-sec-where" style={room?.kind === "music" ? { display: "none" } : undefined}>
       <div className="fh-lab"><i>{step(roomTop + 1)}</i><span id="fh-h-where">{t("Where")}</span></div>
       {/* (the owner 12-17: "There no way to scroll through where's on desktop controls" — arrows on a computer; a phone swipes) */}
@@ -6351,7 +6472,8 @@ export default function FilmStudio() {
         <span className="hv-picked-tx">{topic.trim() ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
           t(roomPicked.name),
           roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
-          captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
+          // (a music video's line says its genre, length and shape: it has no story captions — it read "No captions", 12-30)
+          ...(mvStage ? [t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), lengthLabel(mvSeconds), mvAspect] : [captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || "")]),
           filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? (() => { const [pk, sk] = filmPlace.split("/"); const b = roomPlaces.find((p) => p.key === pk); const s = sk ? b?.spots?.find((x) => x.key === sk) : null; return b ? `${t(b.label)}${s ? ` · ${t(s.label)}` : ""}` : ""; })() : "",
           roomEngines ? roomEngines.options.filter((o) => o.key === filmEngine).map((o) => `${o.maker} ${o.res}`)[0] || "" : "",
           roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
@@ -6670,8 +6792,8 @@ export default function FilmStudio() {
               <img className="fs-hero-art" src={tellName ? `/narrated/${tell!.format}.jpg` : stillOf(hero?.media || template)} alt="" onError={stillFallback} />
               <div className="fs-hero-scrim" aria-hidden="true" />
               <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(tellName ? "Narrated" : v2Builder ? "Back" : "Formats")}</button>
-              {tellName ? <div className="fs-hero-ttl">{t(tellName)}</div> : v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
-              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder ? [(!treatment && castSentOurs().filmCastOurs ? [] : inFilm).map((r) => r.name).join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
+              {tellName ? <div className="fs-hero-ttl">{t(tellName)}</div> : v2Builder ? <div className="fs-hero-ttl">{t(tmpl?.lipSyncSinger ? "Your music video" : fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
+              <div className="fs-hero-sub">{tellName ? t(pictures === "still" ? "Narrated Pictures" : "Narrated Video") : v2Builder && tmpl?.lipSyncSinger ? [[artistName, ...castNames].filter(Boolean).join(" + "), t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), lengthLabel(mvSceneCount * mvSceneSec), mvAspect].filter(Boolean).join(" · ") : v2Builder ? [(!treatment && castSentOurs().filmCastOurs ? [] : inFilm).map((r) => r.name).join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}

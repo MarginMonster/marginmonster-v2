@@ -9,6 +9,10 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "We write and produce the whole song. You can swap in your own lyrics after Start.": "Escribimos y producimos toda la canción. Puedes poner tu propia letra después de Empezar.",
+  "{n} of 6 picked. We work them into the scenes.": "{n} de 6 elegidos. Los integramos en las escenas.",
+  "Optional. Tap up to 6 and we work them into the scenes.": "Opcional. Toca hasta 6 y los integramos en las escenas.",
+  "Your music video": "Tu video musical",
   "Total": "Total",
   "You have {n} tokens.": "Tienes {n} tokens.",
   "You have {n} tokens. That is not enough for this one.": "Tienes {n} tokens. No alcanza para este.",
@@ -5247,6 +5251,10 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "We write and produce the whole song. You can swap in your own lyrics after Start.": "Nous écrivons et produisons toute la chanson. Vous pourrez mettre vos propres paroles après le démarrage.",
+  "{n} of 6 picked. We work them into the scenes.": "{n} sur 6 choisis. Nous les intégrons aux scènes.",
+  "Optional. Tap up to 6 and we work them into the scenes.": "Facultatif. Touchez-en jusqu'à 6 et nous les intégrons aux scènes.",
+  "Your music video": "Votre clip",
   "Total": "Total",
   "You have {n} tokens.": "Vous avez {n} jetons.",
   "You have {n} tokens. That is not enough for this one.": "Vous avez {n} jetons. Ce n'est pas assez pour celui-ci.",
@@ -10468,6 +10476,10 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "We write and produce the whole song. You can swap in your own lyrics after Start.": "Wir schreiben und produzieren den ganzen Song. Deinen eigenen Text kannst du nach dem Start einsetzen.",
+  "{n} of 6 picked. We work them into the scenes.": "{n} von 6 gewählt. Wir bauen sie in die Szenen ein.",
+  "Optional. Tap up to 6 and we work them into the scenes.": "Optional. Tippe bis zu 6 an und wir bauen sie in die Szenen ein.",
+  "Your music video": "Dein Musikvideo",
   "Total": "Gesamt",
   "You have {n} tokens.": "Du hast {n} Tokens.",
   "You have {n} tokens. That is not enough for this one.": "Du hast {n} Tokens. Das reicht hierfür nicht.",
@@ -15699,6 +15711,10 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "We write and produce the whole song. You can swap in your own lyrics after Start.": "我们为你写词并制作整首歌。开始之后可以换成你自己的歌词。",
+  "{n} of 6 picked. We work them into the scenes.": "已选 {n}/6。我们会把它们融入场景。",
+  "Optional. Tap up to 6 and we work them into the scenes.": "可选。最多点选 6 个，我们会把它们融入场景。",
+  "Your music video": "你的音乐视频",
   "Total": "合计",
   "You have {n} tokens.": "你有 {n} 个代币。",
   "You have {n} tokens. That is not enough for this one.": "你有 {n} 个代币,不够做这一个。",
@@ -20980,6 +20996,10 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "We write and produce the whole song. You can swap in your own lyrics after Start.": "ہم پورا گانا لکھتے اور تیار کرتے ہیں۔ شروع کرنے کے بعد آپ اپنے بول ڈال سکتے ہیں۔",
+  "{n} of 6 picked. We work them into the scenes.": "6 میں سے {n} منتخب۔ ہم انہیں مناظر میں شامل کرتے ہیں۔",
+  "Optional. Tap up to 6 and we work them into the scenes.": "اختیاری۔ 6 تک منتخب کریں اور ہم انہیں مناظر میں شامل کریں گے۔",
+  "Your music video": "آپ کی میوزک ویڈیو",
   "Total": "کل",
   "You have {n} tokens.": "آپ کے پاس {n} ٹوکن ہیں۔",
   "You have {n} tokens. That is not enough for this one.": "آپ کے پاس {n} ٹوکن ہیں۔ یہ اس کے لیے کافی نہیں۔",
