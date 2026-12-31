@@ -39,9 +39,10 @@ import {
   MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
-import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
+import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, lineSpan, octaveShiftFor, starOctaveShift, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
+import { STUDIO_LOOK, isStudioSession } from "./mv-set";
 import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
@@ -633,7 +634,9 @@ async function buildMusicVideoSeeds(p: {
   resume?: Record<string, string | undefined>;
   base: string;
 }): Promise<{ artistRef: string | null; sceneImgs: (string | null)[]; sceneFaults: (number | null)[]; sceneChecks: StillReading[]; castRefs: string[] }> {
-  const g = GENRES[genreOrDefault(p.genre)];
+  // (a STUDIO SESSION — mv-set.ts — is finished in a studio's plain phone look, not the genre's "premium music video" one)
+  const g0 = GENRES[genreOrDefault(p.genre)];
+  const g = isStudioSession(p.scenes.map((s) => s.visual)) ? { ...g0, look: STUDIO_LOOK } : g0;
   const custom = p.customProps || [];
   const customOf = (k: string) => custom.find((c) => c.key === k);
   const propList = (p.props || []).filter((k) => PROPS[k] || customOf(k));
@@ -1175,6 +1178,8 @@ export async function generateMusicVideo(opts: {
    *  normal sung voice on any failure. */
   singVoice?: boolean;
   artistVoiceId?: string;
+  /** false = the star's vocal is left in the octave the song came in (the bench's A/B switch). */
+  starOctave?: boolean;
   /** A FEATURED VERSE: the voice of each co-star who sings one (by name — the scenes they sing are
    *  marked in the treatment, `scene.singer`). Their gender decides whether the vocal moves an octave.
    *  A featured co-star with no voice here is not heard: the artist sings their scenes. */
@@ -1366,7 +1371,11 @@ export async function generateMusicVideo(opts: {
       try {
         const t0 = Date.now();
         const model = await ensureVoiceModel(opts.artistVoiceId, base);
-        const covered = await coverSongInVoice(await hostRender(base, songPath), model.url);
+        // …in THEIR octave (mv-feature.ts starOctaveShift): a man left singing at 300 Hz does not sound like himself
+        const leadHz = opts.starOctave === false ? null : await songVocalPitch(songPath, [{ start: 0, end: targetLen }]);
+        const starShift = starOctaveShift(leadHz, opts.artistGender);
+        if (leadHz) console.log(`[musicvideo] the star's voice: the song's vocal sits at ${Math.round(leadHz)} Hz → ${starShift ? `sung an octave ${starShift > 0 ? "up" : "down"}` : "sung where it is"}`);
+        const covered = await coverSongInVoice(await hostRender(base, songPath), model.url, { pitchChange: pitchChangeOf(starShift) });
         songPath = await matchLoudness(covered, songPath);
         voiceMatched = true;
         await ckpt({ ckSongVoice: songPath });

@@ -409,3 +409,21 @@ export function featureMoves(o: {
   }
   return moves;
 }
+
+/* THE STAR IS FITTED TO THEIR OWN OCTAVE TOO. Owner, 2026-12-31, of a rock song sung "in the cast's own voices": "Rock
+ * had me thinking it wasn't using the cast voices." Measured on that song's vocal track: the star, a man, sang at 304 Hz
+ * — the same register as the woman featured beside him (334 Hz) and nearly an octave over where a man's voice sits —
+ * while the man featured on it had been brought down to 167 Hz by the rule above. A voice model learned from someone's
+ * speaking voice and made to sing an octave over it does not sound like them. The star's vocal now moves the same way,
+ * but only when it is CLEARLY in the wrong octave (a wider margin than a co-star's: the star carries the whole song,
+ * and the rap at 199 Hz and the R&B at 235–275 Hz he raised nothing about stay where they are):
+ *   a man's lead over ~263 Hz comes down an octave; a woman's under ~182 Hz goes up one. */
+export const STAR_OCTAVE_MARGIN = 0.35;
+export function starOctaveShift(leadHz: number | null | undefined, singer: "m" | "f" | undefined): -12 | 0 | 12 {
+  if (singer !== "m" && singer !== "f") return 0;
+  if (!(leadHz && leadHz > 60 && leadHz < 900)) return 0; // (unlike a co-star's verse: a pitch that could not be read moves nothing)
+  const off = (s: number): number => Math.abs(Math.log2((leadHz * Math.pow(2, s / 12)) / SING_CENTRE[singer]));
+  const down = off(-12), stay = off(0), up = off(12);
+  if (down < up) return stay - down > STAR_OCTAVE_MARGIN ? -12 : 0;
+  return stay - up > STAR_OCTAVE_MARGIN ? 12 : 0;
+}

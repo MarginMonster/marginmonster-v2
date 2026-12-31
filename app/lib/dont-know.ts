@@ -396,7 +396,8 @@ export function wingIdeas(key: string, rooms: ReadonlyArray<FilmRoom>, day: numb
   if (!op) return [];
   const d = Math.abs(Math.floor(day || 0));
   const sp = o.specials ? GENRE_HOUSES[key]?.special : null;
-  const spItems = sp ? sp.items.filter((i) => i.go.kind !== "teller") : [];
+  // (a template card — "set" — is a way of filming, not an idea: it is never dealt as one)
+  const spItems = sp ? sp.items.filter((i) => i.go.kind !== "teller" && i.go.kind !== "set") : [];
   const sp1 = spItems.length ? spItems[d % spItems.length] : null;
   const used = new Set<string>(sp1 ? [picOf(sp1.still)] : []);
   // ANOTHER HOUSE: each house sends you somewhere else today — and tomorrow somewhere else again

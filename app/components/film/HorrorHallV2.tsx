@@ -480,7 +480,7 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: 
         const i = people.length + j;
         return (
           <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc is-add${j ? " is-opt" : ""}`} style={{ ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties} data-fly="l" data-tfly="l"
-            aria-label={t("Add cast")} onClick={() => onOpen(it)}>
+            aria-label={it.role ? t(it.role) : j ? t("Add cast (optional)") : t("Add cast")} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true"><i className="hv-hc-ripple" />{ADD_FIG}</span>
             <i className="hv-hc-hit" aria-hidden="true" />
             <span className="hv-hc-pick" aria-hidden="true"><b>+</b></span>

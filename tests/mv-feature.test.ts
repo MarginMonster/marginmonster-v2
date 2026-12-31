@@ -807,3 +807,31 @@ test("the star's own voice: a switch in the room, and whose voice it is is decid
   assert.ok(act.includes(`let genArtistVoiceId = "";`) && !act.includes(`form.get("filmArtistVoiceId")`), "an id the page sends is never used");
   assert.ok(act.includes(`const v = await (await import("../lib/mv-voices.server")).singVoiceForImg(shop.id, star); if (v) genArtistVoiceId = v.voiceId;`));
 });
+
+test("the star is fitted to their own octave too — only when clearly in the wrong one", async () => {
+  const m = await import("../app/lib/mv-feature.ts");
+  // 2026-12-31, measured on three bench songs' vocal tracks
+  assert.equal(m.starOctaveShift(304, "m"), -12, "the rock: a man at 304 Hz, beside a woman at 334 — he comes down");
+  assert.equal(m.starOctaveShift(199, "m"), 0, "the rap stays where it is");
+  assert.equal(m.starOctaveShift(235, "m"), 0, "the R&B's verse stays");
+  assert.equal(m.starOctaveShift(255, "m"), 0, "…a tenor is not 'the wrong octave'");
+  assert.equal(m.starOctaveShift(275, "m"), -12);
+  assert.equal(m.starOctaveShift(300, "f"), 0);
+  assert.equal(m.starOctaveShift(334, "f"), 0);
+  assert.equal(m.starOctaveShift(160, "f"), 12, "a woman handed a man's register goes up");
+  assert.equal(m.starOctaveShift(200, "f"), 0);
+  // a pitch that could not be read, or a star of no stated sex, moves nothing (a co-star's rule assumes 265 Hz — not this one)
+  assert.equal(m.starOctaveShift(null, "m"), 0);
+  assert.equal(m.starOctaveShift(304, undefined), 0);
+  // the star's margin is wider than a co-star's: 250 Hz moves a featured man, not the star
+  assert.equal(m.octaveShiftFor(250, "m"), -12);
+  assert.ok(m.STAR_OCTAVE_MARGIN > m.OCTAVE_MARGIN);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes("const starShift = starOctaveShift(leadHz, opts.artistGender);"));
+  assert.ok(pipe.includes("const covered = await coverSongInVoice(await hostRender(base, songPath), model.url, { pitchChange: pitchChangeOf(starShift) });"));
+  assert.ok(pipe.includes("const leadHz = opts.starOctave === false ? null : await songVocalPitch(songPath, [{ start: 0, end: targetLen }]);"), "the bench can leave it off, to hear both");
+  // the co-stars' octave is measured AFTER the star's (on the song as the star now sings it), so a woman beside a lowered man goes back up
+  assert.ok(pipe.indexOf("const starShift = starOctaveShift(") < pipe.indexOf("// WHERE EACH FEATURED LINE IS REALLY SUNG"), "the star is re-voiced before the featured verses are made");
+  assert.equal(m.octaveShiftFor(152, "f"), 12);
+  assert.equal(m.octaveShiftFor(152, "m"), 0);
+});

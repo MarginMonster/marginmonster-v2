@@ -104,6 +104,7 @@ export async function action({ request }: ActionFunctionArgs) {
         artistName: star.name, castNames, artistGender: star.gender, castGenders,
         castExtra: feats.map((m) => ({ img: m.img, name: m.name })),
         ...(starVoice ? { singVoice: true, artistVoiceId: starVoice.voiceId } : {}),
+        ...(String(form.get("starOctave") || "") === "off" ? { starOctave: false } : {}),
         featureVoices,
       })) as { songPath: string; voiceMatched: boolean; featuredNames: string[]; featuredWhole: boolean | null; featuredMoves?: Array<{ name: string; from: number; to: number; at: number }>; songRefit?: string; seconds: number };
       put({ state: "done", song: `/renders/${path.basename(out.songPath)}`, songSeconds: out.seconds, starVoiceApplied: out.voiceMatched, featuredHeard: out.featuredNames, featuredWhole: out.featuredWhole, featuredMoves: out.featuredMoves || [], songRefit: out.songRefit || "" });

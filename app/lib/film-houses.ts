@@ -28,6 +28,8 @@ export type SpecialGo =
   | { kind: "link"; href: string; handoff: boolean }
   | { kind: "walk"; room: string; pick: string }
   | { kind: "box" }
+  /** a TEMPLATE of this room's own builder (mv-set.ts): the page switches it on — nothing is typed, nothing is left */
+  | { kind: "set"; set: string }
   | { kind: "teller" };
 export type SpecialItem = {
   key: string;
@@ -300,8 +302,10 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     moment: { name: "the stage lights swell", every: [25, 45], ms: 1600 },
     special: {
       // (real-looking concert clips — Found Footage on a phone, the idea handed over)
-      title: "Front row", line: "Concert clips from the crowd, filmed on a phone.", pick: "Pick a show", ready: false,
+      title: "Studio and front row", line: "Ready-made ways to shoot it.", pick: "Pick a template", ready: false,
       items: [
+        // (the owner, 2026-12-31: "Studio template for Easymode music video" — the room's own builder, as a studio session)
+        { key: "studio", name: "Studio session", still: `${SP}music-studio.jpg`, go: { kind: "set", set: "studio" } },
         clipCard("music", "stadium", "Front row at a stadium show as the lights come up", "phone", "phone"),
         clipCard("music", "subway", "A busker in the subway draws a crowd", "phone", "phone"),
         clipCard("music", "openmic", "The quiet girl at open-mic night brings the house down", "phone", "phone"),

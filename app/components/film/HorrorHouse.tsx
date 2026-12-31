@@ -999,7 +999,8 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   // (hv: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
   const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f, j) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: addRole(j) }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
-  const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); };
+  // (a TEMPLATE of the room's own builder — film-houses.ts "set" — is switched on by the page; the house only walks back to the studio)
+  const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); if (item.go.kind === "set") { if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); } };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
     <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
@@ -1345,11 +1346,11 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
           /* (a genre house: the left door's wing is its SPECIAL — its cards go where the page says; a card that is only an
               idea goes into this studio's own box) */
           <G.SpecialWing key="special" scene={scene!} topic={topic} hot={hot} hovers={hovers} calm={calm} lit={lit} teller={teller} onBack={() => openWing("studio")}
-            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
+            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); if (item.go.kind === "set") goTo("#fr-idea"); }} t={t} />
         ) : wing === "ideas" && G?.IdeasWing && ideasShown ? (
           /* ("DON'T KNOW": the far door's wing — its ideas taken by the same hands as the special's) */
           <G.IdeasWing key="ideas" scene={scene!} ideas={ideasShown} hot={hot} hovers={hovers} calm={calm} lit={lit} onBack={() => openWing("studio")}
-            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
+            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); if (item.go.kind === "set") goTo("#fr-idea"); }} t={t} />
         ) : wing === "ff" && hv ? (
           /* (hv: the left door's wing is the house's "More" shelf — a prompt goes into the box with its telling picked) */
           <hv.MoreWing key={moreCams ? "more-cams" : "more"} shelf={hv.shelf} cams={cams} calm={calm} camsFirst={moreCams} onCamera={onCamera} onFilm={toFilm}

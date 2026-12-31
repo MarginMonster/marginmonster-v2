@@ -9,6 +9,14 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Studio session": "Sesión de estudio",
+  "Your artist records the song in a studio booth, filmed on a phone.": "Tu artista graba la canción en una cabina de estudio, filmado con un móvil.",
+  "The video": "El vídeo",
+  "A new place every scene": "Un lugar nuevo en cada escena",
+  "Studio and front row": "Estudio y primera fila",
+  "Ready-made ways to shoot it.": "Formas ya hechas de grabarlo.",
+  "Pick a template": "Elige una plantilla",
+  "Add cast (optional)": "Añadir reparto (opcional)",
   "{name} sings in their own voice": "{name} canta con su propia voz",
   "Use {name}'s own voice": "Usar la voz propia de {name}",
   "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Desactivado, canta un cantante de estudio. Activado, se canta con la voz con la que habla. El primer video con una voz nueva tarda unos 8 minutos más.",
@@ -5295,6 +5303,14 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Studio session": "Session studio",
+  "Your artist records the song in a studio booth, filmed on a phone.": "Votre artiste enregistre la chanson en cabine de studio, filmé au téléphone.",
+  "The video": "La vidéo",
+  "A new place every scene": "Un nouveau lieu à chaque scène",
+  "Studio and front row": "Studio et premier rang",
+  "Ready-made ways to shoot it.": "Des façons toutes prêtes de le tourner.",
+  "Pick a template": "Choisissez un modèle",
+  "Add cast (optional)": "Ajouter un acteur (facultatif)",
   "{name} sings in their own voice": "{name} chante avec sa propre voix",
   "Use {name}'s own voice": "Utiliser la propre voix de {name}",
   "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Désactivé, un chanteur de studio la chante. Activé, elle est chantée avec la voix qu'il ou elle a en parlant. La première vidéo avec une nouvelle voix prend environ 8 minutes de plus.",
@@ -10564,6 +10580,14 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Studio session": "Studio-Session",
+  "Your artist records the song in a studio booth, filmed on a phone.": "Dein Artist nimmt den Song in der Studiokabine auf, mit dem Handy gefilmt.",
+  "The video": "Das Video",
+  "A new place every scene": "In jeder Szene ein neuer Ort",
+  "Studio and front row": "Studio & erste Reihe",
+  "Ready-made ways to shoot it.": "Fertige Arten, es zu drehen.",
+  "Pick a template": "Vorlage wählen",
+  "Add cast (optional)": "Besetzung hinzufügen (optional)",
   "{name} sings in their own voice": "{name} singt mit der eigenen Stimme",
   "Use {name}'s own voice": "Die eigene Stimme von {name} verwenden",
   "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "Aus: Ein Studiosänger singt. An: Es wird mit der Sprechstimme gesungen. Das erste Video mit einer neuen Stimme dauert etwa 8 Minuten länger.",
@@ -15843,6 +15867,14 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Studio session": "录音棚现场",
+  "Your artist records the song in a studio booth, filmed on a phone.": "你的歌手在录音棚里录这首歌，用手机拍摄。",
+  "The video": "视频",
+  "A new place every scene": "每个场景一个新地点",
+  "Studio and front row": "录音棚与前排",
+  "Ready-made ways to shoot it.": "现成的拍法。",
+  "Pick a template": "选择模板",
+  "Add cast (optional)": "添加演员（可选）",
   "{name} sings in their own voice": "{name} 用自己的声音演唱",
   "Use {name}'s own voice": "使用 {name} 自己的声音",
   "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "关闭时由录音室歌手演唱。开启后用其说话的声音演唱。新声音的第一个视频大约多花 8 分钟。",
@@ -21172,6 +21204,14 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Studio session": "اسٹوڈیو سیشن",
+  "Your artist records the song in a studio booth, filmed on a phone.": "آپ کا فنکار اسٹوڈیو بوتھ میں گانا ریکارڈ کرتا ہے، فون سے فلمایا گیا۔",
+  "The video": "ویڈیو",
+  "A new place every scene": "ہر منظر میں نئی جگہ",
+  "Studio and front row": "اسٹوڈیو اور پہلی قطار",
+  "Ready-made ways to shoot it.": "اسے فلمانے کے تیار طریقے۔",
+  "Pick a template": "ٹیمپلیٹ چنیں",
+  "Add cast (optional)": "کاسٹ شامل کریں (اختیاری)",
   "{name} sings in their own voice": "{name} اپنی آواز میں گاتے ہیں",
   "Use {name}'s own voice": "{name} کی اپنی آواز استعمال کریں",
   "Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.": "بند ہو تو اسٹوڈیو گلوکار گاتا ہے۔ آن ہو تو اسی آواز میں گایا جاتا ہے جس میں وہ بولتے ہیں۔ نئی آواز والی پہلی ویڈیو میں تقریباً 8 منٹ زیادہ لگتے ہیں۔",
