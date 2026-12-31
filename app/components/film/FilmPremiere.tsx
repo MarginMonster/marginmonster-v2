@@ -23,6 +23,8 @@ function HubFigure({ id, wait, calm }: { id: string; wait: number; calm: boolean
 }
 
 /** the director Helpurr, blinking now and then (the Studio's ArtistMascot, with the film cat) */
+/** The cat and its tip box under the Movie Maker home's cards. Off since 2026-12-30 (the owner: "too much filler … remove it for now"). */
+const HOME_TIP: boolean = false;
 function HelpurrPet() {
   const [blink, setBlink] = useState(false);
   useEffect(() => {
@@ -125,7 +127,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
   // Helpurr's advice turns over every few seconds; a new genre brings him back to it
   const [tip, setTip] = useState(0);
   useEffect(() => { setTip(0); }, [cur]);
-  useEffect(() => { const id = window.setInterval(() => setTip((x) => x + 1), 8000); return () => window.clearInterval(id); }, [cur, tip]);
+  useEffect(() => { if (!HOME_TIP) return; const id = window.setInterval(() => setTip((x) => x + 1), 8000); return () => window.clearInterval(id); }, [cur, tip]);
   const premRef = useRef<HTMLElement>(null);
   const flowRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -329,7 +331,9 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
         {/* (where you are among them, right under the cards — his "minimalistically") */}
         <p className="fp-at" role="status"><span aria-hidden="true">{cur + 1} / {n}</span><span className="fp-sr">{t("{n} of {total}", { n: cur + 1, total: n })}</span></p>
         <div className="fp-floor" />
-        <div className="fp-guide" aria-live="polite">
+        {/* (the owner, 2026-12-30: "the helpurr cat tip in movie maker is adding too much filler and I'm not sure how really
+            needed it is here. Go ahead and remove it for now" — HOME_TIP brings it back) */}
+        {HOME_TIP && <div className="fp-guide" aria-live="polite">
           <div className="fp-tip">
             <HelpurrPet />
             <span className="fp-tipb">
@@ -341,7 +345,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
               </span>
             </span>
           </div>
-        </div>
+        </div>}
       </section>
   );
 
