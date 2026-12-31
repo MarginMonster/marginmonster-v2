@@ -4194,7 +4194,9 @@ export default function FilmStudio() {
       shots: tells ? d.narratedScenes.def : (nt?.minScenes || 1),
       per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
       // (while films are free the figure is an ESTIMATE: it is the picked engine's — it stayed Kling's after Wan became the default, 2026-12-23)
-      ...(tells ? {} : { rate: rateFor("acted", actedEngine).rate }),
+      // (…and A TOLD ONE'S IS ITS OWN ENGINE'S TOO — the launch walk, 12-30: a room's narrated card said "≈ 3.8 tokens / second", the
+      //  engine-less figure, while the Narrated page said 8 for the same video, and 8 is what it is made on and charged at — toldEngine)
+      rate: tells ? rateFor(priceWay("narrated", !d.storyMotion || op.rung === "still"), toldEngine).rate : rateFor("acted", actedEngine).rate,
     };
     // (priced: filmQuote at this telling — chargeFor; FILM_PRICED=off: 0, and the estimate is shown beside "free")
     return tellingRate(o, chargeFor(o));

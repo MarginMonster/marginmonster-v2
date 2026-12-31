@@ -52,7 +52,7 @@ import { CATALOG_CAP, storeOrigin } from "../lib/catalog-import.server";
 import { SIZE_CHOICES } from "../lib/product-scale";
 
 // Merchants keep several of these open at once; an untitled tab is just a URL.
-export const meta = () => [{ title: "Studio · EasyMode" }];
+export const meta = () => [{ title: "Creator · EasyMode" }];
 
 // Mirrors the embedded Studio's pickers (same keys, names, live art routes).
 const CONTENT_TYPES = [

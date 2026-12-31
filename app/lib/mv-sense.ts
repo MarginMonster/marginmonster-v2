@@ -279,7 +279,9 @@ export function sameCar(visuals: string[]): string[] {
  * anywhere in the scenes is an ordinary word, never a name; the cast's own names are never touched. */
 const EXTRA_DOES = "danc|sway|laugh|cheer|clap|sing|walk|step|jump|lean|stand|sit|wav|toast|rais|spin|groov|bounc|nod|join|vib|mov|pos|play|run|hug|smil|watch|hold|turn|point|shout|whisper|grin";
 const COUNT_WORD = ["", "a", "two", "three", "four", "five"];
-export function unnamedExtras(visuals: string[], cast: ReadonlyArray<string | null | undefined>): string[] {
+export function unnamedExtras(visualsIn: string[], cast: ReadonlyArray<string | null | undefined>): string[] {
+  // (…and the RULE'S OWN WORD is not a picture: "unnamed friends moving around Remy", live 12-30 — "friends moving around Remy")
+  const visuals = visualsIn.map((v) => String(v || "").replace(/\b(a)n? unnamed (?=[aeiou])/gi, "$1n ").replace(/\b(a)n? unnamed /gi, "$1 ").replace(/\bunnamed /gi, "").replace(/^([a-z])/, (m) => m.toUpperCase()));
   const known = new Set(cast.map((c) => (c || "").trim().toLowerCase()).filter(Boolean));
   const all = visuals.join("\n");
   const NAME = "\\p{Lu}\\p{Ll}{2,11}";

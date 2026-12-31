@@ -18,11 +18,13 @@ const SHORT: Record<string, "tt" | "ig" | "fb"> = { tiktok: "tt", instagram: "ig
 /* Plan archetypes — each is a full month of content that auto-posts across the
  * next 30 days. Motivation + value anchor sell the deal; the mix + cost come
  * from SOCIAL_PLAN_DEFS so token math is the single source of truth. */
-const ARCH_META: Record<string, { badge: string; freq: string; motivation: string; value: string }> = {
-  SOCIAL_FOUND: { badge: "SEO", freq: "a drop most days", motivation: "14 articles targeting what your buyers actually Google — each keeps ranking and pulling free traffic for months — plus 20 image posts so the feed never sleeps. The cheapest customers you'll ever get.", value: "≈ $2,000+ of agency SEO content" },
-  SOCIAL_STEADY: { badge: "Balanced", freq: "a drop most days", motivation: "Show up nearly every day across video, image and article. Brands this consistent get seen up to 4× more — it's the drumbeat that turns scrollers into repeat buyers.", value: "≈ a $1,500/mo content retainer" },
-  SOCIAL_VIRAL: { badge: "Video-heavy", freq: "video twice a week + daily drops", motivation: "8 presenter-led videos a month plus a wall of image posts — and on the Anthem plan, two arrive as SHOWSTOPPERS: a viral-style cartoon drop and your product's own sung Anthem. You only need one to hit.", value: "≈ $1,200+ in UGC video alone" },
-  SOCIAL_EMPIRE: { badge: "Max firepower", freq: "several drops every day", motivation: "The whole machine, unleashed. 72 drops a month across every platform, every single day — 12 videos with the showstoppers included, 40 image posts, 20 articles. Some brands post. Yours is simply always there.", value: "≈ a $4,000/mo growth agency" },
+/* (NO "WORTH" LINES — the owner, 2026-12-30: "Cut the campaign value bs". Each plan carried "≈ $2,000+ of agency SEO content",
+ * "≈ a $1,500/mo content retainer"…, and two pitches a number nobody measured ("seen up to 4× more"). A plan says what it does.) */
+const ARCH_META: Record<string, { badge: string; freq: string; motivation: string }> = {
+  SOCIAL_FOUND: { badge: "SEO", freq: "a drop most days", motivation: "14 articles targeting what your buyers actually Google — each keeps ranking and pulling free traffic for months — plus 20 image posts so the feed never sleeps." },
+  SOCIAL_STEADY: { badge: "Balanced", freq: "a drop most days", motivation: "Show up nearly every day across video, image and article. It's the drumbeat that keeps your store in front of people." },
+  SOCIAL_VIRAL: { badge: "Video-heavy", freq: "video twice a week + daily drops", motivation: "8 presenter-led videos a month plus a wall of image posts — and on the Anthem plan, two arrive as SHOWSTOPPERS: a viral-style cartoon drop and your product's own sung Anthem." },
+  SOCIAL_EMPIRE: { badge: "Max firepower", freq: "several drops every day", motivation: "The whole machine, unleashed. 72 drops a month across every platform, every single day — 12 videos with the showstoppers included, 40 image posts, 20 articles. Some brands post. Yours is simply always there." },
 };
 const ARCH_ORDER = ["SOCIAL_FOUND", "SOCIAL_STEADY", "SOCIAL_VIRAL", "SOCIAL_EMPIRE"];
 
@@ -253,7 +255,6 @@ export default function NewPlan() {
                     <div className="ac-price"><span className="coin" /><b>{a.cost.toLocaleString()}</b> tokens <span>/ month</span></div>
                     <p className="ac-why">{a.motivation}</p>
                     <div className="ac-foot">
-                      <span className="ac-val">{a.value}</span>
                       <span className={`ac-fit${a.fits ? " in" : ""}`}>{a.fitLabel}</span>
                     </div>
                   </button>

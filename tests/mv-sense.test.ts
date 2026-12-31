@@ -469,3 +469,17 @@ test("a solo video's invented extras lose their names; the cast's names and ordi
   const eng = read("app", "lib", "film-engine.server.ts");
   assert.ok(eng.includes("const plain = unnamedExtras(list.map((s) => s.visual), [artistName, ...castNames, ...castPicked.map((c) => c?.name)]);"));
 });
+
+test("unnamedExtras: the rule's own word never reaches a picture (live 12-30: \"unnamed friends moving in rhythm around Remy\")", () => {
+  const out = unnamedExtras([
+    "Rooftop at dusk: unnamed friends moving in rhythm around Remy",
+    "An unnamed dancer spins behind Remy. An unnamed elder watches from the stairs",
+    "unnamed bandmate on the drums, Remy at the mic",
+  ], ["Remy"]);
+  assert.equal(out[0], "Rooftop at dusk: friends moving in rhythm around Remy");
+  assert.equal(out[1], "A dancer spins behind Remy. An elder watches from the stairs");
+  assert.equal(out[2], "Bandmate on the drums, Remy at the mic");
+  // …and the writer is no longer handed the word
+  const eng = fs.readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(!eng.includes("You may put ONE unnamed bandmate") && eng.includes("You may put ONE other person in a scene's visual, a bandmate or a dancer"));
+});
