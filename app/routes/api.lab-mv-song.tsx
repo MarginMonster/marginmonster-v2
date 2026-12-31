@@ -5,7 +5,8 @@
  * video makes (film-engine previewFilmTreatment → music-video-pipeline generateMusicVideo with `songOnly`) — and stops
  * before a single picture or clip is made, so a song costs what a song costs.
  *
- *   POST  genre, seconds, topic, star, features ("A,B"), ownVoice ("1" = the star sings in their own saved voice)
+ *   POST  genre, seconds, topic, star, features ("A,B"), ownVoice ("1" = the star sings in their own saved voice),
+ *         style (a subgenre key — mv-songcraft.ts SUBGENRES), sound (the maker's own words about the sound)
  *         → { id }. The cast is named, and found HERE: a built-in presenter by name, else one of this shop's own.
  *   GET   ?id=<id> → { state: "writing" | "singing" | "done" | "failed", song, title, scenes[{ kind, singer, words }], … }
  *
@@ -80,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const id = crypto.randomBytes(6).toString("hex");
   const t0 = Date.now();
   let rec: Record<string, unknown> = {
-    id, state: "writing", genre, genreLabel: GENRES[genre].label, seconds: N * D, scenes: N, sceneSeconds: D, topic,
+    id, state: "writing", style: String(form.get("style") || "").trim().slice(0, 30), sound: String(form.get("sound") || "").slice(0, 300), genre, genreLabel: GENRES[genre].label, seconds: N * D, scenes: N, sceneSeconds: D, topic,
     star: star.name, starGender: star.gender, starOwnVoice: !!starVoice, askedOwnVoice: String(form.get("ownVoice") || "") === "1",
     features: feats.map((m) => ({ name: m.name, gender: m.gender, hasVoice: featureVoices.some((v) => v.name === m.name) })),
   };
@@ -91,7 +92,7 @@ export async function action({ request }: ActionFunctionArgs) {
     try {
       const castNames = feats.map((m) => m.name);
       const castGenders = feats.map((m) => ({ name: m.name, gender: m.gender }));
-      const treatment = await previewFilmTreatment({ shopId, template: "musicvideo", topic, sceneCount: N, sceneSeconds: D, genre, artistName: star.name, castNames, artistGender: star.gender, castGenders, featureNames: castNames });
+      const treatment = await previewFilmTreatment({ shopId, template: "musicvideo", topic, sceneCount: N, sceneSeconds: D, genre, artistName: star.name, castNames, artistGender: star.gender, castGenders, featureNames: castNames, songStyle: String(form.get("style") || "").trim().slice(0, 30), songNote: String(form.get("sound") || "").slice(0, 300) });
       treatment.scenes = treatment.scenes.slice(0, N);
       put({
         state: "singing", title: treatment.title, musicMood: treatment.musicMood,

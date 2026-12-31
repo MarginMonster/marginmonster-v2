@@ -31,6 +31,7 @@ import { mirrorRender } from "./object-storage.server";
 import { trimTitle } from "./text-trim";
 import { filmTemplate, previewFilmTreatment, GENRES, genreOrDefault, PROPS, type FilmTreatment } from "./film-engine.server";
 import { singToDisk } from "./music-generation.server";
+import { soundLine } from "./mv-songcraft";
 import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } from "./singing-voice.server";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
@@ -778,7 +779,7 @@ export async function previewMusicVideoScenes(opts: {
 
   let treatment: FilmTreatment = opts.treatment && opts.treatment.scenes?.length
     ? opts.treatment
-    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames, ...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split("?")[0])), N, D) } : {}) });
+    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames, songEffort: "low", ...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split("?")[0])), N, D) } : {}) });
   treatment.scenes = treatment.scenes.slice(0, N);
   const scenes = treatment.scenes;
 
@@ -1201,7 +1202,7 @@ export async function generateMusicVideo(opts: {
     // the short engine takes 590 characters and no more: a sheet over that loses whole LINES from the
     // end here, not half a word wherever the limit happens to fall
     const shortSheet = fitLyricLines(lyrics, 585);
-    songPath = await singToDisk(fullLength ? fullSongSheet(scenes) : shortSheet, `${voiceSex}${g.song}.${noIntro} ${treatment.musicMood || ""}`.slice(0, 300), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
+    songPath = await singToDisk(fullLength ? fullSongSheet(scenes) : shortSheet, soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood: treatment.musicMood, noIntro }), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).

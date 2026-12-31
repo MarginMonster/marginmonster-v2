@@ -49,6 +49,7 @@ import { dropOrgEndorsementPossessive } from "./ad-claims";
 import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, type ShotRole } from "./mv-pace";
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
+import { hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
 import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
@@ -745,6 +746,21 @@ async function wornInPicture(faceUrl: string | null | undefined): Promise<string
   } catch (e) { console.error(`[film] the clothes in ${file} could not be read: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return ""; }
 }
 const PLACEHOLDER_LOOK_TEST = /\bthe brand['’]s own presenter character\b/i;
+/* THE LAST SONGS WRITTEN FOR A SHOP — a small file beside its renders (ten at most): what the next song is told it is not.
+ * Never throws: with no file the writer is simply told nothing. */
+const songLogFile = (shopId: string) => path.join(process.cwd(), "data", "renders", `songlog-${String(shopId || "").replace(/[^a-zA-Z0-9_-]+/g, "").slice(0, 60) || "shop"}.json`);
+function readSongLog(shopId: string): PastSong[] {
+  try { const a = JSON.parse(fs.readFileSync(songLogFile(shopId), "utf8")); return Array.isArray(a) ? a.filter((x) => x && typeof x === "object").slice(-10) : []; } catch { return []; }
+}
+function writeSongLog(shopId: string, song: PastSong): void {
+  try {
+    if (!song.title && !song.hook) return;
+    const next = [...readSongLog(shopId), { title: String(song.title || "").slice(0, 80), hook: String(song.hook || "").slice(0, 120) }].slice(-10);
+    fs.mkdirSync(path.dirname(songLogFile(shopId)), { recursive: true });
+    fs.writeFileSync(songLogFile(shopId), JSON.stringify(next));
+  } catch { /* a memory aid, never a failure */ }
+}
+
 export async function previewFilmTreatment(opts: {
   shopId: string;
   template?: string;
@@ -788,6 +804,13 @@ export async function previewFilmTreatment(opts: {
    *  sung to tell — music-video-pipeline.server.ts → sceneVoiceHz). Given, the plan of who is seen singing what is read
    *  off the song (mv-feature.ts → heardPlan) instead of dealt: its voices are already on it. */
   songHz?: Array<number | null>;
+  /** Music Video, THE SONG'S SET-UP (mv-songcraft.ts): the SUBGENRE picked under the beat (a key of SUBGENRES[genre]) and
+   *  the maker's own words about the sound. Both steer the words and the production brief the writer hands the singer. */
+  songStyle?: string;
+  songNote?: string;
+  /** How hard the song's writer thinks. Unset = medium (low for a long sheet). The storyboard's own Start writes the song
+   *  AND draws its pictures in one request, so it asks for "low" (music-video-pipeline previewMusicVideoScenes). */
+  songEffort?: "low" | "medium" | "high";
   /** NEXT EPISODE (film-series.ts): this story continues a series — the writer is told the series, the
    *  episode number and a quoted recap of the last episode. Story formats only; ignored for sung ones. */
   series?: SeriesBrief | null;
@@ -1216,8 +1239,10 @@ export async function previewFilmTreatment(opts: {
   // (a whole film opens and ends in the one answer; of a long film's parts only the first opens it, only the last ends it)
   const opens = !one || one.index === 0;
   const ends = !one || one.index === one.plan.parts.length - 1;
+  // THE LAST SONGS WRITTEN FOR THIS SHOP (mv-songcraft.ts recentLine): named to the writer so the next is not one of them
+  const pastSongs: PastSong[] = tmpl.lipSyncSinger ? readSongLog(opts.shopId) : [];
   const captionWritten = tmpl.lipSyncSinger
-    ? `\nWrite a catchy ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each. ${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
+    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs })}${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
       `• VISUAL — what we SEE in that scene, in at most 40 words: a vivid ${genreLabel} setting (${tmpl.sceneHint}) and what is happening in it. ONE moment — a single frame of film, never a sequence of actions (not "steps out of the car and walks in"). A different location in every scene for visual variety — but ONE WORLD: the same time of day and the same kind of light in every scene (a night video never cuts to daylight), said in each VISUAL; NO on-screen text, logos or real named people.\n` +
@@ -1635,6 +1660,11 @@ export async function previewFilmTreatment(opts: {
       //  the biggest and most important thing"): a story is written by Opus 5, the strongest model that takes this structured
       //  call (Opus 5.5 refuses forced tool calls). A song keeps Sonnet 5. STORY_WRITER_MODEL overrides.)
       model: tmpl.lipSyncSinger || tmpl.sung ? "claude-sonnet-5" : (process.env.STORY_WRITER_MODEL || "claude-opus-5"),
+      // (A SONG IS THOUGHT OUT FIRST — the owner, 2026-12-31: "bring a thinking capable writer in for this. I've heard nearly
+      //  the same identical song": a Music Video's song gets the thinking writer; its angle, details, hook and flow are decided
+      //  before a line is written — mv-songcraft.ts. A long sheet thinks at low so Start still answers in time; any failure,
+      //  the call above as before. SONG_WRITER_MODEL / SONG_WRITER_EFFORT override.)
+      ...(tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.SONG_WRITER_EFFORT || "") ? process.env.SONG_WRITER_EFFORT : opts.songEffort || (scenes > 24 ? "low" : "medium")) as "low" | "medium" | "high", thinkModel: (process.env.SONG_WRITER_MODEL || "").trim() || "claude-opus-5-5" } : {}),
       // a full ~2-min song's lyrics — and a narrated story's every word — run long; a music video of
       // five-second scenes has up to 24 scenes to describe
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
@@ -1906,6 +1936,7 @@ export async function previewFilmTreatment(opts: {
       console.error(`[film] a song sheet came back with ${swept.fixed.length} stage note(s) in place of lyrics (scene ${swept.fixed.map((i) => i + 1).join(", ")}) — the hook is sung there`);
     }
   }
+  if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
   let fitNote: FilmTreatment["lyricFit"];
   if (tmpl.lipSyncSinger && !fullSong) {
     const sung = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
