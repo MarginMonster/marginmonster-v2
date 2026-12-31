@@ -103,7 +103,7 @@ test("the page: kept as it changes, offered on arrival, put back on one tap — 
   // FOUND on arrival and offered — a card, never a silent restore
   assert.ok(ui.includes("try { kept = readDraft(localStorage.getItem(MV_DRAFT_KEY), Date.now()); } catch { kept = null; }"));
   assert.ok(ui.includes("if (kept && d.templates.some((x) => x.key === kept!.template && x.lipSyncSinger)) setDraft(kept);"));
-  const card = ui.slice(ui.indexOf("{draft && !seeds && (!room || room.kind === \"music\") && ("), ui.indexOf("<div className=\"fs-switch\">"));
+  const card = ui.slice(ui.indexOf("{draft && !seeds && !lyricOn && (!room || room.kind === \"music\") && ("), ui.indexOf("<div className=\"fs-switch\">"));
   assert.ok(card.includes("{t(\"Your music video is still here\")}") && card.includes("t(\"{n} scenes drawn\", { n: draftScenes(draft) })"));
   assert.ok(card.includes("<button type=\"button\" className=\"mm-kept-go\" onClick={resumeDraft}>{t(\"Pick it up\")}</button>"));
   // "Not now" only puts the card away

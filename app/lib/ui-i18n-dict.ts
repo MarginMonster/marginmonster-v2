@@ -9,6 +9,13 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} canta toda tu canción. Si hay una segunda voz, elige aquí quién la interpreta. Tu pista nunca se cambia.",
+  "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Escuchamos dónde cambia la voz y mostramos a {name} cantando ahí. Puedes cambiar quién canta cualquier escena en el guion gráfico.",
+  "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Escuchamos tu canción. Si en ella canta una segunda voz, el invitado que elijas aquí aparece cantando esas partes. Tu pista nunca se cambia.",
+  "Add a feature on the stage to give the second voice a face.": "Añade un invitado en el escenario para ponerle cara a la segunda voz.",
+  "{name} is the second voice": "{name} es la segunda voz",
+  "Make {name} the second voice": "Haz de {name} la segunda voz",
+  "{name} is seen singing wherever the second voice sings.": "{name} aparece cantando donde canta la segunda voz.",
   "Make me a song": "Hazme una canción",
   "We write it, sing it and produce it around your idea.": "La escribimos, la cantamos y la producimos a partir de tu idea.",
   "Use my own song": "Usar mi propia canción",
@@ -5278,6 +5285,13 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} chante toute votre chanson. S'il y a une deuxième voix, choisissez ici qui l'incarne. Votre morceau n'est jamais modifié.",
+  "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Nous repérons où la voix change et montrons {name} en train d'y chanter. Vous pouvez changer qui chante chaque scène sur le storyboard.",
+  "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Nous écoutons votre chanson. Si une deuxième voix y chante, l'invité que vous choisissez ici apparaît en train de chanter ces passages. Votre morceau n'est jamais modifié.",
+  "Add a feature on the stage to give the second voice a face.": "Ajoutez un invité sur la scène pour donner un visage à la deuxième voix.",
+  "{name} is the second voice": "{name} est la deuxième voix",
+  "Make {name} the second voice": "Faire de {name} la deuxième voix",
+  "{name} is seen singing wherever the second voice sings.": "{name} apparaît en train de chanter partout où chante la deuxième voix.",
   "Make me a song": "Créez-moi une chanson",
   "We write it, sing it and produce it around your idea.": "Nous l'écrivons, la chantons et la produisons autour de votre idée.",
   "Use my own song": "Utiliser ma propre chanson",
@@ -10530,6 +10544,13 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} singt deinen ganzen Song. Gibt es eine zweite Stimme, wähle hier, wer sie spielt. Dein Track wird nie verändert.",
+  "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "Wir hören, wo die Stimme wechselt, und zeigen {name} dort singend. Im Storyboard kannst du ändern, wer eine Szene singt.",
+  "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "Wir hören uns deinen Song an. Singt darauf eine zweite Stimme, ist der Gast, den du hier wählst, bei diesen Stellen singend zu sehen. Dein Track wird nie verändert.",
+  "Add a feature on the stage to give the second voice a face.": "Füge auf der Bühne einen Gast hinzu, um der zweiten Stimme ein Gesicht zu geben.",
+  "{name} is the second voice": "{name} ist die zweite Stimme",
+  "Make {name} the second voice": "{name} zur zweiten Stimme machen",
+  "{name} is seen singing wherever the second voice sings.": "{name} ist überall dort singend zu sehen, wo die zweite Stimme singt.",
   "Make me a song": "Mach mir einen Song",
   "We write it, sing it and produce it around your idea.": "Wir schreiben, singen und produzieren ihn rund um deine Idee.",
   "Use my own song": "Meinen eigenen Song nehmen",
@@ -15792,6 +15813,13 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} 唱完你的整首歌。如果歌里有第二个声音，在这里选谁来演。你的音轨绝不会被改动。",
+  "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "我们会听出声音在哪里变化，并让 {name} 在那里出镜演唱。你可以在分镜里更换任何一场戏的演唱者。",
+  "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "我们会听你的歌。如果歌里有第二个声音在唱，你在这里选的嘉宾会出镜唱那些部分。你的音轨绝不会被改动。",
+  "Add a feature on the stage to give the second voice a face.": "在舞台上加一位嘉宾，给第二个声音一张脸。",
+  "{name} is the second voice": "{name} 是第二个声音",
+  "Make {name} the second voice": "让 {name} 成为第二个声音",
+  "{name} is seen singing wherever the second voice sings.": "第二个声音唱到哪里，{name} 就出镜唱到哪里。",
   "Make me a song": "为我做一首歌",
   "We write it, sing it and produce it around your idea.": "我们围绕你的想法作词、演唱并制作。",
   "Use my own song": "用我自己的歌",
@@ -21104,6 +21132,13 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.": "{star} آپ کا پورا گانا گاتا ہے۔ اگر اس میں دوسری آواز ہے تو یہاں چنیں کہ اسے کون نبھائے۔ آپ کا ٹریک کبھی نہیں بدلا جاتا۔",
+  "We listen for where the voice changes and show {name} singing there. You can switch who sings any scene on the storyboard.": "ہم سنتے ہیں کہ آواز کہاں بدلتی ہے اور {name} کو وہاں گاتے دکھاتے ہیں۔ آپ اسٹوری بورڈ پر کسی بھی سین کا گلوکار بدل سکتے ہیں۔",
+  "We listen to your song. If a second voice sings on it, the feature you pick here is seen singing those parts. Your track is never changed.": "ہم آپ کا گانا سنتے ہیں۔ اگر اس میں دوسری آواز گاتی ہے تو آپ کا یہاں چنا ہوا مہمان وہ حصے گاتا دکھائی دیتا ہے۔ آپ کا ٹریک کبھی نہیں بدلا جاتا۔",
+  "Add a feature on the stage to give the second voice a face.": "دوسری آواز کو چہرہ دینے کے لیے اسٹیج پر ایک مہمان شامل کریں۔",
+  "{name} is the second voice": "{name} دوسری آواز ہے",
+  "Make {name} the second voice": "{name} کو دوسری آواز بنائیں",
+  "{name} is seen singing wherever the second voice sings.": "جہاں جہاں دوسری آواز گاتی ہے، {name} گاتے دکھائی دیتے ہیں۔",
   "Make me a song": "میرے لیے گانا بنائیں",
   "We write it, sing it and produce it around your idea.": "ہم اسے آپ کے خیال کے مطابق لکھتے، گاتے اور تیار کرتے ہیں۔",
   "Use my own song": "اپنا گانا استعمال کریں",

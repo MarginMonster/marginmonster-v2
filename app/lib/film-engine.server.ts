@@ -48,7 +48,7 @@ import { trimTitle } from "./text-trim";
 import { dropOrgEndorsementPossessive } from "./ad-claims";
 import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, type ShotRole } from "./mv-pace";
 import { MAX_COSTARS, singerOf } from "./mv-cast";
-import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles } from "./mv-feature";
+import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
@@ -784,6 +784,10 @@ export async function previewFilmTreatment(opts: {
   /** Music Video FEATURED VERSE: the names of the co-stars (from castNames) who sing a verse of their
    *  own. The writer gives each one a verse and marks its scenes with "singer". */
   featureNames?: string[];
+  /** Music Video, A SONG THE MAKER BROUGHT: where its lead vocal sits, scene by scene (median Hz, null where too little is
+   *  sung to tell — music-video-pipeline.server.ts → sceneVoiceHz). Given, the plan of who is seen singing what is read
+   *  off the song (mv-feature.ts → heardPlan) instead of dealt: its voices are already on it. */
+  songHz?: Array<number | null>;
   /** NEXT EPISODE (film-series.ts): this story continues a series — the writer is told the series, the
    *  episode number and a quoted recap of the last episode. Story formats only; ignored for sung ones. */
   series?: SeriesBrief | null;
@@ -1142,11 +1146,26 @@ export async function previewFilmTreatment(opts: {
   // voice. Only a picked co-star can be featured, and only in a video long enough to share. With one,
   // the roles are dealt so there is a second performance for them to be seen singing.
   const castList = castNames.slice(0, MAX_COSTARS);
-  const featured = tmpl.lipSyncSinger && videoSecs >= FEATURE_MIN_SECONDS
+  const askedFeat = tmpl.lipSyncSinger && videoSecs >= FEATURE_MIN_SECONDS
     ? castList.filter((n) => (opts.featureNames || []).some((f) => singerOf({ singer: f }, [n]) === 0))
     : [];
+  // A SONG THE MAKER BROUGHT (the owner, 2026-12-31: "it would need to judge voices for the parts to make sure they are sang
+  // properly" — and "a certain song could have the same singer trying different octaves and tones also"): what is heard never
+  // decides there IS a second singer — the maker does, by picking a feature. It only says WHERE that feature is seen singing
+  // (mv-feature.ts → heardPlan): on the stretches a clear step away from the artist's voice. No clear step, and the feature
+  // is dealt the plan a song of ours gets; the maker switches who sings a scene on the storyboard. Nothing is re-voiced.
+  const brought = !!tmpl.lipSyncSinger && Array.isArray(opts.songHz) && askedFeat.length > 0;
+  const cadenceFor = (n: number): ShotRole[] => Array.from({ length: n }, (_, i) => defaultRole(i, n, sceneSec));
+  const heardFor = (n: number) => heardPlan(featureRoles(cadenceFor(n)), (opts.songHz || []).slice(0, n), {
+    artist: opts.artistGender, feature: castList.indexOf(askedFeat[0]),
+    featureGender: (opts.castGenders || []).find((c) => c && singerOf({ singer: c.name }, [askedFeat[0]]) === 0)?.gender,
+  });
+  const heard = brought ? heardFor(scenes) : null;
+  const featured = heard?.split ? askedFeat.slice(0, 1) : askedFeat;
   const rolesFor = (n: number): ShotRole[] => {
-    const cadence = Array.from({ length: n }, (_, i) => defaultRole(i, n, sceneSec));
+    const h = heard?.split ? heardFor(n) : null;
+    if (h?.split) return h.roles;
+    const cadence = cadenceFor(n);
     return featured.length ? featureRoles(cadence) : cadence;
   };
   const roles = rolesFor(scenes);
@@ -1156,7 +1175,7 @@ export async function previewFilmTreatment(opts: {
   // PICTURES behind: a sheet came back with the co-star's performance written into the last cut scene
   // ("KEIKO sings to camera alone…") and the artist singing in the scene that was dealt to her
   // (2026-11-22). One plan, said before and used after.
-  const featPlan: number[] = featured.length ? defaultFeaturePlan(roles, sceneSec, featured.map((n) => castList.indexOf(n))) : [];
+  const featPlan: number[] = heard?.split ? heard.singers : featured.length ? defaultFeaturePlan(roles, sceneSec, featured.map((n) => castList.indexOf(n))) : [];
   // (a co-star's verse is a PERFORMANCE of theirs and nothing else — they are heard only while they are
   //  seen singing: mv-feature.ts voiceWindows)
   const shotLine = (i: number): string => {
@@ -2145,7 +2164,8 @@ export async function previewFilmTreatment(opts: {
   // from the plan, the scenes had been WRITTEN to one and were filmed to the other.
   const outRoles = tmpl.lipSyncSinger ? rolesFor(list.length) : [];
   const featIdx = featured.map((n) => castList.indexOf(n));
-  const singers: number[] = featured.length ? defaultFeaturePlan(outRoles, sceneSec, featIdx) : list.map(() => -1);
+  const heardOut = heard?.split ? heardFor(list.length) : null;
+  const singers: number[] = heardOut?.split ? heardOut.singers : featured.length ? defaultFeaturePlan(outRoles, sceneSec, featIdx) : list.map(() => -1);
   // FTC backstop (captions are burned on screen): strip an endorsement
   // possessive from a third-party trademark the writer may have slipped in.
   // (a told story's writer marks which of the story's places each scene is set at — read here, before the

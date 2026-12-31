@@ -276,3 +276,52 @@ export function planIsSound(singers: Who[], roles: ShotRole[]): boolean {
   const seen = (w: Who) => singers.some((s, i) => s === w && roles[i] === "perform");
   return feat.every(seen) && singers.some((s, i) => (s < 0 || !Number.isInteger(s)) && roles[i] === "perform");
 }
+
+/* A SONG THE MAKER BROUGHT — WHERE THE FEATURE IS SEEN SINGING (the owner, 2026-12-31: "if customer brings song, it would
+ * need to judge voices for the parts to make sure they are sang properly" — and, the same day: "remember a certain song
+ * could have the same singer trying different octaves and tones also").
+ *
+ * So what is heard NEVER decides, on its own, that a song has two singers: one singer changes octave. The MAKER says it
+ * has a second voice — by picking a feature for it — and the listening only answers WHERE: the song's lead vocal, scene by
+ * scene (median Hz — music-video-pipeline.server.ts → sceneVoiceHz; null where too little is sung to tell), falls into two
+ * groups a clear step apart (HEARD_SPLIT_SEMITONES) or it does not.
+ *   · a clear step, and a feature picked: the feature is seen singing the OTHER group's stretches, and is given a
+ *     performance in them. The artist's group is the one their gender says (a man's is the low one) when the two differ
+ *     in gender — else the one heard first: the artist opens. The artist keeps a performance in a stretch of their own.
+ *   · no clear step (two voices alike, or too little to tell): split false — the caller deals the feature the plan a
+ *     song of ours gets (defaultFeaturePlan), and the maker switches who sings a scene on the storyboard.
+ *   · NO FEATURE PICKED: split false, always. The artist sings it all, octave jumps and all.
+ * Either way nothing of a brought song is ever re-voiced (the pipeline). */
+export const HEARD_SPLIT_SEMITONES = 7;
+/** A stretch counts as SUNG only when the tracker found a voice in a fair share of it: an instrumental break still reads
+ *  as a pitch (the bass), off a handful of frames. Half the song's typical count, or it is "could not tell". */
+export function voicedOnly(hz: ReadonlyArray<number | null | undefined>, frames: ReadonlyArray<number>): Array<number | null> {
+  const counts = frames.filter((c) => c > 0).slice().sort((x, y) => x - y);
+  const typical = counts.length ? counts[Math.floor(counts.length / 2)] : 0;
+  return hz.map((v, i) => (typeof v === "number" && v > 0 && typical > 0 && (frames[i] || 0) >= typical * 0.5 ? v : null));
+}
+export function heardPlan(cadence: ShotRole[], hz: ReadonlyArray<number | null | undefined>, o: { artist?: "m" | "f"; feature?: Who | null; featureGender?: "m" | "f" } = {}): { roles: ShotRole[]; singers: Who[]; split: boolean; other: number[] } {
+  const n = cadence.length;
+  const roles = cadence.slice();
+  const singers: Who[] = Array.from({ length: n }, () => ARTIST);
+  const feat = typeof o.feature === "number" && Number.isInteger(o.feature) && o.feature >= 0 ? o.feature : null;
+  const none = { roles: cadence.slice(), singers: singers.slice(), split: false, other: [] as number[] };
+  if (feat === null) return none;
+  const at = (i: number): number | null => { const v = hz[i]; return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.log2(v) * 12 : null; };
+  const voiced = Array.from({ length: n }, (_, i) => i).filter((i) => at(i) !== null);
+  if (voiced.length < 2) return none;
+  const sorted = voiced.slice().sort((x, y) => (at(x) as number) - (at(y) as number) || x - y);
+  let cut = -1, gap = 0;
+  for (let k = 1; k < sorted.length; k++) { const g = (at(sorted[k]) as number) - (at(sorted[k - 1]) as number); if (g > gap) { gap = g; cut = k; } }
+  if (!(cut > 0 && gap >= HEARD_SPLIT_SEMITONES)) return none;
+  const low = sorted.slice(0, cut), high = sorted.slice(cut);
+  const byGender = !!o.artist && !!o.featureGender && o.featureGender !== o.artist;
+  const artistLow = byGender ? o.artist === "m" : low.includes(voiced[0]);
+  const other = (artistLow ? high : low).slice().sort((x, y) => x - y);
+  const mid = (n - 1) / 2;
+  if (!other.some((i) => roles[i] === "perform")) roles[other.slice().sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid) || x - y)[0]] = "perform";
+  for (const i of other) if (roles[i] === "perform") singers[i] = feat;
+  const mine = Array.from({ length: n }, (_, i) => i).filter((i) => !other.includes(i));
+  if (mine.length && !mine.some((i) => roles[i] === "perform")) roles[mine.find((i) => at(i) !== null) ?? mine[0]] = "perform";
+  return { roles, singers, split: true, other };
+}

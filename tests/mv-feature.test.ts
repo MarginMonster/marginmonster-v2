@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import {
   ARTIST, FEATURE_MIN_SECONDS, HANDOVER_REACH, OCTAVE_MARGIN, SING_CENTRE, TYPICAL_LEAD_HZ,
   bestLag, defaultFeaturePlan, envelopeExpr, featureMixFilter, featureRoles, featuredIn, octaveShiftFor, pitchChangeOf, planIsSound, vocalGaps, voiceWindows, wordJoins,
-  type Gap,
+  type Gap, HEARD_SPLIT_SEMITONES, heardPlan, voicedOnly,
 } from "../app/lib/mv-feature.ts";
 import { sceneCast, singerOf } from "../app/lib/mv-cast.ts";
 import { sceneLineTimes } from "../app/lib/lyric-sync.ts";
@@ -361,7 +361,9 @@ test("the co-star's verse is dealt before the song is written, said scene by sce
   // (…and, since 2026-11-26, a told story's scene the character's MOVE it shows, after it — SPEC-S16, tests/character-mark.test.ts)
   assert.match(engine, /tone: \{ type: "string" \}, singer: \{ type: "string" \}, move: \{ type: "string" \} \},/);
   // only a picked co-star, only in a video long enough to share
-  assert.match(fn, /const featured = tmpl\.lipSyncSinger && videoSecs >= FEATURE_MIN_SECONDS/);
+  assert.match(fn, /const askedFeat = tmpl\.lipSyncSinger && videoSecs >= FEATURE_MIN_SECONDS/);
+  // (…and, 2026-12-31, a song the maker BROUGHT is dealt the voices heard on it instead: heardPlan — tested below)
+  assert.match(fn, /const featured = heard\?\.split \? askedFeat\.slice\(0, 1\) : askedFeat;/);
   assert.match(fn, /castList\.filter\(\(n\) => \(opts\.featureNames \|\| \[\]\)\.some\(/);
   // the roles are dealt so the co-star has a performance of their own
   assert.match(fn, /return featured\.length \? featureRoles\(cadence\) : cadence;/);
@@ -371,7 +373,7 @@ test("the co-star's verse is dealt before the song is written, said scene by sce
   // scenes in a row", a sheet came back with the co-star's performance written into the last cut scene
   // and the artist singing in the scene the rule then dealt to her — the pictures were written to one
   // plan and filmed to another). The plan is dealt first and said in the shot list, line by line…
-  assert.match(fn, /const featPlan: number\[\] = featured\.length \? defaultFeaturePlan\(roles, sceneSec, featured\.map\(\(n\) => castList\.indexOf\(n\)\)\) : \[\];/);
+  assert.match(fn, /const featPlan: number\[\] = heard\?\.split \? heard\.singers : featured\.length \? defaultFeaturePlan\(roles, sceneSec, featured\.map\(\(n\) => castList\.indexOf\(n\)\)\) : \[\];/);
   assert.match(fn, /PERFORMANCE — \$\{who\}'S VERSE: \$\{who\} sings straight to camera, ALONE in the shot \(the artist is not in it\); "singer": "\$\{who\}"/);
   // …and it is a PERFORMANCE of theirs, never a cut scene: they are heard only while they are seen singing
   assert.match(fn, /const who = roles\[i\] === "perform" && featPlan\[i\] >= 0 \? castList\[featPlan\[i\]\] : "";/);
@@ -383,7 +385,7 @@ test("the co-star's verse is dealt before the song is written, said scene by sce
   // …and "only the artist ever sings" is still what every other video is told
   assert.match(fn, /WHO DOES WHAT — only the ARTIST ever sings\./);
   // …and the SAME rule decides who sings each scene afterwards, whatever marks came back
-  assert.match(fn, /const singers: number\[\] = featured\.length \? defaultFeaturePlan\(outRoles, sceneSec, featIdx\) : list\.map\(\(\) => -1\);/);
+  assert.match(fn, /const singers: number\[\] = heardOut\?\.split \? heardOut\.singers : featured\.length \? defaultFeaturePlan\(outRoles, sceneSec, featIdx\) : list\.map\(\(\) => -1\);/);
   assert.doesNotMatch(fn, /planIsSound\(singers, outRoles\)/);
   assert.match(fn, /\.\.\.\(featured\.length && singers\[i\] >= 0 \? \{ singer: castList\[singers\[i\]\] \} : \{\}\),/);
   // the plan the writer is given for the usual six scenes: the artist opens and has the first
@@ -657,4 +659,68 @@ test("a co-star's take is the WHOLE vocal in their voice — the cover is only t
   assert.ok(mix.includes("whole: takes.every((t) => t.whole) };"));
   assert.ok(pipe.includes("featuredWhole = mixed.whole;"));
   assert.ok(pipe.includes('{ featured: featuredNames, ...(featuredWhole != null ? { featuredTake: featuredWhole ? "whole-vocal" : "cover" } : {}) }'));
+});
+
+/* ---------------------------------------------------------------- a song the maker brought: where the feature sings */
+// The owner, 2026-12-31: "if customer brings song, it would need to judge voices for the parts to make sure they are sang
+// properly" — and: "remember a certain song could have the same singer trying different octaves and tones also". So what is
+// heard never decides there is a second singer; the maker does (a feature picked), and the listening only places them.
+test("a brought song: a picked feature is seen singing the stretches a clear step from the artist's voice — and with no feature, an octave jump is still the artist", () => {
+  const P = "perform" as const, B = "broll" as const;
+  const cad = [P, B, P, B, P, B];
+  // a man raps low (≈120 Hz), a woman sings the hook in scenes 3 and 4 (≈240 Hz: an octave up)
+  const duet = [118, 122, 240, 236, 120, null];
+  const withFeat = heardPlan(cad, duet, { artist: "m", feature: 0, featureGender: "f" });
+  assert.equal(withFeat.split, true);
+  assert.deepEqual(withFeat.other, [2, 3]);
+  assert.deepEqual(withFeat.singers, [-1, -1, 0, -1, -1, -1], "she is seen singing her own stretch — its performance, not its cut scene");
+  assert.deepEqual(withFeat.roles, cad, "the cadence already had a performance in her stretch");
+  // NO FEATURE PICKED: the same sound is one singer changing octave — nothing moves, nothing becomes a cut scene
+  const alone = heardPlan(cad, duet, { artist: "m" });
+  assert.equal(alone.split, false);
+  assert.deepEqual(alone.roles, cad);
+  assert.ok(alone.singers.every((w) => w === -1) && alone.other.length === 0);
+  // the artist is a WOMAN and the feature a man: hers is the high voice
+  const hers = heardPlan(cad, duet, { artist: "f", feature: 0, featureGender: "m" });
+  assert.deepEqual(hers.other, [0, 1, 4]);
+  assert.deepEqual(hers.singers, [0, -1, -1, -1, 0, -1]);
+  assert.equal(hers.roles[2], P, "the artist keeps a performance in a stretch of her own voice");
+  // two of one gender (or a gender not known): the voice heard first is the artist's — the artist opens
+  const same = heardPlan(cad, [240, 238, 120, 118, 242, 236], { artist: "m", feature: 0, featureGender: "m" });
+  assert.deepEqual(same.other, [2, 3]);
+  assert.deepEqual(heardPlan(cad, [240, 238, 120, 118, 242, 236], { artist: "m", feature: 0 }).other, [2, 3]);
+  // her stretch has no performance in the cadence: the scene of hers nearest the middle becomes one
+  const moved = heardPlan([P, B, B, B, P, B], [120, 118, 122, 240, 121, 119], { artist: "m", feature: 1, featureGender: "f" });
+  assert.deepEqual(moved.roles, [P, B, B, P, P, B]);
+  assert.deepEqual(moved.singers, [-1, -1, -1, 1, -1, -1]);
+  // NO CLEAR STEP — a verse and a higher chorus are a few semitones; two voices alike read the same (measured 2026-12-31:
+  // a test duet's two singers sat 281–287 Hz and 348–413 Hz, no gap of 7) — and too little to tell is not a split
+  for (const one of [[200, 220, 250, 210, 245, 205], [286, 283, 351, 413, 281, null, 410, 410], [120, null, null, null, null, null], [null, null, null, null, null, null], []]) {
+    const c = Array.from({ length: Math.max(one.length, 6) }, (_, i) => (i % 2 ? B : P));
+    const r = heardPlan(c, one, { artist: "f", feature: 0, featureGender: "m" });
+    assert.equal(r.split, false, JSON.stringify(one));
+    assert.deepEqual(r.roles, c);
+    assert.ok(r.singers.every((w) => w === -1) && r.other.length === 0);
+  }
+  assert.equal(HEARD_SPLIT_SEMITONES, 7);
+  // a plan it makes is one the pipeline can film: both are seen singing (planIsSound)
+  assert.ok(planIsSound(withFeat.singers, withFeat.roles) && planIsSound(hers.singers, hers.roles) && planIsSound(moved.singers, moved.roles));
+  // AN INSTRUMENTAL BREAK still reads as a pitch (the bass) off a handful of frames: not sung (measured: 24 frames against 52–138)
+  assert.deepEqual(voicedOnly([286, 283, 351, 413, 281, 104, 410, 410], [78, 52, 74, 84, 82, 24, 138, 101]), [286, 283, 351, 413, 281, null, 410, 410]);
+  assert.deepEqual(voicedOnly([200, null], [0, 0]), [null, null]);
+});
+
+test("a brought song reaches the writer as a place for the picked feature, and is never re-voiced", () => {
+  const eng = fs.readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(eng.includes("const brought = !!tmpl.lipSyncSinger && Array.isArray(opts.songHz) && askedFeat.length > 0;"), "only with a feature the maker picked");
+  assert.ok(eng.includes("const featured = heard?.split ? askedFeat.slice(0, 1) : askedFeat;"), "no clear step: the feature keeps the plan a song of ours gets");
+  assert.ok(eng.includes("const singers: number[] = heardOut?.split ? heardOut.singers : featured.length ? defaultFeaturePlan(outRoles, sceneSec, featIdx) : list.map(() => -1);"));
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(pipe.includes("if (featuredWho.length && !opts.songUrl) {"), "the featured verse is MADE only for a song we wrote");
+  assert.ok(pipe.includes("return voicedOnly(out, counts);"));
+  assert.ok(pipe.includes("...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split(\"?\")[0])), N, D) } : {})"));
+  const ui = fs.readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(ui.includes("...(tmpl?.lipSyncSinger && songSource === \"upload\" && filmSongUrl ? { filmSongUrl } : {}), filmGenre,"), "the scenes request carries the song");
+  assert.ok(ui.includes("...(songFileOf(String(form.get(\"filmSongUrl\") || \"\")) ? { songUrl: `/renders/${songFileOf(String(form.get(\"filmSongUrl\") || \"\"))}` } : {})"), "only a song we stored is listened to");
+  assert.ok(ui.includes("You can switch who sings any scene on the storyboard."));
 });

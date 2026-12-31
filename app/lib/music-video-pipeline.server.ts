@@ -38,7 +38,7 @@ import {
   MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
-import { FEATURE_VOCAL_TRIM_DB, bestLag, featureMixFilter, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
+import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
 import { fitLyricLines, introCut, levelGain, songEngineFor } from "./mv-song";
@@ -765,6 +765,8 @@ export async function previewMusicVideoScenes(opts: {
   sceneSeconds?: number;
   /** A FEATURED VERSE: the names of the co-stars who sing a verse of their own (mv-feature.ts). */
   featureNames?: string[];
+  /** A SONG THE MAKER BROUGHT (its /renders address): listened to, so the scenes are written for the voices on it. */
+  songUrl?: string;
 }): Promise<{ treatment: FilmTreatment; sceneImgs: (string | null)[]; sceneFaults: (number | null)[]; sceneChecks: StillReading[]; propForScene: Record<number, string>; artistRef: string | null; castRefs: string[] }> {
   const tmpl = filmTemplate("musicvideo");
   const genre = genreOrDefault(opts.genre);
@@ -776,7 +778,7 @@ export async function previewMusicVideoScenes(opts: {
 
   let treatment: FilmTreatment = opts.treatment && opts.treatment.scenes?.length
     ? opts.treatment
-    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames });
+    : await previewFilmTreatment({ shopId: opts.shopId, template: "musicvideo", topic: opts.topic, sceneCount: N, sceneSeconds: D, genre, artistName: opts.artistName, castNames: opts.castNames, artistGender: opts.artistGender, castGenders: opts.castGenders, featureNames: opts.featureNames, ...(opts.songUrl ? { songHz: await sceneVoiceHz(path.join(RENDERS(), path.basename(opts.songUrl.split("?")[0])), N, D) } : {}) });
   treatment.scenes = treatment.scenes.slice(0, N);
   const scenes = treatment.scenes;
 
@@ -960,6 +962,40 @@ async function songVocalPitch(songPath: string, windows: Array<{ start: number; 
     }
     return medianHz(f0s);
   } catch { return null; } finally { try { fs.rmSync(raw, { force: true }); } catch { /* temp file */ } }
+}
+
+/** A BROUGHT SONG, SCENE BY SCENE: where its lead vocal sits in each scene's stretch of it (median Hz; null where too
+ *  little is sung to tell — voicedOnly) — what mv-feature.ts → heardPlan reads to place a feature the maker picked. The
+ *  song is decoded once (the band a sung voice lives in, as songVocalPitch) and only as far as the video runs. Never
+ *  throws: no answer is "could not tell", and the artist sings it all. */
+export async function sceneVoiceHz(songPath: string, n: number, D: number): Promise<Array<number | null>> {
+  const none = Array.from({ length: Math.max(0, n) }, () => null as number | null);
+  const raw = path.join(RENDERS(), `vh-${Date.now()}-${rid()}.raw`);
+  try {
+    if (!(n > 0) || !(D > 0) || !fs.existsSync(songPath)) return none;
+    const r = await runFfmpeg(["-y", "-t", String(n * D), "-i", songPath, "-vn", "-af", "highpass=f=180,lowpass=f=1200", "-ac", "1", "-ar", "16000", "-f", "s16le", raw]);
+    if (r.status !== 0 || !fs.existsSync(raw)) return none;
+    const b = fs.readFileSync(raw);
+    const total = b.length >> 1;
+    const SLICE = 16000 * 2;
+    const out: Array<number | null> = [];
+    const counts: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const f0s: number[] = [];
+      const to = Math.min(total, Math.round((k + 1) * D * 16000));
+      for (let at = Math.round(k * D * 16000); at < to; at += SLICE) {
+        const len = Math.min(SLICE, to - at);
+        if (len < 4000) break;
+        const x = new Float32Array(len);
+        for (let i = 0; i < len; i++) x[i] = b.readInt16LE((at + i) * 2) / 32768;
+        for (const f of trackF0(x, 16000)) f0s.push(f);
+        await new Promise<void>((res) => setImmediate(res));
+      }
+      out.push(medianHz(f0s));
+      counts.push(f0s.length);
+    }
+    return voicedOnly(out, counts);
+  } catch { return none; } finally { try { fs.rmSync(raw, { force: true }); } catch { /* temp file */ } }
 }
 
 /** THE FEATURED VERSE, as sound (mv-feature.ts has the rules): find the breaths in the song, decide
@@ -1216,7 +1252,9 @@ export async function generateMusicVideo(opts: {
   // the same beats.)
   const pace: Pace = paceFor(genre, opts.pace);
   const beats: number[] = pace !== "slow" ? await songBeats(songPath) : [];
-  if (featuredWho.length) {
+  // (A SONG THE MAKER BROUGHT IS NEVER RE-VOICED — 2026-12-31: its voices are its own. Who is seen singing each part was read
+  //  off it when the scenes were written — mv-feature.ts → heardPlan — and the lip-sync follows the song as it is.)
+  if (featuredWho.length && !opts.songUrl) {
     if (resume.ckSongFeat && fs.existsSync(resume.ckSongFeat)) { songPath = resume.ckSongFeat; featuredNames = (resume.ckFeatNames || "").split("|").filter(Boolean); }
     else {
       const voiceFor = (name: string) => (opts.featureVoices || []).find((v) => v && v.voiceId && singerOf({ singer: v.name }, [name]) === 0);

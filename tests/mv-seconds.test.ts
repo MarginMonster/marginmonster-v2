@@ -238,7 +238,7 @@ test("the song writer is told what each scene is filmed as, who sings, and when 
   const fn = engine.slice(engine.indexOf("export async function previewFilmTreatment"), engine.indexOf("// ---- Assembly"));
   // the shot list, scene by scene, from the same notes the roles come from
   assert.match(fn, /SHOT_NOTES\[shotSlot\(roles\[i\], i\)\]/);
-  assert.match(fn, /const cadence = Array\.from\(\{ length: n \}, \(_, i\) => defaultRole\(i, n, sceneSec\)\);/);
+  assert.match(fn, /const cadenceFor = \(n: number\): ShotRole\[\] => Array\.from\(\{ length: n \}, \(_, i\) => defaultRole\(i, n, sceneSec\)\);/);
   // one moment a scene: a sequence of actions was drawn as the artist twice
   assert.match(fn, /ONE moment — a single frame of film, never a sequence of actions/);
   assert.match(fn, /THE SHOT LIST — scene by scene, this is what each one is filmed as; write each VISUAL to fit its line/);
