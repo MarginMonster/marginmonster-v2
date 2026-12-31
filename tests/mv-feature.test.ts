@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import {
+import { FEATURE_BARS_SECONDS, featureShare,
   ARTIST, FEATURE_MIN_SECONDS, HANDOVER_REACH, OCTAVE_MARGIN, SING_CENTRE, TYPICAL_LEAD_HZ,
   bestLag, defaultFeaturePlan, envelopeExpr, featureMixFilter, featureRoles, featuredIn, octaveShiftFor, pitchChangeOf, planIsSound, vocalGaps, voiceWindows, wordJoins,
   type Gap, HEARD_SPLIT_SEMITONES, heardPlan, voicedOnly,
@@ -585,7 +585,9 @@ test("the voice follows the cut the edit really makes, not the grid it was dealt
         const i = plan.findIndex((who, k) => who === w.who && r[k] === P && shown[k] && shown[k]!.start <= w.start + 1e-9 && shown[k]!.end >= w.end - 1e-9);
         assert.ok(i >= 0, `${s}s/${sec}s ${pace} ${bpm}bpm: the voice ${w.start.toFixed(2)}–${w.end.toFixed(2)} is not inside her shot ${JSON.stringify(shown)}`);
       }
-      assert.equal(wins.length, 1, `${s}s/${sec}s ${pace} ${bpm}bpm`);
+      // (one stretch in a short video; in a minute or more, a stretch for each of her performances — featureShare, 2026-12-31)
+      assert.ok(wins.length >= 1 && wins.length <= featureShare(r, sec, 1), `${s}s/${sec}s ${pace} ${bpm}bpm: ${wins.length} stretches`);
+      if (s < 60) assert.equal(wins.length, 1, `${s}s/${sec}s ${pace} ${bpm}bpm`);
     }
   }
   // the pipeline works the edit out BEFORE the mix, from the same roles, pace and beats it cuts with after
@@ -723,4 +725,31 @@ test("a brought song reaches the writer as a place for the picked feature, and i
   assert.ok(ui.includes("...(tmpl?.lipSyncSinger && songSource === \"upload\" && filmSongUrl ? { filmSongUrl } : {}), filmGenre,"), "the scenes request carries the song");
   assert.ok(ui.includes("...(songFileOf(String(form.get(\"filmSongUrl\") || \"\")) ? { songUrl: `/renders/${songFileOf(String(form.get(\"filmSongUrl\") || \"\"))}` } : {})"), "only a song we stored is listened to");
   assert.ok(ui.includes("You can switch who sings any scene on the storyboard."));
+});
+
+test("a feature has bars: in a video of a minute or more a featured singer takes more than one performance", () => {
+  // the owner, 2026-12-31: "give the features bars or lyrics to sing" — one five-second line is not a verse
+  const P = "perform";
+  for (const [secs, sec] of [[60, 5], [120, 5], [180, 5], [60, 10], [180, 10]] as const) {
+    const r = featureRoles(cadence(sceneCountFor(secs, sec), sec));
+    const performs = r.filter((x) => x === P).length;
+    for (const feats of [[0], [0, 1]]) {
+      const each = featureShare(r, sec, feats.length);
+      const plan = defaultFeaturePlan(r, sec, feats);
+      for (const who of feats) {
+        const hers = plan.map((w, i) => (w === who ? i : -1)).filter((i) => i >= 0);
+        // (a second featured singer finds no performance left in a video of six ten-second scenes — as before)
+        assert.ok(hers.length >= (feats.length === 1 ? 1 : 0) && hers.length <= 4 && hers.length <= each, `${secs}s/${sec}s ${feats.length} featured: ${hers.length}`);
+        assert.ok(hers.every((i) => r[i] === P), "a featured singer is heard only where she is seen singing");
+      }
+      const theirs = plan.filter((w) => w >= 0).length;
+      assert.ok(theirs * 2 <= performs, `${secs}s/${sec}s: the artist keeps at least half of the performances (${theirs} of ${performs})`);
+      assert.equal(plan[r.findIndex((x) => x === P)], -1, "the artist opens");
+    }
+  }
+  const r60 = featureRoles(cadence(sceneCountFor(60, 5), 5));
+  assert.equal(defaultFeaturePlan(r60, 5, [0]).filter((w) => w === 0).length, 2, "a minute, one feature: two performances");
+  assert.equal(featureShare(featureRoles(cadence(sceneCountFor(30, 5), 5)), 5, 1), 1, "a short video: one, as before");
+  assert.equal(featureShare(r60, 5, 0), 1);
+  assert.equal(FEATURE_BARS_SECONDS, 60);
 });

@@ -7,6 +7,7 @@
 
 import { json, type ActionFunctionArgs, type LinksFunction, type LoaderFunctionArgs, type MetaFunction, type SerializeFrom } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigate, useNavigation, type ShouldRevalidateFunction } from "@remix-run/react";
+import { SCRIPT_STATE_INTENT, useScriptJob } from "../components/film/useScriptJob";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { lookLabel } from "../lib/avatar-looks";
 import { createPortal } from "react-dom";
@@ -226,6 +227,8 @@ export const meta: MetaFunction = ({ matches }) => {
 // (…nor do the board's real scene pictures: asking for them, and asking how they are coming on — every few seconds while
 //  they are drawn — film-seeds.ts → SEED_INTENTS)
 const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea", "drawFilmSeeds", "filmSeedsState"]);
+// (…nor does asking how a script is coming on — script-jobs.server.ts: every few seconds while it is written)
+BOARD_INTENTS.add(SCRIPT_STATE_INTENT);
 // (…nor does stepping through a door or back to the lobby — ?room= alone changed, film-rooms.ts → roomStepOnly: the room
 //  is already on the page)
 export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, formMethod, currentUrl, nextUrl, defaultShouldRevalidate }) =>
@@ -758,6 +761,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // every few seconds while a seed job draws. THIS shop's own seed job only (job-queue.server.ts → filmSeedsState reads the
   // row by its id AND this shop's id, and only places with a print and a picture of ours) — never another member's pictures.
   // Nothing is drawn, written or charged.
+  // HOW A SCRIPT IS COMING ON (script-jobs.server.ts): the ticket Start answered with, asked after by the page
+  if (intent === SCRIPT_STATE_INTENT) {
+    const { scriptJobState } = await import("../lib/script-jobs.server");
+    return json({ script: scriptJobState(shop.id, form.get("id")) });
+  }
   if (intent === "filmSeedsState") {
     const { filmSeedsState } = await import("../lib/job-queue.server");
     const jobId = ((form.get("jobId") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
@@ -945,6 +953,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // FREE — write/re-write the treatment as plain text (no token spend).
   if (intent === "previewFilmTreatment") {
+    // (WRITTEN IN THE BACKGROUND — script-jobs.server.ts: `write` is the whole of what this request did; asked with bg=1
+    //  the page gets a ticket at once and the answer when it asks after it. Without bg it is answered as it always was.)
+    const write = async (): Promise<Response> => {
     const scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);
     const genre = ((form.get("filmGenre") as string) || "").trim();
     const artistName = ((form.get("filmArtistName") as string) || "").trim().slice(0, 60);
@@ -1062,6 +1073,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } catch (e) {
       return json({ error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably)."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }
+    };
+    if (form.get("bg") === "1") {
+      const { startScriptJob } = await import("../lib/script-jobs.server");
+      return json({ scriptJob: startScriptJob(shop.id, "script", write, { error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably).") }) });
+    }
+    return write();
   }
 
   // FREE — render ONE scene's storyboard photo so the merchant can approve / steer
@@ -1273,6 +1290,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "previewFilmScenes") {
+    // (in the background too — a music video's Start writes the song AND draws its pictures: script-jobs.server.ts)
+    const draw = async (): Promise<Response> => {
     const genre = ((form.get("filmGenre") as string) || "").trim();
     let filmProps: string[] | undefined;
     const propsRaw = ((form.get("filmProps") as string) || "").trim();
@@ -1333,6 +1352,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     } catch (e) {
       return json({ error: tr(lang, "Couldn't preview the scenes — try again."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }
+    };
+    if (form.get("bg") === "1") {
+      const { startScriptJob } = await import("../lib/script-jobs.server");
+      return json({ scriptJob: startScriptJob(shop.id, "scenes", draw, { error: tr(lang, "Couldn't preview the scenes — try again.") }) });
+    }
+    return draw();
   }
 
   // FREE — RE-ROLL one storyboard scene (reusing the artist hero) when it came back wrong (prop
@@ -2656,12 +2681,13 @@ export default function FilmStudio() {
   const nav = useNavigation();
   const navigate = useNavigate();
   const actionData = useActionData<typeof action>() as { ok?: boolean; queued?: string; cost?: number; error?: string } | undefined;
-  const treatmentFetcher = useFetcher<{ treatment?: Treatment; error?: string }>();
+  // (a script is written in the background — useScriptJob looks like the fetcher this was, and waits on a ticket)
+  const treatmentFetcher = useScriptJob<{ treatment?: Treatment; error?: string }>("script", t("We restarted while this was being written — press Start again."));
   // Music Video STORYBOARD: pre-seed every scene's still (props placed) BEFORE paying for the video,
   // so the owner checks accuracy + the prop per scene and the render uses those EXACT stills (no surprise).
   // (`castCards`: a told story's own cast — the characters it invented, each with the portrait every scene
   //  it is in is drawn from; `castRef` is the same thing as a token, handed back unread)
-  const sceneSeedsFetcher = useFetcher<{ ok?: boolean; sceneImgs?: (string | null)[]; sceneFaults?: (number | null)[]; sceneChecks?: unknown[]; treatment?: Treatment; propForScene?: Record<number, string>; artistRef?: string | null; castRef?: string | null; castCards?: StoryCastRef[]; error?: string }>();
+  const sceneSeedsFetcher = useScriptJob<{ ok?: boolean; sceneImgs?: (string | null)[]; sceneFaults?: (number | null)[]; sceneChecks?: unknown[]; treatment?: Treatment; propForScene?: Record<number, string>; artistRef?: string | null; castRef?: string | null; castCards?: StoryCastRef[]; error?: string }>("scenes", t("We restarted while this was being written — press Start again."));
   // (`visual`: the scene's words as rewritten for who is in it now — only when the re-roll changed them)
   const rerollSceneFetcher = useFetcher<{ ok?: boolean; sceneIndex?: number; img?: string; faults?: number | null; check?: unknown; visual?: string; castRef?: string | null; castCards?: StoryCastRef[]; error?: string }>();
   // Make-your-own prop: describe it → we generate a studio photo of it (free).

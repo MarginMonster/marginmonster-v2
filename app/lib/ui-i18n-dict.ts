@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "We restarted while this was being written — press Start again.": "Reiniciamos mientras se escribía — pulsa Empezar de nuevo.",
   "How should it sound?": "¿Cómo debe sonar?",
   "slow and dark, heavy bass, a woman sings the hook…": "lenta y oscura, bajo pesado, una mujer canta el estribillo…",
   "Hear this part": "Oír esta parte",
@@ -5290,6 +5291,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "We restarted while this was being written — press Start again.": "Nous avons redémarré pendant l'écriture — appuyez de nouveau sur Démarrer.",
   "How should it sound?": "Comment doit-elle sonner ?",
   "slow and dark, heavy bass, a woman sings the hook…": "lente et sombre, grosse basse, une femme chante le refrain…",
   "Hear this part": "Écouter ce passage",
@@ -10554,6 +10556,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "We restarted while this was being written — press Start again.": "Wir haben während des Schreibens neu gestartet — drücke noch einmal auf Start.",
   "How should it sound?": "Wie soll es klingen?",
   "slow and dark, heavy bass, a woman sings the hook…": "langsam und düster, schwerer Bass, eine Frau singt die Hook…",
   "Hear this part": "Diesen Teil anhören",
@@ -15828,6 +15831,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "We restarted while this was being written — press Start again.": "写作过程中我们重启了——请再按一次开始。",
   "How should it sound?": "想要什么样的声音？",
   "slow and dark, heavy bass, a woman sings the hook…": "慢而暗，重低音，女声唱副歌…",
   "Hear this part": "听这一段",
@@ -21152,6 +21156,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "We restarted while this was being written — press Start again.": "لکھنے کے دوران ہم دوبارہ شروع ہوئے — دوبارہ اسٹارٹ دبائیں۔",
   "How should it sound?": "یہ کیسا سنائی دے؟",
   "slow and dark, heavy bass, a woman sings the hook…": "آہستہ اور گہرا، بھاری بیس، مکھڑا ایک عورت گاتی ہے…",
   "Hear this part": "یہ حصہ سنیں",

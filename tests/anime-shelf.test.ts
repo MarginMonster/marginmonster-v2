@@ -134,7 +134,7 @@ test("THE PAGE'S LOADER: the anime templates are an operator's — a member is o
 });
 
 test("THE PAGE'S ACTION: an anime style is refused for a member, always TOLD, and never cast with a picked photo", () => {
-  const action = page.slice(page.indexOf("export const action = async"), page.indexOf("export const action = async") + 14000);
+  const action = page.slice(page.indexOf("export const action = async"), page.indexOf("export const action = async") + 14600);
   const at = (s: string) => { const i = action.indexOf(s); assert.ok(i > 0, s); return i; };
   // (the guard S15a's review put in, kept as it is: answered like a format that does not exist, and an acted ask refused)
   const known = at("const tmpl = filmTemplate(templateKey || undefined);");

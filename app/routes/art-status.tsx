@@ -127,7 +127,9 @@ async function generationHealth(includeFailureText = false) {
     let lanes: Record<string, boolean> | null = null;
     let slots: Record<string, string> | null = null;
     try { const q = await import("../lib/job-queue.server"); lanes = q.lanesHeld(); slots = q.laneSlotsInUse(); } catch { /* the counts above still answer the question */ }
-    return { last24h: counts, busy: { running: running + kits, waiting }, kits, lanes, slots, failures: includeFailureText ? failures : [] };
+    // (…and SCRIPTS being written — script-jobs.server.ts: they live in this process, so a deploy must wait for them too)
+    const scripts = (await import("../lib/script-jobs.server")).scriptJobsBusy();
+    return { last24h: counts, busy: { running: running + kits + scripts.running, waiting: waiting + scripts.waiting }, kits, scripts, lanes, slots, failures: includeFailureText ? failures : [] };
   } catch (e) {
     return { error: e instanceof Error ? e.message.slice(0, 160) : "unavailable" };
   }

@@ -260,12 +260,31 @@ export function defaultFeaturePlan(roles: ShotRole[], D: number, featured: Who[]
   const first = roles.findIndex((r) => r === "perform");
   const free = roles.map((r, i) => (r === "perform" && i !== first ? i : -1)).filter((i) => i >= 0);
   const mid = (n - 1) / 2;
+  // A FEATURE HAS BARS (the owner, 2026-12-31: "give the features bars or lyrics to sing"): in a video of a
+  // minute or more one five-second line is not a verse, so each featured singer takes more than one
+  // performance — as many as leave the artist at least half of them (featureShare) — the nearest to the
+  // middle first, then the ones nearest that, so their lines sit together.
+  const each = featureShare(roles, D, featured.length);
   for (const who of featured) {
     if (!free.length) break;
     free.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid) || x - y);
-    plan[free.shift() as number] = who;
+    const anchor = free.shift() as number;
+    plan[anchor] = who;
+    for (let k = 1; k < each && free.length; k++) {
+      free.sort((x, y) => Math.abs(x - anchor) - Math.abs(y - anchor) || x - y);
+      plan[free.shift() as number] = who;
+    }
   }
   return plan;
+}
+
+/** How many performances EACH featured singer takes: one in a short video; in a video of a minute or more,
+ *  as many as leave the artist at least half of all the performances — never more than four. */
+export const FEATURE_BARS_SECONDS = 60;
+export function featureShare(roles: ShotRole[], D: number, featuredCount: number): number {
+  if (!(featuredCount > 0) || roles.length * D < FEATURE_BARS_SECONDS) return 1;
+  const performs = roles.filter((r) => r === "perform").length;
+  return Math.min(4, Math.max(1, Math.floor(Math.floor(performs / 2) / featuredCount)));
 }
 
 /** Is a plan of who-sings-what worth making? A co-star's verse only counts if they have a PERFORMANCE in
