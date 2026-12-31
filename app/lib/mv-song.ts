@@ -381,3 +381,57 @@ export function refitSheet(o: { captions: ReadonlyArray<string>; singers?: Reado
   }
   return null;
 }
+
+/* THE NET, part five — A LONG BREAK IS TAKEN IN (heard on the bench, 2026-12-31): the engine sometimes plays a long
+ * stretch of music with nobody singing in the middle of the song — a rock take stopped after its second line and
+ * played nineteen seconds before the third; a rap finished its verse, played eight, and came back for the hook.
+ * In a video that is a singer on camera with nothing to sing, and it is what pushed the ending past the cut.
+ * The song's own beats are found, and whole stretches of EIGHT beats (two bars; one bar if the beat was heard
+ * double, four if half — always whole bars) are cut out of the middle of the break, on the beat, leaving a moment
+ * for the last note to ring and a bar of pick-up before the next line. Measured on both takes: the beat runs on
+ * across the join within 15 ms. A break is only what lies BETWEEN two sung lines: never the opening (introCut)
+ * and never the ending. */
+export const BREAK_MAX_SECONDS = 6.5;
+export const BREAK_RING_SECONDS = 0.5;
+export const BREAK_BEATS = 8;
+export const BREAK_PICKUP_BEATS = 4;
+export const BREAK_CUTS_MAX = 3;
+/** The stretches to take out of the song ([from, to), seconds — each starts and ends just before a beat). */
+export function breakCuts(o: { words: ReadonlyArray<{ start: number; end: number }>; beats: ReadonlyArray<number> }): Array<{ from: number; to: number }> {
+  const w = o.words.filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end)).slice().sort((a, b) => a.start - b.start);
+  const beats = o.beats;
+  if (w.length < 4 || beats.length < BREAK_BEATS + BREAK_PICKUP_BEATS + 2) return [];
+  // (a word or two heard far out over the outro is not a line the break leads to — sungEndOf's own rule)
+  const endAt = sungEndOf(w);
+  const cuts: Array<{ from: number; to: number; len: number }> = [];
+  for (let k = 0; k + 1 < w.length; k++) {
+    const a = w[k].end, b = w[k + 1].start;
+    if (endAt != null && w[k + 1].end > endAt + 0.01) break;
+    if (!(b - a > BREAK_MAX_SECONDS)) continue;
+    const i = beats.findIndex((t) => t >= a + BREAK_RING_SECONDS);
+    if (i < 0) continue;
+    let j = -1;
+    for (let n = 1; i + BREAK_BEATS * n + BREAK_PICKUP_BEATS < beats.length; n++) { if (beats[i + BREAK_BEATS * n + BREAK_PICKUP_BEATS] <= b) j = i + BREAK_BEATS * n; else break; }
+    if (j < 0) continue;
+    // (15 ms before the beat at both ends: the drum that starts the kept part lands where the cut one stood)
+    cuts.push({ from: Math.max(0, beats[i] - 0.015), to: beats[j] - 0.015, len: beats[j] - beats[i] });
+  }
+  // the longest breaks first when there are more than a song should lose
+  return cuts.sort((x, y) => y.len - x.len).slice(0, BREAK_CUTS_MAX).sort((x, y) => x.from - y.from).map(({ from, to }) => ({ from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000 }));
+}
+/** a time in the song once those stretches are out of it */
+export function afterCuts(t: number, cuts: ReadonlyArray<{ from: number; to: number }>): number {
+  let out = t;
+  for (const c of cuts) { if (t >= c.to) out -= c.to - c.from; else if (t > c.from) out -= t - c.from; }
+  return out;
+}
+/** the ffmpeg filter that plays the song without them (each join a 20 ms cross-fade) */
+export function breakCutFilter(cuts: ReadonlyArray<{ from: number; to: number }>): string {
+  const parts: string[] = [];
+  let at = 0;
+  cuts.forEach((c, k) => { parts.push(`[0:a]atrim=start=${at.toFixed(3)}:end=${c.from.toFixed(3)},asetpts=N/SR/TB[p${k}]`); at = c.to; });
+  parts.push(`[0:a]atrim=start=${at.toFixed(3)},asetpts=N/SR/TB[p${cuts.length}]`);
+  let last = "p0";
+  for (let k = 1; k <= cuts.length; k++) { const out = k === cuts.length ? "o" : `x${k}`; parts.push(`[${last}][p${k}]acrossfade=d=0.02:c1=tri:c2=tri[${out}]`); last = out; }
+  return parts.join(";");
+}

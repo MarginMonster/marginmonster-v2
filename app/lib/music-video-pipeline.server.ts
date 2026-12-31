@@ -42,7 +42,7 @@ import {
 import { FEATURE_VOCAL_TRIM_DB, voicedOnly, bestLag, featureMixFilter, featureMoves, featuredIn, octaveShiftFor, pitchChangeOf, vocalGaps, voiceWindows, wordJoins, type Gap, type VoiceWindow } from "./mv-feature";
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
-import { linesThatFit, refitSheet } from "./mv-song";
+import { afterCuts, breakCutFilter, breakCuts, linesThatFit, refitSheet } from "./mv-song";
 import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -209,11 +209,14 @@ function fullSongSheet(scenes: Array<{ caption?: string }>): string {
  *  seconds — with nothing to sing. The words are heard (whisperx), and if the first one comes later than
  *  a few seconds the song is started a few seconds before it, with a quick fade in. Anything that goes
  *  wrong leaves the song as it was. */
+/** the words each take was heard to sing, by the file they are true of — for the break check (tightenBreaks) */
+const takeWords = new Map<string, Array<{ start: number; end: number }>>();
 async function trimSongIntro(songPath: string, base: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
   try {
     const heard = wordsFromWhisperx(await repPoll(await createWhisperx(await hostRender(base, songPath), null), 4 * 60_000, "song-intro"));
     const first = heard.length ? Math.min(...heard.map((w) => w.start)) : null;
+    takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
     const cut = introCut(first);
     sungEnd = sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
@@ -221,10 +224,31 @@ async function trimSongIntro(songPath: string, base: string): Promise<{ path: st
     const r = await runFfmpeg(["-y", "-ss", cut.toFixed(2), "-i", songPath, "-af", "afade=t=in:st=0:d=0.35", "-c:a", "libmp3lame", "-q:a", "2", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
+      takeWords.set(out, heard.map((w) => ({ start: w.start - cut, end: w.end - cut })));
       return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   return { path: songPath, sungEnd };
+}
+
+/** A LONG BREAK IS TAKEN IN (mv-song.ts, the net's part five): a stretch of music with nobody singing, between two
+ *  sung lines, loses whole bars — cut on the song's own beat. The take is changed in place (its file and where its
+ *  last word now falls). Anything that goes wrong leaves it as it was. */
+async function tightenBreaks(take: { path: string; sungEnd: number | null }): Promise<void> {
+  try {
+    const words = takeWords.get(take.path);
+    if (!words || words.length < 4) return;
+    const cuts = breakCuts({ words, beats: await songBeats(take.path) });
+    if (!cuts.length) return;
+    const out = path.join(RENDERS(), `mvtight-${Date.now()}-${rid()}.mp3`);
+    const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", breakCutFilter(cuts), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
+    const gone = cuts.reduce((n, c) => n + (c.to - c.from), 0);
+    console.log(`[musicvideo] ${cuts.length === 1 ? "a long break" : `${cuts.length} long breaks`} with nobody singing taken in on the beat: ${cuts.map((c) => `${c.from.toFixed(1)}–${c.to.toFixed(1)}s`).join(", ")} (${gone.toFixed(1)}s of music out)`);
+    takeWords.set(out, words.map((w) => ({ start: afterCuts(w.start, cuts), end: afterCuts(w.end, cuts) })));
+    take.sungEnd = take.sungEnd == null ? null : afterCuts(take.sungEnd, cuts);
+    take.path = out;
+  } catch (e) { console.error(`[musicvideo] could not take a long break in — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
 }
 
 /** THE ENDING (mv-song.ts tempoFit): a song whose last word would land after the video ends is played a
@@ -1235,6 +1259,8 @@ export async function generateMusicVideo(opts: {
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
     let opened = await trimSongIntro(songPath, base);
+    // (part five: a long music-only break between two lines is taken in first — it is measured with the rest)
+    await tightenBreaks(opened);
     // THE LENGTH, CHECKED (mv-song.ts): where the singing really ends is heard. A song that would run well
     // past the video, or be over long before it, is sung ONCE more at a corrected tempo, and the take
     // that ends nearer the video's end is kept; then the last second or two is nudged, never cut.
@@ -1249,6 +1275,7 @@ export async function generateMusicVideo(opts: {
       try {
         const sheet2 = fullLength ? fullSongSheet(refit.captions.map((caption) => ({ caption }))) : fitLyricLines(refit.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
         const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength }), base);
+        await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);
         const how = refit.kept ? `from ${refit.kept.length} of its ${scenes.filter((s) => (s.caption || "").trim()).length} scenes' lines` : `with the hook round again (${refit.added} more lines)`;
@@ -1262,6 +1289,7 @@ export async function generateMusicVideo(opts: {
     } else if (by != null) {
       try {
         const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base);
+        await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);
         console.log(`[musicvideo] the song's last word came at ${opened.sungEnd!.toFixed(1)}s of a ${N * D}s video — sung again at ${Math.round(by * 100)}% of the tempo: last word at ${again.sungEnd == null ? "?" : again.sungEnd.toFixed(1)}s — the ${keep ? "second" : "first"} take is kept`);

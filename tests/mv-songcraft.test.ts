@@ -191,3 +191,43 @@ test("part four: a bad miss is refitted to the singer's measured pace — fewer 
   assert.ok(pipe.includes("if (refit.kept) { sungOnly = new Set(refit.kept.map((i) => scenes[i])); await ckpt({ ckSongKept: refit.kept.join(\",\") }); }"), "what was dropped is remembered across a restart");
   assert.ok(pipe.includes("lyricLinesOf(sungOnly ? scenes.filter((s) => sungOnly!.has(s)) : scenes)"), "the lyrics on screen are the lines that were sung");
 });
+
+test("part five: a long break with nobody singing is taken in — whole bars, on the song's own beat", async () => {
+  const m = await import("../app/lib/mv-song.ts");
+  // 2026-12-31, the bench's rock song at 95 a minute: two lines, nineteen seconds of music, then the rest
+  const beat = 0.63, beats = Array.from({ length: 96 }, (_, k) => Math.round(k * beat * 1000) / 1000);
+  const line = (t0: number, t1: number, n = 6) => Array.from({ length: n }, (_, k) => ({ start: t0 + ((t1 - t0) * k) / n, end: t0 + ((t1 - t0) * (k + 0.8)) / n }));
+  const words = [...line(0.25, 4.4), ...line(4.9, 8.95), ...line(27.75, 32), ...line(32.6, 36.4), ...line(37, 41), ...line(41.6, 45.5), ...line(46, 50.2), ...line(50.8, 55.4), ...line(57.9, 59.7, 5)];
+  const cuts = m.breakCuts({ words, beats });
+  assert.equal(cuts.length, 1);
+  const [c] = cuts;
+  const lastSung = Math.max(...line(4.9, 8.95).map((w) => w.end));
+  assert.ok(c.from >= lastSung + 0.4, "the last note rings before the cut");
+  const out = c.to - c.from;
+  assert.ok(Math.abs(out / beat - Math.round(out / beat)) < 0.02 && Math.round(out / beat) % 8 === 0, `whole stretches of eight beats: ${out / beat}`);
+  assert.equal(Math.round(out / beat), 24, "nineteen seconds lose twenty-four beats");
+  assert.ok(27.75 - c.to >= 4 * beat - 0.05, "a bar of pick-up is left before the next line");
+  assert.ok(beats.some((b) => Math.abs(b - 0.015 - c.from) < 0.002) && beats.some((b) => Math.abs(b - 0.015 - c.to) < 0.002), "both ends sit just before a beat");
+  // every later time moves up by what was taken out; nothing before the cut moves
+  assert.equal(m.afterCuts(5, cuts), 5);
+  assert.ok(Math.abs(m.afterCuts(59.7, cuts) - (59.7 - out)) < 1e-6);
+  assert.ok(Math.abs(m.afterCuts(c.from + 1, cuts) - c.from) < 1e-6, "a time inside the cut lands on the join");
+  // the ordinary breath between lines is left alone; so are the opening and what comes after the last line
+  assert.deepEqual(m.breakCuts({ words: [...line(12, 16), ...line(17, 21), ...line(23.5, 27), ...line(28, 32)], beats }), []);
+  assert.deepEqual(m.breakCuts({ words: [...line(14, 18), ...line(18.6, 22), ...line(22.5, 26)], beats }), [], "a long opening is introCut's, not a break");
+  const stray = [...line(1, 5), ...line(5.5, 9), ...line(9.5, 13), { start: 40, end: 40.6 }];
+  assert.deepEqual(m.breakCuts({ words: stray, beats }), [], "a stray word over the outro does not make the music before it a break");
+  assert.deepEqual(m.breakCuts({ words, beats: [] }), [], "no steady beat heard: nothing is cut");
+  // a break too short to lose two whole bars and keep its pick-up stays
+  assert.deepEqual(m.breakCuts({ words: [...line(1, 5), ...line(5.5, 9), ...line(16, 20), ...line(20.5, 24)], beats }), []);
+  // never more than three, the longest first
+  const many = [...line(0.5, 3, 4), ...line(14, 16, 4), ...line(27, 29, 4), ...line(40, 42, 4), ...line(53, 55, 4)];
+  assert.equal(m.breakCuts({ words: many, beats }).length, 3);
+  const f = m.breakCutFilter(cuts);
+  assert.ok(f.startsWith(`[0:a]atrim=start=0.000:end=${c.from.toFixed(3)},asetpts=N/SR/TB[p0];[0:a]atrim=start=${c.to.toFixed(3)},asetpts=N/SR/TB[p1];[p0][p1]acrossfade=d=0.02`) && f.endsWith("[o]"), f);
+  const pipe = fs.readFileSync(new URL("../app/lib/music-video-pipeline.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.match(pipe, /let opened = await trimSongIntro\(songPath, base\);\s+\/\/ [^\n]+\n\s+await tightenBreaks\(opened\);/);
+  assert.equal(pipe.split("await tightenBreaks(again);").length - 1, 2, "a second take is tightened before the two are compared");
+  assert.ok(pipe.includes("takeWords.set(out, heard.map((w) => ({ start: w.start - cut, end: w.end - cut })));"), "the words are kept in the trimmed song's own time");
+  assert.ok(pipe.indexOf("if (!songPath && opts.songUrl)") < pipe.indexOf("await tightenBreaks(opened);"), "a merchant's own track is never cut");
+});
