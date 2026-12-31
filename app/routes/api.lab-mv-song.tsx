@@ -8,6 +8,9 @@
  *   POST  genre, seconds, topic, star, features ("A,B"), ownVoice ("1" = the star sings in their own saved voice),
  *         style (a subgenre key — mv-songcraft.ts SUBGENRES), sound (the maker's own words about the sound)
  *         → { id }. The cast is named, and found HERE: a built-in presenter by name, else one of this shop's own.
+ *   POST  revoice (a song already in /renders, by file name), star, and optionally indexRate / protect / rmsMix / reverbWet /
+ *         wav ("1") / octave ("down" | "up") → { id }: ONLY the re-voice step, on that one song, in the star's saved voice —
+ *         so two settings can be heard on the SAME take (the owner, 2026-12-31: "The voices sound a bit \"too ai\" vibe").
  *   GET   ?id=<id> → { state: "writing" | "singing" | "done" | "failed", song, title, scenes[{ kind, singer, words }], … }
  *
  * OPERATORS ONLY: anyone else gets "Not found". Nothing is saved to an Archive and no tokens move. A run lives in this
@@ -68,6 +71,30 @@ export async function action({ request }: ActionFunctionArgs) {
   };
   const star = await find(String(form.get("star") || ""));
   if (!star) return json({ error: "No such star" }, { status: 400 });
+  // ONLY THE RE-VOICE, on a song that is already made (see the header)
+  const revoice = path.basename(String(form.get("revoice") || "").split("?")[0]);
+  if (revoice) {
+    if (!/^[\w.-]+\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice))) return json({ error: "No such song" }, { status: 400 });
+    const voice = await singVoiceForImg(shopId, star.img);
+    if (!voice) return json({ error: "That star has no saved voice" }, { status: 400 });
+    const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+    const numOf = (k: string): number | undefined => { const raw = String(form.get(k) ?? "").trim(); const v = Number(raw); return raw && Number.isFinite(v) ? v : undefined; };
+    const tune = { indexRate: numOf("indexRate"), protect: numOf("protect"), rmsMix: numOf("rmsMix"), reverbWet: numOf("reverbWet"), wav: String(form.get("wav") || "") === "1" };
+    const octave = String(form.get("octave") || "");
+    const rid = crypto.randomBytes(6).toString("hex");
+    const t1 = Date.now();
+    const save = (patch: Record<string, unknown>) => { try { fs.mkdirSync(DIR(), { recursive: true }); fs.writeFileSync(fileOf(rid), JSON.stringify({ id: rid, revoice, star: star.name, tune, octave, ...patch, tookSec: Math.round((Date.now() - t1) / 1000) })); } catch { /* a bench file */ } };
+    save({ state: "singing" });
+    void (async () => {
+      try {
+        const { ensureVoiceModel, coverSongInVoice } = await import("../lib/singing-voice.server");
+        const model = await ensureVoiceModel(voice.voiceId, base);
+        const out = await coverSongInVoice(`${base}/renders/${revoice}`, model.url, { pitchChange: octave === "down" ? "female-to-male" : octave === "up" ? "male-to-female" : "no-change", tune });
+        save({ state: "done", song: `/renders/${path.basename(out)}` });
+      } catch (e) { save({ state: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 400) }); }
+    })();
+    return json({ id: rid });
+  }
   const feats: Array<{ name: string; img: string; gender: "m" | "f" }> = [];
   for (const f of String(form.get("features") || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, MAX_COSTARS)) {
     const m = await find(f);

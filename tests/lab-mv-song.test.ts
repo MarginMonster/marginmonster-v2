@@ -47,3 +47,20 @@ test("a stage note in the lyric field is never sung: the hook is", async () => {
   assert.ok(eng.includes("const swept = withoutStageNotes(parsed.scenes.map("));
   assert.ok(eng.includes('a caption is ONLY words to be sung: never a note about the scene'));
 });
+
+test("only the re-voice, on one song, with the model's own dials — so two settings are heard on the SAME take", () => {
+  // the owner, 2026-12-31, of the bench songs: "The voices sound a bit \"too ai\" vibe"
+  const route = fs.readFileSync(new URL("../app/routes/api.lab-mv-song.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const at = route.indexOf(`const revoice = path.basename(String(form.get("revoice") || "").split("?")[0]);`);
+  assert.ok(at > route.indexOf("const who = await operator(request);"), "behind the operator check, like the rest of the bench");
+  assert.ok(route.includes(`if (!/^[\\w.-]+\\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice))) return json({ error: "No such song" }, { status: 400 });`), "a file name in /renders and nothing else — never a path, never an address");
+  assert.ok(route.includes("const voice = await singVoiceForImg(shopId, star.img);"), "the voice is found here from the cast member's name, never sent by the page");
+  assert.ok(route.includes(`pitchChange: octave === "down" ? "female-to-male" : octave === "up" ? "male-to-female" : "no-change", tune }`));
+  const voice = fs.readFileSync(new URL("../app/lib/singing-voice.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(voice.includes("    ...coverTuneInput(opts.tune),\n    ...(opts.speech ? { reverb_wetness: 0, reverb_dryness: 1 } : {}),"), "a spoken line's dry setting still wins");
+  // (coverTuneInput is pure: nothing given = nothing sent, so every other caller runs as it always did)
+  const fn = voice.slice(voice.indexOf("export function coverTuneInput"), voice.indexOf("export async function coverSongInVoice"));
+  assert.ok(fn.includes("if (!t) return {};"));
+  for (const k of ["index_rate: index", "protect", "rms_mix_rate: rms", "reverb_wetness: wet", `output_format: "wav"`]) assert.ok(fn.includes(k), k);
+  assert.ok(fn.includes("num(t.indexRate, 0, 1), protect = num(t.protect, 0, 0.5), rms = num(t.rmsMix, 0, 1), wet = num(t.reverbWet, 0, 1)"), "held to the model's ranges");
+});

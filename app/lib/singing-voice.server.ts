@@ -309,7 +309,21 @@ export function voicePitch(voiceId: string): Promise<number | null> {
  *  of the new mix (mp3, same duration as the input). `speech` = spoken dialogue rather than a song: the
  *  model's default studio reverb on the converted voice is right for a sung vocal and wrong for a line
  *  spoken in a room (the room's own sound stays in the untouched background track), so it's switched off. */
-export async function coverSongInVoice(songUrl: string, modelUrl: string, opts: { speech?: boolean; semitones?: number; pitchChange?: "no-change" | "male-to-female" | "female-to-male"; vocalsDb?: number } = {}): Promise<string> {
+export type CoverTune = { indexRate?: number; protect?: number; rmsMix?: number; reverbWet?: number; wav?: boolean };
+/** the re-voice's own dials, held to the model's ranges (none given = the model's defaults, as it always ran) */
+export function coverTuneInput(t: CoverTune | undefined): Record<string, unknown> {
+  if (!t) return {};
+  const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.max(lo, Math.min(hi, v)) * 100) / 100 : null);
+  const index = num(t.indexRate, 0, 1), protect = num(t.protect, 0, 0.5), rms = num(t.rmsMix, 0, 1), wet = num(t.reverbWet, 0, 1);
+  return {
+    ...(index != null ? { index_rate: index } : {}),
+    ...(protect != null ? { protect } : {}),
+    ...(rms != null ? { rms_mix_rate: rms } : {}),
+    ...(wet != null ? { reverb_wetness: wet, reverb_dryness: Math.round((1 - wet) * 100) / 100 } : {}),
+    ...(t.wav ? { output_format: "wav" } : {}),
+  };
+}
+export async function coverSongInVoice(songUrl: string, modelUrl: string, opts: { speech?: boolean; semitones?: number; pitchChange?: "no-change" | "male-to-female" | "female-to-male"; vocalsDb?: number; tune?: CoverTune } = {}): Promise<string> {
   // `semitones` moves the whole track (voice and background alike) — right for a spoken line, whose
   // background is only room tone; a SONG keeps its key, so the singing path never passes it.
   // `pitchChange` moves the VOCAL ALONE by an octave and leaves the music where it is: for a singer of
@@ -325,12 +339,22 @@ export async function coverSongInVoice(songUrl: string, modelUrl: string, opts: 
     pitch_change: pitchChange, output_format: "mp3",
     ...(semitones ? { pitch_change_all: semitones } : {}),
     ...(vocalsDb ? { main_vocals_volume_change: vocalsDb } : {}),
+    ...coverTuneInput(opts.tune),
     ...(opts.speech ? { reverb_wetness: 0, reverb_dryness: 1 } : {}),
   });
   const url = await repPoll(id, COVER_MAX_MS, "voice-cover");
   if (typeof url !== "string" || !/^https?:\/\//.test(url)) throw new Error("[voice] cover returned no audio");
-  const out = path.join(RENDERS(), `vcover-${Date.now()}-${rid()}.mp3`);
-  await download(url, out);
+  const stamp = `vcover-${Date.now()}-${rid()}`;
+  const out = path.join(RENDERS(), `${stamp}.mp3`);
+  if (opts.tune?.wav) {
+    // asked for without the model's own mp3 pass: taken as a WAV and encoded ONCE here, at a high rate
+    const wav = path.join(RENDERS(), `${stamp}.wav`);
+    try {
+      await download(url, wav);
+      const r = await runFfmpeg(["-y", "-i", wav, "-c:a", "libmp3lame", "-q:a", "1", out]);
+      if (r.status !== 0) throw new Error("[voice] cover could not be encoded");
+    } finally { try { fs.unlinkSync(wav); } catch { /* nothing to clear */ } }
+  } else await download(url, out);
   if (!fs.existsSync(out) || fs.statSync(out).size < 2_000) throw new Error("[voice] cover came back empty");
   return out;
 }
