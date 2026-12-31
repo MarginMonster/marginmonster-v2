@@ -313,7 +313,7 @@ export function FilmPremiere({ rooms, ring, framed, stillOf, onOpen, dontKnow, s
                       <span className="fp-cover fp-idea">
                         <span className="fp-wonder" aria-hidden="true"><i>?</i><i>?</i><i>?</i><img src="/helpurr-curious-a.png" alt="" /><img src="/helpurr-curious-b.png" alt="" /></span>
                         <span className="fp-ttl"><small>{t("Not sure yet?")}</small>{label}</span>
-                        <span className="fp-tl">{t("Helpurr pitches you three")}</span>
+                        <span className="fp-tl">{t("Helpurr pitches you ideas")}</span>
                       </span>
                   )}
                 </span>

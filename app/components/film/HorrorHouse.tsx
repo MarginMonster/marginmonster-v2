@@ -347,7 +347,7 @@ const MUSIC_TIPS = [
   "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
   "Say what the song is about in one line.",
   "Music Video is your artist singing. Lyric Video is the words on screen.",
-  "The song, its genre and its length are on the next page.",
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.",
 ];
 /** EVERY ROOM'S OWN TIPS (the owner, 2026-12-29: "Every Helpurr cat help boxes with information should be section specific
  *  with genuinely useful tips"): what makes THIS kind of film come out well, said in the room that makes it. Between the
@@ -1171,7 +1171,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
               <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
-                {v2 ? <span className="hv-how">{room.kind === "music" ? t("One line is enough. The song and its look come next.") : <>{t(v2.shelf.steps.idea)}</>}</span> : null}
+                {v2 ? <span className="hv-how">{room.kind === "music" ? t("One line is enough. The beat and the cut are just below.") : <>{t(v2.shelf.steps.idea)}</>}</span> : null}
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t(room.kind === "music" ? "A heartbreak, a night out, a comeback…" : "Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}

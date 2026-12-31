@@ -1010,12 +1010,14 @@ export async function previewFilmTreatment(opts: {
     ? ` Named co-stars who ALSO appear — use THESE EXACT names and NEVER invent other named people: ${castNames.join(", ")}. In every scene where more than the singer appears (a band, friends, a dance, a crowd of known faces), NAME which of them is there IN that scene's visual (e.g. "${castNames[0]} plays guitar beside ${artistName || "the singer"}"), so those scenes feature the real cast — not strangers. Everyone a VISUAL names is DRAWN in that picture: name someone only when they are IN the shot — never as the owner of a thing ("${castNames[0]}'s car"; say "a car").`
     // No co-stars picked = a SOLO artist. The old wording ("you may add ONE unnamed bandmate") still got a
     // NAMED stranger written into the cast and the lyrics ("Treyvon on the beat" in a solo video).
-    : " You may put ONE unnamed bandmate or dancer in a scene's visual — but NEVER give them a name, NEVER list them in \"cast\" and NEVER mention them in the lyrics: \"cast\" has exactly ONE entry, the artist.";
+    : " You may put ONE unnamed bandmate or dancer in a scene's visual — but NEVER give them a name, NEVER list them in \"cast\" and NEVER mention them in the lyrics: \"cast\" has exactly ONE entry, the artist. Anyone else in a picture is said by what they are (\"two friends\", \"a couple dancing\", \"the crowd\"): a first name in a visual is always the artist's, and nobody else is ever called by the artist's name.";
+  // (12-30, a live solo video with OMAR: the scene words called him "her" and named two dancers "Omar and Juno" — a second Omar.
+  //  The pronouns are said with the gender now, and the solo rule says how everybody else is written.)
   // Each avatar HAS a gender (the tester's bug: a female avatar got written — and sung — as male). State
   // it so the writer never casts a man in a woman's role/clothing (or a dress) or vice versa.
   const genderBits: string[] = [];
-  if (artistName && opts.artistGender) genderBits.push(`${artistName} is ${opts.artistGender === "f" ? "FEMALE (a woman)" : "MALE (a man)"}`);
-  for (const c of (opts.castGenders || [])) if (c && c.name && (c.gender === "m" || c.gender === "f")) genderBits.push(`${c.name} is ${c.gender === "f" ? "FEMALE (a woman)" : "MALE (a man)"}`);
+  if (artistName && opts.artistGender) genderBits.push(`${artistName} is ${opts.artistGender === "f" ? "FEMALE (a woman: she/her)" : "MALE (a man: he/him)"}`);
+  for (const c of (opts.castGenders || [])) if (c && c.name && (c.gender === "m" || c.gender === "f")) genderBits.push(`${c.name} is ${c.gender === "f" ? "FEMALE (a woman: she/her)" : "MALE (a man: he/him)"}`);
   const genderLine = genderBits.length ? `\nCAST GENDERS — honour these EXACTLY: ${genderBits.join("; ")}. NEVER put a man in a woman's role, description or clothing (a dress, "his girlfriend"), nor a woman in a man's — match each person's stated gender in every scene, outfit and pronoun.` : "";
   // Kill "AI slop" names/pets WITHOUT banning atmosphere: the writer kept inventing a dog + NAMED
   // extras nobody asked for, but a crowd at a show or passersby on a street are fine and wanted.

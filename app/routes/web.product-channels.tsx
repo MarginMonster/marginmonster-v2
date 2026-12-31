@@ -291,7 +291,8 @@ function SetupForm({ linked, tokens, facelessCost, productCount, cadences, myVoi
         <div>
           <label className="pc-lbl">{t("Angle")}</label>
           <div className="pc-pills2">{ANGLES.map(([k, l]) => <button type="button" key={k} className={`pc-pill${angle === k ? " sel" : ""}`} onClick={() => setAngle(k)}>{t(l)}</button>)}</div>
-          <div className="pc-hook">“{t(ANGLE_HOOK[angle])}”</div>
+          {/* (the example read "Meet the {product} everyone's talking about", braces and all — 12-30: it says "product") */}
+          <div className="pc-hook">“{t(ANGLE_HOOK[angle], { product: t("product") })}”</div>
         </div>
         <div>
           <label className="pc-lbl">{t("Voice")}</label>

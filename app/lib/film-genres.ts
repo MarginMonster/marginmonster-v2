@@ -411,6 +411,9 @@ export const categoryOf = (tmplKey: string | null | undefined): string => genreO
 /** The nine places a scene of this genre is offered; a format with none of its own is offered Drama's — the
  *  general nine, as the page did (`BACKDROPS_BY_FORMAT[format] || FILM_BACKDROPS`). */
 export const backdropsOf = (tmplKey: string | null | undefined): readonly Backdrop[] => (genreOf(tmplKey) || BY_TMPL.testmovie).backdrops;
+/** The room a template's place pictures are named for (public/film-rooms/places/<room>-<place>.webp): its genre's own room,
+ *  and Drama's for a format with no places of its own — the same nine backdropsOf deals it. */
+export const placeRoomOf = (tmplKey: string | null | undefined): string => { const k = (genreOf(tmplKey) || BY_TMPL.testmovie).tmpl; return k === "testmovie" ? "drama" : k === "kidstv" ? "kids" : k; };
 /** STARTERS AN ACTED FILM CANNOT FILM (2026-11-26) — dealt to a told story only: in a car there is no staging (a Horror
  *  Film made there has no reveal), a talking wolf is lip-synced as a person, a voice on the phone is never heard, a page
  *  or a letter cannot be read, and two "side by side" is what CAMERA_IS_DEALT forbids. Word for word (a test holds it). */

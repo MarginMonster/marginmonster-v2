@@ -157,7 +157,7 @@ import { THEATER_SHELL_CSS } from "../lib/theater-shell";
 // (2026-11-25) THE GENRES ARE MOVIE CATEGORIES — each genre's own places for a scene (the page kept three lists
 // of its own; there are eleven genres now, and the table is film-genres.ts) — and its starter ideas, dealt
 // under the idea box so the writer is never handed nothing (the film kit's StarterNudges)
-import { backdropsOf, dealStarters, notesOf, placeFor, placedIdea, placeWords, type PlacePick } from "../lib/film-genres";
+import { backdropsOf, dealStarters, notesOf, placeFor, placedIdea, placeRoomOf, placeWords, type PlacePick } from "../lib/film-genres";
 import { StarterNudges } from "../components/film/StarterNudges";
 import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
@@ -6267,7 +6267,13 @@ export default function FilmStudio() {
     const at = all.findIndex((v) => v.id === roomVoiceDef);
     return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
   })() : [];
-  const roomPlaces = studioV2On && room ? backdropsOf(room.key) : [];
+  // (A ROOM THAT IS NOT A GENRE DEALS ITS FILM'S OWN PLACES — found walking the site as a customer, 12-30: the Kids room offered
+  //  Drama's nine, "Bar" among them, and a pick from them was then dropped, because a pick is only sent when it is one of its
+  //  template's places (placeFor). A genre room's key reads as its genre; Kids and Anime are read by the template they make.
+  //  The pictures are named for the genre's room: only Horror had any, so every other room showed nine black tiles.)
+  const placeTmpl = room && room.kind !== "genre" ? template : room?.key;
+  const roomPlaces = studioV2On && room ? backdropsOf(placeTmpl) : [];
+  const placePics = placeRoomOf(placeTmpl);
   // (THE ORDER — the owner, 2026-12-15: "Narrator needs to be first selection when clicking either Narrated option",
   //  "Captions directly after Narrator", "the engine options should be at bottom before final CTA"): under the type of video,
   //  the narrator then the captions; the shape and length; then where, the engine, and Start
@@ -6432,7 +6438,7 @@ export default function FilmStudio() {
         <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true"><AutoPic /></span><b>{t("Automatic")}</b></button>
         <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
         {roomPlaces.map((b) => (
-          <button type="button" key={b.key} className={`hv-place${filmPlace.split("/")[0] === b.key ? " on" : ""}`} aria-pressed={filmPlace.split("/")[0] === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
+          <button type="button" key={b.key} className={`hv-place${filmPlace.split("/")[0] === b.key ? " on" : ""}`} aria-pressed={filmPlace.split("/")[0] === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${placePics}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
         ))}
       </div>
       <button type="button" className="hv-where-arrow is-next" aria-label={t("More places")} onClick={(e) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: r.clientWidth * 0.8, behavior: "smooth" }); }}>›</button>
@@ -6466,8 +6472,9 @@ export default function FilmStudio() {
       return (
       <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
-          {[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].slice(0, 4).map((r) => <img key={r.id} src={r.img} alt="" loading="lazy" />)}
-          {!pickedStars.length && !pickedMonster ? <i>?</i> : null}
+          {/* (a music video's faces are its artist and features — the line showed "?" with OMAR on the stage, 12-30) */}
+          {mvStage ? [artistPick, ...castExtra.map((x) => x.img)].filter(Boolean).slice(0, 4).map((img) => <img key={img} src={img} alt="" loading="lazy" />) : [...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].slice(0, 4).map((r) => <img key={r.id} src={r.img} alt="" loading="lazy" />)}
+          {(mvStage ? !artistPick && !castExtra.length : !pickedStars.length && !pickedMonster) ? <i>?</i> : null}
         </span>
         <span className="hv-picked-tx">{topic.trim() ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
           t(roomPicked.name),

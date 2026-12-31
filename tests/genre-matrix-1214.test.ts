@@ -377,7 +377,9 @@ test("a place picked in Horror's Where row is NOT carried into another genre's h
   assert.ok(ui.includes("const setFilmPlace = (key: string) => { setPlaceOwn(null); setPlacePick(key ? { tmpl: template, key } : null); };"));
   assert.ok(!ui.includes('const [filmPlace, setFilmPlace] = useState("");'));
   // (the Where row itself is still the v2 Horror hub's alone — no other house draws one)
-  assert.ok(ui.includes("const roomPlaces = studioV2On && room ? backdropsOf(room.key) : [];"));
+  // (…and since 12-30 a room that is not a genre — Kids, Anime — deals the places of the film it makes, not Drama's)
+  assert.ok(ui.includes("const placeTmpl = room && room.kind !== \"genre\" ? template : room?.key;"));
+  assert.ok(ui.includes("const roomPlaces = studioV2On && room ? backdropsOf(placeTmpl) : [];"));
 });
 
 /* ---- BUG 2: "SURPRISE ME" KEEPS A CAST THE MEMBER PICKED ---- */

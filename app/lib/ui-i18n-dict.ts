@@ -9,6 +9,10 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Elige el ritmo, la duración y el formato aquí mismo. Empezar crea la canción y sus escenas, gratis.",
+  "One line is enough. The beat and the cut are just below.": "Con una línea basta. El ritmo y el montaje están justo debajo.",
+  "Helpurr pitches you ideas": "Helpurr te propone ideas",
+  "product": "producto",
   "We write and produce the whole song. You can swap in your own lyrics after Start.": "Escribimos y producimos toda la canción. Puedes poner tu propia letra después de Empezar.",
   "{n} of 6 picked. We work them into the scenes.": "{n} de 6 elegidos. Los integramos en las escenas.",
   "Optional. Tap up to 6 and we work them into the scenes.": "Opcional. Toca hasta 6 y los integramos en las escenas.",
@@ -5251,6 +5255,10 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Choisissez le style, la durée et le format ici même. Démarrer crée la chanson et ses scènes, gratuitement.",
+  "One line is enough. The beat and the cut are just below.": "Une ligne suffit. Le style et le montage sont juste en dessous.",
+  "Helpurr pitches you ideas": "Helpurr vous propose des idées",
+  "product": "produit",
   "We write and produce the whole song. You can swap in your own lyrics after Start.": "Nous écrivons et produisons toute la chanson. Vous pourrez mettre vos propres paroles après le démarrage.",
   "{n} of 6 picked. We work them into the scenes.": "{n} sur 6 choisis. Nous les intégrons aux scènes.",
   "Optional. Tap up to 6 and we work them into the scenes.": "Facultatif. Touchez-en jusqu'à 6 et nous les intégrons aux scènes.",
@@ -10476,6 +10484,10 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "Wähle Beat, Länge und Format gleich hier. Start macht den Song und seine Szenen, kostenlos.",
+  "One line is enough. The beat and the cut are just below.": "Eine Zeile reicht. Beat und Schnitt stehen gleich darunter.",
+  "Helpurr pitches you ideas": "Helpurr schlägt dir Ideen vor",
+  "product": "Produkt",
   "We write and produce the whole song. You can swap in your own lyrics after Start.": "Wir schreiben und produzieren den ganzen Song. Deinen eigenen Text kannst du nach dem Start einsetzen.",
   "{n} of 6 picked. We work them into the scenes.": "{n} von 6 gewählt. Wir bauen sie in die Szenen ein.",
   "Optional. Tap up to 6 and we work them into the scenes.": "Optional. Tippe bis zu 6 an und wir bauen sie in die Szenen ein.",
@@ -15711,6 +15723,10 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "就在这里选好节奏、时长和画面比例。点击开始即可免费生成歌曲和场景。",
+  "One line is enough. The beat and the cut are just below.": "一句话就够了。节奏和剪辑就在下面。",
+  "Helpurr pitches you ideas": "Helpurr 为你出点子",
+  "product": "产品",
   "We write and produce the whole song. You can swap in your own lyrics after Start.": "我们为你写词并制作整首歌。开始之后可以换成你自己的歌词。",
   "{n} of 6 picked. We work them into the scenes.": "已选 {n}/6。我们会把它们融入场景。",
   "Optional. Tap up to 6 and we work them into the scenes.": "可选。最多点选 6 个，我们会把它们融入场景。",
@@ -20996,6 +21012,10 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.": "بیٹ، دورانیہ اور شکل یہیں چنیں۔ شروع کرنے پر گانا اور اس کے مناظر مفت بنتے ہیں۔",
+  "One line is enough. The beat and the cut are just below.": "ایک سطر کافی ہے۔ بیٹ اور کٹ بالکل نیچے ہیں۔",
+  "Helpurr pitches you ideas": "Helpurr آپ کو آئیڈیاز دیتا ہے",
+  "product": "پروڈکٹ",
   "We write and produce the whole song. You can swap in your own lyrics after Start.": "ہم پورا گانا لکھتے اور تیار کرتے ہیں۔ شروع کرنے کے بعد آپ اپنے بول ڈال سکتے ہیں۔",
   "{n} of 6 picked. We work them into the scenes.": "6 میں سے {n} منتخب۔ ہم انہیں مناظر میں شامل کرتے ہیں۔",
   "Optional. Tap up to 6 and we work them into the scenes.": "اختیاری۔ 6 تک منتخب کریں اور ہم انہیں مناظر میں شامل کریں گے۔",
