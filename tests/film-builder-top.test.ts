@@ -189,8 +189,8 @@ test("an EMPTY box never reaches the writer: Write, Write-and-draw and Generate 
   assert.ok(write.includes("if (noIdeaYet()) return;\n    sentTopic.current = topic;\n"));
   // "Write it and draw it" (a told story): asked BEFORE the chain starts and before a storyboard is let go
   const make = between(ui, "const makeStoryboard = () => {", "writeTreatment();\n  };");
-  assert.ok(make.indexOf("if (noIdeaYet()) return;") > make.indexOf("if (treatment && !seeds) { previewScenes(); return; }"));
-  assert.ok(make.indexOf("if (noIdeaYet()) return;") < make.indexOf("if (seeds) { setSeeds(null); }") && make.indexOf("if (noIdeaYet()) return;") < make.indexOf("setChainToScenes(true);"));
+  assert.ok(make.indexOf("if (noIdeaYet()) return;") > make.indexOf("if (treatment && !seeds) { if (songFirst && !songJob.song) askSong(treatment); else previewScenes(); return; }"));
+  assert.ok(make.indexOf("if (noIdeaYet()) return;") < make.indexOf("if (seeds) { setSeeds(null); songJob.clear();") && make.indexOf("if (noIdeaYet()) return;") < make.indexOf("setChainToScenes(true);"));
   // Generate with nothing written: the writer would be called on the server — asked first; with a script or a
   // storyboard on the page the writer is not called at all, and Generate goes
   assert.ok(ui.includes("<Form method=\"post\" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } if (askSlide(e)) return; sigAtSubmit.current = storySig; }}>"));

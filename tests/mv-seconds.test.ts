@@ -442,7 +442,7 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   assert.match(fn, /\$\{ORIGINAL_LYRICS_RULE\}\$\{langWordsLine\}/, "the rewrite is held to original words too, in the video's language");
   // a rewrite that cannot be made costs nothing; the full-length engine (counted in lines) is left alone
   assert.match(fn, /\} catch \(e\) \{ trouble = `a rewrite could not be made: /);
-  assert.match(fn, /if \(tmpl\.lipSyncSinger && !fullSong\) \{\s+const sung = /);
+  assert.match(fn, /if \(tmpl\.lipSyncSinger && !fullSong && !ownCaps\) \{\s+const sung = /);
   // what happened is recorded on the treatment, so a sheet that would not come right can be seen
   assert.match(fn, /fitNote = \{ words: now\.total, want: now\.want, was: first\.total, rounds, fits: now\.off === 0, \.\.\.\(trouble \? \{ note: trouble \} : \{\}\) \};/);
   assert.match(fn, /\.\.\.\(fitNote \? \{ lyricFit: fitNote \} : \{\}\) \};/);

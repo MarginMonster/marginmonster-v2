@@ -315,7 +315,7 @@ test("the cream cards are kept (\"the Admit one light cream card over the dark i
   // and the Music Video's three (its builder is the one that lays the storyboard straight on the page — a
   // told story's is inside its cream card, and is NOT matched by a child selector from .mm)
   assert.ok(ui.includes("<div className=\"mm-hint\"><span aria-hidden=\"true\">✎</span>"));
-  const mv = ui.slice(ui.indexOf("{tmpl?.lipSyncSinger && (\n        <div className=\"mm\">"), ui.indexOf("{/* The classic long-form flow"));
+  const mv = ui.slice(ui.indexOf("{tmpl?.lipSyncSinger && (\n        <div className={`mm${songStage"), ui.indexOf("{/* The classic long-form flow"));
   assert.ok(mv.length > 2000 && mv.includes("<div className=\"mm-preview\">\n              <div className=\"fs-treat\">"));
   assert.ok(mv.includes("          {treatmentFetcher.data?.error && <p className=\"fs-err\">{treatmentFetcher.data.error}</p>}\n\n"));
   assert.ok(mv.includes("          {storyboard(true, undefined, true)}\n"));

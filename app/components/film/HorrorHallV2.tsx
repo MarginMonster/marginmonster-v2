@@ -1222,6 +1222,10 @@ const NOISE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/s
 /** V2's own sheet: every rule names `.fh.is-v2` — the house's own sheet (FILM_HOUSE_CSS) is not touched. */
 export const HALL_V2_CSS = `
 /* A SPOT INSIDE THE PLACE (the owner, 2026-12-16) — a row of small chips under the places, wrapping */
+.fh.is-v2 .hv-words{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 10px;padding:4px;border-radius:14px;background:rgba(20,32,26,.08);}
+.fh.is-v2 .hv-words button{min-height:44px;border:0;border-radius:11px;background:transparent;color:inherit;font:600 14.5px/1.2 Poppins,sans-serif;cursor:pointer;}
+.fh.is-v2 .hv-words button[aria-pressed="true"]{background:#fff;color:#14201A;box-shadow:0 1px 3px rgba(20,32,26,.18);}
+.fh.is-v2 .hv-words-box{min-height:170px;line-height:1.6;}
 .fh.is-v2 .hv-spots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;}
 .fh.is-v2 .hv-mv-sound{display:grid;gap:6px;margin-top:12px;}
 .fh.is-v2 .hv-mv-sound small{font-weight:600;color:#6B766F;margin-left:4px;}

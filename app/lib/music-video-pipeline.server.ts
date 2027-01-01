@@ -1587,7 +1587,7 @@ export async function generateMusicVideo(opts: {
   }
   const songDur = ffprobeDuration(songPath);
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
-  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, seconds: Math.round(songDur * 10) / 10 });
+  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, kept: sungOnly ? scenes.map((s, i) => (sungOnly!.has(s) ? i : -1)).filter((i) => i >= 0) : null, seconds: Math.round(songDur * 10) / 10 });
 
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the

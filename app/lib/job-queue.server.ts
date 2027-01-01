@@ -1878,6 +1878,7 @@ async function runJob(
               ckTreatment: (payload.ckTreatment as string | undefined) ?? (payload.approvedTreatment as string | undefined),
               ckSong: payload.ckSong as string | undefined,
               ckSongFit: payload.ckSongFit as string | undefined,
+              ckSongKept: payload.ckSongKept as string | undefined, // (the scenes whose lines are sung, when there was no time for all)
               ckSongVoice: payload.ckSongVoice as string | undefined,
               // the song with the featured verse already mixed in, and who sings it
               ckSongFeat: payload.ckSongFeat as string | undefined,

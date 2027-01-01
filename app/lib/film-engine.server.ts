@@ -49,6 +49,7 @@ import { dropOrgEndorsementPossessive } from "./ad-claims";
 import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, type ShotRole } from "./mv-pace";
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
+import { lyricLinesOf as ownWordLines, spreadLines } from "./mv-own-song";
 import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
 import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
 import { GOOGLE_LANGS, SHORT_ENGINE_WORDS, SING_RATE, googleLines, googleSings, paceKey, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
@@ -809,6 +810,9 @@ export async function previewFilmTreatment(opts: {
    *  the maker's own words about the sound. Both steer the words and the production brief the writer hands the singer. */
   songStyle?: string;
   songNote?: string;
+  /** THE MAKER'S OWN WORDS (mv-own-song.ts): the lyric as they typed it. Laid over the scenes word for word; the writer then
+   *  only hears them — it composes the beat and sees the pictures. */
+  ownWords?: string;
   /** A MUSIC VIDEO TEMPLATE (mv-set.ts): "studio" = the whole video is the artist recording the song in a studio booth. */
   mvSet?: string;
   /** How hard the song's writer thinks. Unset = medium (low for a long sheet). The storyboard's own Start writes the song
@@ -1173,6 +1177,12 @@ export async function previewFilmTreatment(opts: {
     // (both ends of the range are said: fewer and the song runs out before the video, more and each
     //  scene's words are sung a scene late — both seen on live featured tests)
     : `• CAPTION — the lyric sung in THIS scene: ${perScene}, its lines separated by " / ". COUNT the words of every caption — fewer than ${sceneRange.lo} and the song runs out before the video ends, more than ${sceneRange.hi} and they cannot be sung while the scene is on screen. EVERY scene has one — a cut scene too: the song does not stop for it. Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} ${shortCut ? "hook" : "song"}. Authentic to ${genreLabel}.\n`;
+  // THE MAKER'S OWN WORDS, laid over the scenes before anything is asked (mv-own-song.ts): nothing below may change one
+  const ownLines = tmpl.lipSyncSinger ? ownWordLines(opts.ownWords) : [];
+  const ownCaps = ownLines.length ? spreadLines(ownLines, scenes) : null;
+  const ownAsk = ownCaps
+    ? `THE WORDS OF THIS SONG ARE ALREADY WRITTEN — by the artist, and they are final. Whatever is said above about writing lyrics is done; what is left for you is the song's TITLE (from their own hook), its "musicMood" — a beat made for exactly these words — and what we SEE while each part of them is sung.\nTHE WORDS, scene by scene:\n${ownCaps.map((c, i) => `  ${i + 1}. ${c}`).join("\n")}`
+    : "";
   // WHAT EACH SCENE IS FILMED AS. A music video is a few performances intercut with cut scenes, and which
   // is which is decided by the shot list — so the writer is told, scene by scene, and writes a scene that
   // fits its shot (see SHOT_NOTES).
@@ -1255,11 +1265,11 @@ export async function previewFilmTreatment(opts: {
   // THE LAST SONGS WRITTEN FOR THIS SHOP (mv-songcraft.ts recentLine): named to the writer so the next is not one of them
   const pastSongs: PastSong[] = tmpl.lipSyncSinger ? readSongLog(opts.shopId) : [];
   const captionWritten = tmpl.lipSyncSinger
-    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
+    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${ownAsk || songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
       (mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : `• VISUAL — what we SEE in that scene, in at most 40 words: a vivid ${genreLabel} setting (${tmpl.sceneHint}) and what is happening in it. ONE moment — a single frame of film, never a sequence of actions (not "steps out of the car and walks in"). A different location in every scene for visual variety — but ONE WORLD: the same time of day and the same kind of light in every scene (a night video never cuts to daylight), said in each VISUAL; NO on-screen text, logos or real named people.\n`) +
-      captionShape +
+      (ownCaps ? `• CAPTION — that scene's words, copied from the list above exactly as they stand.\n` : captionShape) +
       `THE SHOT LIST — scene by scene, this is what each one is filmed as; write each VISUAL to fit its line:\n${shotPlan}\n` +
       featLine +
       (featured.length
@@ -1949,6 +1959,8 @@ export async function previewFilmTreatment(opts: {
       console.error(`[film] a song sheet came back with ${swept.fixed.length} stage note(s) in place of lyrics (scene ${swept.fixed.map((i) => i + 1).join(", ")}) — the hook is sung there`);
     }
   }
+  // (THEIR WORDS ARE SUNG AS THEY TYPED THEM, whatever came back)
+  if (ownCaps && Array.isArray(parsed.scenes)) parsed.scenes.filter((x) => x && x.visual).slice(0, scenes).forEach((x, i) => { x.caption = ownCaps[i]; });
   if (songHard) parsed.musicMood = hardBrief({ genre: genreKey, mood: String(parsed.musicMood || ""), asked: `${subgenreOf(genreKey, opts.songStyle)?.sound || ""} ${opts.songNote || ""}` });
   if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { beat: String(parsed.musicMood || ""), title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
   if (tmpl.lipSyncSinger && fullSong && !googleSong && Array.isArray(parsed.scenes)) {
@@ -1961,7 +1973,7 @@ export async function previewFilmTreatment(opts: {
     } else if (lf.want != null) console.log(`[film] song count: ${lf.lines} lines at ${lf.bpm} bpm for ${videoSecs}s (holds ${lf.want})`);
   }
   let fitNote: FilmTreatment["lyricFit"];
-  if (tmpl.lipSyncSinger && !fullSong) {
+  if (tmpl.lipSyncSinger && !fullSong && !ownCaps) {
     const sung = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
     const first = lyricFit(sung.map((s) => s.caption), rateKey, sceneSec, videoSecs);
     let now = first;

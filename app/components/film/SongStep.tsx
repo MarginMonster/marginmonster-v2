@@ -1,0 +1,208 @@
+/* HEAR THE SONG, THEN FILM IT — the owner, 2027-01-01: "if they like they make video". The Music Video's own step between the
+ * words and the pictures: the words are written, the song is sung, and it stands here to be played. Change the beat or the
+ * words and it is made again; say yes and the video is made of that very song (routes/api.mv-song.tsx keeps it). */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Ico } from "../../lib/icons";
+import { useT } from "../../lib/ui-lang";
+import { beatShown } from "../../lib/mv-own-song";
+
+export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean };
+type Treat = { title?: string; musicMood: string; scenes: Array<{ visual: string; caption?: string }> };
+type Answer<T> = { state?: string; payload?: { song?: SongMade; treatment?: T; error?: string }; ahead?: number };
+
+const ROUTE = "/api/mv-song";
+const ASK_MS = 3000;
+
+/** One song being made: asked for, followed by its ticket, and handed back with the words it was sung from. */
+export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: T) => void) {
+  const [song, setSong] = useState<SongMade | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [since, setSince] = useState(0);
+  // (every ask has a number: an answer to one that was dropped — another idea, another star — changes nothing)
+  const turn = useRef(0);
+  const made = useRef(onMade); made.current = onMade;
+  const stop = () => { turn.current++; setBusy(false); };
+  useEffect(() => () => { turn.current++; }, []);
+  const make = async (fields: Record<string, string>) => {
+    const my = ++turn.current;
+    const mine = () => turn.current === my;
+    setBusy(true); setError(""); setSince(Date.now());
+    const fail = (m?: string) => { if (mine()) { setBusy(false); setError(m || "We couldn't sing it this time. Try again in a moment."); } };
+    try {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(fields)) body.append(k, v);
+      const first = (await (await fetch(ROUTE, { method: "POST", body, credentials: "include" })).json().catch(() => ({}))) as { job?: string; error?: string };
+      if (!mine()) return;
+      if (!first.job) return fail(first.error);
+      let missed = 0;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, ASK_MS));
+        if (!mine()) return;
+        let a: Answer<T>;
+        // (a phone that slept or lost its signal asks again: the song is being made on the server either way)
+        try { a = (await (await fetch(`${ROUTE}?id=${first.job}`, { credentials: "include" })).json()) as Answer<T>; missed = 0; }
+        catch { if (++missed > 60) return fail(); continue; }
+        if (!mine()) return;
+        if (a.state === "waiting" || a.state === "writing") continue;
+        const p = a.payload;
+        if (a.state !== "done" || !p?.song || !p.treatment) return fail(p?.error);
+        setSong(p.song); setBusy(false); made.current(p.song, p.treatment);
+        return;
+      }
+    } catch { fail(); }
+  };
+  return { song, busy, error, since, make, stop, clear: () => { stop(); setSong(null); setError(""); } };
+}
+
+const clock = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+const BARS = 56;
+
+/** The player: the song's real shape, tapped or dragged to any point of it. */
+export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; title: string; sub: string; seconds: number; slim?: boolean }) {
+  const t = useT();
+  const a = useRef<HTMLAudioElement | null>(null);
+  const [on, setOn] = useState(false);
+  const [at, setAt] = useState(0);
+  const [len, setLen] = useState(seconds);
+  const [bars, setBars] = useState<number[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    setBars(null); setAt(0); setOn(false); setLen(seconds);
+    void (async () => {
+      try {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new Ctx();
+        const buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        void ctx.close();
+        const d = buf.getChannelData(0), step = Math.floor(d.length / BARS), out: number[] = [];
+        for (let i = 0; i < BARS; i++) { let sum = 0, n = 0; for (let k = i * step; k < (i + 1) * step; k += 40) { sum += d[k] * d[k]; n++; } out.push(Math.sqrt(sum / Math.max(1, n))); }
+        const top = Math.max(...out, 1e-4);
+        if (live) setBars(out.map((v) => Math.max(0.12, v / top)));
+      } catch { /* no shape: a plain line, and it still plays */ }
+    })();
+    return () => { live = false; };
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+  const play = () => { const el = a.current; if (!el) return; if (el.paused) void el.play().catch(() => {}); else el.pause(); };
+  const part = len > 0 ? Math.min(1, at / len) : 0;
+  return (
+    <div className={`sgs-pl${slim ? " is-slim" : ""}`}>
+      <audio ref={a} src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }}
+        onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setLen(e.currentTarget.duration); }} />
+      <div className="sgs-pl-r">
+        <button type="button" className="sgs-play" onClick={play} aria-label={on ? t("Pause") : t("Play the song")}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{on ? <path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor" /> : <path d="M8 5.2v13.6L19 12z" fill="currentColor" />}</svg>
+        </button>
+        <div className="sgs-pl-tx"><b>{title}</b><small>{sub}</small></div>
+      </div>
+      <div className="sgs-wave">
+        <span className="sgs-bars" aria-hidden="true">{(bars || Array.from({ length: BARS }, () => 0.12)).map((h, i) => <i key={i} className={i / BARS < part ? "on" : undefined} style={{ height: `${Math.round(h * 100)}%` }} />)}</span>
+        <input type="range" min={0} max={Math.max(1, len)} step={0.1} value={Math.min(at, len)} aria-label={t("Where in the song")} aria-valuetext={clock(at)} onChange={(e) => { const v = Number(e.target.value); setAt(v); if (a.current) a.current.currentTime = v; }} />
+      </div>
+      <div className="sgs-tm"><span>{clock(at)}</span><span>{clock(len)}</span></div>
+    </div>
+  );
+}
+
+const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) => (s.caption || "").split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean);
+
+export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using }: {
+  treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
+  /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
+  onMake: (change?: { beat?: string; words?: string }) => void; onUse: () => void; using: boolean;
+}) {
+  const t = useT();
+  const [edit, setEdit] = useState<"" | "beat" | "words">("");
+  const [beat, setBeat] = useState("");
+  const [words, setWords] = useState("");
+  const [now, setNow] = useState(0);
+  const lines = useMemo(() => linesIn(treatment), [treatment]);
+  useEffect(() => { if (!job.busy) return; setNow(Date.now()); const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, [job.busy]);
+  useEffect(() => { if (job.song) { setEdit(""); setBeat(""); } }, [job.song?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownBeat = beatShown(treatment?.musicMood);
+  const secs = job.busy && job.since ? Math.max(0, Math.round((now - job.since) / 1000)) : 0;
+  const ready = !!job.song && !job.busy;
+  return (
+    <section className="sgs" aria-live="polite" aria-busy={writing || job.busy}>
+      <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
+      <h2>{ready ? t("Here's your song") : writing ? t("Writing your words") : job.busy ? t("Singing your song") : t("Your words are ready")}</h2>
+      <p className="sgs-sub">{ready ? t("Love it first. Then we film it.") : writing ? t("This takes about a minute.") : job.busy ? (newVoice ? t("A minute or two. The first song in a new voice takes about 8 more.") : t("A minute or two. Read along while you wait.")) : t("Hear it before we film anything.")}</p>
+
+      {ready ? <SongPlayer url={job.song!.url} title={treatment?.title || t("Your song")} sub={genreLabel} seconds={job.song!.seconds} />
+        : <div className="sgs-wait"><span className={`sgs-eq${writing || job.busy ? " is-on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></span><b>{treatment?.title || t("Your song")}</b>{job.busy ? <small>{clock(secs)}</small> : null}</div>}
+      {job.error ? <p className="sgs-err" role="alert">{t(job.error)}</p> : null}
+
+      {ready && !edit ? <div className="sgs-two">
+        <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
+        <button type="button" onClick={() => { setWords(lines.join("\n")); setEdit("words"); }}>{t("Change the words")}</button>
+      </div> : null}
+      {edit === "beat" ? <div className="sgs-edit">
+        <label htmlFor="sgs-beat">{t("What should change?")}</label>
+        {shownBeat ? <p className="sgs-was">{t("Now: {beat}", { beat: shownBeat })}</p> : null}
+        <textarea id="sgs-beat" rows={3} maxLength={300} value={beat} onChange={(e) => setBeat(e.target.value)} placeholder={t("Slower and darker. Swap the horns for a guitar…")} />
+        <div className="sgs-two"><button type="button" onClick={() => setEdit("")}>{t("Keep this one")}</button><button type="button" className="is-go" disabled={!beat.trim()} onClick={() => { const b = beat.trim(); setEdit(""); onMake({ beat: b }); }}>{t("Make it again")}</button></div>
+      </div> : null}
+      {edit === "words" ? <div className="sgs-edit">
+        <label htmlFor="sgs-words">{t("Change any line")}</label>
+        <textarea id="sgs-words" rows={Math.min(14, Math.max(5, words.split("\n").length + 1))} maxLength={4000} value={words} onChange={(e) => setWords(e.target.value)} />
+        <div className="sgs-two"><button type="button" onClick={() => setEdit("")}>{t("Keep this one")}</button><button type="button" className="is-go" disabled={!words.trim() || words.trim() === lines.join("\n")} onClick={() => { const w = words; setEdit(""); onMake({ words: w }); }}>{t("Sing it again")}</button></div>
+      </div> : null}
+
+      {!edit && lines.length ? <div className="sgs-ly" tabIndex={0} role="group" aria-label={t("The words")}>{lines.map((l, i) => <p key={i}>{l}</p>)}</div> : null}
+      {ready && !edit ? <>
+        <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{t("Use this song, make the video")}</button>
+        <p className="sgs-note">{t("Your video uses this exact song. Next you see every scene, free.")}</p>
+      </> : !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
+    </section>
+  );
+}
+
+const SONG_CSS = `
+.sgs{--g:#0C7A46;--ink:#14201A;--ink2:#4A554E;--ln:#DDD5BF;max-width:560px;margin:0 auto 22px;background:#FFFDF7;color:var(--ink);border-radius:24px;padding:22px 20px 24px;box-shadow:0 18px 40px -26px rgba(20,32,26,.45);font-family:inherit;}
+.sgs h2{margin:0;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.4px;color:var(--ink);text-wrap:balance;}
+.sgs-sub{margin:6px 0 16px;font-size:14.5px;line-height:1.45;color:var(--ink2);}
+.sgs-pl{background:#14201A;color:#FFFDF7;border-radius:20px;padding:18px;}
+.sgs-pl-r{display:flex;align-items:center;gap:14px;}
+.sgs-play{flex:none;width:58px;height:58px;border:0;border-radius:50%;background:#F5C518;color:#14201A;display:grid;place-items:center;cursor:pointer;transition:transform .15s ease;}
+.sgs-play{padding:0;}
+.sgs-play svg{display:block;width:30px;height:30px;}
+.sgs-pl.is-slim .sgs-play svg{width:24px;height:24px;}
+.sgs-play:active{transform:scale(.95);}
+.sgs-pl-tx{min-width:0;}
+.sgs-pl-tx b{display:block;font-size:18px;line-height:1.25;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
+.sgs-pl-tx small{font-size:13px;color:#C9D2CB;}
+.sgs-wave{position:relative;height:48px;margin-top:16px;}
+.sgs-bars{position:absolute;inset:0;display:flex;align-items:center;gap:3px;}
+.sgs-bars i{flex:1;border-radius:3px;background:#56645B;}
+.sgs-bars i.on{background:#F5C518;}
+.sgs-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.sgs-wave input:focus-visible{opacity:1;background:transparent;accent-color:#F5C518;}
+.sgs-tm{display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
+.sgs-pl.is-slim{max-width:560px;margin:0 auto 16px;padding:12px 14px;border-radius:16px;}
+.sgs-pl.is-slim .sgs-play{width:44px;height:44px;}
+.sgs-pl.is-slim .sgs-wave{height:26px;margin-top:10px;}
+.sgs-pl.is-slim .sgs-pl-tx b{font-size:15.5px;}
+.sgs-wait{display:flex;align-items:center;gap:14px;background:#14201A;color:#FFFDF7;border-radius:20px;padding:20px 18px;}
+.sgs-wait b{flex:1;min-width:0;font-size:17px;line-height:1.3;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
+.sgs-wait small{font-size:13.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
+.sgs-eq{display:flex;align-items:center;gap:4px;height:34px;flex:none;}
+.sgs-eq i{width:5px;height:30%;border-radius:4px;background:#F5C518;}
+.sgs-eq.is-on i{animation:sgsEq 1.1s ease-in-out infinite;}
+.sgs-eq i:nth-child(2){animation-delay:.18s!important;}.sgs-eq i:nth-child(3){animation-delay:.42s!important;}.sgs-eq i:nth-child(4){animation-delay:.1s!important;}.sgs-eq i:nth-child(5){animation-delay:.3s!important;}
+@keyframes sgsEq{0%,100%{height:24%}50%{height:96%}}
+.sgs-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.sgs-two button{min-height:48px;padding:10px 8px;border:1.5px solid var(--ln);border-radius:14px;background:#fff;color:var(--ink);font-family:inherit;font-size:14.5px;font-weight:600;line-height:1.25;cursor:pointer;}
+.sgs-two button.is-go{background:var(--g);border-color:var(--g);color:#fff;}
+.sgs button:disabled{opacity:.5;cursor:default;}
+.sgs button:focus-visible,.sgs textarea:focus-visible,.sgs-ly:focus-visible{outline:3px solid rgba(12,122,70,.45);outline-offset:2px;}
+.sgs-edit{margin-top:14px;}
+.sgs-edit label{display:block;font-size:15px;font-weight:700;margin-bottom:6px;}
+.sgs-was{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--ink2);}
+.sgs-edit textarea{display:block;width:100%;box-sizing:border-box;border:1.5px solid var(--ln);border-radius:16px;background:#fff;color:var(--ink);padding:13px 14px;font-family:inherit;font-size:16px;line-height:1.55;resize:vertical;}
+.sgs-ly{margin-top:16px;max-height:230px;overflow:auto;font-size:15px;line-height:1.5;color:var(--ink2);border-radius:10px;}
+.sgs-ly p{margin:0 0 5px;}
+.sgs-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:var(--g);color:#fff;font-family:inherit;font-size:16.5px;font-weight:700;cursor:pointer;}
+.sgs-note{margin:10px 0 0;text-align:center;font-size:13px;color:var(--ink2);}
+.sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
+@media (prefers-reduced-motion:reduce){.sgs-eq.is-on i{animation:none;height:60%;}}
+`;

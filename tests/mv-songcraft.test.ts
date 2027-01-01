@@ -68,7 +68,7 @@ test("the song's writer thinks first, is given the craft, and its sound reaches 
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes('...(tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.SONG_WRITER_EFFORT || "") ? process.env.SONG_WRITER_EFFORT : opts.songEffort || (scenes > 24 ? "low" : "medium"))'));
   assert.ok(eng.includes('thinkModel: (process.env.SONG_WRITER_MODEL || "").trim() || "claude-opus-5-5"'));
-  assert.ok(eng.includes("${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${songShape}"));
+  assert.ok(eng.includes("${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${ownAsk || songShape}"));
   assert.ok(!eng.includes("Write a catchy ${genreLabel} SONG"));
   assert.ok(eng.includes("writeSongLog(opts.shopId, { beat: String(parsed.musicMood || \"\"), title: String(parsed.title || \"\"), hook: hookOf("));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
@@ -83,8 +83,9 @@ test("the Music room asks for the style under the beat and how it should sound, 
   assert.ok(ui.includes('{songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? ('), "a song we write only — a brought song has its own style");
   assert.ok(ui.includes('onClick={() => { setMvStyle(sg.key); setTreatment(null); }}>{sg.label}</button>'));
   assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
-  assert.ok(ui.includes('<input type="text" value={mvSound} maxLength={200}'));
-  assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ').length - 1, 2, "sent with the script and with the scenes");
+  // ("describe your beat and we bring it to life", 2027-01-01: the box stands first, over the kinds of song)
+  assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("hv-mv-beatbox\" rows") < ui.indexOf("(d.genres || []).map((gr) => ("));
+  assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && ownOn && ownText.trim() ? { filmOwnWords: ownText } : {}), ').length - 1, 2, "sent with the script and with the scenes");
   assert.equal(ui.split('songStyle: String(form.get("filmSongStyle") || "").trim().slice(0, 30), songNote: String(form.get("filmSongNote") || "").slice(0, 300)').length - 1, 2);
   const pipe = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(pipe.includes('songEffort: "low", songStyle: opts.songStyle, songNote: opts.songNote,'));

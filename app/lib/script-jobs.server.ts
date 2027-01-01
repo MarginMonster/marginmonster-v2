@@ -28,10 +28,14 @@ const DIR = () => path.join(process.cwd(), "data", "script-jobs");
 const KEEP_MS = 24 * 60 * 60 * 1000;
 /** the most unfinished scripts one account may have in line: a fourth ask is answered with the newest ticket */
 export const SCRIPTS_PER_SHOP = 3;
+/** songs sung at once, across everybody (each is a handful of short jobs on the singer's side) */
+export const SONG_SLOTS = 4;
 
 const live = new Map<string, Rec>();
-const line: Array<{ id: string; go: () => void }> = [];
-let running = 0;
+/** TWO LINES: scripts, and SONGS (api.mv-song.tsx — one is sung for two minutes and up, mostly waiting on the singer: it must
+ *  not stand in the way of anybody's script). */
+export type ScriptLane = "script" | "song";
+const lanes: Record<ScriptLane, { line: Array<{ id: string; go: () => void }>; running: number }> = { script: { line: [], running: 0 }, song: { line: [], running: 0 } };
 
 /** How many scripts are written at once. */
 export function scriptSlots(env: Record<string, string | undefined> = process.env): number {
@@ -62,19 +66,20 @@ function prune(): void {
 }
 
 /** How many are being written and how many wait — for the status page and the deploy gate. */
-export const scriptJobsBusy = (): { running: number; waiting: number } => ({ running, waiting: line.length });
+export const scriptJobsBusy = (): { running: number; waiting: number } => ({ running: lanes.script.running + lanes.song.running, waiting: lanes.script.line.length + lanes.song.line.length });
 
 /** START a script. `run` is the very work the open request did, returning the very Response it returned;
  *  `failed` is what the page is told if it throws. Returns the ticket. */
-export function startScriptJob(shopId: string, kind: string, run: () => Promise<Response>, failed: unknown): string {
-  const mine = [...live.values()].filter((r) => r.shopId === shopId && (r.state === "waiting" || r.state === "writing")).sort((a, b) => b.at - a.at);
-  if (mine.length >= SCRIPTS_PER_SHOP) return mine[0].id;
+export function startScriptJob(shopId: string, kind: string, run: () => Promise<Response>, failed: unknown, lane: ScriptLane = "script"): string {
+  const L = lanes[lane];
+  const mine = [...live.values()].filter((r) => r.shopId === shopId && (r.kind === "song") === (lane === "song") && (r.state === "waiting" || r.state === "writing")).sort((a, b) => b.at - a.at);
+  if (mine.length >= (lane === "song" ? 1 : SCRIPTS_PER_SHOP)) return mine[0].id;
   const rec: Rec = { id: crypto.randomBytes(12).toString("hex"), shopId, kind, state: "waiting", at: Date.now() };
   live.set(rec.id, rec);
   save(rec);
   prune();
   const go = () => {
-    running++;
+    L.running++;
     rec.state = "writing";
     save(rec);
     void (async () => {
@@ -85,16 +90,16 @@ export function startScriptJob(shopId: string, kind: string, run: () => Promise<
       } finally {
         rec.doneAt = Date.now();
         save(rec);
-        running--;
-        console.log(`[script-job] ${kind} ${rec.id} ${rec.state} in ${Math.round((rec.doneAt - rec.at) / 1000)}s (${running} writing, ${line.length} waiting)`);
-        const next = line.shift();
+        L.running--;
+        console.log(`[script-job] ${kind} ${rec.id} ${rec.state} in ${Math.round((rec.doneAt - rec.at) / 1000)}s (${L.running} writing, ${L.line.length} waiting)`);
+        const next = L.line.shift();
         if (next) next.go();
         const t = setTimeout(() => live.delete(rec.id), 30 * 60 * 1000);
         if (typeof t.unref === "function") t.unref();
       }
     })();
   };
-  if (running < scriptSlots()) go(); else line.push({ id: rec.id, go });
+  if (L.running < (lane === "song" ? SONG_SLOTS : scriptSlots())) go(); else L.line.push({ id: rec.id, go });
   return rec.id;
 }
 
@@ -108,9 +113,9 @@ export function scriptJobState(shopId: string, ticket: unknown): ScriptJobAnswer
   if (rec.state === "done" || rec.state === "failed") return { id, state: rec.state, payload: rec.payload, secs };
   // on disk as unfinished, but not in this process: the server restarted under it
   if (!live.has(id)) return { id, state: "lost", secs };
-  if (rec.state === "waiting") return { id, state: "waiting", ahead: Math.max(0, line.findIndex((l) => l.id === id)) + 1, secs };
+  if (rec.state === "waiting") return { id, state: "waiting", ahead: Math.max(0, lanes[rec.kind === "song" ? "song" : "script"].line.findIndex((l) => l.id === id)) + 1, secs };
   return { id, state: "writing", secs };
 }
 
 /** (tests) */
-export function _resetScriptJobs(): void { live.clear(); line.length = 0; running = 0; }
+export function _resetScriptJobs(): void { live.clear(); for (const l of Object.values(lanes)) { l.line.length = 0; l.running = 0; } }

@@ -409,7 +409,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -442,6 +442,10 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
   stillOf: (media: string) => string;
   onBack: () => void;
   onStart: () => void;
+  /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
+  startLabel?: string;
+  /** THE WORDS OF A SONG (the Music room — the owner, 2027-01-01): we write them from an idea, or they are the maker's own */
+  words?: { own: boolean; pick: (own: boolean) => void; text: string; set: (v: string) => void; note: string };
   /** a camera's link is being followed: hand the idea over (the page's own handoff) */
   onCamera: () => void;
   rates?: Readonly<Record<string, number>> | null;
@@ -1178,12 +1182,17 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} room={room.key} t={t} /> : null}</header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(words ? "The words" : room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
-                {v2 ? <span className="hv-how">{room.kind === "music" ? t("One line is enough. The beat and the cut are just below.") : <>{t(v2.shelf.steps.idea)}</>}</span> : null}
+                {v2 ? <span className="hv-how">{room.kind === "music" ? (words ? (words.own ? t("Paste them in. We sing them word for word.") : t("Tell us what it's about and we write it. One line is enough.")) : t("One line is enough. The beat and the cut are just below.")) : <>{t(v2.shelf.steps.idea)}</>}</span> : null}
               </div>
-              <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t(room.kind === "music" ? "A heartbreak, a night out, a comeback…" : "Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+              {words ? <div className="hv-words" role="group" aria-label={t("The words")}>
+                <button type="button" aria-pressed={!words.own} onClick={() => words.pick(false)}>{t("Write them for me")}</button>
+                <button type="button" aria-pressed={words.own} onClick={() => words.pick(true)}>{t("I have my own")}</button>
+              </div> : null}
+              {words?.own ? <><textarea id="fr-idea" className="fh-idea hv-words-box" rows={7} value={words.text} maxLength={4000} placeholder={t("Type or paste your lyrics, one line under another…")} onChange={(e) => words.set(e.target.value)} /><p className="hv-place-auto" aria-live="polite">{words.note}</p></>
+              : <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t(room.kind === "music" ? "A heartbreak, a night out, a comeback…" : "Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
               {spoken || null}
               {known || null}
@@ -1301,7 +1310,7 @@ export function FilmHouse({ spoken, engines, lockWay = false, gore, known, extra
             {(() => { const bar = (<div className="fh-startbar">
               {summary ? <p className="fh-sum" id="fr-sum">{summary}</p> : null}
               <button type="button" className="fh-start" data-total={total ? "" : undefined} aria-describedby={summary ? "fr-sum" : undefined} onClick={onStart}>
-                <span className="fh-start-go">{PLAY}{t("Start")}</span>
+                <span className="fh-start-go">{PLAY}{startLabel || t("Start")}</span>
                 {total ? <span className="fh-total">{v2 && length?.free ? [t("Free right now"), ...total.split(" · ").slice(1)].join(" · ") : total}</span> : null}
                 {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
                 <small>{v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
