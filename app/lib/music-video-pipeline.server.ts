@@ -31,7 +31,7 @@ import { mirrorRender } from "./object-storage.server";
 import { trimTitle } from "./text-trim";
 import { filmTemplate, previewFilmTreatment, GENRES, genreOrDefault, PROPS, type FilmTreatment } from "./film-engine.server";
 import { singToDisk } from "./music-generation.server";
-import { soundLine } from "./mv-songcraft";
+import { SINGER_LINES, SOUND_MAX_FULL, soundLine } from "./mv-songcraft";
 import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } from "./singing-voice.server";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
@@ -1373,7 +1373,7 @@ export async function generateMusicVideo(opts: {
     // end here, not half a word wherever the limit happens to fall
     const shortSheet = fitLyricLines(lyrics, 585);
     const sheet = fullLength ? fullSongSheet(scenes) : shortSheet;
-    const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro });
+    const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: SINGER_LINES[genre], ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });
     songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to

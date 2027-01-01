@@ -109,24 +109,39 @@ export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note
     `  5. THE ARC — the last verse is somewhere the first was not: something has changed, been admitted or been decided.\n` +
     `NOT IN THIS SONG — the lines every generated song reaches for: ${SONG_CLICHES.map((c) => `"${c}"`).join(", ")}; and nothing that only says the artist is great, rich, winning or "up next" without a picture of it.\n` +
     (o.seconds ? songForm(o.seconds) : "") + style + note + recentLine(o.recent) +
-    `THE SOUND — for this song "musicMood" is not a short phrase: it is the PRODUCTION BRIEF handed to the producer and the singer, in English, 30 to 45 words: the tempo in bpm, the drums, the two or three instruments that carry it, how the lead vocal is delivered (rapped or sung, the tone of voice, the energy), and the feeling — all chosen for THIS song${o.style ? ` in the ${o.style.label} style` : ""}${o.note ? " and the maker's words" : ""}, so that two songs of the same genre never get the same brief. No artist or band names.\n`
+    `THE SOUND — for this song "musicMood" is not a short phrase: it is the PRODUCTION BRIEF handed to the producer and the singer, in English, 30 to 45 words: the tempo in bpm, the drums, the two or three instruments that carry it, how the lead vocal is delivered (rapped or sung, the tone of voice, the energy — a sung lead is SUNG OUT in full voice: never whispered, half-whispered or hushed unless the style or the maker's words ask for it), and the feeling — all chosen for THIS song${o.style ? ` in the ${o.style.label} style` : ""}${o.note ? " and the maker's words" : ""}, so that two songs of the same genre never get the same brief. No artist or band names.\n`
   );
 }
 
 /** A production brief worth leading with (the writer's), against a few words about the mood. */
 export const isSoundBrief = (mood: string | null | undefined): boolean => (mood || "").trim().split(/\s+/).filter(Boolean).length >= 14;
 
-/** WHAT THE SINGER IS SENT (300 characters at most): the voice first (so it matches the artist), then the song's OWN
+/** HOW A GENRE'S SINGER SINGS, when the song's own brief is not enough (the owner's ears, 2026-12-31). Two country songs
+ *  were "extremely ai… bad bad". The same words were then sung four ways: as we asked that day ("warm and slightly gravelly,
+ *  half-whispered") it was the one he did not pass; the SAME engine told the words below was "good". Country only: the
+ *  rap, pop, rock and R&B of the same day he called fire, and they are asked for as they were. */
+export const SINGER_LINES: Record<string, string> = {
+  country: "The singer has a natural country drawl and sings out strong in full chest voice, natural vibrato at the ends of lines, close to the mic, recorded live in one room; no whispering, no autotune.",
+};
+const HUSHED = /\b(?:half[- ]|almost |barely |near[- ])?(?:whisper(?:ed|ing|y)?|murmur(?:ed|ing)?|hushed)\b/gi;
+
+/** the long engine takes 2,000 characters of description; the one-minute one 300 (its own limit) */
+export const SOUND_MAX_FULL = 900;
+
+/** WHAT THE SINGER IS SENT (`max` characters at most, 300 unless told): the voice first (so it matches the artist), then the song's OWN
  *  production brief with the genre named before it — or, when the writer gave only a few words, the genre's standing
  *  description with those words after it, as it always was. `noIntro` is the short engine's "start singing at once". */
-export function soundLine(o: { voiceSex?: string; genreLabel: string; fixed: string; mood?: string | null; noIntro?: string }): string {
-  const mood = (o.mood || "").replace(/\s+/g, " ").trim();
+export function soundLine(o: { voiceSex?: string; genreLabel: string; fixed: string; mood?: string | null; noIntro?: string; /** SINGER_LINES for this genre */ singer?: string; max?: number }): string {
+  const singer = (o.singer || "").trim();
+  const max = Math.max(200, o.max || 300);
+  // (a brief that asks for a whisper would undo the line that asks for the opposite)
+  const mood = (o.mood || "").replace(/\s+/g, " ").trim().replace(HUSHED, (w) => (singer ? "sung out" : w));
   const voice = o.voiceSex || "";
   const tail = o.noIntro || "";
-  const body = isSoundBrief(mood) ? `${o.genreLabel}. ${mood}` : `${o.fixed}.${tail} ${mood}`;
-  if (!isSoundBrief(mood)) return `${voice}${body}`.trim().slice(0, 300);
+  const body = isSoundBrief(mood) ? `${o.genreLabel}. ${singer ? `${singer} ` : ""}${mood}` : `${o.fixed}.${tail} ${singer ? `${singer} ` : ""}${mood}`;
+  if (!isSoundBrief(mood)) return `${voice}${body}`.trim().slice(0, max);
   // the brief is cut at a word, and the "no intro" ask is kept whole behind it
-  const room = 300 - voice.length - tail.length;
+  const room = max - voice.length - tail.length;
   const cut = body.length <= room ? body : body.slice(0, room).replace(/\s+\S*$/, "");
   return `${voice}${cut}${tail}`.trim();
 }
