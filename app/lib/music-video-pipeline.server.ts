@@ -718,7 +718,7 @@ async function wholeGroup(img: string, visual: string, cast: number, asp: "9:16"
   if (!want || !who) return { img, wrong: 0 };
   // (the cast beside the artist are not "others": they are taken off the count, never off the match)
   const look = async (u: string) => {
-    const r = parseOthersCheck(String(await anthropicVision(othersCheckPrompt(who), [abs(u) || u], { maxTokens: 300, model: "claude-sonnet-4-6" })));
+    const r = parseOthersCheck(String(await anthropicVision(othersCheckPrompt(who), [abs(u) || u], { maxTokens: 900, model: "claude-sonnet-4-6" })));
     return r ? { others: Math.max(r.match, r.others - (cast - 1)), match: r.match } : null;
   };
   let best = img, left = 0;

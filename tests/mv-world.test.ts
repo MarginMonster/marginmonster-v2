@@ -102,9 +102,12 @@ test("the group is named in the scene's own words, and looked at: strangers in p
   const cutShot = (frame: string) => soloEditPrompt({ role: "broll", frame, visual: `night, six ${who} beside the car`, micOk: false });
   assert.match(cutShot("a medium shot"), /no stretch of empty floor/); assert.ok(!/empty floor/.test(cutShot("an establishing wide shot")));
   assert.ok(cutShot("a medium shot").length <= 1100);
-  assert.match(othersCheckPrompt(who), /does NOT match/); assert.match(othersCheckPrompt(who), /partly hidden/);
+  assert.match(othersCheckPrompt(who), /do NOT match/); assert.match(othersCheckPrompt(who), /partly hidden/);
   assert.deepEqual(parseOthersCheck('I see… {"others": 7, "match": 0}'), { others: 7, match: 0 }); assert.equal(parseOthersCheck("no idea"), null);
-  assert.equal(othersWrong({ others: 6, match: 6 }, 6), 0); assert.ok(othersWrong({ others: 6, match: 0 }, 6) > othersWrong({ others: 6, match: 5 }, 6)); assert.equal(othersWrong({ others: 7, match: 7 }, 6), 1);
+  // (it pointed at nobody, and called seven "six": each one is written down first)
+  assert.match(othersCheckPrompt(who), /for EACH head one short numbered line/);
+  assert.deepEqual(parseOthersCheck('1. far left: yes {edge}\n2. left: yes\n{"others": 2, "match": 2}'), { others: 2, match: 2 });
+  assert.equal(othersWrong({ others: 6, match: 6 }, 6), 0); assert.ok(othersWrong({ others: 6, match: 0 }, 6) > othersWrong({ others: 6, match: 5 }, 6)); assert.equal(othersWrong({ others: 7, match: 7 }, 6), 0); assert.equal(othersWrong({ others: 5, match: 5 }, 6), 1); assert.equal(othersWrong({ others: 3, match: 3 }, 2), 1);
 });
 
 test("the picker ticks everybody who is picked, and 'Leave it empty' only while nobody is", () => {

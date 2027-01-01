@@ -269,12 +269,14 @@ const countLine = (visual: string, cast: number): string => {
   return ` The other people: EXACTLY ${n} ${who} — EVERY one of the ${n} looks exactly like that, all clearly visible, ${left} to the left and ${right} to the right, so ${n + cast} people in all.`;
 };
 /** IS IT THEM? Counting heads let six strangers in party dresses pass for six women in balaclavas. */
-export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Of ALL the other people, including small ones in the distance and anyone partly hidden behind somebody (legs, a shoulder, the top of a head): how many are there, and how many of them truly match this description in every visible detail (clothes, masks, hats): "${who}"? Someone who should have a mask or a costume and does not, does NOT match. Answer with ONLY this JSON: {"others": <number>, "match": <number>}`;
+// (the wording is the one that read eight real frames best, 2027-01-01: asked for a bare number it was wrong by one in three)
+export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Count ALL the other people, including small ones in the distance and anyone partly hidden (legs, a shoulder, the top of a head). Go head by head from the left edge to the right edge: for EACH head one short numbered line with its rough position as a percentage across the picture, and yes or no for the match. A person MATCHES when they are plainly meant to be one of "${who}": the mask, hat or costume in those words is there and the clothes are that kind (a hoodie or zip top for a tracksuit, a slightly different shade: fine). Without the mask or the costume they do NOT match. Then end with this JSON, its numbers added up from what you wrote: {"others": <number>, "match": <number>}`;
 export function parseOthersCheck(raw: string): { others: number; match: number } | null {
-  try { const j = JSON.parse((/\{[^{}]*\}/.exec(raw || "") || [""])[0]) as { others?: unknown; match?: unknown }; const others = Number(j.others), match = Number(j.match); return Number.isFinite(others) && Number.isFinite(match) && others >= 0 && match >= 0 ? { others, match: Math.min(match, others) } : null; } catch { return null; }
+  try { const j = JSON.parse((String(raw || "").match(/\{[^{}]*\}/g) || [""]).slice(-1)[0]) as { others?: unknown; match?: unknown }; const others = Number(j.others), match = Number(j.match); return Number.isFinite(others) && Number.isFinite(match) && others >= 0 && match >= 0 ? { others, match: Math.min(match, others) } : null; } catch { return null; }
 }
-/** How far the group is from what was asked for: 0 = exactly them. */
-export const othersWrong = (r: { others: number; match: number }, want: number): number => Math.abs(want - r.match) + Math.max(0, r.others - r.match);
+/** How far the group is from what was asked for: 0 = them. (One too many in a crowd of five and up is let be: the reader cannot tell
+ *  seven from six, and nor can anybody watching.) */
+export const othersWrong = (r: { others: number; match: number }, want: number): number => (r.match === want + 1 && want >= 5 ? 0 : Math.abs(want - r.match)) + Math.max(0, r.others - r.match);
 /** THE PICTURE CAME BACK SHORT, OR WITH THE WRONG PEOPLE — what it is asked for then: the same picture with exactly the missing ones
  *  added, or with everybody else changed into who was asked for. (Told "EXACTLY 6 of them" twice, the picture model drew four; handed
  *  that picture and these words, it added the two and touched nothing else.) */
