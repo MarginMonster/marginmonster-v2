@@ -42,6 +42,10 @@ export type MvDraft = {
   seeds: MvDraftSeeds;
   castForScene: Record<number, string[]>;
   sceneOutfits: Record<number, Record<string, string>>;
+  /** how the song was asked for; absent on a video kept before 2027-01-01 */
+  room?: { style: string; lang: string; sound: string; set: string; own: string };
+  /** THE SONG they heard and said yes to, the words it sings and what was asked of the voices: the video is made of this very one */
+  song?: { made: { id: string; url: string; seconds: number; voiced?: boolean; kept?: number[] }; captions: string[]; ask: string };
 };
 
 /** The most a kept video may weigh as text — a storyboard is a few kilobytes; far more than that is not one. */
@@ -62,6 +66,18 @@ const byScene = <T,>(v: unknown, read: (x: unknown) => T | null): Record<number,
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) { const n = Number(k); const r = Number.isInteger(n) && n >= 0 && n < 64 ? read(x) : null; if (r !== null) out[n] = r; }
   return out;
+};
+
+const readRoom = (v: unknown): Pick<MvDraft, "room"> => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  return { room: { style: str(o.style, 30), lang: str(o.lang, 5), sound: str(o.sound, 300), set: str(o.set, 20), own: str(o.own, 4000) } };
+};
+const readSong = (v: unknown): Pick<MvDraft, "song"> => {
+  const o = (v && typeof v === "object" ? v : {}) as { made?: { id?: unknown; url?: unknown; seconds?: unknown; voiced?: unknown; kept?: unknown }; captions?: unknown; ask?: unknown };
+  const id = str(o.made?.id, 80), url = str(o.made?.url, 2000), seconds = Number(o.made?.seconds);
+  if (!id || !/^(?:\/renders\/|https:\/\/)/.test(url) || !(seconds > 0) || !Array.isArray(o.captions)) return {};
+  return { song: { made: { id, url, seconds, voiced: o.made?.voiced === true, ...(Array.isArray(o.made?.kept) ? { kept: (o.made!.kept as unknown[]).filter((x): x is number => typeof x === "number").slice(0, 200) } : {}) }, captions: o.captions.slice(0, 24).map((x) => str(x, 400)), ask: str(o.ask, 4000) } };
 };
 
 /** A kept video, read back — or null when there is none worth offering: nothing stored, not ours, older
@@ -107,6 +123,7 @@ export function readDraft(raw: string | null | undefined, now: number): MvDraft 
       for (const [k, v] of Object.entries(x as Record<string, unknown>).slice(0, 4)) if (typeof v === "string") o[k.slice(0, 2000)] = v.slice(0, 200);
       return o;
     }),
+    ...readRoom(j.room), ...readSong(j.song),
   };
 }
 

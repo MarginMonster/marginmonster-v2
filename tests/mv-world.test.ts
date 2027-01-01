@@ -98,7 +98,11 @@ test("the group is named in the scene's own words, and looked at: strangers in p
   assert.equal(othersPhrase("3 backup dancers wearing gold"), "backup dancers wearing gold");
   assert.equal(othersPhrase("the artist alone on a rooftop"), "");
   assert.match(soloEditPrompt({ role: "perform", frame: "a medium shot", visual: `night, he raps, six ${who} standing behind him`, micOk: false }), /EXACTLY 6 young women in black balaclavas and tracksuits — EVERY one of the 6/);
-  assert.match(othersCheckPrompt(who), /does NOT match/);
+  // (car shots gave half the picture to empty floor; an establishing wide keeps its room)
+  const cutShot = (frame: string) => soloEditPrompt({ role: "broll", frame, visual: `night, six ${who} beside the car`, micOk: false });
+  assert.match(cutShot("a medium shot"), /no stretch of empty floor/); assert.ok(!/empty floor/.test(cutShot("an establishing wide shot")));
+  assert.ok(cutShot("a medium shot").length <= 1100);
+  assert.match(othersCheckPrompt(who), /does NOT match/); assert.match(othersCheckPrompt(who), /partly hidden/);
   assert.deepEqual(parseOthersCheck('I see… {"others": 7, "match": 0}'), { others: 7, match: 0 }); assert.equal(parseOthersCheck("no idea"), null);
   assert.equal(othersWrong({ others: 6, match: 6 }, 6), 0); assert.ok(othersWrong({ others: 6, match: 0 }, 6) > othersWrong({ others: 6, match: 5 }, 6)); assert.equal(othersWrong({ others: 7, match: 7 }, 6), 1);
 });

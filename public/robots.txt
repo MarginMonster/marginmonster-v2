@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /web/signup
+Allow: /web/login
+Disallow: /web/
+Disallow: /api/
+Disallow: /art-status

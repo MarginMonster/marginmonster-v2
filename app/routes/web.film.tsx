@@ -3666,6 +3666,8 @@ export default function FilmStudio() {
   //  · found on arrival and OFFERED (one card) — never put back unasked;
   //  · "Not now" only puts the card away.
   const [draft, setDraft] = useState<MvDraft | null>(null);
+  /** the song they said yes to, kept with its video (filled in below, where the song is) */
+  const draftSong = useRef<MvDraft["song"]>(undefined);
   useEffect(() => {
     if (typeof localStorage === "undefined") return;
     let kept: MvDraft | null = null;
@@ -3674,7 +3676,7 @@ export default function FilmStudio() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (typeof localStorage === "undefined" || !tmpl?.lipSyncSinger || !seeds) return;
-    const text = packDraft({ template, topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, scenes, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick, artistGender, singVoice, customArtists, cast: castExtra, feat: featPick, props: filmProps, customProps, songSource, songUrl: filmSongUrl, seeds, castForScene, sceneOutfits }, Date.now());
+    const text = packDraft({ template, topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, scenes, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick, artistGender, singVoice, customArtists, cast: castExtra, feat: featPick, props: filmProps, customProps, songSource, songUrl: filmSongUrl, seeds, castForScene, sceneOutfits, room: { style: mvStyle, lang: mvLangPick, sound: mvSound, set: mvSet, own: ownOn ? ownText : "" }, song: draftSong.current }, Date.now());
     if (!text) return;
     try { localStorage.setItem(MV_DRAFT_KEY, text); } catch { /* quota / private mode */ }
   }, [template, topic, filmGenre, pacePick, mvSeconds, scenes, mvAspect, mvLyrics, artistPick, artistGender, singVoice, customArtists, castExtra, featPick, filmProps, customProps, songSource, filmSongUrl, seeds, castForScene, sceneOutfits]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3692,6 +3694,9 @@ export default function FilmStudio() {
     setTreatment(k.seeds.treatment as unknown as Treatment);
     setSeeds(k.seeds as unknown as NonNullable<typeof seeds>);
     setCastForScene(k.castForScene); setSceneOutfits(k.sceneOutfits);
+    // (…and THE SONG they fell for: without it the video sang a new one — found on the live site, 2027-01-01)
+    if (k.room) { setMvStyle(k.room.style); setMvLangPick(k.room.lang); setMvSound(k.room.sound); setMvSet(k.room.set === "studio" ? k.room.set : ""); setOwnOn(!!k.room.own); setOwnText(k.room.own); }
+    if (k.song) { songJob.adopt(k.song.made); setSongOf({ captions: k.song.captions, ask: k.song.ask }); }
     setDraft(null);
   };
 
@@ -4644,6 +4649,7 @@ export default function FilmStudio() {
   const songAsk = JSON.stringify([!!(singVoice && artistPick), singVoice ? artistPick : "", featured.map((m) => m.name.trim()).sort(), filmGenre, mvSceneSec]);
   const songAsked = useRef("");
   const songJob = useSongJob<Treatment>((_song, tr2) => { setTreatment(tr2); setSongOf({ captions: tr2.scenes.map((x) => x.caption || ""), ask: songAsked.current }); });
+  draftSong.current = songJob.song && songOf ? { made: songJob.song, captions: songOf.captions, ask: songOf.ask } : undefined;
   const askSong = (tr2: Treatment, change?: { beat?: string; words?: string }) => {
     songAsked.current = songAsk;
     void songJob.make({

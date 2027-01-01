@@ -226,7 +226,7 @@ export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: strin
   const mic = (o.micOk && performing ? " If they hold a microphone it stays LOW at the chest — the mouth fully visible." : " NO microphone anywhere.") + clearAir(o.visual);
   // ("whatever the setting says": the wardrobe is locked, and a setting that mentioned a jacket had dressed
   //  the singer in it)
-  const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names.${countLine(o.visual, 1)}${performing ? " The camera is CLOSE: the artist fills the frame, cut off at mid-thigh by its bottom edge — no empty floor in front of them — and the others stand right behind." : ""}` : "";
+  const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names.${countLine(o.visual, 1)}${performing ? " The camera is CLOSE: the artist fills the frame, cut off at mid-thigh by its bottom edge — no empty floor in front of them — and the others stand right behind." : /\b(?:wide|establishing|aerial)\b/i.test(o.frame) ? "" : " They fill the frame: the whole group is close to the camera, feet near its bottom edge — no stretch of empty floor in front of them, no big empty sky."}` : "";
   const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${group}${mic} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
   const tail = (o.extra || "").trim();
   const room = Math.max(90, Math.min(300, SOLO_EDIT_MAX - head.length - tail.length - 4));
@@ -269,7 +269,7 @@ const countLine = (visual: string, cast: number): string => {
   return ` The other people: EXACTLY ${n} ${who} — EVERY one of the ${n} looks exactly like that, all clearly visible, ${left} to the left and ${right} to the right, so ${n + cast} people in all.`;
 };
 /** IS IT THEM? Counting heads let six strangers in party dresses pass for six women in balaclavas. */
-export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Of ALL the other people, including small ones in the distance: how many are there, and how many of them truly match this description in every visible detail (clothes, masks, hats): "${who}"? Someone who should have a mask or a costume and does not, does NOT match. Answer with ONLY this JSON: {"others": <number>, "match": <number>}`;
+export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Of ALL the other people, including small ones in the distance and anyone partly hidden behind somebody (legs, a shoulder, the top of a head): how many are there, and how many of them truly match this description in every visible detail (clothes, masks, hats): "${who}"? Someone who should have a mask or a costume and does not, does NOT match. Answer with ONLY this JSON: {"others": <number>, "match": <number>}`;
 export function parseOthersCheck(raw: string): { others: number; match: number } | null {
   try { const j = JSON.parse((/\{[^{}]*\}/.exec(raw || "") || [""])[0]) as { others?: unknown; match?: unknown }; const others = Number(j.others), match = Number(j.match); return Number.isFinite(others) && Number.isFinite(match) && others >= 0 && match >= 0 ? { others, match: Math.min(match, others) } : null; } catch { return null; }
 }
