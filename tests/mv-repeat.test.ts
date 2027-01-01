@@ -106,3 +106,24 @@ test("a rap in one unbroken run is entered at a breath too", async () => {
   const p = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(p.includes("if (!sung || !sung.length || (sung.length < 2 && !breaths.length)) return;"));
 });
+
+test("a song that has sung everything and starts over ends on its own last line", async () => {
+  // the real take, 2027-01-01 (a 30-second rap): every line by 27.6 s, then "Plate in my hands…" again, cut off at 30
+  const { startedOver, slowToEnd, LAST_LINE_ROOM } = await import("../app/lib/mv-song.ts");
+  const sheet = "[Verse]\nTwo-forty on Vela, foil flapping, I'm counting\nTicket forty-seven, thirty deep, stomach pounding\nLupe said two minutes, that was twenty back\nTrompo spinning slow, feet planted on the blacktop\n[Chorus]\nForty-seven on the ticket, I ain't moving\nHold my spot, hold my spot, call it, Lupe\n[Verse]\nPlate in my hands, verde bleeding through the foil\nAdmit it, the line was the meal tonight\nTomorrow two-forty, same curb, same number\nTell Lupe keep the comal hot, I'm back in line\n[Chorus]\nForty-seven on the ticket, I ain't moving\nHold my spot, hold my spot, call it, Lupe";
+  const words = ([["Do",0.03,0.22],["40",0.26,0.56],["on",0.7,0.85],["Vela.",0.89,1.99],["Foil",2.15,2.51],["flapping.",2.55,3.67],["I'm",4.11,4.23],["counting.",4.3,5.35],["Ticket",5.56,6],["47.",6.02,6.86],["30",6.88,7.05],["deep.",7.26,7.97],["Stomach",8.12,8.41],["pounding.",8.56,8.88],["Luba",8.98,9.21],["said",9.23,9.38],["two",9.42,9.61],["minutes.",9.65,9.82],["That",9.84,9.93],["was",9.95,10.05],["20",10.11,10.28],["back.",10.3,10.66],["Trumbo",10.68,10.87],["spinning",10.89,11.1],["slow.",11.12,11.33],["Feet",11.35,11.52],["planted",11.56,11.77],["on",11.8,11.86],["the",11.88,11.96],["blacktop.",12.01,12.36],["47",12.38,12.43],["on",12.45,12.49],["the",12.51,12.61],["ticket.",12.64,12.8],["I",12.82,12.85],["ain't",12.87,13.03],["moving.",13.06,13.69],["Hold",13.71,13.81],["my",13.83,13.94],["spot.",13.96,14.36],["Hold",14.53,14.65],["my",14.67,14.8],["spot.",14.82,15.18],["Call",15.39,15.58],["it.",15.6,15.66],["Lupe.",15.85,16.5],["Play",16.67,16.79],["to",16.82,16.9],["my",16.92,17.11],["hands.",17.13,17.42],["Birdie",17.51,17.74],["bleeding",17.76,17.95],["through",17.97,18.16],["the",18.18,18.26],["floor.",18.29,18.43],["Admit",18.5,18.71],["it.",18.73,18.79],["That",18.81,18.92],["line",18.94,19.02],["was",19.04,19.1],["the",19.13,19.21],["meal",19.23,19.4],["tonight.",19.42,19.67],["Tomorrow",19.69,19.99],["240.",20.01,20.51],["Same",20.53,20.7],["curve.",20.74,20.95],["Same",20.97,21.12],["number.",21.16,21.37],["Tell",21.39,21.48],["Lupe.",21.52,21.67],["Keep",21.69,21.79],["the",21.81,21.88],["come",21.9,22.02],["on",22.09,22.21],["hot.",22.23,22.38],["I'm",22.49,22.63],["back",22.68,22.86],["in",22.93,23.03],["line.",23.12,23.7],["47",23.81,23.91],["on",23.98,24.04],["the",24.06,24.15],["ticket.",24.17,24.38],["I",24.42,24.44],["ain't",24.46,24.59],["moving.",24.61,24.82],["Hold",24.84,24.92],["my",24.94,25.05],["spot.",25.07,25.47],["Hold",25.64,25.76],["my",25.78,25.91],["spot.",25.93,26.29],["Call",26.48,26.65],["it.",26.69,26.75],["Lupe.",26.92,27.61],["Play",28.16,28.28],["to",28.3,28.39],["my",28.41,28.6],["hands.",28.62,28.91],["Birdie",29.02,29.19],["bleeding",29.21,29.38],["through",29.4,29.54],["the",29.57,29.63],["floor.",29.65,29.88],["Admit",29.96,30.2],["it.",30.22,30.3]] as Array<[string, number, number]>).map(([word, start, end]) => ({ word, start, end }));
+  const over = startedOver(words, sheet)!;
+  assert.ok(over && Math.abs(over.end - 27.6) < 0.1 && Math.abs(over.next - 28.16) < 0.1, JSON.stringify(over));
+  const by = slowToEnd(over.end, 30)!;
+  assert.ok(by >= 0.9 && by < 1 && Math.abs(over.end / by - (30 - LAST_LINE_ROOM)) < 0.05, String(by));
+  // a song that simply ends, one that sings its hook once more, and one that never got through its sheet are left alone
+  const ends = words.filter((x) => x.start < over.next - 0.1);
+  assert.equal(startedOver(ends, sheet), null);
+  const hook = ends.filter((x) => x.start >= 23.7).map((x) => ({ ...x, start: x.start + 4.2, end: x.end + 4.2 }));
+  assert.ok(hook.length >= 8); assert.equal(startedOver([...ends, ...hook], sheet), null);
+  assert.equal(startedOver(words.slice(0, 50), sheet), null);
+  // and nothing is dragged: over early by more than a tenth is not this fix's
+  assert.equal(slowToEnd(20, 30), null);
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  assert.ok(pipe.indexOf("await endOnLastLine(opened, N * D);") > 0 && pipe.indexOf("await endOnLastLine(opened, N * D);") < pipe.indexOf("await repeatToFill(opened, N * D);"));
+});

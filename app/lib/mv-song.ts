@@ -551,6 +551,42 @@ export function lyricBounds(o: {
   }
   return { first, end, adlib: first - voiceStart, tail: voiceEnd - end };
 }
+/** THE SONG STARTED OVER (2027-01-01: a 30-second rap had sung its whole sheet by 0:26, went back into its second verse and
+ *  was cut off in the middle of a line). The sheet is matched, in order, to the words heard; when it has been sung to its
+ *  last words and what follows is an EARLIER line — one the sheet sings only once: a hook sung again is a song ending the
+ *  way songs do — `end` is where the sheet was done and `next` where the wandering begins. null = it did not. */
+export function startedOver(words: ReadonlyArray<{ word: string; start: number; end: number }>, sheet: string): { end: number; next: number } | null {
+  const toks = (x: string): string[] => x.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+  const lines = (sheet || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^\[[^\]]*\]$/.test(l)).map(toks).filter((l) => l.length);
+  const want = lines.flat();
+  const got = words.filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end)).map((w) => ({ t: toks(w.word).join(""), start: w.start, end: w.end })).filter((w) => w.t);
+  if (lines.length < 4 || got.length < 12) return null;
+  const grid = (a: string[], b: string[]): number[][] => {
+    const d = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = a[i - 1] === b[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]);
+    return d;
+  };
+  const d = grid(got.map((w) => w.t), want);
+  const all = d[got.length][want.length];
+  if (all < want.length * 0.6) return null;
+  const done = d.findIndex((row) => row[want.length] === all); // the earliest point by which everything that is heard of the sheet has been
+  // …and the sheet's own last words were among it
+  if (done < 1 || d[done][want.length] === d[done][Math.max(0, want.length - 2)]) return null;
+  const rest = got.slice(done);
+  if (rest.length < 4) return null;
+  const key = (l: string[]) => l.join(" ");
+  const once = lines.filter((l) => lines.filter((o) => key(o) === key(l)).length === 1).flat();
+  if (grid(rest.map((w) => w.t), once)[rest.length][once.length] < rest.length * 0.5) return null;
+  return { end: got[done - 1].end, next: rest[0].start };
+}
+/** How such a take is made to end on its own last line: played this much slower (pitch kept), so the line lands just before
+ *  the video does. null when it would take more than a tenth — the song is left as it came. */
+export const LAST_LINE_ROOM = 0.7;
+export function slowToEnd(end: number, targetSecs: number): number | null {
+  const by = end / (targetSecs - LAST_LINE_ROOM);
+  return by >= 0.9 && by <= TEMPO_FIT_MAX ? Math.round(by * 1000) / 1000 : null;
+}
+
 /** The opening and closing LINES of a song sheet as it is sent to the singer (section tags are not lines): the first
  *  two lines together — one line with a street name in it is too easily misheard — and the last line (with its
  *  neighbour when it is too short to be told from any other: "I lied"). */

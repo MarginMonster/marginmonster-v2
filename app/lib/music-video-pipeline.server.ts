@@ -46,7 +46,7 @@ import { medianHz, trackF0 } from "./pitch";
 import { STUDIO_LOOK, isStudioSession } from "./mv-set";
 import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { REPEAT_MAX_DRIFT, joinDrift, phraseRuns, repeatBlock, repeatFilter } from "./mv-song";
-import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, songEngineFor, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
+import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, slowToEnd, songEngineFor, startedOver, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
 
@@ -216,6 +216,24 @@ function fullSongSheet(scenes: Array<{ caption?: string }>): string {
 const takeWords = new Map<string, Array<{ start: number; end: number }>>();
 /** …and every place its singing picks up after a breath (mv-song.ts breathStarts) — for the over-early repeat */
 const takeBreaths = new Map<string, number[]>();
+/** …and where a take had sung its whole sheet and started over (mv-song.ts startedOver) */
+const takeOver = new Map<string, { end: number; next: number }>();
+/** A take that started over ends on its own last line instead: cut there, and played a touch slower so the line lands with the video. */
+async function endOnLastLine(take: { path: string; sungEnd: number | null }, targetSec: number): Promise<void> {
+  const over = takeOver.get(take.path);
+  const by = over ? slowToEnd(over.end, targetSec) : null;
+  if (!over || by == null) return;
+  try {
+    const cut = Math.max(over.end, Math.min(over.end + 0.4, over.next - 0.03)), fade = 0.25;
+    const out = path.join(RENDERS(), `mvlast-${Date.now()}-${rid()}.mp3`);
+    const r = await runFfmpeg(["-y", "-i", take.path, "-af", `atrim=0:${cut.toFixed(3)},afade=t=out:st=${Math.max(0, cut - fade).toFixed(3)}:d=${fade},atempo=${by.toFixed(3)},apad`, "-t", targetSec.toFixed(2), "-c:a", "libmp3lame", "-b:a", "320k", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
+    console.log(`[musicvideo] the song had sung everything by ${over.end.toFixed(1)}s and started over — it ends on its own last line, at ${(over.end / by).toFixed(1)}s of ${targetSec}s`);
+    takeWords.set(out, (takeWords.get(take.path) || []).filter((w) => w.start < over.end).map((w) => ({ start: w.start / by, end: Math.min(w.end, over.end) / by })));
+    takeBreaths.set(out, (takeBreaths.get(take.path) || []).filter((t) => t < over.end).map((t) => t / by));
+    take.path = out; take.sungEnd = over.end / by;
+  } catch (e) { console.error(`[musicvideo] could not end the song on its last line — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+}
 async function trimSongIntro(songPath: string, base: string, sheet?: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
   try {
@@ -228,6 +246,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     // …and WHERE THE LYRIC IS (mv-song.ts lyricBounds): the sheet's first and last lines, looked for in the words
     // heard on the vocal track — a voice is not a line (a rap opened on ten seconds of "um, yeah").
     let bounds: ReturnType<typeof lyricBounds> | null = null;
+    let over: ReturnType<typeof startedOver> = null;
     try {
       const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);
       try {
@@ -239,6 +258,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
             const words = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${path.basename(vt.file)}`, null), 4 * 60_000, "song-lines"));
             const voiceStart = Math.min(...heard.map((p) => p.start)), voiceEnd = sungEndOf(heard) ?? 0;
             bounds = lyricBounds({ phrases: heard, words, firstLine: lineSpan(words, edge.first, voiceStart), lastLine: lineSpan(words, edge.last, voiceEnd) });
+            over = startedOver(words, sheet || "");
             if (bounds.adlib > 0 || bounds.tail > 0) console.log(`[musicvideo] the song's lines: the first is sung at ${bounds.first!.toFixed(1)}s (a voice from ${voiceStart.toFixed(1)}s), the last ends at ${bounds.end!.toFixed(1)}s (a voice until ${voiceEnd.toFixed(1)}s)`);
           } catch (e) { console.error(`[musicvideo] the song's lines could not be heard on its vocal track — the voice is measured instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
         }
@@ -248,6 +268,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     const first = bounds?.first ?? (heard.length ? Math.min(...heard.map((w) => w.start)) : null);
     takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
     takeBreaths.set(songPath, breaths);
+    if (over) takeOver.set(songPath, over);
     const cut = introCut(first);
     sungEnd = bounds?.end ?? sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
@@ -257,6 +278,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
       takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));
       takeBreaths.set(out, breaths.filter((t) => t - cut > 0.2).map((t) => t - cut));
+      if (over) takeOver.set(out, { end: over.end - cut, next: over.next - cut });
       return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -1442,6 +1464,7 @@ export async function generateMusicVideo(opts: {
       } catch (e) { console.error(`[musicvideo] the song could not be sung again to fit — the first take is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
     // (part seven: a take that is over early sings its last block again — never a loop from the top)
+    await endOnLastLine(opened, N * D);
     await repeatToFill(opened, N * D);
     songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);
     await ckpt({ ckSong: songPath });
