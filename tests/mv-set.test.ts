@@ -45,7 +45,7 @@ test("the template reaches the writer, and only changes what it is told about th
   assert.ok(eng.includes(`(mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : \`• VISUAL — what we SEE in that scene, in at most 40 words: a vivid \${genreLabel} setting`));
   assert.ok(eng.includes(`(mvSetOf(opts.mvSet) === "studio" ? studioMicRule(featured.length > 0) + (hasCoStars ? STUDIO_COSTARS : "") : \`MICROPHONES — most music videos have none`));
   const page = read("app/routes/web.film.tsx");
-  assert.ok(page.includes(`mvSet: String(form.get("filmMvSet") || "").slice(0, 20) } : {})`), "the action hands it to the writer for a sung video only");
+  assert.ok(page.includes(`mvSet: mvWhereOf(form.get("filmMvSet")) } : {})`), "the action hands it to the writer for a sung video only");
   assert.equal(page.split("...(tmpl?.lipSyncSinger && mvSet ? { filmMvSet: mvSet } : {}),").length - 1, 2);
   assert.ok(page.includes(`if (g.kind === "set") { setMvSet(mvSetOf(g.set)); setTreatment(null); return; }`), "the card switches it on; a script in hand is for another video");
   assert.ok(page.includes(`<button type="button" className={\`hv-spot\${mvSet ? "" : " on"}\`} aria-pressed={!mvSet} onClick={() => { setMvSet(""); setTreatment(null); }}>{t("A new place every scene")}</button>`), "it can be switched off again, in the room");

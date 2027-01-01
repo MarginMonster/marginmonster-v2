@@ -51,6 +51,7 @@ import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { lyricLinesOf as ownWordLines, spreadLines } from "./mv-own-song";
 import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
+import { placeRule } from "./mv-places";
 import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
 import { GOOGLE_LANGS, SONG_LANGS, songLangOf, SHORT_ENGINE_WORDS, SING_RATE, googleLines, googleSings, paceKey, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
@@ -1282,6 +1283,7 @@ export async function previewFilmTreatment(opts: {
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
       (mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : `• VISUAL — what we SEE in that scene, in at most 40 words: a vivid ${genreLabel} setting (${tmpl.sceneHint}) and what is happening in it. ONE moment — a single frame of film, never a sequence of actions (not "steps out of the car and walks in"). A different location in every scene for visual variety — but ONE WORLD: the same time of day and the same kind of light in every scene (a night video never cuts to daylight), said in each VISUAL; NO on-screen text, logos or real named people.\n`) +
+      placeRule(opts.mvSet) +
       (ownCaps ? `• CAPTION — that scene's words, copied from the list above exactly as they stand.\n` : captionShape) +
       `THE SHOT LIST — scene by scene, this is what each one is filmed as; write each VISUAL to fit its line:\n${shotPlan}\n` +
       featLine +

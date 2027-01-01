@@ -80,7 +80,7 @@ test("the song's writer thinks first, is given the craft, and its sound reaches 
 
 test("the Music room asks for the style under the beat and how it should sound, and both reach the writer", () => {
   const ui = read("app/routes/web.film.tsx");
-  assert.ok(ui.includes('{songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? ('), "a song we write only — a brought song has its own style");
+  assert.ok(ui.includes('const mvStylesNode = songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? ('), "a song we write only — a brought song has its own style");
   assert.ok(ui.includes('onClick={() => { setMvStyle(sg.key); setTreatment(null); }}>{sg.label}</button>'));
   assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
   // ("describe your beat and we bring it to life", 2027-01-01: the box stands first, over the kinds of song)

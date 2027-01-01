@@ -71,7 +71,7 @@ const byScene = <T,>(v: unknown, read: (x: unknown) => T | null): Record<number,
 const readRoom = (v: unknown): Pick<MvDraft, "room"> => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const o = v as Record<string, unknown>;
-  return { room: { style: str(o.style, 30), lang: str(o.lang, 5), sound: str(o.sound, 300), set: str(o.set, 20), own: str(o.own, 4000) } };
+  return { room: { style: str(o.style, 30), lang: str(o.lang, 5), sound: str(o.sound, 300), set: str(o.set, 220), own: str(o.own, 4000) } };
 };
 const readSong = (v: unknown): Pick<MvDraft, "song"> => {
   const o = (v && typeof v === "object" ? v : {}) as { made?: { id?: unknown; url?: unknown; seconds?: unknown; voiced?: unknown; kept?: unknown }; captions?: unknown; ask?: unknown };

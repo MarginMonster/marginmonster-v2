@@ -56,6 +56,7 @@
  * the cast tray is the room's (fr-, inside a `.fr.is-dark` box), the Length slider is the film kit's (fk-, given the
  * hall's dark here and nowhere else). */
 
+import type { HousePage } from "./MusicPage";
 import { AutoPic } from "../LangChips";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from "react";
@@ -409,7 +410,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ page, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -444,6 +445,9 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
   onStart: () => void;
   /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
   startLabel?: string;
+  /** A PAGE OF ITS OWN in place of the hall and its studio (the Music Video page — MusicPage.tsx): it is handed the house's own picker,
+   *  films and length card, and draws the rest itself. Not given: the house as it was. */
+  page?: (house: HousePage) => ReactNode;
   /** THE WORDS OF A SONG (the Music room — the owner, 2027-01-01): we write them from an idea, or they are the maker's own */
   words?: { own: boolean; pick: (own: boolean) => void; text: string; set: (v: string) => void; note: string };
   /** a camera's link is being followed: hand the idea over (the page's own handoff) */
@@ -1023,6 +1027,35 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
       onSlide={(entry) => { setFile(null); setTray(null); setTrip({ entry, approach: 0 }); }} />
   ) : null;
 
+  const shelfFilms = v2 && films.length ? (
+    <section className="hv-films" aria-labelledby="hv-films-h">
+      <div className="hv-films-h"><b id="hv-films-h">{t(set.shelf)}</b><a className="hv-films-all" href="/web/archive">{t("See all in Archive")} ›</a></div>
+      <div className="hv-films-strip">
+        {films.map((f) => (
+          <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id} title={f.title || name} aria-label={f.title || name}>
+            {/* (THE FILM'S OWN PICTURE — the owner, 2026-12-12: the cast-portrait covers "don't look good, and they are repetitive": a frame
+                of the film itself, its title over it; the poster only where no frame can be made) */}
+            <span className="hv-films-thumb" style={{ backgroundImage: `url(${sceneOf(f)}), url(${coverOf(f)})` }}>
+              {f.title ? <b className="hv-films-name">{f.title.replace(/^\s*horror film\s*[—–:-]\s*/i, "") || f.title}</b> : null}
+              <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  ) : null;
+  // (THE MUSIC VIDEO PAGE — the owner, 2027-01-01: one page of its own, over this house's picker, films and length card)
+  if (page) {
+    const at = tray && typeof tray.slot === "number" ? tray.slot : null;
+    return (
+      <div id="fr-room" ref={root} className={`fh${calm ? " is-still" : ""}${away ? " is-away" : ""} is-v2 hv-look-tile is-mvpage`} data-room={room.key}>
+        {page({ open: (slot) => openTray(slot, "studio"), openSlot: at, tray: trayBox("studio"), films: shelfFilms, offer, calm,
+          length: length ? <><p className="hv-how mp-len-use">{t(lengthUse(length.secondsOf ? length.secondsOf(length.value) : 0))}</p><div id="fh-len"><LengthSlider {...length} foot={shape || engines ? <LengthFoot shape={shape} engines={engines} t={t} /> : undefined} t={t} /></div></> : null,
+          sheet: v2 ? <v2.Sheet /> : null })}
+      </div>
+    );
+  }
+
   const style = {
     ...(nrg ? { ["--fh-nrg" as string]: nrg.color, ["--fh-lite" as string]: nrg.lite } : {}),
     ["--fh-n" as string]: Math.max(6, letters.length),
@@ -1323,23 +1356,6 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
             /* (v2: THEIR HORROR FILMS, at the page's foot — the owner, 2026-12-10: "doesn't need a tab button… potentially at
                 the bottom of the screen also, similar to how Creator has past creations": the Creator's shelf, its look —
                 a strip of small covers, a tap opens one, "See all in Archive ›". None yet: nothing at all.) */
-            const shelfFilms = v2 && films.length ? (
-              <section className="hv-films" aria-labelledby="hv-films-h">
-                <div className="hv-films-h"><b id="hv-films-h">{t(set.shelf)}</b><a className="hv-films-all" href="/web/archive">{t("See all in Archive")} ›</a></div>
-                <div className="hv-films-strip">
-                  {films.map((f) => (
-                    <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id} title={f.title || name} aria-label={f.title || name}>
-                      {/* (THE FILM'S OWN PICTURE — the owner, 2026-12-12: the cast-portrait covers "don't look good, and they are repetitive": a frame
-                          of the film itself, its title over it; the poster only where no frame can be made) */}
-                      <span className="hv-films-thumb" style={{ backgroundImage: `url(${sceneOf(f)}), url(${coverOf(f)})` }}>
-                        {f.title ? <b className="hv-films-name">{f.title.replace(/^\s*horror film\s*[—–:-]\s*/i, "") || f.title}</b> : null}
-                        <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </section>
-            ) : null;
              // (v2's remaining options — captions, the narrator — stand just above Start, INSIDE this child: a new child of
              //  the pane would move every generated id drawn after it in the houses without v2)
              const opts = v2 && extras ? extras : null;

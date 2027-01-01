@@ -102,7 +102,7 @@ export function readSongSetup(raw: unknown): SongSetup | null {
     topic: s("topic", 600), genre: s("genre", 20), pace: s("pace", 12), seconds, aspect: aspect === "16:9" || aspect === "1:1" ? aspect : "9:16", lyrics: s("lyrics", 20),
     artist: s("artist", 2000), artistGender: o.artistGender === "f" ? "f" : "m", singVoice: o.singVoice === true, customArtists: people("customArtists"), cast: people("cast"),
     feat: (Array.isArray(o.feat) ? o.feat : []).filter((x): x is string => typeof x === "string").slice(0, 6).map((x) => x.slice(0, 2000)),
-    style: s("style", 30), lang: s("lang", 5), sound: s("sound", 300), set: s("set", 20), own: s("own", OWN_WORDS_MAX), ask: s("ask", 4000),
+    style: s("style", 30), lang: s("lang", 5), sound: s("sound", 300), set: s("set", 220), own: s("own", OWN_WORDS_MAX), ask: s("ask", 4000),
   };
 }
 /** A song's own id: 16 hex characters and nothing else (it becomes a file name). */
