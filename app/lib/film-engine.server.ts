@@ -51,7 +51,7 @@ import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
 import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
-import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
+import { GOOGLE_LANGS, SHORT_ENGINE_WORDS, SING_RATE, googleLines, googleSings, paceKey, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
 import { MOTION_GENTLE, MOTION_KEEPS_CAST, MOTION_NEGATIVE, fitFilter, fitScenesToSong, sceneSpans } from "./sung-fit";
 import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
@@ -756,7 +756,7 @@ function readSongLog(shopId: string): PastSong[] {
 function writeSongLog(shopId: string, song: PastSong): void {
   try {
     if (!song.title && !song.hook) return;
-    const next = [...readSongLog(shopId), { title: String(song.title || "").slice(0, 80), hook: String(song.hook || "").slice(0, 120) }].slice(-10);
+    const next = [...readSongLog(shopId), { title: String(song.title || "").slice(0, 80), hook: String(song.hook || "").slice(0, 120), beat: String(song.beat || "").slice(0, 160) }].slice(-10);
     fs.mkdirSync(path.dirname(songLogFile(shopId)), { recursive: true });
     fs.writeFileSync(songLogFile(shopId), JSON.stringify(next));
   } catch { /* a memory aid, never a failure */ }
@@ -1150,18 +1150,24 @@ export async function previewFilmTreatment(opts: {
   //    engine takes. (It used to be given "a line a scene" — six lines for 30 seconds — and had sung them
   //    all by 15–17 s: the first live videos of five-second scenes repeated their first half.)
   const fullSong = songEngineFor(videoSecs) === "full";
-  const fullLines = fullSongLines(videoSecs);
-  const songWords = songWordsFor(genreKey, videoSecs);
-  const sceneWords = sceneWordsFor(genreKey, sceneSec, videoSecs);
+  // WHO SINGS IT decides the count (mv-song.ts): Google's engine holds the length it is told, so its songs are counted in lines and
+  // words of their own, and their tempo is the song's — never moved to fit
+  const googleSong = !!genreKey && googleSings(genreKey) && GOOGLE_LANGS.includes(langCode);
+  const rateKey = paceKey(genreKey, langCode);
+  const fullLines = googleSong ? googleLines(videoSecs) : fullSongLines(videoSecs);
+  const songWords = songWordsFor(rateKey, videoSecs);
+  const sceneWords = sceneWordsFor(rateKey, sceneSec, videoSecs);
   // how much lyric falls in one scene — on the short engine a RANGE with both ends, said as lines too
   // (mv-song.ts sceneWordRange: "about 11 words" got 13-14, "about 11, never more than 13" got 7-9)
-  const sceneRange = sceneWordRange(genreKey, sceneSec, videoSecs);
+  const sceneRange = sceneWordRange(rateKey, sceneSec, videoSecs);
   const perScene = fullSong
     ? (sceneSec === 5 ? "1 line — half a line where the tempo is slow, 2 where it is fast" : "1-3 lines, by the tempo")
     : `between ${sceneRange.lo} and ${sceneRange.hi} words (${wordsAsLineCount(sceneWords)})`;
-  const songShape = fullSong
+  const songShape = fullSong && googleSong
+    ? `This video runs ${videoSecs} seconds and the song must END with it. THE COUNT (measured on this singer): about ${fullLines} short lyric lines in TOTAL — one either way at most, whatever the tempo — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: with fewer lines than scenes, a long line is broken at its breath across two neighbouring scenes, each part its own caption, and a part of four words or fewer counts as HALF a line. COUNT them before you answer: more and the last lines are cut off by the end of the video, fewer and the singer runs out early. Verses carry the story forward and a hook comes back two or three times — WRITE THE HOOK LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
+    : fullSong
     ? `This video runs ${videoSecs} seconds and the song must END with it. THE COUNT (measured on this singer): a sung line takes about two bars — or ONE bar when the tempo is under 80 bpm — and the first word comes about four seconds in. For ${videoSecs} seconds that is: ${tempoTable(videoSecs)} (a half-time trap or drill beat counts at 0.7 of its written tempo). Choose the tempo that suits THIS song, take ITS count, and write exactly that many short lyric lines in TOTAL — one either way at most — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: at a slow tempo there are fewer lines than scenes, so a long line is broken at its breath across two neighbouring scenes — each part is its own caption, and a part of four words or fewer counts as HALF a line. COUNT your lines against your tempo before you answer, and give that tempo in bpm in musicMood. More lines than the count and the last lines are cut off by the end of the video; fewer and the singer runs out early. (About ${fullLines} lines is the middle of the road.) Verses carry the story forward and a hook comes back two or three times — WRITE THE HOOK LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
-    : `This video runs ${videoSecs} seconds. In this genre the music engine sings about ${SING_RATE[genreKey] || 2.2} words a second and STOPS when the words run out, so the lyrics must be the right LENGTH: about ${songWords} words in TOTAL (${wordsAsLines(songWords)}), spread evenly — ${perScene} in every scene. Count them. Too few and the song ends before the video does; and never more than ${Math.min(SHORT_ENGINE_WORDS + 3, Math.round(songWords * 1.12))} words or 570 characters (the engine takes no more). ${shortCut ? "It is a short cut: one hook, with no verse to set it up." : "A short verse, a hook that comes back, a second short verse, the hook again — WRITE THE HOOK OUT each time it is sung."}`;
+    : `This video runs ${videoSecs} seconds. In this genre the music engine sings about ${SING_RATE[rateKey] || 2.2} words a second and STOPS when the words run out, so the lyrics must be the right LENGTH: about ${songWords} words in TOTAL (${wordsAsLines(songWords)}), spread evenly — ${perScene} in every scene. Count them. Too few and the song ends before the video does; and never more than ${Math.min(SHORT_ENGINE_WORDS + 3, Math.round(songWords * 1.12))} words or 570 characters (the engine takes no more). ${shortCut ? "It is a short cut: one hook, with no verse to set it up." : "A short verse, a hook that comes back, a second short verse, the hook again — WRITE THE HOOK OUT each time it is sung."}`;
   const captionShape = fullSong
     ? `• CAPTION — the SHORT lyric line${sceneSec === 5 ? "" : "s"} sung in THIS scene (${perScene}), separated by " / ". Read in order, all ${scenes} captions joined ARE the complete ${genreLabel} song, with the chorus written out each time it returns. EVERY scene has one — the song plays on through a cut scene — and a caption is ONLY words to be sung: never a note about the scene ("instrumental", "no chorus here", "dance break"). Authentic to ${genreLabel}.\n`
     // (both ends of the range are said: fewer and the song runs out before the video, more and each
@@ -1943,9 +1949,9 @@ export async function previewFilmTreatment(opts: {
       console.error(`[film] a song sheet came back with ${swept.fixed.length} stage note(s) in place of lyrics (scene ${swept.fixed.map((i) => i + 1).join(", ")}) — the hook is sung there`);
     }
   }
-  if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
-  if (songHard) parsed.musicMood = hardBrief(String(parsed.musicMood || ""));
-  if (tmpl.lipSyncSinger && fullSong && Array.isArray(parsed.scenes)) {
+  if (songHard) parsed.musicMood = hardBrief({ genre: genreKey, mood: String(parsed.musicMood || ""), asked: `${subgenreOf(genreKey, opts.songStyle)?.sound || ""} ${opts.songNote || ""}` });
+  if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { beat: String(parsed.musicMood || ""), title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
+  if (tmpl.lipSyncSinger && fullSong && !googleSong && Array.isArray(parsed.scenes)) {
     const caps = parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""));
     const lf = lineFit(caps, parsed.musicMood, videoSecs);
     if (lf.want != null && Math.abs(lf.off) >= 2) {
@@ -1957,7 +1963,7 @@ export async function previewFilmTreatment(opts: {
   let fitNote: FilmTreatment["lyricFit"];
   if (tmpl.lipSyncSinger && !fullSong) {
     const sung = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
-    const first = lyricFit(sung.map((s) => s.caption), genreKey, sceneSec, videoSecs);
+    const first = lyricFit(sung.map((s) => s.caption), rateKey, sceneSec, videoSecs);
     let now = first;
     let rounds = 0;
     let trouble = "";
@@ -1967,7 +1973,7 @@ export async function previewFilmTreatment(opts: {
         const sheet = sung.map((s, i) => `${i + 1}. [${lyricAsk(lyricWords(s.caption), now.lo, now.hi)}] ${s.caption || ""}`).join("\n");
         const refit =
           `These are the lyrics of a ${genreLabel} song for a ${videoSecs}-second music video — one entry for each of its ${sung.length} scenes (${sceneSec} seconds each), a scene's lines separated by " / ". In square brackets: how many words that scene has now, and what it needs.\n${sheet}\n` +
-          `In this genre the song is sung at about ${SING_RATE[genreKey] || 2.2} words a second, so EVERY scene needs between ${now.lo} and ${now.hi} words (${wordsAsLineCount(sceneWords)}). As written the song has ${now.total} words and needs about ${now.want} — ${now.total < now.want ? "it would run out before the video ends" : "its words could not all be sung in time"}.\n` +
+          `In this genre the song is sung at about ${SING_RATE[rateKey] || 2.2} words a second, so EVERY scene needs between ${now.lo} and ${now.hi} words (${wordsAsLineCount(sceneWords)}). As written the song has ${now.total} words and needs about ${now.want} — ${now.total < now.want ? "it would run out before the video ends" : "its words could not all be sung in time"}.\n` +
           // THREE LENGTHS of every scene, and the code picks: asked to rewrite to the range it went from 50
           // words to 94 ("needs 3 to 5 MORE" a scene, and it added eight). It cannot count — we can.
           `For EVERY scene write THREE versions of its lyric — the same meaning and the same rhyme at three LENGTHS: a short one of about ${Math.max(4, sceneWords - 3)} words, a middle one of about ${sceneWords} words, a long one of about ${sceneWords + 3} words — by tightening or lengthening its own lines. Keep the story, the order and the hook. ${ORIGINAL_LYRICS_RULE}${langWordsLine}\n` +
@@ -1981,7 +1987,7 @@ export async function previewFilmTreatment(opts: {
         if (!Array.isArray(vs) || vs.length !== sung.length || vs.some((v) => !Array.isArray(v))) { trouble = `the versions came back for ${Array.isArray(vs) ? vs.length : "no"} scenes of ${sung.length}`; continue; }
         // each scene keeps whichever of its versions — the one it has included — is nearest the length it needs
         const caps = sung.map((s, i) => pickLyric([s.caption || "", ...(vs[i] as unknown[]).map(tidy)], sceneWords));
-        const after = lyricFit(caps, genreKey, sceneSec, videoSecs);
+        const after = lyricFit(caps, rateKey, sceneSec, videoSecs);
         if (after.off < now.off) { sung.forEach((s, i) => { s.caption = caps[i]; }); now = after; trouble = ""; }
         else trouble = `no version of ${(vs as unknown[][]).map((v) => v.map((c) => lyricWords(tidy(c))).join("/")).join(" ").slice(0, 90)} words fitted better`;
       } catch (e) { trouble = `a rewrite could not be made: ${e instanceof Error ? e.message.slice(0, 100) : e}`; }

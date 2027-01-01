@@ -110,16 +110,20 @@ export async function musicBedToDisk(prompt: string): Promise<string> {
 }
 
 const LYRIA = "google/lyria-3-pro";
-/** That engine's one field: the length, the sound, then the words. */
-export const lyriaPrompt = (lyrics: string, style: string, seconds?: number): string =>
-  `A song about ${Math.round(seconds || 60)} seconds long. ${style} Vocals start within the first few seconds.\n\nPerform exactly these lyrics, in this order, once through:\n\n${lyrics}`;
+/** Google's engines take one field: the length, the sound, then the words. Told where the words must be over, they are (10, 20
+ *  and 30 s sheets were done by 10, 17 and 27-30 s); left to themselves they once chopped a line into a stutter ("the a one skips"). */
+export const lyriaPrompt = (lyrics: string, style: string, seconds?: number): string => {
+  const s = Math.round(seconds || 60);
+  const open = s < 30 ? `The words start in the first second and are all done by ${s} seconds; after them only the beat plays.` : `A song about ${s} seconds long.`;
+  return `${open} ${style} Vocals start ${s <= 30 ? "in the first second" : "within the first few seconds"}. One steady beat from the first second to the last: no stutter edits, no chopped or glitched vocals, no tape stops, no beat drop-outs.\n\nPerform exactly these lyrics, in this order, once through:\n\n${lyrics}`;
+};
 
 /** Generate a SUNG song (vocals + music) from lyrics via minimax/music-1.5 — the
  *  SAME engine the Anthem uses to sing — and return its ABSOLUTE disk path. For
  *  the Film engine's musical templates (music video, kids cartoon): a real sung
  *  track, not an instrumental bed. Falls back to music-01. Throws on total
  *  failure so the caller can fall back to musicBedToDisk. */
-export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number; /** mv-songcraft.ts fullSongEngine */ fullModel?: string; /** how long the video is */ seconds?: number } = {}): Promise<string> {
+export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number; /** mv-songcraft.ts fullSongEngine */ fullModel?: string; /** how long the video is */ seconds?: number; /** mv-songcraft.ts shortSongEngine */ shortModel?: string; /** the style as the old short engine takes it */ oldStyle?: string } = {}): Promise<string> {
   // music-1.5 HARD-CAPS lyrics at 600 characters (E006) — longer input is rejected
   // outright, so trim here. `prompt` is REQUIRED on every attempt (422 without).
   // MEASURED 2026-11-16 (music-1.5, rap style): it sings the lyrics ONCE, starting
@@ -131,7 +135,8 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
   const clean = raw.slice(0, 590);
   if (!clean) throw new Error("[sing] no lyrics");
   const style = stylePrompt || "catchy upbeat song with clear vocals";
-  const v15 = { model: "minimax/music-1.5", input: { lyrics: clean, prompt: style } as Record<string, unknown> };
+  const old = opts.oldStyle && !opts.fullLength ? opts.oldStyle : style;
+  const v15 = { model: "minimax/music-1.5", input: { lyrics: clean, prompt: old } as Record<string, unknown> };
   // FULL-LENGTH songs (the 1:00+ music-video lengths): music-2.5 takes 3,500 characters of lyrics and
   // sang a 30-line sheet as ONE 2:22 track (measured 2026-11-16), where 1.5 runs out at about a minute
   // and the video had to repeat the song. The owner heard that track and approved the sound. If 2.5 is
@@ -141,7 +146,8 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
   // (Google's takes everything in one prompt and holds the length it is told: 60 → 62–70 s, 120 → 124 s, measured 2027-01-01. It was
   //  heard in English only, so a sheet in another alphabet goes to the usual engine.)
   const google = opts.fullModel === LYRIA;
-  const first = !opts.fullModel || (google && /[^\p{Script=Latin}\p{M}\P{L}]/u.test(raw)) ? v25
+  const otherAlphabet = /[^\p{Script=Latin}\p{M}\P{L}]/u.test(raw);
+  const first = !opts.fullModel || (google && otherAlphabet) ? v25
     : google ? { model: LYRIA, input: { prompt: lyriaPrompt(raw.slice(0, 3400), style, opts.seconds) } as Record<string, unknown> }
     : { ...v25, model: opts.fullModel };
   let full = first;
@@ -176,7 +182,8 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
     }
     if (best) return best.file;
   }
-  for (const a of [v15, v15, { model: "minimax/music-01", input: { lyrics: clean, prompt: style } as Record<string, unknown> }]) {
+  const quick = opts.shortModel && !opts.fullLength && !otherAlphabet ? [{ model: opts.shortModel, input: { prompt: lyriaPrompt(raw.slice(0, 1200), style, opts.seconds || 30) } as Record<string, unknown> }] : [];
+  for (const a of [...quick, v15, v15, { model: "minimax/music-01", input: { lyrics: clean, prompt: old } as Record<string, unknown> }]) {
     try { return await save(audioUrlOf(await repPoll(await repCreate(a.model, a.input), 5 * 60_000, "sing"), a.model)); }
     catch (e) { errors.push((e as Error).message.slice(0, 160)); }
   }

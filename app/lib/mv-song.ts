@@ -33,7 +33,22 @@ export type SongEngine = "short" | "full";
  *  POP is set from the live videos, not the bench: three finished 30-second pop videos sang 59 words in
  *  29.0 s, 60 in 29.3 s and 55 in 28.8 s — 2.0 a second, where the long bench sheets gave 2.1-2.3. At 2.2
  *  each scene's words ran half a second late and the song's last line was cut by the end of the video. */
-export const SING_RATE: Record<string, number> = { rap: 3.2, rock: 3.2, pop: 2.05, rnb: 2.3, country: 2.0 };
+export const SING_RATE: Record<string, number> = {
+  // Google's engine (googleSings), measured 2027-01-01 on its 30-second takes: rap 66 words in 27 s, rock 40 in 29 s, R&B 46 in
+  // 29.5 s; pop from its one-minute take, 110 in 61 s. It keeps the length it is told: 10, 20 and 30 s sheets were done by 10, 17 and 27-30.
+  rap: 2.45, rock: 1.45, pop: 1.8, rnb: 1.6, country: 2.0,
+  // the engine before it, which still sings these where Google's does not (a sheet in another alphabet)
+  "rap@old": 3.2, "rock@old": 3.2, "pop@old": 2.05, "rnb@old": 2.3,
+};
+/** The genres Google's engine sings (the owner's ears, 2027-01-01: "3 on all" for rap and rock, "rnb google is the best",
+ *  pop "they are all good"). Country stays where he passed it. */
+export const googleSings = (genre: string | null | undefined): boolean => ["rap", "rock", "pop", "rnb"].includes(genre || "");
+/** …and only words in the Latin alphabet: the rest was never heard on it. */
+export const GOOGLE_LANGS = ["en", "es", "fr", "de"];
+/** The pace key of a genre in a language (SING_RATE): the old engine's where that is who will sing it. */
+export const paceKey = (genre: string, lang: string): string => (googleSings(genre) && !GOOGLE_LANGS.includes(lang) ? `${genre}@old` : genre);
+/** How many lines that engine is given for a video of a minute or more: about 4.6 s a line (12-14 lines in its 60-64 s takes). */
+export const googleLines = (videoSecs: number): number => Math.max(4, Math.round(videoSecs / 4.6));
 const DEFAULT_RATE = 2.2;
 
 /** The most words the short engine's lyric limit holds (590 characters ≈ 6 a word with its space). */
@@ -152,7 +167,7 @@ export const songEngineFor = (videoSecs: number): SongEngine => (videoSecs >= FU
  *  but never more than the engine takes. (Rap and rock fill that limit at about half a minute: a longer
  *  short-engine video in those genres ends on music, or on the hook again.) */
 export function songWordsFor(genre: string | null | undefined, videoSecs: number): number {
-  return Math.min(SHORT_ENGINE_WORDS, Math.max(8, Math.round(Math.max(5, videoSecs) * rateOf(genre) * 1.08)));
+  return Math.min(SHORT_ENGINE_WORDS, Math.max(8, Math.round(Math.max(5, videoSecs) * rateOf(genre) * (googleSings(genre) ? 0.95 : 1.08))));
 }
 
 /** How many lines the full-length engine is given for a video of this length. */

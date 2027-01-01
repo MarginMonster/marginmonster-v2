@@ -253,7 +253,7 @@ test("the song writer is told what each scene is filmed as, who sings, and when 
   assert.match(fn, /const videoSecs = scenes \* sceneSec;/);
   assert.match(fn, /const shortCut = videoSecs <= 20;/);
   assert.match(fn, /const fullSong = songEngineFor\(videoSecs\) === "full";/);
-  assert.match(fn, /const fullLines = fullSongLines\(videoSecs\);/);
+  assert.match(fn, /const fullLines = googleSong \? googleLines\(videoSecs\) : fullSongLines\(videoSecs\);/);
   // each scene comes back carrying what it was written as
   assert.match(fn, /\.\.\.\(tmpl\.lipSyncSinger \? \{ kind: outRoles\[i\] \} : \{\}\),/);
   // the pipeline picks its song engine with the SAME function the writer wrote the song for
@@ -261,31 +261,37 @@ test("the song writer is told what each scene is filmed as, who sings, and when 
 });
 
 test("the song is written to the length its engine will sing it at", async () => {
-  const { FULL_LINE_SECONDS, FULL_SONG_SECONDS, INTRO_KEEP_SECONDS, INTRO_MAX_SECONDS, SHORT_ENGINE_WORDS, SING_RATE, fitLyricLines, fullSongLines, introCut, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLines } = await import("../app/lib/mv-song.ts");
+  const { FULL_LINE_SECONDS, FULL_SONG_SECONDS, INTRO_KEEP_SECONDS, INTRO_MAX_SECONDS, SHORT_ENGINE_WORDS, SING_RATE, fitLyricLines, fullSongLines, introCut, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLines, googleLines, googleSings, paceKey } = await import("../app/lib/mv-song.ts");
   // MEASURED 2026-11-22 (the same nine-word lines in each genre's own style, timed word by word, the
   // short engine): rap 54 words in 17 s and 108 in 31 s; rock 78 in 24 s; pop 54 in 26 s, 81 in 37 s,
   // 108 in 46 s; R&B 78 in 33 s; country 54 in 34 s and 57 in 26 s. The first live 30-second videos were
   // given six lines and were out of words by 15–17 s — their second half repeated the first.
-  assert.ok(SING_RATE.rap >= 3 && SING_RATE.rap <= 3.6);
-  assert.ok(SING_RATE.rock >= 3 && SING_RATE.rock <= 3.4);
-  assert.ok(SING_RATE.pop >= 2 && SING_RATE.pop <= 2.4);
-  assert.ok(SING_RATE.rnb >= 2.1 && SING_RATE.rnb <= 2.5);
+  // (since 2027-01-01 that engine sings country, and the others only in a language Google's was never heard in: "@old")
+  assert.ok(SING_RATE["rap@old"] >= 3 && SING_RATE["rap@old"] <= 3.6);
+  assert.ok(SING_RATE["rock@old"] >= 3 && SING_RATE["rock@old"] <= 3.4);
+  assert.ok(SING_RATE["pop@old"] >= 2 && SING_RATE["pop@old"] <= 2.4);
+  assert.ok(SING_RATE["rnb@old"] >= 2.1 && SING_RATE["rnb@old"] <= 2.5);
+  assert.equal(paceKey("rap", "zh"), "rap@old"); assert.equal(paceKey("rap", "es"), "rap"); assert.equal(paceKey("country", "zh"), "country");
+  // GOOGLE'S ENGINE, measured on its own takes: rap 66 words by 27 s, rock 40 by 29 s, R&B 46 by 29.5 s. It ends where it is told,
+  // so its sheet fits INSIDE the video — what it is sent must not need longer than the video has
+  for (const g of ["rap", "rock", "pop", "rnb"]) for (const s of [10, 20, 30]) { const w = songWordsFor(g, s); assert.ok(w / SING_RATE[g] <= s && w / SING_RATE[g] >= s * 0.85, `${g} ${s}s: ${w} words`); }
+  assert.equal(googleLines(60), 13); assert.equal(googleLines(120), 26);
   assert.ok(SING_RATE.country >= 1.7 && SING_RATE.country <= 2.2);
   // 30 seconds of pop needs about 70 words — not the 45 or so of "a line a scene"
-  assert.ok(songWordsFor("pop", 30) >= 66 && songWordsFor("pop", 30) <= 76, String(songWordsFor("pop", 30)));
-  assert.ok(songWordsFor("pop", 20) >= 44 && songWordsFor("pop", 20) <= 52);
+  assert.ok(songWordsFor("pop@old", 30) >= 66 && songWordsFor("pop@old", 30) <= 76, String(songWordsFor("pop@old", 30)));
+  assert.ok(songWordsFor("pop@old", 20) >= 44 && songWordsFor("pop@old", 20) <= 52);
   assert.ok(songWordsFor("country", 30) >= 60);
   // every short-engine length: the words fit the engine, and — unless the engine's limit is what stops
   // them — last to the end of the video at the genre's pace
   for (const g of Object.keys(SING_RATE)) for (const s of MV_SECONDS) {
-    if (songEngineFor(s) !== "short") continue;
+    if (songEngineFor(s) !== "short" || googleSings(g)) continue;
     const w = songWordsFor(g, s);
     assert.ok(w <= SHORT_ENGINE_WORDS, `${g} ${s}s: ${w} words do not fit the short engine`);
     if (w < SHORT_ENGINE_WORDS) assert.ok(w / SING_RATE[g] >= s, `${g} ${s}s: ${w} words run out before the video ends`);
   }
   // rap and rock fill the engine at about half a minute
-  assert.equal(songWordsFor("rap", 30), SHORT_ENGINE_WORDS);
-  assert.ok(songWordsFor("rap", 20) < SHORT_ENGINE_WORDS);
+  assert.equal(songWordsFor("rap@old", 30), SHORT_ENGINE_WORDS);
+  assert.ok(songWordsFor("rap@old", 20) < SHORT_ENGINE_WORDS);
   // WHICH ENGINE: the full-length one always opens on about fifteen seconds of music (15.0 s without an
   // [Intro] tag, 16.8 s with one), so it is for a minute and up only
   assert.equal(FULL_SONG_SECONDS, 60);
@@ -294,12 +300,12 @@ test("the song is written to the length its engine will sing it at", async () =>
   assert.equal(fullSongLines(60), Math.round(60 / FULL_LINE_SECONDS));
   assert.equal(fullSongLines(120), 29);
   // a scene's share
-  assert.equal(sceneWordsFor("pop", 5), 10);
-  assert.equal(sceneWordsFor("rap", 5), 16);
+  assert.equal(sceneWordsFor("pop@old", 5), 10);
+  assert.equal(sceneWordsFor("rap@old", 5), 16);
   assert.equal(sceneWordsFor("country", 10), 20);
   // …which, where the engine's limit caps the song, is its share of what fits (30 s of rap: 95 words over six scenes)
-  assert.equal(sceneWordsFor("rap", 5, 30), 16);
-  assert.ok(sceneWordsFor("rap", 5, 45) <= 11, "45 s of rap cannot have 16 words a scene: the engine takes 95 in all");
+  assert.equal(sceneWordsFor("rap@old", 5, 30), 16);
+  assert.ok(sceneWordsFor("rap@old", 5, 45) <= 11, "45 s of rap cannot have 16 words a scene: the engine takes 95 in all");
   assert.equal(wordsAsLines(11), "1–2 short lines");
   assert.equal(wordsAsLines(30), "3–5 short lines");
   // the writer is told the words, per video and per scene, and that the engine stops when they run out
@@ -309,7 +315,7 @@ test("the song is written to the length its engine will sing it at", async () =>
   assert.match(fn, /STOPS when the words run out/);
   assert.match(fn, /EVERY scene has one — a cut scene too: the song does not stop for it/);
   assert.doesNotMatch(fn, /The music engine expands these lyrics into a full-length track/, "it does not — it stops, plays on without words, or makes words up");
-  assert.match(fn, /const sceneWords = sceneWordsFor\(genreKey, sceneSec, videoSecs\);/);
+  assert.match(fn, /const sceneWords = sceneWordsFor\(rateKey, sceneSec, videoSecs\);/);
 
   // THE OPENING: a song whose first word comes late is started a few seconds before it
   assert.equal(introCut(0.6), 0, "a song that starts singing at once is left alone");
@@ -360,8 +366,8 @@ test("lyrics are always new words — even when the brief names a famous song", 
 test("a scene's lyric is a range with both ends, and a sheet that misses it is counted and rewritten", async () => {
   const { lyricFit, lyricWords, sceneWordRange, sceneWordsFor, wordsAsLineCount } = await import("../app/lib/mv-song.ts");
   // the range: a word either side of what fits in the scene
-  assert.deepEqual(sceneWordRange("pop", 5, 30), { lo: 9, hi: 11 });
-  assert.deepEqual(sceneWordRange("rap", 5, 30), { lo: 15, hi: 17 });
+  assert.deepEqual(sceneWordRange("pop@old", 5, 30), { lo: 9, hi: 11 });
+  assert.deepEqual(sceneWordRange("rap@old", 5, 30), { lo: 15, hi: 17 });
   assert.deepEqual(sceneWordRange("country", 10, 30), { lo: 19, hi: 21 });
   // …said as lines the writer can count to
   assert.equal(wordsAsLineCount(11), "two lines of 5–6 words");
@@ -380,8 +386,8 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   const long = ["City lights spinning, we keep driving slow / Can't let go, can't let go", "Windows down, your hand in mine tonight / Streetlights kiss your eyes so bright", "Engine hums, the night won't let us sleep / This feeling's ours to keep", "I keep circling back to you, my love / Can't let go, can't let go", "Two hearts stuck in a midnight glow", "So drive with me till the morning shows / Can't let go, can't let go"];
   // 2) the same day, asked for "about 11, never more than 13": 8,9,7,9,9,8 — out of words at 23 seconds
   const short = ["City lights blur / we won't go home tonight", "Every mile we drive / keeps pulling you and I", "Hearts racing fast / under the neon sky", "I keep your name / lit up behind my eyes", "Can't let you go / can't let this feeling die", "Late night, we ride / forever you and I"];
-  const fitLong = lyricFit(long, "pop", 5, 30), fitShort = lyricFit(short, "pop", 5, 30);
-  assert.equal(fitLong.want, 6 * sceneWordsFor("pop", 5, 30));
+  const fitLong = lyricFit(long, "pop@old", 5, 30), fitShort = lyricFit(short, "pop@old", 5, 30);
+  assert.equal(fitLong.want, 6 * sceneWordsFor("pop@old", 5, 30));
   assert.equal(fitLong.total, 74);
   assert.deepEqual(long.map(lyricWords), [13, 13, 13, 14, 7, 14]);
   assert.ok(fitLong.off > 0, "too long: more than a tenth over, and four scenes past their ceiling");
@@ -389,7 +395,7 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   assert.ok(fitShort.off > 0, "too short: under nine-tenths of what the video needs");
   // 3) a sheet inside the range fits
   const right = ["City lights blur past the glass / we won't go home tonight", "Every single mile we drive / keeps pulling you and I", "Two hearts racing fast and free / under the neon sky", "I keep your name inside me / lit up behind my eyes", "I can't let you go tonight / can't let this feeling die", "It's a late night, we ride / forever, you and I"];
-  const fitRight = lyricFit(right, "pop", 5, 30);
+  const fitRight = lyricFit(right, "pop@old", 5, 30);
   assert.ok(right.every((c) => lyricWords(c) >= 9 && lyricWords(c) <= 12), right.map(lyricWords).join(","));
   assert.equal(fitRight.off, 0, `${fitRight.total} words`);
   assert.ok(fitRight.off < fitShort.off && fitRight.off < fitLong.off, "a rewrite that fits better is the one that is kept");
@@ -399,7 +405,7 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   const fn = engine.slice(engine.indexOf("export async function previewFilmTreatment"), engine.indexOf("// ---- Assembly"));
   assert.match(fn, /: `between \$\{sceneRange\.lo\} and \$\{sceneRange\.hi\} words \(\$\{wordsAsLineCount\(sceneWords\)\}\)`;/);
   assert.match(fn, /fewer than \$\{sceneRange\.lo\} and the song runs out before the video ends, more than \$\{sceneRange\.hi\} and they cannot be sung while the scene is on screen/);
-  assert.match(fn, /const first = lyricFit\(sung\.map\(\(s\) => s\.caption\), genreKey, sceneSec, videoSecs\);/);
+  assert.match(fn, /const first = lyricFit\(sung\.map\(\(s\) => s\.caption\), rateKey, sceneSec, videoSecs\);/);
   // …and while it is off it is rewritten — the lyrics only, twice at most, EVERY SCENE TOLD HOW MANY WORDS
   // IT IS OVER OR SHORT. (3) the third live sheet, the same day: told the range AND rewritten once with
   // each scene's count beside it, it still came back 7,8,7,7,6,7 — forty-two words. The writer cannot
@@ -409,7 +415,7 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   assert.equal(lyricAsk(14, 10, 12), "14 words — needs 2 to 4 FEWER");
   assert.equal(lyricAsk(11, 10, 12), "11 words — the right length, leave it as it is");
   const third = ["Late night lights / keep pulling us in", "We keep on driving / can't let this go", "Hearts racing wild / under neon skies", "I hear you calling / out my name", "Streetlights flicker / hold on tight", "Two hearts drifting / never letting go"];
-  assert.ok(lyricFit(third, "pop", 5, 30).off >= 10, "well short of the fifty-four a 30-second pop video needs at the least");
+  assert.ok(lyricFit(third, "pop@old", 5, 30).off >= 10, "well short of the fifty-four a 30-second pop video needs at the least");
   assert.match(fn, /while \(sung\.length && now\.off > 0 && rounds < 2\) \{/);
   assert.match(fn, /`\$\{i \+ 1\}\. \[\$\{lyricAsk\(lyricWords\(s\.caption\), now\.lo, now\.hi\)\}\] \$\{s\.caption \|\| ""\}`/);
   // (4) asked to add "3 to 5 MORE" words to each scene of a fifty-word sheet, it came back with NINETY-FOUR.
@@ -424,10 +430,10 @@ test("a scene's lyric is a range with both ends, and a sheet that misses it is c
   assert.equal(pickLyric(["", "only one"], 11), "only one");
   // the fifty-word sheet, given three lengths a scene, comes right
   const fifty = ["City lights blur / we keep driving on", "Can't let you go / tangled in this song", "I keep chasing shadows / of the love we used to know", "Midnight calls your name / heart won't let it show", "Headlights on the glass / we're caught in afterglow", "Can't let you go / this city knows"];
-  assert.equal(lyricFit(fifty, "pop", 5, 30).total, 50);
+  assert.equal(lyricFit(fifty, "pop@old", 5, 30).total, 50);
   const three = (c: string) => [c.split(" / ")[0], `${c} tonight oh`, `${c} tonight, oh, hold on to me now`];
   const picked = fifty.map((c) => pickLyric([c, ...three(c)], sceneWordsFor("pop", 5, 30)));
-  assert.equal(lyricFit(picked, "pop", 5, 30).off, 0, picked.map(lyricWords).join(","));
+  assert.equal(lyricFit(picked, "pop@old", 5, 30).off, 0, picked.map(lyricWords).join(","));
   assert.match(fn, /For EVERY scene write THREE versions of its lyric — the same meaning and the same rhyme at three LENGTHS: a short one of about \$\{Math\.max\(4, sceneWords - 3\)\} words, a middle one of about \$\{sceneWords\} words, a long one of about \$\{sceneWords \+ 3\} words/);
   assert.match(fn, /const caps = sung\.map\(\(s, i\) => pickLyric\(\[s\.caption \|\| "", \.\.\.\(vs\[i\] as unknown\[\]\)\.map\(tidy\)\], sceneWords\)\);/);
   // the picks are kept only if the sheet then fits better, and there must be versions for every scene
