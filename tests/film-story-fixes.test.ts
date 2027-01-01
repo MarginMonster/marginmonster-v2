@@ -151,7 +151,8 @@ test("a music video's solo scene is drawn in the VIDEO'S shape, not the referenc
   assert.equal(count(mv, "${senseNote}${fillNote}` }), SOLO_EDIT_MAX, asp)"), 2, "the storyboard's still and a re-rolled one");
   assert.ok(!mv.includes("${senseNote}${fillNote}` }), SOLO_EDIT_MAX)"));
   // the reference pictures themselves (the styled cast, the artist-with-prop anchor) keep their own shape
-  assert.equal(count(mv, "editSubjectIntoScene("), 6);
+  // (seven since 2027-01-01: the group mended — wholeGroup — which is drawn in the video's shape too)
+  assert.equal(count(mv, "editSubjectIntoScene("), 7); assert.ok(mv.includes("seen.others - seen.match), SOLO_EDIT_MAX, asp)"));
 });
 
 test("every new line is translated", () => {

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import { SING_RATE, SONG_LANGS, googleSings, songLangFor, songLangOf, songWordsFor } from "../app/lib/mv-song.ts";
 import { SUBGENRES, hardBrief, hitsHard } from "../app/lib/mv-songcraft.ts";
 import { GENRE_PACE } from "../app/lib/mv-pace.ts";
-import { addOthersPrompt, castFaults, castFix, castMotionLine, castStillPrompt, clearAir, othersAsked, othersCount, soloEditPrompt, soloStillPrompt } from "../app/lib/mv-cast.ts";
+import { addOthersPrompt, othersCheckPrompt, othersPhrase, othersWrong, parseOthersCheck, castFaults, castFix, castMotionLine, castStillPrompt, clearAir, othersAsked, othersCount, soloEditPrompt, soloStillPrompt } from "../app/lib/mv-cast.ts";
 import { readSongSetup } from "../app/lib/mv-own-song.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -64,7 +64,7 @@ test("six women in balaclavas are in the picture, kept by the check, and told to
   const two = castStillPrompt({ genre: "Rap / Hip-Hop", role: "perform", frame: "a medium shot", visual, costars: 1, micOk: false });
   assert.ok(!/EXACTLY two DIFFERENT/.test(two) && /AND the other people the setting names/.test(two));
   assert.equal(othersCount(visual), 6); assert.equal(othersCount("her crew of bikers"), 0); assert.equal(othersCount("12 backup dancers"), 12);
-  assert.match(solo, /EXACTLY 6 of them/); assert.match(solo, /7 people in all/);
+  assert.match(solo, /EXACTLY 6 women in black balaclavas/); assert.match(solo, /7 people in all/);
   assert.ok(castFaults({ people: 5, mic: "none", seen: [true] }, 1, false, true, false, 6) > 0, "four of the six is not six");
   assert.match(castFix({ people: 5, mic: "none", seen: [true] }, 1, false, true, undefined, 6), /there must be 7/);
   assert.equal(castFaults({ people: 7, mic: "none", seen: [true] }, 1, false, true, false, 6), 0);
@@ -81,10 +81,26 @@ test("six women in balaclavas are in the picture, kept by the check, and told to
 
 test("a picture that came back short has exactly the missing ones added", () => {
   const p = addOthersPrompt("a parking garage, six women in black balaclavas", 4, 6, 1);
-  assert.match(p, /four other people already in it/); assert.match(p, /Add exactly 2 more/); assert.match(p, /group is 6/); assert.match(p, /7 people in all/);
+  assert.match(p, /Add exactly 2 more so that there are 6/); assert.match(p, /women in black balaclavas/); assert.match(p, /7 people in all/); assert.ok(!/CHANGE the other people/.test(p));
+  // (and where they are the WRONG people, everybody else is changed into them)
+  const w = addOthersPrompt("a parking garage, six women in black balaclavas", 7, 6, 1, 7);
+  assert.match(w, /CHANGE the other people/); assert.match(w, /Take 1 of them out/);
   assert.ok(addOthersPrompt("x ".repeat(300), 1, 12, 3).length < 860, "fits the picture call");
   const src = read("app/lib/music-video-pipeline.server.ts");
   assert.equal(src.split("await wholeGroup(img,").length - 1, 2, "the storyboard and one scene redrawn");
+});
+
+test("the group is named in the scene's own words, and looked at: strangers in party dresses are not six women in balaclavas", () => {
+  const who = "young women in black balaclavas and tracksuits";
+  assert.equal(othersPhrase("Medium shot at night: he raps to camera, six young women in black balaclavas and tracksuits standing motionless in a V behind him."), who);
+  assert.equal(othersPhrase("six young women in black balaclavas and tracksuits lined up beside it"), who);
+  assert.equal(othersPhrase("two of the six women in black balaclavas blurred behind him"), "women in black balaclavas");
+  assert.equal(othersPhrase("3 backup dancers wearing gold"), "backup dancers wearing gold");
+  assert.equal(othersPhrase("the artist alone on a rooftop"), "");
+  assert.match(soloEditPrompt({ role: "perform", frame: "a medium shot", visual: `night, he raps, six ${who} standing behind him`, micOk: false }), /EXACTLY 6 young women in black balaclavas and tracksuits — EVERY one of the 6/);
+  assert.match(othersCheckPrompt(who), /does NOT match/);
+  assert.deepEqual(parseOthersCheck('I see… {"others": 7, "match": 0}'), { others: 7, match: 0 }); assert.equal(parseOthersCheck("no idea"), null);
+  assert.equal(othersWrong({ others: 6, match: 6 }, 6), 0); assert.ok(othersWrong({ others: 6, match: 0 }, 6) > othersWrong({ others: 6, match: 5 }, 6)); assert.equal(othersWrong({ others: 7, match: 7 }, 6), 1);
 });
 
 test("the picker ticks everybody who is picked, and 'Leave it empty' only while nobody is", () => {

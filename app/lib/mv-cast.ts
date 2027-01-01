@@ -192,14 +192,16 @@ export function castStillPrompt(o: {
     : `the artist (the person in the ${ORDINALS[0]} reference image) with ${others}, each doing what the setting describes, ${dress}`;
   // ("DIFFERENT": told only the count, the model made the count with the artist twice and a co-star
   //  missing, and with two co-stars blended into one — the first live storyboard, 2026-11-21)
-  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. ${othersAsked(o.visual) ? `${COUNT_WORD[n].replace(/^./, (x) => x.toUpperCase())} DIFFERENT people from the reference images, each shown ONCE, AND the other people the setting names.${countLine(o.visual, n)}` : `EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE`}: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}.${clearAir(o.visual)}`;
+  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. ${othersAsked(o.visual) ? `${COUNT_WORD[n].replace(/^./, (x) => x.toUpperCase())} DIFFERENT people from the reference images, each shown ONCE, AND the other people the setting names.${countLine(o.visual, n)}` : `EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE`}: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}.`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const roomWith = (h: string): number => CAST_PROMPT_MAX - h.length - tail.length - 12;
   const plain = headWith(CUT_SCENE_DRESSED);
   const head = performing || roomWith(plain) >= CUT_SCENE_SETTING_MIN ? plain : headWith("each with their own face, hair and clothes");
-  const room = Math.max(80, roomWith(head));
+  // (clear air is said only while the setting keeps its room: a ride in a car has none to spare)
+  const air = clearAir(o.visual), airFits = roomWith(head) - air.length >= Math.min(o.visual.length, CUT_SCENE_SETTING_MIN);
+  const room = Math.max(80, roomWith(head) - (airFits ? air.length : 0));
   // (no closing full stop: the picture call adds its own before the identity lock)
-  return `${head} Setting: ${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}${tail ? `. ${tail}` : ""}`;
+  return `${head}${airFits ? air : ""} Setting: ${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}${tail ? `. ${tail}` : ""}`;
 }
 
 /** The still for a shot of the artist ALONE that is composed from their reference picture (any shape).
@@ -207,7 +209,7 @@ export function castStillPrompt(o: {
  *  microphone rule is said before the setting, where it is read. */
 export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
-  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}${othersAsked(o.visual) ? "; the other people the setting names are all there too, dressed as it says, just behind and beside them" : ""}.${countLine(o.visual, 1)}${clearAir(o.visual)} ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}.`;
+  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}${othersAsked(o.visual) ? "; the other people the setting names are all there too, just behind and beside them" : ""}.${countLine(o.visual, 1)}${clearAir(o.visual)} ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}.`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const room = Math.max(80, CAST_PROMPT_MAX - head.length - tail.length - 12);
   return `${head} Setting: ${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}${tail ? `. ${tail}` : ""}`;
@@ -216,7 +218,7 @@ export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: strin
 /** The same shot made the other way: the artist's own picture EDITED into the scene (the upright path the
  *  approved videos were made on). Who they are, the microphone rule, the framing, then as much of the
  *  setting as fits — it used to lose most of a long setting to the length limit, mid-sentence. */
-export const SOLO_EDIT_MAX = 860;
+export const SOLO_EDIT_MAX = 1100; // (860 until a group had to be named outright: the setting was what got cut)
 export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
   // (on a stage the model, left to itself, holds the microphone right at the mouth — and the mouth is what
@@ -224,7 +226,7 @@ export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: strin
   const mic = (o.micOk && performing ? " If they hold a microphone it stays LOW at the chest — the mouth fully visible." : " NO microphone anywhere.") + clearAir(o.visual);
   // ("whatever the setting says": the wardrobe is locked, and a setting that mentioned a jacket had dressed
   //  the singer in it)
-  const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names, dressed as it says.${countLine(o.visual, 1)}` : "";
+  const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names.${countLine(o.visual, 1)}${performing ? " The camera is CLOSE: the artist fills the frame, cut off at mid-thigh by its bottom edge — no empty floor in front of them — and the others stand right behind." : ""}` : "";
   const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${group}${mic} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
   const tail = (o.extra || "").trim();
   const room = Math.max(90, Math.min(300, SOLO_EDIT_MAX - head.length - tail.length - 4));
@@ -247,19 +249,43 @@ export function othersCount(visual: string | null | undefined): number {
   const n = /^\d/.test(m[1]) ? Number(m[1]) : NUMBERS.indexOf(m[1].toLowerCase());
   return n >= 2 && n <= 12 ? n : 0;
 }
-/** …said so that they are counted: how many there are, and where they stand. */
+/** WHO they are, in the scene's own words: "young women in black balaclavas and tracksuits". Named outright wherever they are asked
+ *  for: with "dressed as it says" and the setting at the end, four scenes of six came back with people in hoodies and party dresses
+ *  (the first video made through the app, 2027-01-01). */
+export function othersPhrase(visual: string | null | undefined): string {
+  const s = String(visual || "");
+  const m = new RegExp("(?:[\\w'-]+\\s+){0,4}?\\b(?:" + GROUP + "|crew|gang|choir|band|entourage|squad|troupe|posse|crowd)\\b(?:\\s+(?:in|with|wearing|dressed)\\s+[^,.;:]+)?", "i").exec(s.replace(new RegExp("^.*?\\b(?=(?:" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:[\\w'-]+\\s+){0,4}?(?:" + GROUP + ")\\b)", "i"), ""));
+  if (!m) return "";
+  const words = m[0].replace(new RegExp("^(?:" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:of\\s+the\\s+(?:\\w+\\s+)?(?=(?:[\\w'-]+\\s+)*?(?:" + GROUP + ")))?", "i"), "").split(/\s+/);
+  // (their clothes, not what they do next: "…and tracksuits following in formation")
+  const stop = words.findIndex((w, i) => i > 1 && /^(?:\w{3,}ing|lined|blurred|seated|stand|sit|lean|dance|walk|move|behind|around|beside|near|on|at|by|under|who|that|all|moving)$/i.test(w) && !/^(?:clothing|wearing|matching|evening|wedding|riding|boxing|running|training)$/i.test(w));
+  return words.slice(0, stop > 0 ? stop : 14).join(" ").trim();
+}
+/** …said so that they are counted: who, how many there are, and where they stand. */
 const countLine = (visual: string, cast: number): string => {
-  const n = othersCount(visual);
-  if (!n) return "";
+  const n = othersCount(visual), who = othersPhrase(visual);
+  if (!n) return who ? ` The other people: ${who} — EVERY one of them looks exactly like that.` : "";
   const left = Math.ceil(n / 2), right = n - left;
-  return ` EXACTLY ${n} of them, every one clearly visible — ${left} to the left and ${right} to the right — so ${n + cast} people in all.`;
+  return ` The other people: EXACTLY ${n} ${who} — EVERY one of the ${n} looks exactly like that, all clearly visible, ${left} to the left and ${right} to the right, so ${n + cast} people in all.`;
 };
-/** THE PICTURE CAME BACK SHORT — what it is asked for then: the same picture with exactly the missing ones added. (Told "EXACTLY 6 of
- *  them" twice, the picture model drew four; handed that picture and these words, it added the two and touched nothing else.) */
-export function addOthersPrompt(visual: string, have: number, want: number, cast: number): string {
-  const add = want - have, left = Math.ceil(add / 2), right = add - left;
-  const where = add === 1 ? "just behind the artist's shoulder" : `${NUMBERS[left] || left} just behind the artist's left shoulder and ${NUMBERS[right] || right} just behind the right`;
-  return `Keep this photograph exactly as it is: the same artist in front, same pose, same clothes, same place, same light, and the ${have > 0 ? `${NUMBERS[have] || have} other people already in it` : "same framing"}. Add exactly ${add} more so that the group is ${want}: ${where}, dressed exactly like the others. The scene: ${cutAtWord(visual, 260)}. ${want + cast} people in all, each clearly visible and different.${clearAir(visual)} No text, no logos.`;
+/** IS IT THEM? Counting heads let six strangers in party dresses pass for six women in balaclavas. */
+export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Of ALL the other people, including small ones in the distance: how many are there, and how many of them truly match this description in every visible detail (clothes, masks, hats): "${who}"? Someone who should have a mask or a costume and does not, does NOT match. Answer with ONLY this JSON: {"others": <number>, "match": <number>}`;
+export function parseOthersCheck(raw: string): { others: number; match: number } | null {
+  try { const j = JSON.parse((/\{[^{}]*\}/.exec(raw || "") || [""])[0]) as { others?: unknown; match?: unknown }; const others = Number(j.others), match = Number(j.match); return Number.isFinite(others) && Number.isFinite(match) && others >= 0 && match >= 0 ? { others, match: Math.min(match, others) } : null; } catch { return null; }
+}
+/** How far the group is from what was asked for: 0 = exactly them. */
+export const othersWrong = (r: { others: number; match: number }, want: number): number => Math.abs(want - r.match) + Math.max(0, r.others - r.match);
+/** THE PICTURE CAME BACK SHORT, OR WITH THE WRONG PEOPLE — what it is asked for then: the same picture with exactly the missing ones
+ *  added, or with everybody else changed into who was asked for. (Told "EXACTLY 6 of them" twice, the picture model drew four; handed
+ *  that picture and these words, it added the two and touched nothing else.) */
+export function addOthersPrompt(visual: string, have: number, want: number, cast: number, wrong = 0): string {
+  const who = othersPhrase(visual) || "people dressed exactly like the others", add = want - have;
+  const keep = "Keep this photograph as it is: the same artist, same face, same pose, same clothes, same place, same light.";
+  const left = Math.ceil(add / 2), right = add - left;
+  const where = add === 1 ? "just behind the artist's shoulder" : `${NUMBERS[left] || left} on the artist's left and ${NUMBERS[right] || right} on the right`;
+  const change = wrong > 0 || add <= 0 ? ` CHANGE the other people: every single person who is not the artist is now one of ${want} ${who}. Nobody else is in the picture.` : "";
+  const more = add > 0 ? ` Add exactly ${add} more so that there are ${want}: ${where}, close enough to be clearly seen.` : add < 0 ? ` Take ${-add} of them out so that exactly ${want} are left.` : "";
+  return `${keep}${change}${more} All ${want} look exactly like this: ${who}. ${want + cast} people in all, each clearly visible.${clearAir(visual)} No text, no logos.`;
 }
 /** CLEAR AIR (the owner, 2027-01-01: "That one has the ai sewer smoke"): picture and video models hang smoke in every night scene.
  *  None, unless the scene itself asks for it. */

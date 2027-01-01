@@ -36,7 +36,7 @@ import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } 
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX,
-  MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCount, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
+  MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
 import { gritFilter, gritLayer } from "./mv-feature";
@@ -713,17 +713,28 @@ async function castStill(o: {
 /** AS MANY PEOPLE AS WAS ASKED FOR (the owner, 2027-01-01: "someone wants a clip with 6 girls in baclavas" · "They think it, we can make
  *  it type of deal"): a scene that says how many others are in it is counted, and a picture that came back short has exactly the
  *  missing ones added — once, and kept only when a second look says there are more. Anything that goes wrong: the picture as it was. */
-async function wholeGroup(img: string, visual: string, cast: number, asp: "9:16" | "16:9" | "1:1", abs: (u: string | null | undefined) => string | null, tag: string): Promise<string> {
-  const want = othersCount(visual);
-  if (!want) return img;
+async function wholeGroup(img: string, visual: string, cast: number, asp: "9:16" | "16:9" | "1:1", abs: (u: string | null | undefined) => string | null, tag: string): Promise<{ img: string; wrong: number }> {
+  const want = othersCount(visual), who = othersPhrase(visual);
+  if (!want || !who) return { img, wrong: 0 };
+  // (the cast beside the artist are not "others": they are taken off the count, never off the match)
+  const look = async (u: string) => {
+    const r = parseOthersCheck(String(await anthropicVision(othersCheckPrompt(who), [abs(u) || u], { maxTokens: 300, model: "claude-sonnet-4-6" })));
+    return r ? { others: Math.max(r.match, r.others - (cast - 1)), match: r.match } : null;
+  };
+  let best = img, left = 0;
   try {
-    const seen = await readCast(abs(img) || img, []);
-    if (!seen || seen.people >= want + cast || seen.people < cast) return img;
-    const more = await editSubjectIntoScene(abs(img) || img, addOthersPrompt(visual, seen.people - cast, want, cast), SOLO_EDIT_MAX, asp);
-    const after = more ? await readCast(abs(more) || more, []) : null;
-    console.log(`[musicvideo] ${tag}: ${seen.people - cast} of the ${want} others asked for; with the rest added: ${after ? after.people - cast : "not read"}`);
-    return more && after && after.people > seen.people ? more : img;
-  } catch (e) { console.error(`[musicvideo] ${tag}: the group was not counted: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return img; }
+    let seen = await look(img);
+    if (!seen) return { img, wrong: 0 };
+    left = othersWrong(seen, want);
+    for (let attempt = 0; attempt < 2 && left > 0; attempt++) {
+      const more = await editSubjectIntoScene(abs(best) || best, addOthersPrompt(visual, seen.others, want, cast, seen.others - seen.match), SOLO_EDIT_MAX, asp);
+      const after = more ? await look(more) : null;
+      console.log(`[musicvideo] ${tag}: ${seen.match} of the ${want} asked for (${who.slice(0, 60)}), ${seen.others} others in all; mended: ${after ? `${after.match} of ${after.others}` : "not read"}`);
+      if (!more || !after || othersWrong(after, want) >= left) break;
+      best = more; seen = after; left = othersWrong(after, want);
+    }
+  } catch (e) { console.error(`[musicvideo] ${tag}: the group was not checked: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  return { img: best, wrong: left };
 }
 
 /** Build the per-scene SEED stills (the storyboard): the hero portrait → a locked single-animal
@@ -935,7 +946,7 @@ async function buildMusicVideoSeeds(p: {
       if (again && !(await stillHasBars(again))) img = again;
       else { faults = 2; reading = { bars: true }; console.log(`[musicvideo] scene ${i + 1}: the still has black bars round it, and so did a second try`); }
     }
-    if (img) img = await wholeGroup(img, s.visual, multiCast ? otherRefs.length + 1 : 1, asp, abs, `scene ${i + 1}`);
+    if (img) { const g6 = await wholeGroup(img, s.visual, multiCast ? otherRefs.length + 1 : 1, asp, abs, `scene ${i + 1}`); img = g6.img; if (g6.wrong > 0) faults = Math.max(faults || 0, g6.wrong); }
     // Last resort = a scene-only render at the CHOSEN aspect (distinct per scene, correct shape) — NEVER
     // the portrait fallback that produced the duplicate 9:16 stills.
     if (!img) { try { img = await renderCreativeSeed(`A cinematic ${g.label} music-video shot: ${shot.frame}, ${s.visual}. ${g.look}. ${REALISM}`, asp); } catch { /* keep null */ } }
@@ -1091,7 +1102,7 @@ export async function rerollMusicVideoScene(opts: {
       else { faults = 2; reading = { bars: true }; }
     }
   }
-  if (img) img = await wholeGroup(img, opts.sceneVisual, multiCast ? costarRefs.length + 1 : 1, asp, abs, `scene ${opts.sceneIndex + 1} (again)`);
+  if (img) { const g6 = await wholeGroup(img, opts.sceneVisual, multiCast ? costarRefs.length + 1 : 1, asp, abs, `scene ${opts.sceneIndex + 1} (again)`); img = g6.img; if (g6.wrong > 0) faults = Math.max(faults || 0, g6.wrong); }
   if (propKey && propRef && !multiCast) {
     const cur = img ? abs(img) : null;
     if (!cur || !(await sceneShowsProp(cur, noun))) {
