@@ -126,7 +126,7 @@ async function prepareSample(buf: Buffer): Promise<{ name: string; seconds: numb
 
 /** The background half: clone, speak one line with the new voice (that line is the picker's ▶ preview,
  *  and a real TTS call is also what stops MiniMax reaping an unused voice after 7 days), mark ready. */
-async function runClone(rowId: string, sampleName: string, base: string): Promise<void> {
+async function runClone(rowId: string, sampleName: string, base: string, attach?: { shopId: string; avatarId: string } | null): Promise<void> {
   try {
     const out = (await repPoll(await repCreate("minimax/voice-cloning", {
       voice_file: `${base}/renders/${sampleName}`,
@@ -151,11 +151,28 @@ async function runClone(rowId: string, sampleName: string, base: string): Promis
     }
     await db.voiceClone.update({ where: { id: rowId }, data: { status: "ready", voiceId, previewFile, error: null } });
     console.log(`[voice-clone] ${rowId} ready`);
+    if (attach) await attachVoice(attach.shopId, attach.avatarId, voiceId);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(`[voice-clone] ${rowId} failed: ${msg.slice(0, 200)}`);
     await db.voiceClone.update({ where: { id: rowId }, data: { status: "failed", error: msg.slice(0, 300) } }).catch(() => null);
   }
+}
+
+/** A VOICE RECORDED FOR SOMEONE IS SAVED TO THEM (the owner, 2026-12-31: "I know for a fact that I recorded a Daniel voice,
+ *  so if its not there then the shits broke"). It was: a recording made on a person's page only joined the list of voices,
+ *  and a separate "Save voice" had to be pressed after it — leave the page first and the finished voice was on nobody.
+ *  Now whoever it was recorded for gets it the moment it is ready, here on the server, page open or not. Never throws:
+ *  the voice itself is made and stays in the list whatever happens. */
+async function attachVoice(shopId: string, avatarId: string, voiceId: string): Promise<void> {
+  try {
+    const cav = await import("./custom-avatars.server");
+    if (cav.isCustomAvatarId(avatarId)) {
+      const r = await db.customAvatar.updateMany({ where: { id: avatarId.slice(cav.CUSTOM_PREFIX.length), shopId }, data: { voiceId } });
+      if (!r.count) return;
+    } else await cav.setStockVoice(shopId, avatarId, voiceId);
+    console.log(`[voice-clone] saved to ${avatarId}`);
+  } catch (e) { console.error(`[voice-clone] could not be saved to ${avatarId}: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
 }
 
 /** Start a clone from an uploaded / recorded sample. Validates and converts the audio in-request (fast,
@@ -164,6 +181,8 @@ async function runClone(rowId: string, sampleName: string, base: string): Promis
  *  merchant has confirmed the voice is theirs or that they have the speaker's permission. */
 export async function startVoiceClone(opts: {
   shopId: string; audio: Buffer; label?: string; gender?: string; consent: boolean; base: string;
+  /** who it was recorded for — it is saved to them when it is ready (attachVoice) */
+  forAvatar?: string | null;
 }): Promise<{ id: string; seconds: number }> {
   if (!opts.consent) throw new Error("Confirm it's your voice (or that you have permission) first.");
   if (!opts.base) throw new Error("Voice cloning isn't available right now.");
@@ -181,7 +200,8 @@ export async function startVoiceClone(opts: {
       consentAt: new Date(),
     },
   });
-  void runClone(row.id, sample.name, opts.base);
+  const avatarId = (opts.forAvatar || "").trim();
+  void runClone(row.id, sample.name, opts.base, avatarId ? { shopId: opts.shopId, avatarId } : null);
   return { id: row.id, seconds: Math.round(sample.seconds) };
 }
 

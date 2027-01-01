@@ -1004,7 +1004,7 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
           <h3 className="pc-vtitle" ref={voiceTitleRef} tabIndex={-1}>{t("Choose a voice")}</h3>
           <p className="pc-vsub">{t("Tap ▶ to hear one. {name} keeps the voice they have until you save.", { name: c.name })}</p>
           {fetcher.data?.error ? <p className="pc-err" role="alert">{fetcher.data.error}</p> : null}
-          <VoicePicker gender={gender} value={pendingVoice} onChange={setPendingVoice} myVoices={myVoices} canMake={canMakeVoice} showAll characterKind={characterKind}
+          <VoicePicker gender={gender} value={pendingVoice} onChange={setPendingVoice} myVoices={myVoices} canMake={canMakeVoice} showAll characterKind={characterKind} forAvatar={{ id: c.id, name: c.name }}
             signature={c.signature ? { name: c.name, sample: c.signature.sample || undefined } : undefined} />
          </div>
          <div className="pc-sec pc-acts pc-vfoot">

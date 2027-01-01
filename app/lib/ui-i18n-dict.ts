@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Usually under a minute. It saves to {name} by itself — you can leave this page.": "Suele tardar menos de un minuto. Se guarda en {name} sola: puedes salir de esta página.",
   "{name} has no voice on their card yet, so a studio singer sings this.": "{name} aún no tiene voz en su ficha, así que canta un cantante de estudio.",
   "Give them a voice": "Darle una voz",
   "Save to Home Screen": "Guardar en pantalla de inicio",
@@ -5308,6 +5309,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Usually under a minute. It saves to {name} by itself — you can leave this page.": "Moins d'une minute en général. Elle s'enregistre toute seule pour {name} : vous pouvez quitter cette page.",
   "{name} has no voice on their card yet, so a studio singer sings this.": "{name} n'a pas encore de voix sur sa fiche : un chanteur de studio chante donc ce titre.",
   "Give them a voice": "Lui donner une voix",
   "Save to Home Screen": "Ajouter à l’écran d’accueil",
@@ -10590,6 +10592,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Usually under a minute. It saves to {name} by itself — you can leave this page.": "Meist unter einer Minute. Sie wird automatisch bei {name} gespeichert – du kannst die Seite verlassen.",
   "{name} has no voice on their card yet, so a studio singer sings this.": "{name} hat noch keine Stimme auf der Karte, deshalb singt ein Studiosänger.",
   "Give them a voice": "Stimme geben",
   "Save to Home Screen": "Zum Home-Bildschirm",
@@ -15882,6 +15885,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Usually under a minute. It saves to {name} by itself — you can leave this page.": "通常不到一分钟。它会自动保存给 {name}，你可以离开此页面。",
   "{name} has no voice on their card yet, so a studio singer sings this.": "{name} 的卡片上还没有声音，所以由录音室歌手演唱。",
   "Give them a voice": "为其添加声音",
   "Save to Home Screen": "添加到主屏幕",
@@ -21224,6 +21228,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Usually under a minute. It saves to {name} by itself — you can leave this page.": "عموماً ایک منٹ سے کم۔ یہ خود ہی {name} کے لیے محفوظ ہو جائے گی — آپ یہ صفحہ چھوڑ سکتے ہیں۔",
   "{name} has no voice on their card yet, so a studio singer sings this.": "{name} کے کارڈ پر ابھی کوئی آواز نہیں، اس لیے اسٹوڈیو گلوکار گا رہا ہے۔",
   "Give them a voice": "آواز دیں",
   "Save to Home Screen": "ہوم اسکرین پر محفوظ کریں",

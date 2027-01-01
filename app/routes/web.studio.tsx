@@ -1865,7 +1865,7 @@ function ManagePresenters({ presenters, myVoices, canMakeVoice, onClose }: { pre
                 )}
                 {open && (
                   <div className="ws-mp-voice">
-                    <VoicePicker gender={gender} value={pendingVoice} onChange={setPendingVoice} myVoices={myVoices} canMake={canMakeVoice} characterKind={p.kind === "person" ? undefined : p.kind} />
+                    <VoicePicker gender={gender} value={pendingVoice} onChange={setPendingVoice} myVoices={myVoices} canMake={canMakeVoice} characterKind={p.kind === "person" ? undefined : p.kind} forAvatar={{ id: p.id, name: p.name }} />
                     <button type="button" className="wb-btn ws-mp-save" disabled={busy || pendingVoice === (p.voiceId || "")}
                       onClick={() => { const fd = new FormData(); fd.set("intent", "setAvatarVoice"); fd.set("avatarId", p.id); fd.set("avatarVoice", pendingVoice); fetcher.submit(fd, { method: "post" }); }}>
                       {busy ? t("Saving…") : t("Save voice")}

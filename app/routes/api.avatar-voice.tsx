@@ -72,6 +72,7 @@ export async function action({ request }: ActionFunctionArgs) {
       gender: String(form.get("gender") || ""),
       consent: true,
       base: externalOrigin(request),
+      forAvatar: String(form.get("avatarId") || ""),
     });
     return json(started);
   } catch (e) {

@@ -22,8 +22,10 @@ import { CHARACTER_VOICES, DEFAULT_CHARACTER_VOICE, characterVoiceSample } from 
  * all-neutral-English, so nothing here surprises them with an accent. */
 export type MyVoiceT = { id: string; voiceId: string; label: string; gender: "f" | "m"; preview: string };
 
-export function VoicePicker({ gender, value, onChange, myVoices, canMake, signature, showAll, characterKind }: {
+export function VoicePicker({ gender, value, onChange, myVoices, canMake, signature, showAll, characterKind, forAvatar }: {
   gender: "f" | "m"; value: string; onChange: (id: string) => void;
+  /** Whose voice is being chosen (a saved presenter): a voice recorded here is saved to them as soon as it is ready. */
+  forAvatar?: { id: string; name: string };
   /** The shop's OWN cloned voices ("My voices") — listed above the stock ones. */
   myVoices?: MyVoiceT[];
   /** May this account record a new voice right now? Hides the option entirely when false. */
@@ -182,7 +184,7 @@ export function VoicePicker({ gender, value, onChange, myVoices, canMake, signat
         </button>
       )}
       {canMake && makerOpen && (
-        <VoiceMaker gender={gender} onCancel={() => setMakerOpen(false)}
+        <VoiceMaker gender={gender} forAvatar={forAvatar} onCancel={() => setMakerOpen(false)}
           onMade={(v) => { setMine((m) => [v, ...m.filter((x) => x.id !== v.id)]); onChange(v.voiceId); setMakerOpen(false); revalidator.revalidate(); }} />
       )}
     </div>
@@ -197,7 +199,7 @@ const VOICE_READ_SCRIPT = "Hi, it's me! I'm recording this so my presenter can s
 const VOICE_MIN_SECS = 15;
 const VOICE_MAX_SECS = 60;
 
-export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; onMade: (v: MyVoiceT) => void; onCancel: () => void }) {
+export function VoiceMaker({ gender, forAvatar, onMade, onCancel }: { gender: "f" | "m"; forAvatar?: { id: string; name: string }; onMade: (v: MyVoiceT) => void; onCancel: () => void }) {
   const t = useT();
   const [phase, setPhase] = useState<"idle" | "recording" | "have" | "making">("idle");
   const [secs, setSecs] = useState(0);
@@ -259,6 +261,7 @@ export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; on
     try {
       const fd = new FormData();
       fd.set("intent", "clone"); fd.set("label", label.trim()); fd.set("gender", gender); fd.set("consent", "1");
+      if (forAvatar) fd.set("avatarId", forAvatar.id);
       fd.set("audio", clip.blob, clip.name);
       const res = await fetch("/api/avatar-voice", { method: "POST", body: fd });
       const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -287,7 +290,7 @@ export function VoiceMaker({ gender, onMade, onCancel }: { gender: "f" | "m"; on
         <div className="ws-vm-making">
           <span className="ws-vm-spin" aria-hidden="true" />
           <b>{t("Learning your voice…")}</b>
-          <span>{t("Usually under a minute. Keep this open — it'll appear in the list when it's ready.")}</span>
+          <span>{forAvatar ? t("Usually under a minute. It saves to {name} by itself — you can leave this page.", { name: forAvatar.name }) : t("Usually under a minute. Keep this open — it'll appear in the list when it's ready.")}</span>
         </div>
       ) : (
         <>

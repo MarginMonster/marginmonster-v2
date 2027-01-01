@@ -73,9 +73,15 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!star) return json({ error: "No such star" }, { status: 400 });
   // ONLY THE RE-VOICE, on a song that is already made (see the header)
   const revoice = path.basename(String(form.get("revoice") || "").split("?")[0]);
-  if (revoice) {
-    if (!/^[\w.-]+\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice))) return json({ error: "No such song" }, { status: 400 });
-    const voice = await singVoiceForImg(shopId, star.img);
+  // (a take made on the bench outside the app: only ever a Replicate output, and only Replicate fetches it)
+  const takeUrl = /^https:\/\/replicate\.delivery\/[\w./-]+\.(?:mp3|wav)$/.exec(String(form.get("takeUrl") || ""))?.[0] || "";
+  if (revoice || takeUrl) {
+    if (!takeUrl && (!/^[\w.-]+\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice)))) return json({ error: "No such song" }, { status: 400 });
+    // `clone`: one of this shop's OWN recorded voices by its row id, whoever it is saved to (or nobody)
+    const cloneId = String(form.get("clone") || "").trim();
+    const own = cloneId ? await (await import("../db.server")).db.voiceClone.findFirst({ where: { id: cloneId, shopId, status: "ready" }, select: { voiceId: true } }) : null;
+    if (cloneId && !own?.voiceId) return json({ error: "No such recorded voice" }, { status: 400 });
+    const voice = own?.voiceId ? { voiceId: own.voiceId } : await singVoiceForImg(shopId, star.img);
     if (!voice) return json({ error: "That star has no saved voice" }, { status: 400 });
     const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
     const numOf = (k: string): number | undefined => { const raw = String(form.get(k) ?? "").trim(); const v = Number(raw); return raw && Number.isFinite(v) ? v : undefined; };
@@ -89,7 +95,7 @@ export async function action({ request }: ActionFunctionArgs) {
       try {
         const { ensureVoiceModel, coverSongInVoice } = await import("../lib/singing-voice.server");
         const model = await ensureVoiceModel(voice.voiceId, base);
-        const out = await coverSongInVoice(`${base}/renders/${revoice}`, model.url, { pitchChange: octave === "down" ? "female-to-male" : octave === "up" ? "male-to-female" : "no-change", tune });
+        const out = await coverSongInVoice(takeUrl || `${base}/renders/${revoice}`, model.url, { pitchChange: octave === "down" ? "female-to-male" : octave === "up" ? "male-to-female" : "no-change", tune });
         save({ state: "done", song: `/renders/${path.basename(out)}` });
       } catch (e) { save({ state: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 400) }); }
     })();

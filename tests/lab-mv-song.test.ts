@@ -53,8 +53,8 @@ test("only the re-voice, on one song, with the model's own dials — so two sett
   const route = fs.readFileSync(new URL("../app/routes/api.lab-mv-song.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const at = route.indexOf(`const revoice = path.basename(String(form.get("revoice") || "").split("?")[0]);`);
   assert.ok(at > route.indexOf("const who = await operator(request);"), "behind the operator check, like the rest of the bench");
-  assert.ok(route.includes(`if (!/^[\\w.-]+\\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice))) return json({ error: "No such song" }, { status: 400 });`), "a file name in /renders and nothing else — never a path, never an address");
-  assert.ok(route.includes("const voice = await singVoiceForImg(shopId, star.img);"), "the voice is found here from the cast member's name, never sent by the page");
+  assert.ok(route.includes(`if (!takeUrl && (!/^[\\w.-]+\\.mp3$/.test(revoice) || !fs.existsSync(path.join(DIR(), revoice)))) return json({ error: "No such song" }, { status: 400 });`), "a file name in /renders and nothing else — never a path, never an address");
+  assert.ok(route.includes("const voice = own?.voiceId ? { voiceId: own.voiceId } : await singVoiceForImg(shopId, star.img);") && route.includes(`where: { id: cloneId, shopId, status: "ready" }`), "the voice is found here from the cast member's name, never sent by the page");
   assert.ok(route.includes(`pitchChange: octave === "down" ? "female-to-male" : octave === "up" ? "male-to-female" : "no-change", tune }`));
   const voice = fs.readFileSync(new URL("../app/lib/singing-voice.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.ok(voice.includes("    ...coverTuneInput(opts.tune),\n    ...(opts.speech ? { reverb_wetness: 0, reverb_dryness: 1 } : {}),"), "a spoken line's dry setting still wins");
