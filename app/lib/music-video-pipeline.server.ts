@@ -178,7 +178,7 @@ async function hostRender(base: string, absPath: string): Promise<string> {
 async function sliceAudio(songPath: string, start: number, len: number): Promise<string> {
   const name = `mvseg-${Date.now()}-${rid()}.mp3`;
   const out = path.join(RENDERS(), name);
-  await runFfmpeg(["-y", "-ss", start.toFixed(2), "-t", len.toFixed(2), "-i", songPath, "-c:a", "libmp3lame", "-q:a", "4", out]);
+  await runFfmpeg(["-y", "-ss", start.toFixed(2), "-t", len.toFixed(2), "-i", songPath, "-c:a", "libmp3lame", "-b:a", "320k", out]);
   if (!fs.existsSync(out)) throw new Error("[musicvideo] segment slice failed");
   return out;
 }
@@ -252,7 +252,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     sungEnd = bounds?.end ?? sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
     const out = path.join(RENDERS(), `mvintro-${Date.now()}-${rid()}.mp3`);
-    const r = await runFfmpeg(["-y", "-ss", cut.toFixed(2), "-i", songPath, "-af", "afade=t=in:st=0:d=0.35", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    const r = await runFfmpeg(["-y", "-ss", cut.toFixed(2), "-i", songPath, "-af", "afade=t=in:st=0:d=0.35", "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the song opened on ${first!.toFixed(1)}s of music — started ${cut.toFixed(1)}s in, so the first word comes at ${(first! - cut).toFixed(1)}s`);
       takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));
@@ -273,7 +273,7 @@ async function tightenBreaks(take: { path: string; sungEnd: number | null }): Pr
     const cuts = breakCuts({ words, beats: await songBeats(take.path) });
     if (!cuts.length) return;
     const out = path.join(RENDERS(), `mvtight-${Date.now()}-${rid()}.mp3`);
-    const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", breakCutFilter(cuts), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", breakCutFilter(cuts), "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
     const gone = cuts.reduce((n, c) => n + (c.to - c.from), 0);
     console.log(`[musicvideo] ${cuts.length === 1 ? "a long break" : `${cuts.length} long breaks`} with nobody singing taken in on the beat: ${cuts.map((c) => `${c.from.toFixed(1)}–${c.to.toFixed(1)}s`).join(", ")} (${gone.toFixed(1)}s of music out)`);
@@ -307,7 +307,7 @@ async function starStretches(covered: string, hosted: string, modelUrl: string, 
     }
     const out = path.join(RENDERS(), `mvoct-${Date.now()}-${rid()}.mp3`);
     const filter = featureMixFilter(shifts.map((sh) => stretches.filter((s) => s.shift === sh)), total);
-    const r = await runFfmpeg([...args, "-filter_complex", filter, "-map", "[a]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    const r = await runFfmpeg([...args, "-filter_complex", filter, "-map", "[a]", "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status !== 0 || !fs.existsSync(out) || Math.abs(ffprobeDuration(out) - ffprobeDuration(covered)) > 0.6) throw new Error((r.stderr || "the mix came out the wrong length").slice(-160));
     console.log(`[musicvideo] the star's voice: ${stretches.map((s) => `${s.start.toFixed(1)}–${s.end.toFixed(1)}s an octave ${s.shift > 0 ? "up" : "down"}`).join(", ")} — the song's singer left the star's octave there`);
     return out;
@@ -329,7 +329,7 @@ async function keepGrit(mix: string, sung: string, base: string, genre: string, 
     const g = gritLayer(genre);
     stem = (await (await import("./vocal-track.server")).vocalTrack(await hostRender(base, sung))).file;
     const out = path.join(RENDERS(), `mvgrit-${Date.now()}-${rid()}.mp3`);
-    const r = await runFfmpeg(["-y", "-i", mix, "-i", stem, "-filter_complex", gritFilter(g, windows), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+    const r = await runFfmpeg(["-y", "-i", mix, "-i", stem, "-filter_complex", gritFilter(g, windows), "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 3) {
       console.log(`[musicvideo] the singer's own top end (above ${g.hz} Hz) is kept over the cast voice${windows && windows.length ? ` in ${windows.map((w) => `${w.start.toFixed(1)}–${w.end.toFixed(1)}s`).join(", ")}` : ""}`);
       return out;
@@ -353,7 +353,7 @@ async function repeatToFill(take: { path: string; sungEnd: number | null }, targ
       const block = repeatBlock({ phrases, beats: await songBeats(take.path), sungEnd: take.sungEnd, total: ffprobeDuration(take.path), target: targetSec, breaths });
       if (!block) return;
       const out = path.join(RENDERS(), `mvagain-${Date.now()}-${rid()}.mp3`);
-      const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", repeatFilter(block), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", out]);
+      const r = await runFfmpeg(["-y", "-i", take.path, "-filter_complex", repeatFilter(block), "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "320k", out]);
       if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
       const drift = joinDrift(await songBeats(out), block.to);
       if (!(drift <= REPEAT_MAX_DRIFT)) { console.log(`[musicvideo] the song is over early, but its last block does not join on the beat (off by ${Number.isFinite(drift) ? drift.toFixed(3) : "?"}s) — it is used as it came`); return; }
@@ -374,7 +374,7 @@ async function speedSongToFit(songPath: string, sungEnd: number | null, targetSe
   if (!(by > 1.004)) return songPath;
   try {
     const out = path.join(RENDERS(), `mvtempo-${Date.now()}-${rid()}.mp3`);
-    const r = await runFfmpeg(["-y", "-i", songPath, "-af", `atempo=${by.toFixed(3)}`, "-c:a", "libmp3lame", "-q:a", "2", out]);
+    const r = await runFfmpeg(["-y", "-i", songPath, "-af", `atempo=${by.toFixed(3)}`, "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 5) {
       console.log(`[musicvideo] the last word came at ${sungEnd!.toFixed(1)}s of a ${targetSec}s video — the song is played ${Math.round((by - 1) * 100)}% faster so its ending is heard`);
       return out;
@@ -400,12 +400,12 @@ async function fitSongToLength(songPath: string, targetSec: number): Promise<str
     const afade = `afade=t=out:st=${fadeStart}:d=${fade.toFixed(2)}`;
     if (cur >= targetSec) {
       const r = await runFfmpeg(["-y", "-t", targetSec.toFixed(2), "-i", songPath,
-        "-af", afade, "-c:a", "libmp3lame", "-q:a", "4", out]);
+        "-af", afade, "-c:a", "libmp3lame", "-b:a", "320k", out]);
       if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 1) return out;
     } else {
       const loops = Math.ceil(targetSec / cur); // -stream_loop N repeats the input N extra times
       const r = await runFfmpeg(["-y", "-stream_loop", String(loops), "-i", songPath,
-        "-t", targetSec.toFixed(2), "-af", afade, "-c:a", "libmp3lame", "-q:a", "4", out]);
+        "-t", targetSec.toFixed(2), "-af", afade, "-c:a", "libmp3lame", "-b:a", "320k", out]);
       if (r.status === 0 && fs.existsSync(out) && ffprobeDuration(out) > 1) return out;
     }
   } catch { /* fall through to the original song */ }
@@ -422,7 +422,7 @@ async function stillClip(imgPath: string, segAudioPath: string, dur: number, W: 
     "-t", dur.toFixed(2),
     "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=30`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out,
+    "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", out,
   ]);
   if (!fs.existsSync(out)) throw new Error("[musicvideo] still-clip fallback failed");
   return out;
@@ -541,7 +541,7 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
     const gain = await songLevelGain(songPath);
     const ra = await runFfmpeg(["-y", "-i", silent, "-i", songPath,
       "-map", "0:v", "-map", "1:a", "-af", gain ? `volume=${gain.toFixed(1)}dB,apad` : "apad", "-t", total.toFixed(2),
-      "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", outPath]);
+      "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", outPath]);
     if (ra.status === 0 && fs.existsSync(outPath) && ffprobeDuration(outPath) > 1) return;
   } catch { /* fall through to the per-clip concat */ }
 
@@ -1090,8 +1090,8 @@ async function alignTake(songPath: string, takePath: string): Promise<string> {
     const out = path.join(RENDERS(), `vcovera-${Date.now()}-${rid()}.mp3`);
     // the take runs LATE → drop its first `lag` seconds; EARLY → put that much silence in front
     const r = lag > 0
-      ? await runFfmpeg(["-y", "-ss", lag.toFixed(3), "-i", takePath, "-c:a", "libmp3lame", "-q:a", "2", out])
-      : await runFfmpeg(["-y", "-i", takePath, "-af", `adelay=${Math.round(-lag * 1000)}:all=1`, "-c:a", "libmp3lame", "-q:a", "2", out]);
+      ? await runFfmpeg(["-y", "-ss", lag.toFixed(3), "-i", takePath, "-c:a", "libmp3lame", "-b:a", "320k", out])
+      : await runFfmpeg(["-y", "-i", takePath, "-af", `adelay=${Math.round(-lag * 1000)}:all=1`, "-c:a", "libmp3lame", "-b:a", "320k", out]);
     if (r.status === 0 && fs.existsSync(out) && fs.statSync(out).size > 2_000) {
       console.log(`[musicvideo] featured take lined up with the song (it ran ${Math.round(Math.abs(lag) * 1000)} ms ${lag > 0 ? "late" : "early"})`);
       return out;
@@ -1230,7 +1230,7 @@ async function mixFeaturedVoices(o: {
   const args: string[] = ["-y", "-i", o.songPath];
   takes.forEach((t) => args.push("-i", t.file));
   const filter = featureMixFilter(takes.map((t) => windows.filter((w) => w.who === t.who)), total);
-  const r = await runFfmpeg([...args, "-filter_complex", filter, "-map", "[a]", "-t", total.toFixed(2), "-c:a", "libmp3lame", "-q:a", "2", out]);
+  const r = await runFfmpeg([...args, "-filter_complex", filter, "-map", "[a]", "-t", total.toFixed(2), "-c:a", "libmp3lame", "-b:a", "320k", out]);
   if (r.status !== 0 || !fs.existsSync(out) || Math.abs(ffprobeDuration(out) - total) > 0.6) throw new Error(`[musicvideo] the featured mix failed: ${(r.stderr || "").slice(-200)}`);
   return { path: out, names: takes.map((t) => t.name), windows: windows.filter((w) => takes.some((t) => t.who === w.who)), whole: takes.every((t) => t.whole) };
 }
@@ -1692,7 +1692,7 @@ export async function generateMusicVideo(opts: {
           //  its motion clip was made with the singing prompt, so the jaw already works with the song.)
           const vtmp = path.join(RENDERS(), `mvv-${Date.now()}-${i}-${rid()}.mp4`);
           await download(motionUrl, vtmp);
-          await runFfmpeg(["-y", "-i", vtmp, "-i", seg.localPath, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out]);
+          await runFfmpeg(["-y", "-i", vtmp, "-i", seg.localPath, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", out]);
         }
         if (fs.existsSync(out) && ffprobeDuration(out) > 1) { await ckpt({ [`ckClip${i}`]: out }); return out; }
       } catch (e) {

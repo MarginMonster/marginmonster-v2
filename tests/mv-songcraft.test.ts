@@ -387,3 +387,11 @@ test("a country singer sings out, and the long engine gets the whole brief", asy
   assert.ok(m.soundLine({ ...base, genreLabel: "R&B", max: m.SOUND_MAX_FULL }).includes("half-whispered in the verses and opening into a big"));
   assert.ok(m.songCraft({ genreLabel: "Country" }).includes("never whispered, half-whispered or hushed unless the style or the maker's words ask for it"));
 });
+
+test("the song keeps its sound: no step re-saves it below the quality it came in", () => {
+  // 2026-12-31: takes he called good came straight from the engine at 256 kbps; the app's finished song was 167 after three saves
+  const pipe = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(!/"libmp3lame", "-q:a"/.test(pipe), "no variable-rate save of the song");
+  assert.ok((pipe.match(/"libmp3lame", "-b:a", "320k"/g) || []).length >= 10);
+  assert.ok(!/"-b:a", "1[0-9]{2}k"/.test(pipe), "nor in the finished video");
+});
