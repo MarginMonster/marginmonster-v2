@@ -541,7 +541,7 @@ export function lyricBounds(o: {
   let first = voiceStart, end = voiceEnd;
   const f = o.firstLine, l = o.lastLine;
   const dense = denseStart(words);
-  if (dense != null && f && f.score >= LYRIC_OPEN_MATCH && dense > voiceStart + 2.5 && dense <= voiceStart + span / 3 && Math.abs(f.start - dense) <= 3) {
+  if (dense != null && f && f.score >= LYRIC_OPEN_MATCH && dense > voiceStart + 2.5 && dense <= voiceStart + span / 3 && Math.abs(f.start - dense) <= 5) { // (5, was 3: "Let's go!" run into the first line's own echo is four and a half seconds of shouting — 2027-01-01)
     const lead = words.filter((w) => w.start < dense - 0.05).length / Math.max(1, dense - voiceStart);
     if (lead < 1) first = Math.min(dense, f.start);
   }

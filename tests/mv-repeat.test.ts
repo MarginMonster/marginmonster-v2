@@ -127,3 +127,14 @@ test("a song that has sung everything and starts over ends on its own last line"
   const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
   assert.ok(pipe.indexOf("await endOnLastLine(opened, N * D);") > 0 && pipe.indexOf("await endOnLastLine(opened, N * D);") < pipe.indexOf("await repeatToFill(opened, N * D);"));
 });
+
+test("shouts before the first line are not the song's opening", async () => {
+  // the real take, 2027-01-01: "Yeah!" 4.5 · "Let's go!" 8.1 · "Call the street!" 10.3 · and the verse from 12.6
+  const { lyricBounds } = await import("../app/lib/mv-song.ts");
+  const words = [[4.48, 4.7], [8.13, 8.4], [8.45, 8.95], [10.35, 10.5], [10.55, 10.7], [10.75, 11.07], [12.59, 12.89], [13.45, 13.7], [13.75, 13.9], [13.95, 14.3], [14.4, 14.9], [15, 15.4], [15.6, 16], [16.1, 16.5], [17, 17.5]].map(([start, end]) => ({ start, end }));
+  const phrases = [{ start: 4.4, end: 5 }, { start: 8.1, end: 9 }, { start: 10.3, end: 58.8 }];
+  const b = lyricBounds({ phrases, words, firstLine: { start: 12.6, end: 17.6, score: 0.8 }, lastLine: null });
+  assert.ok(Math.abs(b.first! - 8.13) < 0.05 && b.adlib > 3, JSON.stringify(b));
+  // a first line that is nowhere near the first run of words proves nothing: the voice is the answer
+  assert.ok(Math.abs(lyricBounds({ phrases, words, firstLine: { start: 20, end: 24, score: 0.8 }, lastLine: null }).first! - 4.4) < 0.05);
+});
