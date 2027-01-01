@@ -97,7 +97,7 @@ export function songForm(videoSecs: number): string {
 }
 
 /** THE CRAFT — what the song writer is told before the form of its answer. `genreLabel` is the beat's name. */
-export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note?: string; recent?: ReadonlyArray<PastSong> | null; featured?: number; seconds?: number }): string {
+export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note?: string; recent?: ReadonlyArray<PastSong> | null; featured?: number; seconds?: number; /** hitsHard() */ hard?: boolean }): string {
   const style = o.style ? `THE STYLE ASKED FOR — ${o.style.label} (${o.style.sound}). The flow, the phrasing, the slang and the production are THAT style's, not a general ${o.genreLabel} song's.\n` : "";
   const note = o.note ? `THE MAKER'S OWN WORDS ABOUT THE SOUND — "${o.note}". Build the song and its sound on them.\n` : "";
   return (
@@ -109,7 +109,8 @@ export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note
     `  5. THE ARC — the last verse is somewhere the first was not: something has changed, been admitted or been decided.\n` +
     `NOT IN THIS SONG — the lines every generated song reaches for: ${SONG_CLICHES.map((c) => `"${c}"`).join(", ")}; and nothing that only says the artist is great, rich, winning or "up next" without a picture of it.\n` +
     (o.seconds ? songForm(o.seconds) : "") + style + note + recentLine(o.recent) +
-    `THE SOUND — for this song "musicMood" is not a short phrase: it is the PRODUCTION BRIEF handed to the producer and the singer, in English, 30 to 45 words: the tempo in bpm, the drums, the two or three instruments that carry it, how the lead vocal is delivered (rapped or sung, the tone of voice, the energy — a sung lead is SUNG OUT in full voice: never whispered, half-whispered or hushed unless the style or the maker's words ask for it), and the feeling — all chosen for THIS song${o.style ? ` in the ${o.style.label} style` : ""}${o.note ? " and the maker's words" : ""}, so that two songs of the same genre never get the same brief. No artist or band names.\n`
+    `THE SOUND — for this song "musicMood" is not a short phrase: it is the PRODUCTION BRIEF handed to the producer and the singer, in English, 30 to 45 words: the tempo in bpm, the drums, the two or three instruments that carry it, how the lead vocal is delivered (rapped or sung, the tone of voice, the energy — a sung lead is SUNG OUT in full voice: never whispered, half-whispered or hushed unless the style or the maker's words ask for it), and the feeling — all chosen for THIS song${o.style ? ` in the ${o.style.label} style` : ""}${o.note ? " and the maker's words" : ""}, so that two songs of the same genre never get the same brief. No artist or band names.\n` +
+    (o.hard ? `THIS ONE HITS HARD — ${o.genreLabel} at full force: the words have teeth (short, blunt, percussive lines; defiance, hunger or nerve even when the story is a happy one), and the brief is dark, heavy and aggressive: loud distorted low end or guitars, a fast or driving tempo, a raw voice. Nothing warm, smooth, soulful, sweet, acoustic or grinning in it.\n` : "")
   );
 }
 
@@ -133,7 +134,52 @@ export const singerLine = (genre: string, sex: "m" | "f" | null | undefined, sho
 
 /** The long engine a genre is sung on, where the owner picked one by ear ("C fine - D and E pretty good", 2026-12-31: D is this
  *  one). Same price as the usual one. His other pick, Google's, refused a harmless lyric the same day, so it is not used. */
-export const fullSongEngine = (genre: string): string | undefined => (genre === "country" ? "minimax/music-2.6" : undefined);
+export const fullSongEngine = (genre: string): string | undefined =>
+  genre === "country" ? "minimax/music-2.6"
+  // "3 on all" (2027-01-01, hard rap and hard rock on three engines): Google's. It can refuse a harmless lyric, so the usual engine stays behind it.
+  : genre === "rap" || genre === "rock" ? "google/lyria-3-pro"
+  : undefined;
+
+/** RAP AND ROCK HIT HARD unless something softer was asked for (the owner, 2027-01-01: "Rap isn't hard enough - sounds like
+ *  RMB. Rock sounds like country - not hard enough"). The writer's own briefs had asked for it: "a warm soul-chop piano
+ *  loop… grinning" and "a grin in it… joyful". Six takes asked for in the words below were sent and he took one of each.
+ *  A style that is its own sound (Melodic, Boom bap, Old school, Indie, Classic rock) is left as itself, and so is a song
+ *  whose maker asked for something gentle. The decision is carried in the brief itself — it opens with HARD_MARK — because
+ *  the brief is all that travels from the script to the singer. */
+const HARD_STYLES: Record<string, string[]> = { rap: ["", "trap", "drill", "freestyle"], rock: ["", "punk", "metal", "alt"] };
+const ASKED_SOFT = /\b(?:soft(?:er|ly)?|slow(?:er)?|mellow|chill(?:ed|y)?|gentle|smooth|melodic|sad|tender|romantic|acoustic|ballad|lullaby|love song|lo-?fi|r\s?&\s?b|rnb|soul(?:ful)?|jazzy|calm|quiet)\b/i;
+export function hitsHard(genre: string, styleKey: string | null | undefined, asked: string | null | undefined): boolean {
+  const styles = HARD_STYLES[genre];
+  if (!styles) return false;
+  const key = subgenreOf(genre, styleKey)?.key || "";
+  // a hard style picked by name is the answer; with none picked, the maker's own words may ask for something gentler
+  return styles.includes(key) && (!!key || !ASKED_SOFT.test(asked || ""));
+}
+export const HARD_MARK = "Hard-hitting";
+const SOFT_SOUND = /\b(?:warm|soul(?:ful)?|soft(?:ly)?|smooth|silky|mellow|gentle|tender|sweet|buttery|rhodes|piano|acoustic|slide guitar|twang\w*|pedal steel|strings? pad|lush|airy|grin(?:ning)?|joyful|grateful|heartfelt|nostalgic)\b/i;
+/** The writer's brief for a song that hits hard: marked, and its soft clauses taken out (its tempo always stays). */
+export function hardBrief(mood: string): string {
+  const said = (mood || "").replace(/\s+/g, " ").trim().replace(new RegExp("^" + HARD_MARK + "[:,.]?\\s*", "i"), "");
+  const kept = said.split(/(?<=[.;:])\s+/).map((part) => part.split(/,\s*/).map((c) => {
+    if (!SOFT_SOUND.test(c)) return c;
+    const bpm = /\b\d{2,3}\s*bpm\b/i.exec(c);
+    return bpm ? bpm[0] : "";
+  }).filter(Boolean).join(", ").replace(/([\p{L}\p{N}])$/u, "$1" + (/[.;:]$/.exec(part)?.[0] || ""))).filter((p) => /[\p{L}\p{N}]/u.test(p)).join(" ").trim();
+  return `${HARD_MARK}${kept ? `: ${kept}` : "."}`;
+}
+const HARD_SOUND: Record<string, { full: (sex: "m" | "f" | null) => string; short: (sex: "m" | "f" | null) => string }> = {
+  rap: {
+    full: (sex) => `Hard street rap. Heavy distorted sliding 808s that hit hard, punchy knocking kick and cracking snare, fast rolling hi-hats, a dark menacing minor-key bell and string loop, sparse and cold. The lead is a ${sex === "f" ? "female rapper with a fierce gritty voice" : sex === "m" ? "male rapper with a deep gritty voice" : "rapper with a gritty voice"}, aggressive, loud and in your face, hard consonants, tight rhythmic flow, short shouted ad-libs. Rapped from start to finish, never sung: no singing, no melody in the voice, no R&B, no soul, no soft piano, no autotune.`,
+    short: (sex) => `Heavy distorted 808s, cracking snare, dark minor loop. ${sex === "f" ? "Fierce female" : sex === "m" ? "Deep gritty male" : "Gritty"} rapper, aggressive, loud, tight flow. Rapped, never sung, no R&B, no soft piano.`,
+  },
+  rock: {
+    full: (sex) => `Hard rock, fast and heavy. Two loud distorted down-tuned electric guitars playing big palm-muted power-chord riffs, overdriven bass, pounding live drums with crashing cymbals, recorded loud in a garage. The lead is a ${sex === "f" ? "female rock singer" : sex === "m" ? "male rock singer" : "rock singer"} with a raw raspy voice, shouting and belting at full power, screams at the ends of lines, furious and sweaty. No acoustic guitar, no slide guitar, no twang, no drawl, no country, no ballad.`,
+    short: (sex) => `Heavy distorted power-chord guitars, pounding live drums. ${sex === "f" ? "Female" : sex === "m" ? "Male" : "Raw"} rock singer, raspy, shouting and belting. No acoustic guitar, no twang, no country.`,
+  },
+};
+/** The hard sound for this song, "" when its brief is not marked hard. */
+export const hardLine = (genre: string, sex: "m" | "f" | null | undefined, mood: string | null | undefined, short = false): string =>
+  new RegExp("^" + HARD_MARK + "\\b", "i").test((mood || "").trim()) ? HARD_SOUND[genre]?.[short ? "short" : "full"](sex || null) || "" : "";
 
 const ABOUT_THE_VOICE = /\b(?:vocals?|voices?|sung|sings?|singers?|singing|sing-?along|rapped|baritone|tenor|alto|soprano|choruse?s?|choir|harmon(?:y|ies)|whisper\w*|hushed|murmur\w*|drawl|twang(?:y)? (?:in|lead))\b/i;
 /** The band's half of a brief: every clause about the voice taken out. */
@@ -141,7 +187,7 @@ export function bandOnly(mood: string): string {
   return mood.split(/(?<=[.;])\s+/).map((part) => {
     if (!ABOUT_THE_VOICE.test(part)) return part;
     // a sentence that names both keeps its instruments: only the comma clauses about the voice go
-    const keep = part.split(/,\s*/).filter((c) => !ABOUT_THE_VOICE.test(c) && /\b(?:bpm|guitars?|steel|fiddle|banjo|mandolin|bass|drums?|snare|kick|piano|organ|dobro|harmonica|acoustic|telecaster|brush\w*|shuffle|two-step|waltz)\b/i.test(c));
+    const keep = part.split(/,\s*/).filter((c) => !ABOUT_THE_VOICE.test(c) && /\b(?:bpm|guitars?|steel|fiddle|banjo|mandolin|bass|drums?|snare|kick|piano|organ|dobro|harmonica|acoustic|telecaster|brush\w*|shuffle|two-step|waltz|808s?|hi-?hats?|claps?|synths?|cymbals?|riffs?|strings?|bells?)\b/i.test(c));
     return keep.join(", ");
   }).map((p) => p.replace(/[.;,\s]+$/, "")).filter(Boolean).join(". ");
 }

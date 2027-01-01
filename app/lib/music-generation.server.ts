@@ -109,12 +109,17 @@ export async function musicBedToDisk(prompt: string): Promise<string> {
   return filePath;
 }
 
+const LYRIA = "google/lyria-3-pro";
+/** That engine's one field: the length, the sound, then the words. */
+export const lyriaPrompt = (lyrics: string, style: string, seconds?: number): string =>
+  `A song about ${Math.round(seconds || 60)} seconds long. ${style} Vocals start within the first few seconds.\n\nPerform exactly these lyrics, in this order, once through:\n\n${lyrics}`;
+
 /** Generate a SUNG song (vocals + music) from lyrics via minimax/music-1.5 — the
  *  SAME engine the Anthem uses to sing — and return its ABSOLUTE disk path. For
  *  the Film engine's musical templates (music video, kids cartoon): a real sung
  *  track, not an instrumental bed. Falls back to music-01. Throws on total
  *  failure so the caller can fall back to musicBedToDisk. */
-export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number; /** mv-songcraft.ts fullSongEngine */ fullModel?: string } = {}): Promise<string> {
+export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number; /** mv-songcraft.ts fullSongEngine */ fullModel?: string; /** how long the video is */ seconds?: number } = {}): Promise<string> {
   // music-1.5 HARD-CAPS lyrics at 600 characters (E006) — longer input is rejected
   // outright, so trim here. `prompt` is REQUIRED on every attempt (422 without).
   // MEASURED 2026-11-16 (music-1.5, rap style): it sings the lyrics ONCE, starting
@@ -133,7 +138,12 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
   // down, 1.5 still answers and the caller loops it to length exactly as before.
   const v25 = { model: "minimax/music-2.5", input: { lyrics: raw.slice(0, 3400), prompt: style } as Record<string, unknown> };
   // a genre whose singer was picked on another engine is sung there, and by 2.5 if that one fails
-  const first = opts.fullModel ? { ...v25, model: opts.fullModel } : v25;
+  // (Google's takes everything in one prompt and holds the length it is told: 60 → 62–70 s, 120 → 124 s, measured 2027-01-01. It was
+  //  heard in English only, so a sheet in another alphabet goes to the usual engine.)
+  const google = opts.fullModel === LYRIA;
+  const first = !opts.fullModel || (google && /[^\p{Script=Latin}\p{M}\P{L}]/u.test(raw)) ? v25
+    : google ? { model: LYRIA, input: { prompt: lyriaPrompt(raw.slice(0, 3400), style, opts.seconds) } as Record<string, unknown> }
+    : { ...v25, model: opts.fullModel };
   let full = first;
   const dir = path.join(process.cwd(), "data", "renders");
   fs.mkdirSync(dir, { recursive: true });
@@ -153,14 +163,16 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
     // UNTAGGED sheets swung from 44 s to 108 s) — and a song that runs short of the video has to be
     // repeated to fill it. A 2-minute track takes ~2 minutes to generate, hence the longer leash.
     let best: { file: string; seconds: number } | null = null;
-    for (let take = 0; take < 2; take++) {
+    let refused = 0;
+    for (let take = 0; take < 2 + refused; take++) {
       try {
         const file = await save(audioUrlOf(await repPoll(await repCreate(full.model, full.input), 10 * 60_000, "sing"), full.model));
         let seconds = 0;
         try { seconds = ffprobeDuration(file); } catch { seconds = 0; }
         if (!best || seconds > best.seconds) best = { file, seconds };
-        if (!opts.minSeconds || seconds >= opts.minSeconds) break;
-      } catch (e) { errors.push((e as Error).message.slice(0, 160)); full = v25; }
+        // (an engine that is told the length is not asked again for landing on it)
+        if (!opts.minSeconds || seconds >= (full.model === LYRIA ? (opts.seconds || 60) - 4 : opts.minSeconds)) break;
+      } catch (e) { errors.push((e as Error).message.slice(0, 160)); console.error(`[sing] ${full.model} did not sing it: ${(e as Error).message.slice(0, 120)}`); if (full.model !== v25.model) refused = 1; full = v25; }
     }
     if (best) return best.file;
   }

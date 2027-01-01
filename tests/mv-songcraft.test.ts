@@ -68,11 +68,11 @@ test("the song's writer thinks first, is given the craft, and its sound reaches 
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes('...(tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.SONG_WRITER_EFFORT || "") ? process.env.SONG_WRITER_EFFORT : opts.songEffort || (scenes > 24 ? "low" : "medium"))'));
   assert.ok(eng.includes('thinkModel: (process.env.SONG_WRITER_MODEL || "").trim() || "claude-opus-5-5"'));
-  assert.ok(eng.includes("${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs })}${songShape}"));
+  assert.ok(eng.includes("${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${songShape}"));
   assert.ok(!eng.includes("Write a catchy ${genreLabel} SONG"));
   assert.ok(eng.includes("writeSongLog(opts.shopId, { title: String(parsed.title || \"\"), hook: hookOf("));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
-  assert.ok(pipe.includes("const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: singerLine(genre, opts.artistGender, !fullLength), ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });"));
+  assert.ok(pipe.includes("const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: hardLine(genre, opts.artistGender, mood, !fullLength) || singerLine(genre, opts.artistGender, !fullLength), ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });"));
   assert.ok(pipe.includes("songPath = await singToDisk(sheet, soundOf(treatment.musicMood), {"), "the song's own brief is what the singer is given");
   assert.ok(pipe.includes('featureNames: opts.featureNames, songEffort: "low",'), "Start writes the song and draws its pictures in one request");
 });
@@ -144,7 +144,7 @@ test("the tempo decides the count: a line takes about two bars, and the song end
   assert.ok(eng.includes("const lf = lineFit(caps, parsed.musicMood, videoSecs);"));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(pipe.includes("songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);"), "a song that runs a little long is nudged, not cut");
-  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength, fullModel }), base, sheet);"), "a bad miss is sung once more at a corrected tempo");
+  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength, fullModel, seconds: N * D }), base, sheet);"), "a bad miss is sung once more at a corrected tempo");
   assert.ok(pipe.includes("if (keep) opened = again;"));
 });
 
@@ -394,7 +394,8 @@ test("a country song is asked for in the words the owner passed, and the writer'
     assert.ok(/84 bpm warm modern country/.test(short), "and the band still has room: " + short);
   }
   // the other genres are asked as they were
-  for (const g of ["rap", "pop", "rock", "rnb"]) { assert.equal(m.singerLine(g, "m"), "", g); assert.equal(m.fullSongEngine(g), undefined, g); }
+  for (const g of ["rap", "pop", "rock", "rnb"]) assert.equal(m.singerLine(g, "m"), "", g);
+  for (const g of ["pop", "rnb"]) assert.equal(m.fullSongEngine(g), undefined, g);
   assert.ok(m.soundLine({ genreLabel: "R&B", fixed: "x", mood: "70 bpm, half-whispered verses", max: 900 }).includes("half-whispered verses"));
   assert.ok(m.songCraft({ genreLabel: "Country" }).includes("never whispered, half-whispered or hushed unless the style or the maker's words ask for it"));
 });
@@ -403,7 +404,7 @@ test("a long country song is sung on the engine he picked, with the usual one be
   const m = await import("../app/lib/mv-songcraft.ts");
   assert.equal(m.fullSongEngine("country"), "minimax/music-2.6");
   const gen = read("app/lib/music-generation.server.ts"), pipe = read("app/lib/music-video-pipeline.server.ts");
-  assert.ok(/errors\.push\(\(e as Error\)\.message\.slice\(0, 160\)\); full = v25; \}/.test(gen), "one failure and the usual engine sings it");
+  assert.ok(/if \(full\.model !== v25\.model\) refused = 1; full = v25; \}/.test(gen), "one failure and the usual engine sings it, with both its takes");
   assert.equal((pipe.match(/\{ fullLength, fullModel[,} ]/g) || []).length, 4, "every re-sing of the song stays on the same engine");
   assert.ok(!/singToDisk\([^\n]*\{ fullLength \}/.test(pipe));
 });
@@ -414,4 +415,47 @@ test("the song keeps its sound: no step re-saves it below the quality it came in
   assert.ok(!/"libmp3lame", "-q:a"/.test(pipe), "no variable-rate save of the song");
   assert.ok((pipe.match(/"libmp3lame", "-b:a", "320k"/g) || []).length >= 10);
   assert.ok(!/"-b:a", "1[0-9]{2}k"/.test(pipe), "nor in the finished video");
+});
+
+test("rap and rock hit hard unless something softer was asked for", async () => {
+  // his ears, 2027-01-01: "Rap isn't hard enough - sounds like RMB. Rock sounds like country" → six hard takes → "3 on all"
+  const m = await import("../app/lib/mv-songcraft.ts");
+  for (const [g, key, asked, want] of [
+    ["rap", "", "my corner store opened", true], ["rap", "trap", "", true], ["rap", "drill", "something slow", true], ["rap", "melodic", "", false], ["rap", "boombap", "", false], ["rap", "oldschool", "", false],
+    ["rap", "", "a slow sad rap for my grandma", false], ["rock", "", "the power went out at the show", true], ["rock", "metal", "", true], ["rock", "punk", "", true], ["rock", "indie", "", false], ["rock", "classic", "", false],
+    ["rock", "", "an acoustic love song", false], ["pop", "", "", false], ["rnb", "", "", false], ["country", "", "", false],
+  ] as const) assert.equal(m.hitsHard(g, key, asked), want, `${g}/${key}/${asked}`);
+
+  // the two briefs that came back soft
+  const RAP = "120 bpm hard-hitting hip-hop: punchy sliding 808s, crisp rolling trap hi-hats, snapping claps, a warm soul-chop piano loop and dark string stabs. Lead vocal rapped, confident and grinning, clear punchy delivery with swagger. Feeling: vindicated, proud, a victory lap at night.";
+  const ROCK = "120 bpm driving alt-punk. Tight live drums with a stubborn four-on-the-floor kick, two fuzzed-out rhythm guitars and a gritty overdriven bass. Raw, hoarse sung lead with a grin in it, half-shouted hooks built for a crowd to roar back. Sweaty, joyful, defiant, communal.";
+  for (const [g, label, mood, must] of [["rap", "Rap / Hip-Hop", RAP, /never sung.*no R&B/], ["rock", "Rock / Punk / Alt", ROCK, /No acoustic guitar.*no twang.*no country/]] as const) {
+    const brief = m.hardBrief(mood);
+    assert.ok(brief.startsWith(m.HARD_MARK) && /120 bpm/.test(brief) && !/warm|soul-chop|grin|joyful/i.test(brief), brief);
+    assert.equal(m.hardBrief(brief), brief, "marking it twice changes nothing");
+    assert.equal(m.hardLine(g, "m", mood), "", "a brief that is not marked is sung as it was written");
+    for (const sex of ["m", "f", null] as const) {
+      const full = m.soundLine({ genreLabel: label, fixed: "x", mood: brief, singer: m.hardLine(g, sex, brief), max: m.SOUND_MAX_FULL });
+      assert.ok(must.test(full) && /120 bpm/.test(full) && full.length <= m.SOUND_MAX_FULL, full);
+      assert.equal(/female/.test(full), sex === "f", full);
+      const short = m.soundLine({ genreLabel: label, fixed: "x", mood: brief, singer: m.hardLine(g, sex, brief, true), noIntro: " Vocals start right away — no instrumental intro." });
+      assert.ok(short.length <= 300 && short.endsWith("no instrumental intro.") && /120 bpm/.test(short), `${short.length}: ${short}`);
+    }
+  }
+  // the song keeps its own drums
+  assert.ok(/rolling trap hi-hats/.test(m.soundLine({ genreLabel: "Rap", fixed: "x", mood: m.hardBrief(RAP), singer: m.hardLine("rap", "m", m.hardBrief(RAP)), max: 900 })));
+  // the writer is told, and only then
+  assert.ok(m.songCraft({ genreLabel: "Rap / Hip-Hop", hard: true }).includes("THIS ONE HITS HARD") && !m.songCraft({ genreLabel: "Rap / Hip-Hop" }).includes("HITS HARD"));
+  const eng = read("app/lib/film-engine.server.ts");
+  assert.ok(eng.indexOf("if (songHard) parsed.musicMood = hardBrief(") < eng.indexOf("const lf = lineFit(caps, parsed.musicMood") && eng.includes("if (songHard) parsed.musicMood"), "marked before its tempo is fitted");
+});
+
+test("the engine he picked for them is asked its own way and never left alone", async () => {
+  const m = await import("../app/lib/mv-songcraft.ts");
+  for (const g of ["rap", "rock"]) assert.equal(m.fullSongEngine(g), "google/lyria-3-pro");
+  const gen = read("app/lib/music-generation.server.ts");
+  assert.ok(gen.includes("lyriaPrompt(raw.slice(0, 3400), style, opts.seconds)") && gen.includes("A song about ${Math.round(seconds || 60)} seconds long."));
+  const other = new RegExp(/google && (\/.+?\/u)\.test\(raw\)/.exec(gen)![1].slice(1, -2), "u");
+  for (const s of ["Same key, new locks — still here!", "Mañana, señor ¿qué?", "Über die Straße"]) assert.ok(!other.test(s), s);
+  for (const s of ["夜の街", "ایک رات", "Ночь"]) assert.ok(other.test(s), s);
 });

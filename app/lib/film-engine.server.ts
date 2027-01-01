@@ -49,7 +49,7 @@ import { dropOrgEndorsementPossessive } from "./ad-claims";
 import { MV_MAX_SECONDS, SHOT_NOTES, defaultRole, shotSlot, type SceneSeconds, type ShotRole } from "./mv-pace";
 import { MAX_COSTARS, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
-import { hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
+import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
 import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
 import { SHORT_ENGINE_WORDS, SING_RATE, fullSongLines, lineFit, tempoForLines, tempoTable, lyricAsk, lyricFit, lyricWords, pickLyric, sceneWordRange, withoutStageNotes, sceneWordsFor, songEngineFor, songWordsFor, wordsAsLineCount, wordsAsLines } from "./mv-song";
 import { SENSE_RULES, sameCar, sameTime, unnamedExtras } from "./mv-sense";
@@ -933,6 +933,8 @@ export async function previewFilmTreatment(opts: {
   // Lip-sync Music Video: the chosen genre drives the song style, the artist and
   // every setting; folded into the writer prompt so lyrics + visuals match it.
   const genreKey = tmpl.lipSyncSinger ? genreOrDefault(opts.genre) : "";
+  // rap and rock hit hard unless the style, the maker's words about the sound or the idea itself ask for something gentler
+  const songHard = !!genreKey && hitsHard(genreKey, opts.songStyle, `${opts.songNote || ""} ${opts.topic || ""}`);
   const g = genreKey ? GENRES[genreKey] : null;
   const genreLabel = g ? g.label : "pop";
   const genreLine = g ? `\nGENRE: ${g.label}. The song must sound like authentic ${g.label} — ${g.song}. The artist and EVERY setting must look like a real ${g.label} music video — ${g.look}.` : "";
@@ -1247,7 +1249,7 @@ export async function previewFilmTreatment(opts: {
   // THE LAST SONGS WRITTEN FOR THIS SHOP (mv-songcraft.ts recentLine): named to the writer so the next is not one of them
   const pastSongs: PastSong[] = tmpl.lipSyncSinger ? readSongLog(opts.shopId) : [];
   const captionWritten = tmpl.lipSyncSinger
-    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs })}${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
+    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
       (mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : `• VISUAL — what we SEE in that scene, in at most 40 words: a vivid ${genreLabel} setting (${tmpl.sceneHint}) and what is happening in it. ONE moment — a single frame of film, never a sequence of actions (not "steps out of the car and walks in"). A different location in every scene for visual variety — but ONE WORLD: the same time of day and the same kind of light in every scene (a night video never cuts to daylight), said in each VISUAL; NO on-screen text, logos or real named people.\n`) +
@@ -1942,6 +1944,7 @@ export async function previewFilmTreatment(opts: {
     }
   }
   if (tmpl.lipSyncSinger && Array.isArray(parsed.scenes)) writeSongLog(opts.shopId, { title: String(parsed.title || ""), hook: hookOf(parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""))) });
+  if (songHard) parsed.musicMood = hardBrief(String(parsed.musicMood || ""));
   if (tmpl.lipSyncSinger && fullSong && Array.isArray(parsed.scenes)) {
     const caps = parsed.scenes.map((s) => (s && typeof s.caption === "string" ? s.caption : ""));
     const lf = lineFit(caps, parsed.musicMood, videoSecs);
