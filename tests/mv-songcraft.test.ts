@@ -72,7 +72,7 @@ test("the song's writer thinks first, is given the craft, and its sound reaches 
   assert.ok(!eng.includes("Write a catchy ${genreLabel} SONG"));
   assert.ok(eng.includes("writeSongLog(opts.shopId, { title: String(parsed.title || \"\"), hook: hookOf("));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
-  assert.ok(pipe.includes("const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: SINGER_LINES[genre], ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });"));
+  assert.ok(pipe.includes("const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: singerLine(genre, opts.artistGender, !fullLength), ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });"));
   assert.ok(pipe.includes("songPath = await singToDisk(sheet, soundOf(treatment.musicMood), {"), "the song's own brief is what the singer is given");
   assert.ok(pipe.includes('featureNames: opts.featureNames, songEffort: "low",'), "Start writes the song and draws its pictures in one request");
 });
@@ -144,7 +144,7 @@ test("the tempo decides the count: a line takes about two bars, and the song end
   assert.ok(eng.includes("const lf = lineFit(caps, parsed.musicMood, videoSecs);"));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(pipe.includes("songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);"), "a song that runs a little long is nudged, not cut");
-  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base, sheet);"), "a bad miss is sung once more at a corrected tempo");
+  assert.ok(pipe.includes("const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength, fullModel }), base, sheet);"), "a bad miss is sung once more at a corrected tempo");
   assert.ok(pipe.includes("if (keep) opened = again;"));
 });
 
@@ -369,23 +369,43 @@ test("an eight-second break at a slow tempo is still taken in: half a bar of pic
   assert.equal(m.BREAK_PICKUP_MIN_BEATS, 2);
 });
 
-test("a country singer sings out, and the long engine gets the whole brief", async () => {
-  // the owner's ears, 2026-12-31: two country songs "extremely ai… bad bad"; of four singers of one lyric, the brief below
-  // (as it was sent, cut off mid-sentence at 300) was the one he did not pass, and the same engine asked to sing out was "good"
+test("a country song is asked for in the words the owner passed, and the writer's own singer is left out", async () => {
+  // his ears, 2026-12-31: the writer's words (A) and "one singer" added to them (B) not passed; these words were ("C fine - D and E pretty good")
   const m = await import("../app/lib/mv-songcraft.ts");
-  const mood = "84 bpm unhurried porch groove: brushed snare and soft kick, fingerpicked acoustic guitar with a lazy lap-steel slide answering each line, a low upright bass. The lead vocal is sung, warm and slightly gravelly, half-whispered in the verses and opening into a big, gentle singalong chorus. Tender, grateful and sunlit.";
-  const base = { voiceSex: "male vocals, a man singing lead. ", genreLabel: "Country", fixed: "x", mood };
-  const full = m.soundLine({ ...base, singer: m.SINGER_LINES.country, max: m.SOUND_MAX_FULL });
-  assert.ok(full.startsWith(`male vocals, a man singing lead. Country. ${m.SINGER_LINES.country} 84 bpm`) && full.endsWith("Tender, grateful and sunlit."), full);
-  assert.ok(!/half-whispered/.test(full) && full.includes("sung out in the verses"), "nothing asks for the opposite");
-  assert.ok(full.length <= m.SOUND_MAX_FULL && m.SOUND_MAX_FULL <= 2000);
-  // the short engine keeps its own limit, and the singer's line is what survives it
-  const short = m.soundLine({ ...base, singer: m.SINGER_LINES.country, noIntro: " Vocals start right away." });
-  assert.ok(short.length <= 300 && short.includes("no whispering, no autotune.") && short.endsWith("Vocals start right away."));
-  // every other genre is asked as it was (he called them fire) — only no longer cut short, and a whisper they chose stays
-  for (const g of ["rap", "pop", "rock", "rnb"]) assert.equal(m.SINGER_LINES[g], undefined, g);
-  assert.ok(m.soundLine({ ...base, genreLabel: "R&B", max: m.SOUND_MAX_FULL }).includes("half-whispered in the verses and opening into a big"));
+  const APPROVED = "full chest voice, sung out strong, natural vibrato at the ends of lines, a little gravel, close to the mic, no whispering, no autotune. One singer, no choir.";
+  const A = "84 bpm warm modern country: brushed snare and kick on a steady two-step, fingerpicked acoustic, weeping slide guitar answering each line, light pedal steel swells. Lead vocal sung out in full, warm baritone, wry and nervous turning brave, building to a big singalong chorus.";
+  const B = "78 bpm waltz; rustic guitar strum, weeping slide guitar and a distant fairground fiddle carry it; warm baritone lead sung out in full voice, tender but steady, singalong chorus lift.";
+  const ask = (mood: string, sex: "m" | "f" | null = "m") => m.soundLine({ voiceSex: "male vocals, a man singing lead. ", genreLabel: "Country", fixed: "x", mood, singer: m.singerLine("country", sex), max: m.SOUND_MAX_FULL });
+  for (const mood of [A, B]) {
+    const line = ask(mood);
+    assert.ok(line.startsWith("Country. ") && line.endsWith(APPROVED), line);
+    assert.ok(line.includes("male country baritone") && !/singalong|half-whisper|warm baritone|nervous|tender/i.test(line), line);
+  }
+  // the song keeps its own band and tempo
+  for (const own of ["84 bpm", "steady two-step", "weeping slide guitar answering each line", "pedal steel swells"]) assert.ok(ask(A).includes(own), own);
+  for (const own of ["78 bpm waltz", "fairground fiddle"]) assert.ok(ask(B).includes(own), own);
+  assert.ok(ask(A, "f").includes("female country singer") && !/baritone/.test(ask(A, "f")));
+  assert.ok(ask("", "m").endsWith(APPROVED), "no brief at all still gets the singer");
+  // the short engine: inside its own limit, the singer whole
+  const NO_INTRO = " Vocals start right away — no instrumental intro.";
+  for (const sex of ["m", "f", null] as const) {
+    const short = m.soundLine({ genreLabel: "Country", fixed: "x", mood: A, singer: m.singerLine("country", sex, true), noIntro: NO_INTRO });
+    assert.ok(short.length <= 300 && short.endsWith("One singer, no choir." + NO_INTRO), `${short.length}: ${short}`);
+    assert.ok(/84 bpm warm modern country/.test(short), "and the band still has room: " + short);
+  }
+  // the other genres are asked as they were
+  for (const g of ["rap", "pop", "rock", "rnb"]) { assert.equal(m.singerLine(g, "m"), "", g); assert.equal(m.fullSongEngine(g), undefined, g); }
+  assert.ok(m.soundLine({ genreLabel: "R&B", fixed: "x", mood: "70 bpm, half-whispered verses", max: 900 }).includes("half-whispered verses"));
   assert.ok(m.songCraft({ genreLabel: "Country" }).includes("never whispered, half-whispered or hushed unless the style or the maker's words ask for it"));
+});
+
+test("a long country song is sung on the engine he picked, with the usual one behind it", async () => {
+  const m = await import("../app/lib/mv-songcraft.ts");
+  assert.equal(m.fullSongEngine("country"), "minimax/music-2.6");
+  const gen = read("app/lib/music-generation.server.ts"), pipe = read("app/lib/music-video-pipeline.server.ts");
+  assert.ok(/errors\.push\(\(e as Error\)\.message\.slice\(0, 160\)\); full = v25; \}/.test(gen), "one failure and the usual engine sings it");
+  assert.equal((pipe.match(/\{ fullLength, fullModel[,} ]/g) || []).length, 4, "every re-sing of the song stays on the same engine");
+  assert.ok(!/singToDisk\([^\n]*\{ fullLength \}/.test(pipe));
 });
 
 test("the song keeps its sound: no step re-saves it below the quality it came in", () => {

@@ -116,14 +116,35 @@ export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note
 /** A production brief worth leading with (the writer's), against a few words about the mood. */
 export const isSoundBrief = (mood: string | null | undefined): boolean => (mood || "").trim().split(/\s+/).filter(Boolean).length >= 14;
 
-/** HOW A GENRE'S SINGER SINGS, when the song's own brief is not enough (the owner's ears, 2026-12-31). Two country songs
- *  were "extremely ai… bad bad". The same words were then sung four ways: as we asked that day ("warm and slightly gravelly,
- *  half-whispered") it was the one he did not pass; the SAME engine told the words below was "good". Country only: the
- *  rap, pop, rock and R&B of the same day he called fire, and they are asked for as they were. */
-export const SINGER_LINES: Record<string, string> = {
-  country: "The singer has a natural country drawl and sings out strong in full chest voice, natural vibrato at the ends of lines, close to the mic, recorded live in one room; no whispering, no autotune.",
+/** HOW A COUNTRY SONG IS ASKED FOR (the owner's ears, 2026-12-31, over two rounds). Songs asked for in the writer's words —
+ *  "warm baritone, wry and nervous… building to a big singalong chorus" — were "so ai man. Honestly". Five versions of ONE
+ *  lyric were then sent: the writer's words (A), and the same with "one singer, no crowd" (B), he did not pass; the words
+ *  below he did on all three engines ("C fine - D and E pretty good"). So the singer is described in THESE words, as they
+ *  were heard, and the writer's own description of the voice is taken out: beside them it undid them. What stays the song's
+ *  own is its tempo, its instruments and its groove. Country only: the other genres' songs of that day he called fire. */
+export const SINGER_LINES: Record<string, (sex: "m" | "f" | null) => string> = {
+  country: (sex) => `Recorded live in one room. The lead vocal is a ${sex === "f" ? "female country singer" : sex === "m" ? "male country baritone" : "country singer"} with a real Southern drawl, full chest voice, sung out strong, natural vibrato at the ends of lines, a little gravel, close to the mic, no whispering, no autotune. One singer, no choir.`,
 };
-const HUSHED = /\b(?:half[- ]|almost |barely |near[- ])?(?:whisper(?:ed|ing|y)?|murmur(?:ed|ing)?|hushed)\b/gi;
+/** …the same singer for the SHORT engine, whose whole brief is 300 characters: in full it would leave no room for the band */
+const SINGER_LINES_SHORT: Record<string, (sex: "m" | "f" | null) => string> = {
+  country: (sex) => `${sex === "f" ? "Female country singer" : sex === "m" ? "Male country baritone" : "Country singer"}, real Southern drawl, full chest voice, sung out strong, natural vibrato, no whispering, no autotune. One singer, no choir.`,
+};
+export const singerLine = (genre: string, sex: "m" | "f" | null | undefined, short = false): string => (short ? SINGER_LINES_SHORT : SINGER_LINES)[genre]?.(sex || null) || "";
+
+/** The long engine a genre is sung on, where the owner picked one by ear ("C fine - D and E pretty good", 2026-12-31: D is this
+ *  one). Same price as the usual one. His other pick, Google's, refused a harmless lyric the same day, so it is not used. */
+export const fullSongEngine = (genre: string): string | undefined => (genre === "country" ? "minimax/music-2.6" : undefined);
+
+const ABOUT_THE_VOICE = /\b(?:vocals?|voices?|sung|sings?|singers?|singing|sing-?along|rapped|baritone|tenor|alto|soprano|choruse?s?|choir|harmon(?:y|ies)|whisper\w*|hushed|murmur\w*|drawl|twang(?:y)? (?:in|lead))\b/i;
+/** The band's half of a brief: every clause about the voice taken out. */
+export function bandOnly(mood: string): string {
+  return mood.split(/(?<=[.;])\s+/).map((part) => {
+    if (!ABOUT_THE_VOICE.test(part)) return part;
+    // a sentence that names both keeps its instruments: only the comma clauses about the voice go
+    const keep = part.split(/,\s*/).filter((c) => !ABOUT_THE_VOICE.test(c) && /\b(?:bpm|guitars?|steel|fiddle|banjo|mandolin|bass|drums?|snare|kick|piano|organ|dobro|harmonica|acoustic|telecaster|brush\w*|shuffle|two-step|waltz)\b/i.test(c));
+    return keep.join(", ");
+  }).map((p) => p.replace(/[.;,\s]+$/, "")).filter(Boolean).join(". ");
+}
 
 /** the long engine takes 2,000 characters of description; the one-minute one 300 (its own limit) */
 export const SOUND_MAX_FULL = 900;
@@ -131,14 +152,22 @@ export const SOUND_MAX_FULL = 900;
 /** WHAT THE SINGER IS SENT (`max` characters at most, 300 unless told): the voice first (so it matches the artist), then the song's OWN
  *  production brief with the genre named before it — or, when the writer gave only a few words, the genre's standing
  *  description with those words after it, as it always was. `noIntro` is the short engine's "start singing at once". */
-export function soundLine(o: { voiceSex?: string; genreLabel: string; fixed: string; mood?: string | null; noIntro?: string; /** SINGER_LINES for this genre */ singer?: string; max?: number }): string {
+export function soundLine(o: { voiceSex?: string; genreLabel: string; fixed: string; mood?: string | null; noIntro?: string; /** singerLine of this genre and singer */ singer?: string; max?: number }): string {
   const singer = (o.singer || "").trim();
   const max = Math.max(200, o.max || 300);
-  // (a brief that asks for a whisper would undo the line that asks for the opposite)
-  const mood = (o.mood || "").replace(/\s+/g, " ").trim().replace(HUSHED, (w) => (singer ? "sung out" : w));
+  const said = (o.mood || "").replace(/\s+/g, " ").trim();
+  // described word for word: the genre, the song's own band, then the singer (as the takes he passed were asked for)
+  if (singer) {
+    const tail = o.noIntro || "", head = `${o.genreLabel}. `, room = Math.max(0, max - head.length - singer.length - tail.length - 2);
+    const band = bandOnly(said);
+    // cut at a whole instrument, not inside one
+    const cut = band.length <= room ? band : (/,/.test(band.slice(0, room)) ? band.slice(0, room).replace(/,[^,]*$/, "") : band.slice(0, room).replace(/\s+\S*$/, "")).replace(/[,;.\s]+$/, "");
+    return `${head}${cut ? `${cut}. ` : ""}${singer}${tail}`.trim();
+  }
+  const mood = said;
   const voice = o.voiceSex || "";
   const tail = o.noIntro || "";
-  const body = isSoundBrief(mood) ? `${o.genreLabel}. ${singer ? `${singer} ` : ""}${mood}` : `${o.fixed}.${tail} ${singer ? `${singer} ` : ""}${mood}`;
+  const body = isSoundBrief(mood) ? `${o.genreLabel}. ${mood}` : `${o.fixed}.${tail} ${mood}`;
   if (!isSoundBrief(mood)) return `${voice}${body}`.trim().slice(0, max);
   // the brief is cut at a word, and the "no intro" ask is kept whole behind it
   const room = max - voice.length - tail.length;

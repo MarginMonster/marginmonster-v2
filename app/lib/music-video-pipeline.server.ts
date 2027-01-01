@@ -31,7 +31,7 @@ import { mirrorRender } from "./object-storage.server";
 import { trimTitle } from "./text-trim";
 import { filmTemplate, previewFilmTreatment, GENRES, genreOrDefault, PROPS, type FilmTreatment } from "./film-engine.server";
 import { singToDisk } from "./music-generation.server";
-import { SINGER_LINES, SOUND_MAX_FULL, soundLine } from "./mv-songcraft";
+import { fullSongEngine, singerLine, SOUND_MAX_FULL, soundLine } from "./mv-songcraft";
 import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } from "./singing-voice.server";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
@@ -1366,6 +1366,7 @@ export async function generateMusicVideo(opts: {
     // 1:00 and longer → the full-length song engine: one real track sized to the video, sent as a tagged
     // sheet, instead of a one-minute song repeated to fill the time.
     const fullLength = songEngineFor(N * D) === "full";
+    const fullModel = fullSongEngine(genre);
     // the short engine usually starts singing at once, but not always (measured: a country and an R&B
     // song opened on 10–12 s of music) — asked not to, and trimmed below if it does anyway
     const noIntro = fullLength ? "" : " Vocals start right away — no instrumental intro.";
@@ -1373,8 +1374,8 @@ export async function generateMusicVideo(opts: {
     // end here, not half a word wherever the limit happens to fall
     const shortSheet = fitLyricLines(lyrics, 585);
     const sheet = fullLength ? fullSongSheet(scenes) : shortSheet;
-    const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: SINGER_LINES[genre], ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });
-    songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, minSeconds: N * D + (fullLength ? 12 : 0) });
+    const soundOf = (mood: string | null | undefined) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro, singer: singerLine(genre, opts.artistGender, !fullLength), ...(fullLength ? { max: SOUND_MAX_FULL } : {}) });
+    songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, fullModel, minSeconds: N * D + (fullLength ? 12 : 0) });
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
@@ -1394,7 +1395,7 @@ export async function generateMusicVideo(opts: {
     if (refit && pace) {
       try {
         const sheet2 = fullLength ? fullSongSheet(refit.captions.map((caption) => ({ caption }))) : fitLyricLines(refit.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
-        const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength }), base, sheet2);
+        const again = await trimSongIntro(await singToDisk(sheet2, soundOf(treatment.musicMood), { fullLength, fullModel }), base, sheet2);
         await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);
@@ -1416,7 +1417,7 @@ export async function generateMusicVideo(opts: {
           const lines3 = refit3 ? sheetLineCount(refit3.captions) : sungLines;
           if (lines3 !== lines2) {
             const sheet3 = !refit3 ? sheet : fullLength ? fullSongSheet(refit3.captions.map((caption) => ({ caption }))) : fitLyricLines(refit3.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
-            const third = await trimSongIntro(await singToDisk(sheet3, soundOf(treatment.musicMood), { fullLength }), base, sheet3);
+            const third = await trimSongIntro(await singToDisk(sheet3, soundOf(treatment.musicMood), { fullLength, fullModel }), base, sheet3);
             await tightenBreaks(third);
             const off3 = fitRatio(third.sungEnd, N * D);
             const keep3 = takeScore(off3) < takeScore(offNow);
@@ -1432,7 +1433,7 @@ export async function generateMusicVideo(opts: {
       } catch (e) { console.error(`[musicvideo] the song could not be sung again from a refitted sheet — the take in hand is used: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     } else if (by != null) {
       try {
-        const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength }), base, sheet);
+        const again = await trimSongIntro(await singToDisk(sheet, soundOf(tempoBy(treatment.musicMood, by)), { fullLength, fullModel }), base, sheet);
         await tightenBreaks(again);
         const off2 = fitRatio(again.sungEnd, N * D);
         const keep = takeScore(off2) < takeScore(off);

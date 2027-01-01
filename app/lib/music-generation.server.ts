@@ -114,7 +114,7 @@ export async function musicBedToDisk(prompt: string): Promise<string> {
  *  the Film engine's musical templates (music video, kids cartoon): a real sung
  *  track, not an instrumental bed. Falls back to music-01. Throws on total
  *  failure so the caller can fall back to musicBedToDisk. */
-export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number } = {}): Promise<string> {
+export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fullLength?: boolean; minSeconds?: number; /** mv-songcraft.ts fullSongEngine */ fullModel?: string } = {}): Promise<string> {
   // music-1.5 HARD-CAPS lyrics at 600 characters (E006) — longer input is rejected
   // outright, so trim here. `prompt` is REQUIRED on every attempt (422 without).
   // MEASURED 2026-11-16 (music-1.5, rap style): it sings the lyrics ONCE, starting
@@ -132,6 +132,9 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
   // and the video had to repeat the song. The owner heard that track and approved the sound. If 2.5 is
   // down, 1.5 still answers and the caller loops it to length exactly as before.
   const v25 = { model: "minimax/music-2.5", input: { lyrics: raw.slice(0, 3400), prompt: style } as Record<string, unknown> };
+  // a genre whose singer was picked on another engine is sung there, and by 2.5 if that one fails
+  const first = opts.fullModel ? { ...v25, model: opts.fullModel } : v25;
+  let full = first;
   const dir = path.join(process.cwd(), "data", "renders");
   fs.mkdirSync(dir, { recursive: true });
   const save = async (url: string): Promise<string> => {
@@ -152,12 +155,12 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
     let best: { file: string; seconds: number } | null = null;
     for (let take = 0; take < 2; take++) {
       try {
-        const file = await save(audioUrlOf(await repPoll(await repCreate(v25.model, v25.input), 10 * 60_000, "sing"), v25.model));
+        const file = await save(audioUrlOf(await repPoll(await repCreate(full.model, full.input), 10 * 60_000, "sing"), full.model));
         let seconds = 0;
         try { seconds = ffprobeDuration(file); } catch { seconds = 0; }
         if (!best || seconds > best.seconds) best = { file, seconds };
         if (!opts.minSeconds || seconds >= opts.minSeconds) break;
-      } catch (e) { errors.push((e as Error).message.slice(0, 160)); }
+      } catch (e) { errors.push((e as Error).message.slice(0, 160)); full = v25; }
     }
     if (best) return best.file;
   }
