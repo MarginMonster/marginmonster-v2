@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { CONTENT_LANG_NATIVE } from "../lib/content-lang";
 
 /** each language as English names it, under its own name (somebody choosing for others may not read the script) */
-const IN_ENGLISH: Record<string, string> = { es: "Spanish", fr: "French", de: "German", zh: "Chinese", hi: "Hindi", ur: "Urdu" };
+const IN_ENGLISH: Record<string, string> = { es: "Spanish", fr: "French", de: "German", zh: "Chinese", hi: "Hindi", ur: "Urdu", pt: "Portuguese", pa: "Punjabi", ar: "Arabic", ko: "Korean", ja: "Japanese" };
 const star = (x: number, y: number, r: number, fill: string, turn = 0): ReactNode => <polygon key={`${x}-${y}`} fill={fill} points={Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 - 90 + turn) * Math.PI) / 180, k = i % 2 ? r * 0.4 : r; return `${(x + k * Math.cos(a)).toFixed(2)},${(y + k * Math.sin(a)).toFixed(2)}`; }).join(" ")} />;
 const FLAGS: Record<string, ReactNode> = {
   en: <>{Array.from({ length: 7 }, (_, i) => <rect key={i} y={i * 5.14} width="36" height="2.6" fill="#B22234" />)}<rect width="19" height="18" fill="#3C3B6E" />{[4, 9.5, 15].flatMap((x) => [4, 9, 14].map((y) => star(x, y, 1.7, "#fff")))}</>,
@@ -19,9 +19,19 @@ const FLAGS: Record<string, ReactNode> = {
   hi: <><rect width="36" height="12" fill="#FF9933" /><rect y="24" width="36" height="12" fill="#138808" /><circle cx="18" cy="18" r="4.4" fill="none" stroke="#000080" strokeWidth="1.1" /><circle cx="18" cy="18" r="1" fill="#000080" />{Array.from({ length: 12 }, (_, i) => <line key={i} x1="18" y1="18" x2={(18 + 4.2 * Math.cos((i * Math.PI) / 6)).toFixed(2)} y2={(18 + 4.2 * Math.sin((i * Math.PI) / 6)).toFixed(2)} stroke="#000080" strokeWidth=".45" />)}</>,
   ur: <><rect x="9" width="27" height="36" fill="#01411C" /><circle cx="22" cy="18" r="7.4" fill="#fff" /><circle cx="24.4" cy="15.9" r="6.5" fill="#01411C" />{star(26.6, 13.2, 2.9, "#fff", 25)}</>,
 };
+/* (a song is sung in more languages than a film is spoken in — mv-song.ts → SONG_LANGS. Arabic and Punjabi are many countries' own: a letter of
+ *  theirs, never one country's flag) */
+const letter = (ch: string, fill: string): ReactNode => <><rect width="36" height="36" fill={fill} /><text x="18" y="25" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff">{ch}</text></>;
+Object.assign(FLAGS, {
+  pt: <><rect width="36" height="36" fill="#009B3A" /><polygon points="18,5 33,18 18,31 3,18" fill="#FEDF00" /><circle cx="18" cy="18" r="6.6" fill="#002776" /></>,
+  ja: <circle cx="18" cy="18" r="8.6" fill="#BC002D" />,
+  ko: <><path d="M10 18a8 8 0 0 1 16 0z" fill="#CD2E3A" /><path d="M10 18a8 8 0 0 0 16 0z" fill="#0047A0" /><circle cx="14" cy="18" r="4" fill="#CD2E3A" /><circle cx="22" cy="18" r="4" fill="#0047A0" /></>,
+  ar: letter("ع", "#0B6E4F"),
+  pa: letter("ਪ", "#D9730D"),
+});
 const Flag = ({ code }: { code: string }) => <svg className="lgc-f" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#fff" />{FLAGS[code]}</svg>;
 
-export function LangChips({ value, armed = null, onPick, label, note = null }: { value: string; /** the one tapped once, waiting for its second tap */ armed?: string | null; onPick: (code: string) => void; label: string; note?: string | null }) {
+export function LangChips({ value, armed = null, onPick, label, note = null, langs = CONTENT_LANG_NATIVE }: { value: string; /** the one tapped once, waiting for its second tap */ armed?: string | null; onPick: (code: string) => void; label: string; note?: string | null; /** the languages offered: code → its own name for itself (a film's, unless said) */ langs?: Record<string, string> }) {
   const row = useRef<HTMLDivElement>(null);
   // (the one it will speak is always in view — moved inside the row only, never the page)
   useEffect(() => {
@@ -36,7 +46,7 @@ export function LangChips({ value, armed = null, onPick, label, note = null }: {
       <div className="lgc-w">
         <button type="button" className="lgc-a is-prev" tabIndex={-1} aria-hidden="true" onClick={() => slide(-1)}>‹</button>
         <div className="lgc-r" role="group" aria-labelledby="lgc-l" ref={row}>
-          {Object.entries(CONTENT_LANG_NATIVE).map(([code, name]) => (
+          {Object.entries(langs).map(([code, name]) => (
             <button key={code} type="button" data-lang={code} className={`${value === code ? "is-on" : ""}${armed === code ? " is-ask" : ""}`} aria-pressed={value === code} onClick={() => onPick(code)}>
               <span className="lgc-c"><Flag code={code} />{value === code ? <i aria-hidden="true">✓</i> : null}</span>
               <b lang={code}>{name}</b>{IN_ENGLISH[code] ? <small lang="en">{IN_ENGLISH[code]}</small> : null}

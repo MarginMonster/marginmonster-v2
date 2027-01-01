@@ -83,8 +83,8 @@ test("the Music room asks for the style under the beat and how it should sound, 
   assert.ok(ui.includes('const mvStylesNode = songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? ('), "a song we write only — a brought song has its own style");
   assert.ok(ui.includes('onClick={() => { setMvStyle(sg.key); setTreatment(null); }}>{sg.label}</button>'));
   assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
-  // ("describe your beat and we bring it to life", 2027-01-01: the box stands first, over the kinds of song)
-  assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("hv-mv-beatbox\" rows") < ui.indexOf("(d.genres || []).map((gr) => ("));
+  // (the song is one step — 2027-01-01: the kinds of song to hear, then their own words for the beat)
+  assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("<SoundStrip genres") < ui.indexOf("hv-mv-beatbox") && ui.indexOf("<SoundStrip genres") > 0);
   assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" ? { filmSongLang: mvLang } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && ownOn && ownText.trim() ? { filmOwnWords: ownText } : {}), ').length - 1, 2, "sent with the script and with the scenes");
   assert.equal(ui.split('songStyle: String(form.get("filmSongStyle") || "").trim().slice(0, 30), songNote: String(form.get("filmSongNote") || "").slice(0, 300)').length - 1, 2);
   const pipe = read("app/lib/music-video-pipeline.server.ts");

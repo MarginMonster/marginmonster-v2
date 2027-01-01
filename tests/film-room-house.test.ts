@@ -202,14 +202,17 @@ test("the page: the house is the WHOLE page, dark by the page's one switch — a
   // EVERY WAY OUT is the page's own: the lobby (no room), a builder (entered), another page (the route's sheets leave)
   assert.ok(ui.includes("const leaveRoom = () => { setRoomKey(null); navigate({ search: \"\" }, { preventScrollReset: true }); };"));
   // THE HOUSE OR THE ROOM — one of them, on the same props; every other room is the plain FilmRoom, as it was
-  const sw = ui.slice(ui.indexOf("        {!entered && hubs && (room ? (house ? ("), ui.indexOf("          <FilmLobby rooms={rooms}"));
+  const sw = ui.slice(ui.indexOf("        {!entered && hubs && (room ? (house && mvTypes && mvAsk ? ("), ui.indexOf("          <FilmLobby rooms={rooms}"));
   assert.ok(sw.length > 0);
   assert.equal(count(sw, "<FilmHouse key={room.key} room={room}"), 1);
   assert.equal(count(sw, "<FilmRoom key={room.key} room={room} framed={(theme === \"dark\") !== !!room.dark}"), 1);
   for (const same of ["topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}", "pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}",
-    "onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}", "rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}",
+    "rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}",
     "total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === \"room:surprise\", onTap: surpriseRoom } : null}",
     "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />"]) assert.equal(count(sw, same), 2, same);
+  // (2027-01-01: a music video's Back is its first screen — which type? — and that screen's Back is the lobby)
+  assert.equal(count(sw, "onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}"), 1);
+  assert.equal(count(sw, "onBack={mvTypes ? askMvType : leaveRoom} onStart={startRoom} onCamera={handOffIdea}"), 1);
   // (12-31: a music video's length and shape are the builder's own — mvSeconds, mvAspect — on the same slider card: the house is handed those in the Music room, the room's everywhere else)
   assert.equal(count(sw, "samples={roomSamples(room)} length={roomLength}"), 1);
   assert.equal(count(sw, "samples={roomSamples(room)} length={mvLength || roomLength}"), 1);

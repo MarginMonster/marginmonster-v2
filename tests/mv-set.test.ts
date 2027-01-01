@@ -48,7 +48,9 @@ test("the template reaches the writer, and only changes what it is told about th
   assert.ok(page.includes(`mvSet: mvWhereOf(form.get("filmMvSet")) } : {})`), "the action hands it to the writer for a sung video only");
   assert.equal(page.split("...(tmpl?.lipSyncSinger && mvSet ? { filmMvSet: mvSet } : {}),").length - 1, 2);
   assert.ok(page.includes(`if (g.kind === "set") { setMvSet(mvSetOf(g.set)); setTreatment(null); return; }`), "the card switches it on; a script in hand is for another video");
-  assert.ok(page.includes(`<button type="button" className={\`hv-spot\${mvSet ? "" : " on"}\`} aria-pressed={!mvSet} onClick={() => { setMvSet(""); setTreatment(null); }}>{t("A new place every scene")}</button>`), "it can be switched off again, in the room");
+  // (2027-01-01: the studio is a TYPE of music video, picked on the room's first screen — and "Change" goes back to it)
+  assert.ok(page.includes(`if ((key === "studio") !== was) { setMvSet(key === "studio" ? "studio" : ""); setTreatment(null); }`), "picked, and switched off again, on the first screen");
+  assert.ok(page.includes(`<button type="button" onClick={askMvType}>{t("Change")}</button>`));
 });
 
 test("the Music house's first template card is the studio session — a card with its picture on disk, never dealt as an idea", async () => {

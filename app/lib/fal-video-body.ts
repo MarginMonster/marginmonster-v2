@@ -64,6 +64,8 @@ export type FalVideoOpts = {
    *  presenter-kit-core.ts's turntable). A told story's DETAIL scene asks for it (story-motion.server.ts). Sent only when
    *  asked: every other body is exactly what it was. */
   cameraFixed?: boolean;
+  /** the picture's size — read by the engines a maker picks one on (Wan 3.0, Kling 4, Seedance 2.5); 720p when nobody says */
+  resolution?: "720p" | "1080p";
 };
 /** One element, as fal's schema (KlingV3ComboElementInput, read 2026-12-05) has it: `frontal_image_url`,
  *  `reference_image_urls` ("1-3 images supported. At least one image is required"), `voice_id` (from create-voice). */
@@ -213,6 +215,16 @@ export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, 
       ...(omni ? {} : { negative_prompt: opts.negativePrompt || DEFAULT_NEGATIVE_PROMPT }),
     };
   }
+  if (/^alibaba\/wan-3\.0\/image-to-video$/.test(model)) {
+    // WAN 3.0 (fal's schema, read 2027-01-01): start_image_url, a whole number of seconds, `audio` and `enable_prompt_expansion`, which
+    // both DEFAULT TO TRUE — a clip under a song needs no sound, and an engine that rewrites the prompt films something else.
+    return { prompt: opts.prompt, start_image_url: opts.startImage, resolution: opts.resolution || "720p", duration: seedanceSeconds(opts.durationSec), audio: opts.generateAudio === true, enable_prompt_expansion: false };
+  }
+  if (/^kling\/v4\/image-to-video$/.test(model)) {
+    // KLING 4 (fal's schema, read 2027-01-01): start_image_url, a whole number of seconds from 3 to 30, its size; no sound flag and no
+    // negative_prompt in it. (Its resolution defaults to 1080p: always sent.)
+    return { prompt: opts.prompt, start_image_url: opts.startImage, resolution: opts.resolution || "720p", duration: seedanceSeconds(opts.durationSec) };
+  }
   if (/seedance-2\.5/.test(model)) {
     // SEEDANCE 2.5 (bytedance/seedance-2.5/image-to-video; fal's schema, read 2026-11-24): image_url,
     // duration "4"…"30", resolution (720p keeps COGS sane), and generate_audio — which DEFAULTS TO TRUE, so
@@ -220,7 +232,7 @@ export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, 
     // that cost nothing; it is sent now so a clip has sound only when its pipeline ships the sound, as on
     // every other engine. No negative_prompt in its schema, and its aspect_ratio is always "auto" for
     // image-to-video (the clip takes the seed's shape), so neither is sent.
-    return { prompt: opts.prompt, image_url: opts.startImage, resolution: "720p", duration: String(seedanceSeconds(opts.durationSec)), generate_audio: opts.generateAudio === true };
+    return { prompt: opts.prompt, image_url: opts.startImage, resolution: opts.resolution || "720p", duration: String(seedanceSeconds(opts.durationSec)), generate_audio: opts.generateAudio === true };
   }
   if (/seedance/.test(model)) {
     // SEEDANCE 1 PRO FAST (story-motion.ts; fal's schema, read 2026-11-24): image_url, duration "2"…"12",

@@ -24,6 +24,7 @@ import { generateUgcAd } from "./ugc-ad-pipeline.server";
 import { editVideo, type VideoEditOp } from "./video-edit.server";
 import { awardXp, checkLevelAchievements, unlockAchievement, checkCreationAchievements } from "./xp.server";
 import { XP_EVENTS } from "./achievements";
+import { mvRefundOwed } from "./mv-engine";
 import { refundTokens } from "./tokens.server";
 import { TOKEN_COST } from "./plan-config";
 import { engineRefundOwed, movedSecondsOnRecord, ranEngineOf, ranSecondsOf } from "./film-engine-costs";
@@ -277,7 +278,8 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
     try { meta = JSON.parse(asset?.metaJson || "{}") as Record<string, unknown>; } catch { /* a record nobody can read says nothing */ }
     const ran = ranEngineOf(meta);
     // (…and a story that came out shorter than its quote is worth the seconds it runs — film-engine-costs.ts → ranSecondsOf)
-    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);
+    // (a music video: the scenes its engine did not make, at the two rates' difference — mv-engine.ts)
+    const owed = meta.kind === "musicvideo" ? mvRefundOwed({ engine: meta.mvEngine, backupSeconds: meta.backupSeconds, charged }) : engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);
     // WHAT WAS SETTLED IS WRITTEN ON THE PIECE (2026-12-14): quoted on what for how long, what ran, how long it runs,
     // how much of it moved, what was charged and what went back — read by operators at /web/archive?timing=<id>.
     // Written against the blob it was READ from (tests/no-blind-writes): a write that lost a race re-reads and tries
@@ -1862,6 +1864,7 @@ async function runJob(
             artistGender: payload.filmArtistGender === "f" ? "f" : payload.filmArtistGender === "m" ? "m" : undefined, // drives the sung VOICE + casting
             castGenders: Array.isArray(payload.filmCastGenders) ? (payload.filmCastGenders as Array<{ name: string; gender: "m" | "f" }>) : undefined,
             aspect: (payload.filmAspect as string | undefined) || undefined, // output shape 9:16 / 16:9 / 1:1
+            engine: typeof payload.filmEngine === "string" ? payload.filmEngine : undefined, // the engine its scenes are filmed on (mv-engine.ts; a job from before the choice has none)
             pace: typeof payload.filmPace === "string" ? payload.filmPace : undefined, // how fast it is cut (unset = the genre's pace)
             // how long each scene is (5 or 10): the length is picked in seconds and the pace decides this.
             // A job queued before this existed has none → 10, which is what it was made of.

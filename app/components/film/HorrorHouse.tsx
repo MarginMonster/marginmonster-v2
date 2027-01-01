@@ -410,7 +410,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ page, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -491,6 +491,8 @@ export function FilmHouse({ page, startLabel, words, spoken, engines, lockWay = 
   /** THE HALL, V2 (components/film/HorrorHallV2.tsx — an operator's, in Horror only, behind HORROR_HALL_V2): the
    *  turning cast and their file, the feed, the doorway's snow, the screen filled. Not given: as it was, to the byte. */
   v2?: HallV2 | null;
+  /** THE SONG, one step (the Music room — web.film.tsx): it stands where "What happens?" does */
+  songStep?: ReactNode;
   /** (v2) the line under Start in v2's words — "Valentina & Jamal and a monster": no "vs", no "we pick" (the page's) */
   v2Summary?: string;
   t: T;
@@ -1218,7 +1220,7 @@ export function FilmHouse({ page, startLabel, words, spoken, engines, lockWay = 
             {offer}
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} room={room.key} t={t} /> : null}</header>
 
-            <div className="fh-sec">
+            {songStep ? <div className="fh-sec hv-sec-song"><div className="fh-lab"><i>02</i><span id="fh-h-song">{t("The song")}</span></div>{songStep}</div> : <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(words ? "The words" : room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
@@ -1236,10 +1238,10 @@ export function FilmHouse({ page, startLabel, words, spoken, engines, lockWay = 
               {gore ? <div className={`fh-gore${gore.on ? " is-on" : ""}`}><button type="button" role="switch" aria-checked={gore.on} onClick={() => gore.set(!gore.on)}>{t("Blood & gore")}<span className="fh-gore-sw" aria-hidden="true"><i /></span></button><small>{gore.on ? `⚠ ${t("May be age-restricted or removed on TikTok, Instagram and YouTube; the video engine may refuse some scenes.")}` : t("Classic horror — the dread comes from what you don’t see.")}</small></div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
               {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
-            </div>
+            </div>}
 
             {/* (v2, the way already chosen: this step was only the shape, and the shape is in the length card — 2026-12-23) */}
-            {v2 && lockWay && shape ? null : <div className="fh-sec fh-sec-tells">
+            {v2 && lockWay && (shape || songStep) ? null : <div className="fh-sec fh-sec-tells">
               <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{lockWay ? t("Shape") : v2 && room.kind !== "anime" ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}

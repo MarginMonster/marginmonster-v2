@@ -33,6 +33,7 @@ import { filmTemplate, previewFilmTreatment, GENRES, genreOrDefault, PROPS, type
 import { singToDisk } from "./music-generation.server";
 import { fullSongEngine, hardLine, shortSongEngine, singerLine, SOUND_MAX_FULL, soundLine } from "./mv-songcraft";
 import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } from "./singing-voice.server";
+import { MV_ENGINES, mvEngineOf } from "./mv-engine";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX,
@@ -522,7 +523,8 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
       // THE PACED EDIT IN PARTS OF SIX CUTS (mv-pace.ts → mvEditParts): in one ffmpeg, a fast edit of two minutes of
       // ten-second scenes climbed to 1,610 MB (measured 2026-11-25, one decoding thread a clip) — the frames of a clip
       // lent ahead of its own place wait in the graph. Each part opens one input a cut, nothing split, nothing waits.
-      const plan = mvEditParts(edit, 30);
+      // (three cuts a part in full HD: each frame is more than twice the memory)
+      const plan = mvEditParts(edit, 30, W * H > 1_500_000 ? 3 : undefined);
       const partFiles = plan.parts.map((_, p) => `${silent}.part${p + 1}.mp4`);
       const partList = `${silent}.parts.txt`;
       let why = "";
@@ -1329,6 +1331,8 @@ export async function generateMusicVideo(opts: {
   featureVoices?: Array<{ name: string; voiceId: string; /** the speaking pitch the voice is cast at */ pitch?: number; gender?: "m" | "f" }>;
   /** Output shape — "9:16" (default), "16:9" or "1:1". */
   aspect?: string;
+  /** THE ENGINE its scenes are filmed on (mv-engine.ts). Unset = Kling 2.5 Turbo, what every video before 2027-01-01 was made on. */
+  engine?: string;
   /** How fast the video is CUT — "slow" | "medium" | "fast". Unset = the genre's own pace (rap is cut
    *  fast, country slow). It changes the edit, not what is generated: see mv-pace.ts. */
   pace?: string;
@@ -1361,7 +1365,9 @@ export async function generateMusicVideo(opts: {
   // Output dimensions follow the CHOSEN shape — this is what the final mux crops/scales every clip to.
   // It was hardcoded 720×1280, so a 16:9 pick still rendered a 9:16 video (the wide scene got cropped).
   const vidAspect = (opts.aspect === "16:9" || opts.aspect === "1:1") ? opts.aspect : "9:16";
-  const [W, H] = vidAspect === "16:9" ? [1280, 720] : vidAspect === "1:1" ? [1080, 1080] : [720, 1280];
+  const mvEng = mvEngineOf(opts.engine);
+  const picked = mvEng ? MV_ENGINES[mvEng] : null;
+  const [W, H] = vidAspect === "1:1" ? [1080, 1080] : picked?.resolution === "1080p" ? (vidAspect === "16:9" ? [1920, 1080] : [1080, 1920]) : vidAspect === "16:9" ? [1280, 720] : [720, 1280];
   // Every scene is ONE clip from the video model, which makes clips of 5 or 10 seconds. The video is
   // N × D seconds exactly (two minutes at most), and the song is fit to that.
   const D = sceneSecondsOf(opts.sceneSeconds);
@@ -1686,6 +1692,8 @@ export async function generateMusicVideo(opts: {
   //    "pitiful"): (a) MOTION — a SILENT i2v clip where the artist + camera actually move (fixes
   //    the static-background note); (b) MOUTH — the dedicated sync-lipsync model re-drives the lips
   //    on that footage to the song segment. Retry; fall back to a still-over-audio clip.
+  /** the scenes the picked engine did not make: their difference in price goes back (job-queue → settleFilmEngine) */
+  const backup = new Set<number>();
   const clips = await mapLimit(scenes, 3, async (_s, i) => {
     const imgAbs = sceneImgs[i];
     const seg = segs[i];
@@ -1724,11 +1732,12 @@ export async function generateMusicVideo(opts: {
     // in the prompt was not enough; the model's NEGATIVE prompt is where it listens — the cartoon ads keep
     // their presenters quiet the same way. A performance is left alone: its mouth is re-driven to the song.
     const quietFaces = shot.role === "perform" ? "" : "talking, speaking, singing, lip sync, lips moving, mouth opening, open mouth, object disappearing, flickering, morphing, distortion, extra fingers, deformed hands, text, watermark";
-    for (const i2vModel of [I2V_MODEL, I2V_FALLBACK, I2V_MODEL, I2V_FALLBACK]) { // TWO passes — a transient i2v/mux blip shouldn't drop a whole scene to a static still (owner: "first cutscene is a still not video")
+    // (the picked engine first, and asked twice; then the two these videos were always made on)
+    for (const i2vModel of [...(picked ? [picked.model, picked.model] : []), I2V_MODEL, I2V_FALLBACK, I2V_MODEL, I2V_FALLBACK]) { // TWO passes — a transient i2v/mux blip shouldn't drop a whole scene to a static still (owner: "first cutscene is a still not video")
       try {
         // silent motion clip — primary engine, then the backup if it blips (so a provider outage
         // can't still a whole scene the way it once stilled an entire render)
-        const reqId = await falVideoSubmit(i2vModel, { startImage: imgAbs, prompt: motionPrompt, durationSec: D, generateAudio: false, ...(quietFaces ? { negativePrompt: quietFaces } : {}) });
+        const reqId = await falVideoSubmit(i2vModel, { startImage: imgAbs, prompt: motionPrompt, durationSec: D, generateAudio: false, ...(picked && i2vModel === picked.model ? { resolution: picked.resolution } : {}), ...(quietFaces ? { negativePrompt: quietFaces } : {}) });
         const motionUrl = await falVideoPoll(i2vModel, reqId, 12 * 60_000);
         const out = path.join(RENDERS(), `mv-${Date.now()}-${i}-${rid()}.mp4`);
         if (shot.role === "perform" && await lipSyncFits(i)) {
@@ -1754,7 +1763,11 @@ export async function generateMusicVideo(opts: {
           await download(motionUrl, vtmp);
           await runFfmpeg(["-y", "-i", vtmp, "-i", seg.localPath, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", out]);
         }
-        if (fs.existsSync(out) && ffprobeDuration(out) > 1) { await ckpt({ [`ckClip${i}`]: out }); return out; }
+        if (fs.existsSync(out) && ffprobeDuration(out) > 1) {
+          if (picked && i2vModel !== picked.model) { backup.add(i); console.warn(`[musicvideo] scene ${i + 1} was not made on ${mvEng} — made on ${i2vModel}`); }
+          await ckpt({ [`ckClip${i}`]: out });
+          return out;
+        }
       } catch (e) {
         console.error(`[musicvideo] scene ${i + 1} (${shot.role}) i2v ${i2vModel} failed: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
         await new Promise((r) => setTimeout(r, 2000)); // brief backoff before the next attempt
@@ -1762,7 +1775,7 @@ export async function generateMusicVideo(opts: {
     }
     // Fallback: still image held over the segment audio (keeps the song continuous).
     try {
-      if (fs.existsSync(imgLocal)) return await stillClip(imgLocal, seg.localPath, D, W, H);
+      if (fs.existsSync(imgLocal)) { if (picked) backup.add(i); return await stillClip(imgLocal, seg.localPath, D, W, H); }
     } catch (e) { console.error(`[musicvideo] scene ${i + 1} still fallback failed: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     return null;
   });
@@ -1807,7 +1820,7 @@ export async function generateMusicVideo(opts: {
       metaJson: JSON.stringify({
         kind: "musicvideo", template: "musicvideo", section: opts.section || "creator",
         genre, genreLabel: g.label, scenes: good.length, lipSynced: good.length, aspect: (opts.aspect === "16:9" || opts.aspect === "1:1") ? opts.aspect : "9:16",
-        targetSeconds: targetLen, sceneSeconds: D, songSeconds: Math.round(songDur), seconds: Math.round(finalDur), voiceMatched, engine: "kling2.5+synclipsync",
+        targetSeconds: targetLen, sceneSeconds: D, songSeconds: Math.round(songDur), seconds: Math.round(finalDur), voiceMatched, engine: mvEng ? `${mvEng}+synclipsync` : "kling2.5+synclipsync", ...(mvEng ? { mvEngine: mvEng, backupSeconds: backup.size * D } : {}),
         pace, cuts: cuts ? Math.max(0, cuts.length - 1) : Math.max(0, good.length - 1), cutOnBeat: onBeat.length > 2,
         captions,
         // who sang a verse of their own, in their own voice (empty = one singer, as before)

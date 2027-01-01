@@ -184,6 +184,10 @@ function PlaceCard({ k, label, on, calm, onPick }: { k: string; label: string; o
   );
 }
 
+/** (the Music room draws its sound and place cards from the same pictures: MusicKit.tsx) */
+export const MUSIC_PIC = pic;
+export const MUSIC_SCENE = SCENE;
+
 const MUSIC_PAGE_CSS = `
 .fh.is-v2.is-mvpage{--g:#0C7A46;--ink:#14201A;--mut:#56625B;--paper:#FAF7F0;--mpl:#E2DCCD;--gold:#F0C23B;display:block;margin:0;border-radius:20px;overflow:clip;color:var(--ink);background:var(--paper);font:400 15px/1.5 Poppins,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(20,32,26,.1);}
 .is-mvpage .mp-stage{position:relative;overflow:hidden;height:min(52svh,440px);min-height:300px;background:#0a0d0b;color:#fff;}
