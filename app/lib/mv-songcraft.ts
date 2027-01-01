@@ -58,6 +58,55 @@ export const SUBGENRES: Record<string, Subgenre[]> = {
     { key: "bluegrass", label: "Bluegrass", sound: "bluegrass: banjo, mandolin, fiddle and upright bass, fast picking, tight high harmonies, no drums" },
     { key: "countrypop", label: "Country pop", sound: "country pop: acoustic guitar over a pop beat, a bright hooky chorus, a sweet clear vocal" },
   ],
+  latin: [
+    { key: "reggaeton", label: "Reggaeton", sound: "reggaeton: about 92 bpm, the dembow beat, deep sub bass, plucked melodies, a half-sung half-rapped lead" },
+    { key: "latinpop", label: "Latin pop", sound: "Latin pop: about 100 bpm, bright guitars, warm percussion, a big romantic sing-along chorus" },
+    { key: "bachata", label: "Bachata", sound: "bachata: about 128 bpm, requinto guitar runs, bongo and güira, a pleading high male or female lead" },
+    { key: "salsa", label: "Salsa", sound: "salsa: about 180 bpm in clave, piano montuno, congas, timbales, a brass section, a lead and a coro answering" },
+    { key: "corridos", label: "Corridos", sound: "corridos tumbados: about 130 bpm waltz and polka feel, twelve-string guitar, tololoche bass, trombone, a plain-spoken lead telling a story" },
+    { key: "latintrap", label: "Latin trap", sound: "Latin trap: about 130 bpm half-time, dark pads, 808s, melodic rapped lead" },
+  ],
+  afro: [
+    { key: "afrobeats", label: "Afrobeats", sound: "Afrobeats: about 104 bpm, syncopated log drums and shakers, bright guitar licks, a sunny melodic call-and-response vocal" },
+    { key: "amapiano", label: "Amapiano", sound: "amapiano: about 112 bpm, deep log-drum bass, shakers, jazzy piano chords, long grooves and chanted hooks" },
+    { key: "highlife", label: "Highlife", sound: "highlife: about 115 bpm, interlocking clean guitars, horns, hand percussion, warm storytelling vocals" },
+    { key: "afrofusion", label: "Afro fusion", sound: "Afro fusion: about 96 bpm, moody chords, soft log drums, a smooth late-night lead" },
+    { key: "afrohouse", label: "Afro house", sound: "Afro house: about 122 bpm, tribal percussion over four-on-the-floor, deep bass, chanted vocals" },
+  ],
+  kpop: [
+    { key: "kdance", label: "K-Pop dance", sound: "K-pop dance: about 124 bpm, punchy electronic drums, funky bass, brass hits, traded lines and a huge unison chorus" },
+    { key: "kballad", label: "K-ballad", sound: "Korean ballad: slow piano and strings, a clear voice building to a soaring last chorus" },
+    { key: "khiphop", label: "K-hip-hop", sound: "Korean hip-hop: crisp trap drums, hard bass, quick rhythmic rap with a sung hook" },
+    { key: "jpop", label: "J-Pop", sound: "J-pop: about 150 bpm, bright guitars, driving live drums, piano, strings in the chorus, a clear strong vocal" },
+    { key: "citypop", label: "City pop", sound: "city pop: about 108 bpm, slap bass, electric piano, clean funk guitar, sax, a cool 1980s night-drive vocal" },
+  ],
+  desi: [
+    { key: "bollywood", label: "Bollywood dance", sound: "Bollywood dance: about 110 bpm, dhol and tabla over a modern kick, strings, a lead and a chorus answering" },
+    { key: "bhangra", label: "Bhangra", sound: "bhangra: about 96 bpm, huge dhol, tumbi riff, 808 bass, a loud proud chest voice with shouts" },
+    { key: "romantic", label: "Love song", sound: "Hindi film love song: slow, acoustic guitar, bansuri flute, soft tabla, strings, a tender open voice" },
+    { key: "qawwali", label: "Qawwali", sound: "qawwali: harmonium, tabla and dholak, hand claps, a powerful lead climbing over a chanting group" },
+    { key: "desihiphop", label: "Desi hip-hop", sound: "desi hip-hop: hard boom-bap or trap drums with a sitar or sarangi loop, rapid street rap" },
+  ],
+  reggae: [
+    { key: "roots", label: "Roots", sound: "roots reggae: about 76 bpm one-drop drums, heavy melodic bass, offbeat guitar, organ bubble, harmony singers" },
+    { key: "dancehall", label: "Dancehall", sound: "dancehall: about 98 bpm, a hard digital riddim, deep bass, a fast rhythmic deejay vocal" },
+    { key: "loversrock", label: "Lovers rock", sound: "lovers rock: about 72 bpm, soft one-drop, sweet keys, a smooth romantic lead" },
+    { key: "soca", label: "Soca", sound: "soca: about 158 bpm, carnival drums, brass, whistles, a shouted party lead and crowd answers" },
+  ],
+  arabic: [
+    { key: "arabicpop", label: "Arabic pop", sound: "Arabic pop: about 96 bpm maqsoum rhythm, darbuka, strings, oud, a strong ornamented lead" },
+    { key: "dabke", label: "Dabke", sound: "dabke: about 110 bpm, stomping line-dance drums, mijwiz and keyboard leads, shouted calls" },
+    { key: "khaleeji", label: "Khaleeji", sound: "khaleeji: about 90 bpm Gulf rhythm with hand claps and frame drums, oud, strings, a smooth lead and group answers" },
+    { key: "mahraganat", label: "Mahraganat", sound: "mahraganat: about 125 bpm Cairo street electronics, distorted synth leads, heavy drums, shouted auto-tuned vocals" },
+    { key: "rai", label: "Raï", sound: "raï: about 100 bpm, accordion and trumpet lines, darbuka, electric bass, a raw passionate lead" },
+  ],
+  electronic: [
+    { key: "house", label: "House", sound: "house: about 124 bpm four-on-the-floor, piano stabs, rolling bass, a belted gospel-style hook" },
+    { key: "techno", label: "Techno", sound: "techno: about 134 bpm, a pounding kick, hypnotic synth loop, sparse spoken or chanted vocal" },
+    { key: "dnb", label: "Drum & bass", sound: "drum and bass: about 174 bpm breakbeats, deep reese bass, airy pads, a soaring vocal" },
+    { key: "trance", label: "Trance", sound: "trance: about 138 bpm, arpeggiated synths, a long build, a euphoric melodic drop, an emotional vocal" },
+    { key: "dubstep", label: "Dubstep", sound: "dubstep: about 140 bpm half-time, growling bass, a big drop, a short sung hook" },
+  ],
 };
 
 export const subgenreOf = (genre: string | null | undefined, key: string | null | undefined): Subgenre | null =>

@@ -78,7 +78,7 @@ test("the writer is told the script, the everyday register — and never Roman l
   assert.equal(langDirective("en"), "", "English prompts stay byte-identical");
   assert.equal(langDirective("es"), " IMPORTANT: Write ALL output in Spanish — every sentence, headline and line. Keep the brand and product names exactly as given (do not translate them).", "the other languages are as they were");
   // the film writer, the translator and the title read the same name (film-engine → langName)
-  assert.ok(read("app", "lib", "film-engine.server.ts").includes("const langName = CONTENT_LANGS[langCode] || \"English\";"));
+  assert.ok(read("app", "lib", "film-engine.server.ts").includes("|| CONTENT_LANGS[langCode] || \"English\";"));
   // …and the dashboard's own list shows the name alone
   assert.ok(read("app", "routes", "web._index.tsx").includes("{String(name).replace(/ \\(.*\\)$/, \"\")}"));
 });

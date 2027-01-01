@@ -9,6 +9,18 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Pop / Dance": "Pop / Dance",
+  "R&B / Soul": "R&B / Soul",
+  "Latin / Reggaeton": "Latina / Reguetón",
+  "Afrobeats / Amapiano": "Afrobeats / Amapiano",
+  "K-Pop / J-Pop": "K-Pop / J-Pop",
+  "Bollywood / Punjabi": "Bollywood / Punyabí",
+  "Reggae / Dancehall": "Reggae / Dancehall",
+  "Arabic": "Árabe",
+  "Electronic / House": "Electrónica / House",
+  "Sing it in": "Cántala en",
+  "Feature": "Invitado",
+  "Spot {n}": "Puesto {n}",
   "Open my video": "Abrir mi video",
   "Free. Hear it before you make the video": "Gratis. Escúchala antes de hacer el video",
   "Saved in your Archive, under Music.": "Guardada en tu Archivo, en Música.",
@@ -5313,7 +5325,7 @@ const es: Record<string, string> = {
   "Concert clips from the crowd, filmed on a phone.": "Clips de conciertos desde el público, grabados con el móvil.",
   "Pick a show": "Elige un concierto",
   "Front row at a stadium show as the lights come up": "En primera fila en un concierto de estadio cuando se encienden las luces",
-  "A busker in the subway draws a crowd": "Un músico callejero del metro reúne a un montón de gente",
+  "A street singer in the subway draws a crowd": "Un músico callejero del metro reúne a un montón de gente",
   "The quiet girl at open-mic night brings the house down": "La chica callada de la noche de micro abierto se mete al público en el bolsillo",
   // (round 4, 2026-12-13 — the doorbell's porches: Where, Create a porch, Upload your porch)
   "Front porch": "Porche delantero",
@@ -5356,6 +5368,18 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Pop / Dance": "Pop / Dance",
+  "R&B / Soul": "R&B / Soul",
+  "Latin / Reggaeton": "Latino / Reggaeton",
+  "Afrobeats / Amapiano": "Afrobeats / Amapiano",
+  "K-Pop / J-Pop": "K-Pop / J-Pop",
+  "Bollywood / Punjabi": "Bollywood / Pendjabi",
+  "Reggae / Dancehall": "Reggae / Dancehall",
+  "Arabic": "Arabe",
+  "Electronic / House": "Électro / House",
+  "Sing it in": "La chanter en",
+  "Feature": "Invité",
+  "Spot {n}": "Place {n}",
   "Open my video": "Ouvrir ma vidéo",
   "Free. Hear it before you make the video": "Gratuit. Écoutez-la avant de faire la vidéo",
   "Saved in your Archive, under Music.": "Enregistrée dans vos Archives, sous Musique.",
@@ -10643,7 +10667,7 @@ const fr: Record<string, string> = {
   "Concert clips from the crowd, filmed on a phone.": "Des extraits de concerts filmés au téléphone depuis la foule.",
   "Pick a show": "Choisis un concert",
   "Front row at a stadium show as the lights come up": "Au premier rang d'un concert au stade quand les lumières s'allument",
-  "A busker in the subway draws a crowd": "Un musicien de rue dans le métro attire la foule",
+  "A street singer in the subway draws a crowd": "Un musicien de rue dans le métro attire la foule",
   "The quiet girl at open-mic night brings the house down": "La fille discrète de la scène ouverte met le feu à la salle",
   // (round 4, 2026-12-13 — the doorbell's porches: Where, Create a porch, Upload your porch)
   "Front porch": "Porche d'entrée",
@@ -10686,6 +10710,19 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Pop / Dance": "Pop / Dance",
+  "R&B / Soul": "R&B / Soul",
+  "Latin / Reggaeton": "Latin / Reggaeton",
+  "Afrobeats / Amapiano": "Afrobeats / Amapiano",
+  "K-Pop / J-Pop": "K-Pop / J-Pop",
+  "Bollywood / Punjabi": "Bollywood / Punjabi",
+  "Reggae / Dancehall": "Reggae / Dancehall",
+  "Arabic": "Arabisch",
+  "Electronic / House": "Elektro / House",
+  "Sing it in": "Gesungen auf",
+  "Star": "Star",
+  "Feature": "Gast",
+  "Spot {n}": "Platz {n}",
   "Open my video": "Mein Video öffnen",
   "Free. Hear it before you make the video": "Kostenlos. Hör es dir an, bevor du das Video machst",
   "Saved in your Archive, under Music.": "In deinem Archiv unter Musik gespeichert.",
@@ -15983,7 +16020,7 @@ const de: Record<string, string> = {
   "Concert clips from the crowd, filmed on a phone.": "Konzertclips aus der Menge, mit dem Handy gefilmt.",
   "Pick a show": "Wähle eine Show",
   "Front row at a stadium show as the lights come up": "Erste Reihe bei einem Stadionkonzert, wenn die Lichter angehen",
-  "A busker in the subway draws a crowd": "Ein Straßenmusiker in der U-Bahn zieht die Menge an",
+  "A street singer in the subway draws a crowd": "Ein Straßenmusiker in der U-Bahn zieht die Menge an",
   "The quiet girl at open-mic night brings the house down": "Das stille Mädchen beim Open-Mic-Abend reißt den ganzen Saal mit",
   // (round 4, 2026-12-13 — the doorbell's porches: Where, Create a porch, Upload your porch)
   "Front porch": "Vorderveranda",
@@ -16026,6 +16063,18 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Pop / Dance": "流行 / 舞曲",
+  "R&B / Soul": "R&B / 灵魂乐",
+  "Latin / Reggaeton": "拉丁 / 雷鬼动",
+  "Afrobeats / Amapiano": "非洲节拍 / 阿玛皮亚诺",
+  "K-Pop / J-Pop": "韩流 / 日流",
+  "Bollywood / Punjabi": "宝莱坞 / 旁遮普",
+  "Reggae / Dancehall": "雷鬼 / 舞厅",
+  "Arabic": "阿拉伯",
+  "Electronic / House": "电子 / 浩室",
+  "Sing it in": "用这种语言唱",
+  "Feature": "嘉宾",
+  "Spot {n}": "第 {n} 位",
   "Open my video": "打开我的视频",
   "Free. Hear it before you make the video": "免费。制作视频前先听一听",
   "Saved in your Archive, under Music.": "已保存到你的存档“音乐”中。",
@@ -21373,7 +21422,7 @@ const zh: Record<string, string> = {
   "Concert clips from the crowd, filmed on a phone.": "从人群中用手机拍下的演唱会片段。",
   "Pick a show": "选一场演出",
   "Front row at a stadium show as the lights come up": "体育场演唱会的前排，灯光亮起的那一刻",
-  "A busker in the subway draws a crowd": "地铁里的街头艺人引来一大群人",
+  "A street singer in the subway draws a crowd": "地铁里的街头艺人引来一大群人",
   "The quiet girl at open-mic night brings the house down": "开放麦之夜那个安静的女孩全场炸裂",
   // (round 4, 2026-12-13 — the doorbell's porches: Where, Create a porch, Upload your porch)
   "Front porch": "前门廊",
@@ -21416,6 +21465,18 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Pop / Dance": "پاپ / ڈانس",
+  "R&B / Soul": "R&B / سول",
+  "Latin / Reggaeton": "لاطینی / ریگیٹون",
+  "Afrobeats / Amapiano": "افرو بیٹس / اماپیانو",
+  "K-Pop / J-Pop": "کے پاپ / جے پاپ",
+  "Bollywood / Punjabi": "بالی ووڈ / پنجابی",
+  "Reggae / Dancehall": "ریگے / ڈانس ہال",
+  "Arabic": "عربی",
+  "Electronic / House": "الیکٹرانک / ہاؤس",
+  "Sing it in": "کس زبان میں گائیں",
+  "Feature": "مہمان",
+  "Spot {n}": "جگہ {n}",
   "Open my video": "میری ویڈیو کھولیں",
   "Free. Hear it before you make the video": "مفت۔ ویڈیو بنانے سے پہلے سن لیں",
   "Saved in your Archive, under Music.": "آپ کے آرکائیو میں موسیقی کے تحت محفوظ ہے۔",
@@ -26752,7 +26813,7 @@ const ur: Record<string, string> = {
   "Concert clips from the crowd, filmed on a phone.": "ہجوم میں سے فون پر فلمائے گئے کنسرٹ کلپس۔",
   "Pick a show": "ایک شو چُنیں",
   "Front row at a stadium show as the lights come up": "اسٹیڈیم شو کی اگلی قطار میں، جب روشنیاں جلتی ہیں",
-  "A busker in the subway draws a crowd": "سب وے میں ایک گلوکار لوگوں کا ہجوم اکٹھا کر لیتا ہے",
+  "A street singer in the subway draws a crowd": "سب وے میں ایک گلوکار لوگوں کا ہجوم اکٹھا کر لیتا ہے",
   "The quiet girl at open-mic night brings the house down": "اوپن مائیک نائٹ پر خاموش سی لڑکی پوری محفل لوٹ لیتی ہے",
   // (round 4, 2026-12-13 — the doorbell's porches: Where, Create a porch, Upload your porch)
   "Front porch": "سامنے کا برآمدہ",

@@ -271,7 +271,7 @@ test("the song is written to the length its engine will sing it at", async () =>
   assert.ok(SING_RATE["rock@old"] >= 3 && SING_RATE["rock@old"] <= 3.4);
   assert.ok(SING_RATE["pop@old"] >= 2 && SING_RATE["pop@old"] <= 2.4);
   assert.ok(SING_RATE["rnb@old"] >= 2.1 && SING_RATE["rnb@old"] <= 2.5);
-  assert.equal(paceKey("rap", "zh"), "rap@old"); assert.equal(paceKey("rap", "es"), "rap"); assert.equal(paceKey("country", "zh"), "country");
+  assert.equal(paceKey("rap", "zh"), "rap"); assert.equal(paceKey("rap", "ru"), "rap@old"); assert.equal(paceKey("rap", "es"), "rap"); assert.equal(paceKey("country", "zh"), "country");
   // GOOGLE'S ENGINE, measured on its own takes: rap 66 words by 27 s, rock 40 by 29 s, R&B 46 by 29.5 s. It ends where it is told,
   // so its sheet fits INSIDE the video — what it is sent must not need longer than the video has
   for (const g of ["rap", "rock", "pop", "rnb"]) for (const s of [10, 20, 30]) { const w = songWordsFor(g, s); assert.ok(w / SING_RATE[g] <= s && w / SING_RATE[g] >= s * 0.85, `${g} ${s}s: ${w} words`); }

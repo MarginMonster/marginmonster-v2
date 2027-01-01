@@ -889,6 +889,10 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
     const dupFace = already.dup && c.armed === null ? c.roster.find((f) => f.id === already.dup!.id) || null : null;
     const music = room.kind === "music";
     const dupShort = (at: number) => (music ? (at === 0 ? t("Already your star") : t("Already a feature")) : t("Already in spot {n}", { n: at + 1 }));
+    // (EVERYBODY PICKED IS TICKED, whichever place is being filled — the owner, 2027-01-01: "I selected Daniel to cast, after doing this
+    //  it leaves leave it empty selected": the picker had moved on to the next place, where his face had no tick and "Leave it empty" had one)
+    const roleOf = (at: number) => (music ? (at === 0 ? t("Star") : t("Feature")) : t("Spot {n}", { n: at + 1 }));
+    const nobodyYet = !c.stars.some(Boolean);
     const dupLine = dupFace ? (music ? (already.dup!.slot === 0 ? t("{name} is already your star.", { name: plainName(dupFace.name) }) : t("{name} is already a feature.", { name: plainName(dupFace.name) })) : t("{name} is already cast, in spot {n}.", { name: plainName(dupFace.name), n: already.dup!.slot + 1 })) : "";
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
@@ -897,9 +901,9 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
         {dupLine ? <p className="fr-note fr-warn" data-dup="" role="status">{dupLine} {t("Tap their spot to change that.")}</p> : null}
         <CastKindTabs kinds={kinds} kind={kind} roster={c.roster} onKind={(k) => setPickKind({ slot, kind: k })} t={t} />
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
-          auto={kind ? null : { label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
+          auto={kind ? null : { label: autoWord, title: autoWord, on: !inSlot && nobodyYet, onPick: () => c.onStar(slot, null) }}
           create={kind ? null : c.maker?.create} upload={kind ? null : c.maker?.upload}
-          faces={c.roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); const told = !!dupFace && dupFace.id === f.id; return { key: f.id, img: f.img, name: plainName(f.name), on: where === slot, note: where >= 0 && where !== slot ? (told ? dupShort(where) : t("in the film")) : undefined, ...(told ? { extra: { "data-dup": "" } } : {}) }; })}
+          faces={c.roster.filter((f) => !kinds.length || castKindOf(f) === kind).map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); const told = !!dupFace && dupFace.id === f.id; return { key: f.id, img: f.img, name: plainName(f.name), on: where >= 0, note: where >= 0 ? (told && where !== slot ? dupShort(where) : roleOf(where)) : undefined, ...(told ? { extra: { "data-dup": "" } } : {}) }; })}
           onPick={(f) => { already.mark(f.key, slot); c.onStar(slot, f.key); }} />
       </div>
     );

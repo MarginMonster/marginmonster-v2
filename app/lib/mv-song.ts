@@ -37,14 +37,40 @@ export const SING_RATE: Record<string, number> = {
   // Google's engine (googleSings), measured 2027-01-01 on its 30-second takes: rap 66 words in 27 s, rock 40 in 29 s, R&B 46 in
   // 29.5 s; pop from its one-minute take, 110 in 61 s. It keeps the length it is told: 10, 20 and 30 s sheets were done by 10, 17 and 27-30.
   rap: 2.45, rock: 1.45, pop: 1.8, rnb: 1.6, country: 2.0,
+  // THE WORLD'S GENRES, measured the same day on one 30-second take each, in its own language: reggaeton 62 words, Afrobeats 71,
+  // K-Pop 45 (Korean), Bollywood 63 (Hindi), reggae 83, Arabic 42, house 44
+  latin: 2.1, afro: 2.35, kpop: 1.55, desi: 2.1, reggae: 2.6, arabic: 1.45, electronic: 1.55,
   // the engine before it, which still sings these where Google's does not (a sheet in another alphabet)
   "rap@old": 3.2, "rock@old": 3.2, "pop@old": 2.05, "rnb@old": 2.3,
 };
 /** The genres Google's engine sings (the owner's ears, 2027-01-01: "3 on all" for rap and rock, "rnb google is the best",
  *  pop "they are all good"). Country stays where he passed it. */
-export const googleSings = (genre: string | null | undefined): boolean => ["rap", "rock", "pop", "rnb"].includes(genre || "");
-/** …and only words in the Latin alphabet: the rest was never heard on it. */
-export const GOOGLE_LANGS = ["en", "es", "fr", "de"];
+export const googleSings = (genre: string | null | undefined): boolean => ["rap", "rock", "pop", "rnb", "latin", "afro", "kpop", "desi", "reggae", "arabic", "electronic"].includes(genre || "");
+/** THE LANGUAGES A SONG CAN BE IN (the owner, 2027-01-01: "Dont forget that we are global"): each one was sung by Google's engine
+ *  and read back against its own sheet that day. `name` is what the writer is told, script and all; `native` is what the page shows. */
+export const SONG_LANGS: Readonly<Record<string, { name: string; native: string }>> = {
+  en: { name: "English", native: "English" },
+  es: { name: "Spanish", native: "Español" },
+  pt: { name: "Brazilian Portuguese", native: "Português" },
+  fr: { name: "French", native: "Français" },
+  de: { name: "German", native: "Deutsch" },
+  hi: { name: "Hindi (everyday spoken Hindi, in Devanagari script)", native: "हिन्दी" },
+  ur: { name: "Urdu (everyday spoken Urdu, in Urdu script)", native: "اردو" },
+  pa: { name: "Punjabi (everyday spoken Punjabi, in Gurmukhi script)", native: "ਪੰਜਾਬੀ" },
+  ar: { name: "Arabic (everyday spoken Arabic as pop songs use it, in Arabic script)", native: "العربية" },
+  ko: { name: "Korean (in Hangul; a few English words in the hook are fine)", native: "한국어" },
+  ja: { name: "Japanese", native: "日本語" },
+  zh: { name: "Simplified Chinese (Mandarin)", native: "中文" },
+};
+export const songLangOf = (v: unknown): string => { const k = String(v ?? "").trim().toLowerCase().slice(0, 2); return SONG_LANGS[k] ? k : ""; };
+/** What a genre is sung in where nobody has said: the language its own stars sing it in. */
+const GENRE_LANG: Readonly<Record<string, string>> = { latin: "es", kpop: "ko", desi: "hi", arabic: "ar" };
+/** The language this song is in: the one tapped, else the genre's own, else the account's. An Urdu account's Bollywood stays Urdu. */
+export const songLangFor = (genre: string, picked: unknown, account: unknown): string => {
+  const mine = songLangOf(account) || "en";
+  return songLangOf(picked) || (genre === "desi" && ["ur", "pa"].includes(mine) ? mine : GENRE_LANG[genre]) || mine;
+};
+export const GOOGLE_LANGS: readonly string[] = Object.keys(SONG_LANGS);
 /** The pace key of a genre in a language (SING_RATE): the old engine's where that is who will sing it. */
 export const paceKey = (genre: string, lang: string): string => (googleSings(genre) && !GOOGLE_LANGS.includes(lang) ? `${genre}@old` : genre);
 /** How many lines that engine is given for a video of a minute or more: about 4.6 s a line (12-14 lines in its 60-64 s takes). */

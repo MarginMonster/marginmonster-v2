@@ -307,7 +307,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
         // (the owner, 2026-12-31: "Studio template for Easymode music video" — the room's own builder, as a studio session)
         { key: "studio", name: "Studio session", still: `${SP}music-studio.jpg`, go: { kind: "set", set: "studio" } },
         clipCard("music", "stadium", "Front row at a stadium show as the lights come up", "phone", "phone"),
-        clipCard("music", "subway", "A busker in the subway draws a crowd", "phone", "phone"),
+        clipCard("music", "subway", "A street singer in the subway draws a crowd", "phone", "phone"),
         clipCard("music", "openmic", "The quiet girl at open-mic night brings the house down", "phone", "phone"),
       ],
     },

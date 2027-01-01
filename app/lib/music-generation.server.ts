@@ -146,7 +146,7 @@ export async function singToDisk(lyrics: string, stylePrompt: string, opts: { fu
   // (Google's takes everything in one prompt and holds the length it is told: 60 → 62–70 s, 120 → 124 s, measured 2027-01-01. It was
   //  heard in English only, so a sheet in another alphabet goes to the usual engine.)
   const google = opts.fullModel === LYRIA;
-  const otherAlphabet = /[^\p{Script=Latin}\p{M}\P{L}]/u.test(raw);
+  const otherAlphabet = /[^\p{Script=Latin}\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Devanagari}\p{Script=Gurmukhi}\p{Script=Arabic}\p{Lm}\p{M}\P{L}]/u.test(raw);
   const first = !opts.fullModel || (google && otherAlphabet) ? v25
     : google ? { model: LYRIA, input: { prompt: lyriaPrompt(raw.slice(0, 3400), style, opts.seconds) } as Record<string, unknown> }
     : { ...v25, model: opts.fullModel };

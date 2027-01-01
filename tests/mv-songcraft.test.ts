@@ -85,7 +85,7 @@ test("the Music room asks for the style under the beat and how it should sound, 
   assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
   // ("describe your beat and we bring it to life", 2027-01-01: the box stands first, over the kinds of song)
   assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("hv-mv-beatbox\" rows") < ui.indexOf("(d.genres || []).map((gr) => ("));
-  assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && ownOn && ownText.trim() ? { filmOwnWords: ownText } : {}), ').length - 1, 2, "sent with the script and with the scenes");
+  assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" ? { filmSongLang: mvLang } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && ownOn && ownText.trim() ? { filmOwnWords: ownText } : {}), ').length - 1, 2, "sent with the script and with the scenes");
   assert.equal(ui.split('songStyle: String(form.get("filmSongStyle") || "").trim().slice(0, 30), songNote: String(form.get("filmSongNote") || "").slice(0, 300)').length - 1, 2);
   const pipe = read("app/lib/music-video-pipeline.server.ts");
   assert.ok(pipe.includes('songEffort: "low", songStyle: opts.songStyle, songNote: opts.songNote,'));
@@ -476,5 +476,7 @@ test("the engine he picked for them is asked its own way and never left alone", 
   assert.ok(/for \(const a of \[\.\.\.quick, v15, v15,/.test(gen) && gen.includes("prompt: old }"));
   const other = new RegExp(/const otherAlphabet = (\/.+?\/u)\.test\(raw\)/.exec(gen)![1].slice(1, -2), "u");
   for (const s of ["Same key, new locks — still here!", "Mañana, señor ¿qué?", "Über die Straße"]) assert.ok(!other.test(s), s);
-  for (const s of ["夜の街", "ایک رات", "Ночь"]) assert.ok(other.test(s), s);
+  // (the alphabets its songs were heard in, 2027-01-01, go to it too: mv-world.test.ts)
+  for (const s of ["夜の街", "ایک رات"]) assert.ok(!other.test(s), s);
+  for (const s of ["Ночь", "Νύχτα"]) assert.ok(other.test(s), s);
 });

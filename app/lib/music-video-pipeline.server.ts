@@ -36,7 +36,7 @@ import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } 
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX,
-  MOUTH_CHECK_PROMPT, STYLE_PROMPT_MAX, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
+  MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCount, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
 import { gritFilter, gritLayer } from "./mv-feature";
@@ -701,13 +701,29 @@ async function castStill(o: {
     // picture fills its frame (a wide composition asked for upright sometimes comes back with black bars)
     const [seen, bars] = await Promise.all([readCast(o.abs(img) || img, people.map((r) => o.abs(r) || r), o.prop?.noun), stillHasBars(img)]);
     if (!seen && !bars) return { img, faults: null, reading: null }; // the checker is out: the picture is taken as it is
-    const faults = (seen ? castFaults(seen, expect, micOk, performing, !!o.prop) : 0) + (bars ? 2 : 0);
+    const faults = (seen ? castFaults(seen, expect, micOk, performing, !!o.prop, othersCount(o.visual) || othersAsked(o.visual)) : 0) + (bars ? 2 : 0);
     if (!best || faults < best.faults) best = { img, faults, reading: { ...(seen || {}), bars } };
     if (!faults) break;
-    fix = [seen ? castFix(seen, expect, micOk, performing, o.prop?.noun) : "", bars ? FILL_FRAME : ""].filter(Boolean).join(". ");
+    fix = [seen ? castFix(seen, expect, micOk, performing, o.prop?.noun, othersCount(o.visual) || othersAsked(o.visual)) : "", bars ? FILL_FRAME : ""].filter(Boolean).join(". ");
     console.log(`[musicvideo] ${o.tag || "cast shot"}: try ${attempt + 1} had ${seen ? `${seen.people} of ${expect ?? "any"} people, seen=${JSON.stringify(seen.seen || null)}, twin=${seen.twin ?? "?"}, dressed=${JSON.stringify(seen.dressed || null)}, odd=${seen.odd ?? "?"}, mic=${seen.mic}${o.prop ? `, prop=${seen.prop}` : ""}` : "no reading"}${bars ? ", black bars round the picture" : ""}${attempt < 2 ? " — making it again" : " — keeping the best of three"}`);
   }
   return best || { img: null, faults: null };
+}
+
+/** AS MANY PEOPLE AS WAS ASKED FOR (the owner, 2027-01-01: "someone wants a clip with 6 girls in baclavas" · "They think it, we can make
+ *  it type of deal"): a scene that says how many others are in it is counted, and a picture that came back short has exactly the
+ *  missing ones added — once, and kept only when a second look says there are more. Anything that goes wrong: the picture as it was. */
+async function wholeGroup(img: string, visual: string, cast: number, asp: "9:16" | "16:9" | "1:1", abs: (u: string | null | undefined) => string | null, tag: string): Promise<string> {
+  const want = othersCount(visual);
+  if (!want) return img;
+  try {
+    const seen = await readCast(abs(img) || img, []);
+    if (!seen || seen.people >= want + cast || seen.people < cast) return img;
+    const more = await editSubjectIntoScene(abs(img) || img, addOthersPrompt(visual, seen.people - cast, want, cast), SOLO_EDIT_MAX, asp);
+    const after = more ? await readCast(abs(more) || more, []) : null;
+    console.log(`[musicvideo] ${tag}: ${seen.people - cast} of the ${want} others asked for; with the rest added: ${after ? after.people - cast : "not read"}`);
+    return more && after && after.people > seen.people ? more : img;
+  } catch (e) { console.error(`[musicvideo] ${tag}: the group was not counted: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return img; }
 }
 
 /** Build the per-scene SEED stills (the storyboard): the hero portrait → a locked single-animal
@@ -919,6 +935,7 @@ async function buildMusicVideoSeeds(p: {
       if (again && !(await stillHasBars(again))) img = again;
       else { faults = 2; reading = { bars: true }; console.log(`[musicvideo] scene ${i + 1}: the still has black bars round it, and so did a second try`); }
     }
+    if (img) img = await wholeGroup(img, s.visual, multiCast ? otherRefs.length + 1 : 1, asp, abs, `scene ${i + 1}`);
     // Last resort = a scene-only render at the CHOSEN aspect (distinct per scene, correct shape) — NEVER
     // the portrait fallback that produced the duplicate 9:16 stills.
     if (!img) { try { img = await renderCreativeSeed(`A cinematic ${g.label} music-video shot: ${shot.frame}, ${s.visual}. ${g.look}. ${REALISM}`, asp); } catch { /* keep null */ } }
@@ -1074,6 +1091,7 @@ export async function rerollMusicVideoScene(opts: {
       else { faults = 2; reading = { bars: true }; }
     }
   }
+  if (img) img = await wholeGroup(img, opts.sceneVisual, multiCast ? costarRefs.length + 1 : 1, asp, abs, `scene ${opts.sceneIndex + 1} (again)`);
   if (propKey && propRef && !multiCast) {
     const cur = img ? abs(img) : null;
     if (!cur || !(await sceneShowsProp(cur, noun))) {
@@ -1671,7 +1689,9 @@ export async function generateMusicVideo(opts: {
     // With co-stars in the still, the model is told how many there are, that they all stay, and that only
     // the artist sings — it used to be told "exactly ONE artist … a single person" over a picture of three.
     const k = besideIn(i);
-    const who = k ? castMotionLine(k, shot.role === "perform") : ` ${ONE_PERSON}`;
+    // (people the scene itself asks for — six women in balaclavas — stay in it: mv-cast.ts → othersAsked)
+    const others = othersAsked(_s.visual);
+    const who = k ? castMotionLine(k, shot.role === "perform", others) : others ? OTHERS_MOTION_LINE : ` ${ONE_PERSON}`;
     // framed as its still was (framingOf — a ride in a car is filmed from inside it)
     const fr = framingOf(shot, _s.visual, k);
     const same = k ? "Keep the SAME people identical" : "Keep the SAME person identical";
@@ -1685,8 +1705,8 @@ export async function generateMusicVideo(opts: {
     // video model must neither hand the singer one nor take theirs away. (It used to be told flatly
     // "there is NO microphone", which fought a stage scene whose still showed one.)
     const motionPrompt = shot.role === "perform"
-      ? `A premium ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, and no angry or snarling faces. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${MIC_MOTION_LINE} ${same}; photoreal, cinematic, high-production.${who}`
-      : `A premium ${g.label} music video — cinematic B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed or in a quiet smile.${keepProp}${NO_NEW_MIC_LINE} ${same}; photoreal, cinematic, high-production.${who}`;
+      ? `A premium ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, and no angry or snarling faces. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${MIC_MOTION_LINE} ${same}; photoreal, cinematic, high-production.${clearAir(_s.visual)}${who}`
+      : `A premium ${g.label} music video — cinematic B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed or in a quiet smile.${keepProp}${NO_NEW_MIC_LINE} ${same}; photoreal, cinematic, high-production.${clearAir(_s.visual)}${who}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to
     // camera and talked through the opening shot, and the artist's mouth worked away on a parked car while
     // the co-star's verse was playing (the owner: "the male singing some of the female lines"). Saying so

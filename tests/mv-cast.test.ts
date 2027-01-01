@@ -255,7 +255,7 @@ test("the video model is told who is in the shot, that only the artist sings, an
   // "exactly ONE artist … a single person"
   assert.doesNotMatch(pipe, /There is NO microphone/);
   assert.match(pipe, /\$\{MIC_MOTION_LINE\}/);
-  assert.match(pipe, /const who = k \? castMotionLine\(k, shot\.role === "perform"\) : ` \$\{ONE_PERSON\}`/);
+  assert.match(pipe, /const who = k \? castMotionLine\(k, shot\.role === "perform", others\) : others \? OTHERS_MOTION_LINE : ` \$\{ONE_PERSON\}`/);
 });
 
 test("the pipeline and the builder make cast shots one way — the shared default, the shared prompt, the check", () => {

@@ -11,7 +11,7 @@ import { HallCast, type StageItem } from "./HorrorHallV2";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 /** the cast evenly across the whole room: there is no creature's side to keep clear */
-const SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [35, 65], 3: [22, 50, 78] };
+const SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [35, 65], 3: [20, 50, 80] };
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
 export function GenreHall({ scene, title, hint, step, items, calm, onOpen, onTemplates, t }: {
@@ -66,6 +66,8 @@ const GENRE_HALL_CSS = `
 /* (the photographs are night rooms: the middle is lifted a little, so the people stand in light) */
 .fh.is-v2 .is-genre .hv-sh-glow{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse 62% 46% at 50% 62%,color-mix(in srgb,var(--glow) 26%,rgba(255,250,235,.34)),transparent 100%);mix-blend-mode:soft-light;}
 .fh.is-v2 .is-genre .hv-hc-refl{display:none !important;}
+/* BIGGER PEOPLE on a computer (the owner, 2027-01-01: "on desktop we can definitely make the avatars bigger to be seen easier here") */
+@media(min-width:1024px){.fh.is-v2 .is-genre .hv-hc{height:calc(var(--th)*1.38);}}
 .fh.is-v2 .is-genre .hv-hc-ripple{border:0;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,.28) 55%,transparent);box-shadow:none;animation:none;opacity:1;}
 .fh.is-v2 .is-genre .hv-hc-ripple::before,.fh.is-v2 .is-genre .hv-hc-ripple::after{display:none;}
 /* the name in the room's own colour, glossy as Horror's is */

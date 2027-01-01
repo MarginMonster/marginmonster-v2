@@ -192,7 +192,7 @@ export function castStillPrompt(o: {
     : `the artist (the person in the ${ORDINALS[0]} reference image) with ${others}, each doing what the setting describes, ${dress}`;
   // ("DIFFERENT": told only the count, the model made the count with the artist twice and a co-star
   //  missing, and with two co-stars blended into one — the first live storyboard, 2026-11-21)
-  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}.`;
+  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. ${othersAsked(o.visual) ? `${COUNT_WORD[n].replace(/^./, (x) => x.toUpperCase())} DIFFERENT people from the reference images, each shown ONCE, AND the other people the setting names.${countLine(o.visual, n)}` : `EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE`}: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}.${clearAir(o.visual)}`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const roomWith = (h: string): number => CAST_PROMPT_MAX - h.length - tail.length - 12;
   const plain = headWith(CUT_SCENE_DRESSED);
@@ -207,7 +207,7 @@ export function castStillPrompt(o: {
  *  microphone rule is said before the setting, where it is read. */
 export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
-  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}. ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}.`;
+  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}${othersAsked(o.visual) ? "; the other people the setting names are all there too, dressed as it says, just behind and beside them" : ""}.${countLine(o.visual, 1)}${clearAir(o.visual)} ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}.`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const room = Math.max(80, CAST_PROMPT_MAX - head.length - tail.length - 12);
   return `${head} Setting: ${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}${tail ? `. ${tail}` : ""}`;
@@ -221,14 +221,51 @@ export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: strin
   const performing = o.role === "perform";
   // (on a stage the model, left to itself, holds the microphone right at the mouth — and the mouth is what
   //  the lip-sync has to move; seen on the first test still, 2026-11-21)
-  const mic = o.micOk && performing ? " If they hold a microphone it stays LOW at the chest — the mouth fully visible." : " NO microphone anywhere.";
+  const mic = (o.micOk && performing ? " If they hold a microphone it stays LOW at the chest — the mouth fully visible." : " NO microphone anywhere.") + clearAir(o.visual);
   // ("whatever the setting says": the wardrobe is locked, and a setting that mentioned a jacket had dressed
   //  the singer in it)
-  const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${mic} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
+  const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names, dressed as it says.${countLine(o.visual, 1)}` : "";
+  const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${group}${mic} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
   const tail = (o.extra || "").trim();
   const room = Math.max(90, Math.min(300, SOLO_EDIT_MAX - head.length - tail.length - 4));
   return `${head}${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}.${tail ? ` ${tail}` : ""}`.slice(0, SOLO_EDIT_MAX);
 }
+
+/** PEOPLE THE SCENE ITSELF ASKS FOR, beside the cast: "six women in balaclavas", "her crew", "a gospel choir" (the owner,
+ *  2027-01-01: "someone wants a clip with 6 girls in baclavas" · "They think it, we can make it type of deal"). Every rule here was
+ *  written to keep a twin or a stranger OUT; where the scene names people, they belong: nobody counts them as a fault, and the
+ *  picture and the video model are told they are there. A lone "a man" is not read as one — that is how a scene says the artist. */
+const GROUP = "women|men|girls|guys|boys|ladies|friends|people|dancers|models|rappers|singers|kids|children|neighbours|neighbors|cousins|brothers|sisters|bikers|skaters|soldiers|monks|nuns|cheerleaders|musicians|drummers|guitarists|bandmates|bodyguards|guests|workers|fans|twins|elders|aunties|uncles|grandmothers|figures|women's|performers|backup dancers|boxers|players|riders";
+const OTHERS = new RegExp("\\b(?:" + GROUP + ")\\b|\\b(?:crew|gang|choir|band|entourage|squad|troupe|posse|crowd|mob|marching band|wedding party|whole family)\\b", "i");
+export const othersAsked = (visual: string | null | undefined): boolean => OTHERS.test(String(visual || "").replace(/\b(?:no|without|empty of)\s+(?:other\s+)?\w+/gi, " "));
+const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** HOW MANY of them, where the scene says: "six women in balaclavas" → 6 (asked for six, the picture came back with four: the first
+ *  draw of that very scene). 0 = it does not say, or it is a crowd nobody counts. */
+export function othersCount(visual: string | null | undefined): number {
+  const m = new RegExp("\\b(" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:[\\w'-]+\\s+){0,4}?(?:" + GROUP + ")\\b", "i").exec(String(visual || ""));
+  if (!m) return 0;
+  const n = /^\d/.test(m[1]) ? Number(m[1]) : NUMBERS.indexOf(m[1].toLowerCase());
+  return n >= 2 && n <= 12 ? n : 0;
+}
+/** …said so that they are counted: how many there are, and where they stand. */
+const countLine = (visual: string, cast: number): string => {
+  const n = othersCount(visual);
+  if (!n) return "";
+  const left = Math.ceil(n / 2), right = n - left;
+  return ` EXACTLY ${n} of them, every one clearly visible — ${left} to the left and ${right} to the right — so ${n + cast} people in all.`;
+};
+/** THE PICTURE CAME BACK SHORT — what it is asked for then: the same picture with exactly the missing ones added. (Told "EXACTLY 6 of
+ *  them" twice, the picture model drew four; handed that picture and these words, it added the two and touched nothing else.) */
+export function addOthersPrompt(visual: string, have: number, want: number, cast: number): string {
+  const add = want - have, left = Math.ceil(add / 2), right = add - left;
+  const where = add === 1 ? "just behind the artist's shoulder" : `${NUMBERS[left] || left} just behind the artist's left shoulder and ${NUMBERS[right] || right} just behind the right`;
+  return `Keep this photograph exactly as it is: the same artist in front, same pose, same clothes, same place, same light, and the ${have > 0 ? `${NUMBERS[have] || have} other people already in it` : "same framing"}. Add exactly ${add} more so that the group is ${want}: ${where}, dressed exactly like the others. The scene: ${cutAtWord(visual, 260)}. ${want + cast} people in all, each clearly visible and different.${clearAir(visual)} No text, no logos.`;
+}
+/** CLEAR AIR (the owner, 2027-01-01: "That one has the ai sewer smoke"): picture and video models hang smoke in every night scene.
+ *  None, unless the scene itself asks for it. */
+export const clearAir = (visual: string | null | undefined): string => (/\b(?:smok\w*|steam\w*|fog\w*|mist\w*|haz[ey]\w*|vapou?r|bonfire|fire|flames?|barbecue|grill|incense)\b/i.test(String(visual || "")) ? "" : " Clear air: no smoke, steam, fog or haze.");
+/** What the video model is told about them. */
+export const OTHERS_MOTION_LINE = " The artist is one single person, never doubled. The other people in the first frame are part of the scene: the same number of them stay, in the same clothes and masks, moving to the beat and reacting; they never sing.";
 
 /** What the vision check read off a still: people in the foreground; for each cast member in the order
  *  of their reference pictures, whether someone matching them is there (`seen`); whether anyone is in it
@@ -306,8 +343,10 @@ export function parseCastCheck(raw: string): CastCheck | null {
  *  physically impossible; a microphone only where one belongs and only in the singer's hand; and the prop
  *  when the scene has one. A missing or doubled person — or one standing up in a moving car — is worse
  *  than a stray mic. */
-export function castFaults(c: CastCheck, expectPeople: number | null, micOk: boolean, performing: boolean, wantProp = false): number {
-  const count = expectPeople == null || c.people === expectPeople ? 0 : 2 + Math.min(3, Math.abs(c.people - expectPeople));
+export function castFaults(c: CastCheck, expectPeople: number | null, micOk: boolean, performing: boolean, wantProp = false, /** othersAsked: more people than the cast is what was asked */ others: boolean | number = false): number {
+  // (with a number asked for, FEWER than the cast and that many is the fault)
+  const want = expectPeople == null ? 0 : expectPeople + (typeof others === "number" ? others : 0);
+  const count = expectPeople == null || c.people === expectPeople && !others || (others && c.people >= Math.max(want, expectPeople + 1)) ? 0 : others ? 2 + Math.min(3, Math.max(1, want - c.people)) : 2 + Math.min(3, Math.abs(c.people - expectPeople));
   const missing = expectPeople == null ? 0 : 3 * (c.seen || []).filter((s) => s === false).length;
   const twin = expectPeople != null && c.twin === true ? 3 : 0;
   // (someone in the wrong clothes — counted only for someone who IS there, and only in a shot where the
@@ -325,13 +364,14 @@ export function redressedIn(c: CastCheck): number[] {
 }
 
 /** What to tell the picture model when a still came back wrong and is being made again: the fault, named. */
-export function castFix(c: CastCheck, expectPeople: number | null, micOk: boolean, performing: boolean, prop?: string): string {
+export function castFix(c: CastCheck, expectPeople: number | null, micOk: boolean, performing: boolean, prop?: string, others: boolean | number = false): string {
   const out: string[] = [];
   const gone = expectPeople == null ? [] : (c.seen || []).map((s, k) => (s === false ? ORDINALS[k] : "")).filter(Boolean);
   if (gone.length) out.push(`The person in the ${gone.join(" and ")} reference image is MISSING — put them in, with their own face, hair and clothes`);
   if (expectPeople != null && c.twin === true) out.push(`Nobody appears twice and no two people are blended into one — ${COUNT_WORD[expectPeople] || expectPeople} DIFFERENT people`);
   if (!gone.length && expectPeople != null && c.people < expectPeople) out.push(`ALL ${COUNT_WORD[expectPeople] || expectPeople} people must be clearly visible — leave nobody out`);
-  if (expectPeople != null && c.people > expectPeople) out.push(`ONLY ${COUNT_WORD[expectPeople] || expectPeople} people — no extra person and no copy of anyone`);
+  if (!others && expectPeople != null && c.people > expectPeople) out.push(`ONLY ${COUNT_WORD[expectPeople] || expectPeople} people — no extra person and no copy of anyone`);
+  if (typeof others === "number" && expectPeople != null && c.people < expectPeople + others) out.push(`There are only ${c.people} people: there must be ${expectPeople + others} — the ${expectPeople === 1 ? "artist" : `${COUNT_WORD[expectPeople] || expectPeople} from the reference images`} and ${others} others, every one clearly visible`);
   const wrongClothes = expectPeople == null ? [] : redressedIn(c).map((k) => ORDINALS[k]).filter(Boolean);
   if (wrongClothes.length) out.push(`The person in the ${wrongClothes.join(" and ")} reference image is in the WRONG CLOTHES — dress them EXACTLY as in their reference image: the same garments, the same colours, nothing added`);
   if (c.odd === true) out.push("Everyone does something a real person could really be filmed doing: people in a vehicle SIT in its seats — nobody stands, walks or dances in or on it; up high, everyone is on solid floor back from the edge, behind a wall or railing");
@@ -342,10 +382,11 @@ export function castFix(c: CastCheck, expectPeople: number | null, micOk: boolea
 
 /** What the VIDEO model is told about the people in a shot it is about to animate. `costars` = how many
  *  are in the still beside the artist. */
-export function castMotionLine(costars: number, performing: boolean): string {
+export function castMotionLine(costars: number, performing: boolean, others = false): string {
   const k = Math.max(0, Math.min(MAX_COSTARS, costars));
   if (!k) return "";
   const n = k + 1;
+  if (others) return performing ? ` The artist — front and centre — is the ONLY one singing. Everybody else moves to the beat with their mouth closed. Everyone in the first frame stays, in the same clothes and masks — nobody appears, vanishes or is duplicated.` : ` Everyone in the first frame stays, in the same clothes and masks — nobody appears, vanishes or is duplicated — and nobody sings.`;
   return performing
     ? ` The artist — front and centre — is the ONLY one singing: only the artist's mouth forms the words. The ${k === 1 ? "other person dances" : "other two dance"} and move${k === 1 ? "s" : ""} to the beat with ${k === 1 ? "their mouth" : "their mouths"} closed and never sing${k === 1 ? "s" : ""}. The same ${COUNT_WORD[n]} people stay in frame the whole time — nobody appears, vanishes or is duplicated.`
     : ` The same ${COUNT_WORD[n]} people stay in frame the whole time — nobody appears, vanishes or is duplicated — and nobody sings.`;

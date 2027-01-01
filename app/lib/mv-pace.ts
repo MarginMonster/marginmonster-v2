@@ -108,7 +108,7 @@ export function shotSlot(role: ShotRole, i: number): number {
 
 /** The pace each genre is cut at unless the maker picks another. Country keeps the long shots its
  *  approved videos were cut with. */
-export const GENRE_PACE: Record<string, Pace> = { rap: "fast", pop: "fast", rock: "medium", rnb: "medium", country: "slow" };
+export const GENRE_PACE: Record<string, Pace> = { rap: "fast", pop: "fast", rock: "medium", rnb: "medium", country: "slow", latin: "fast", afro: "fast", kpop: "fast", desi: "fast", reggae: "medium", arabic: "medium", electronic: "fast" };
 
 export const isPace = (v: unknown): v is Pace => v === "slow" || v === "medium" || v === "fast";
 

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { readSongSetup, sungCaptions } from "../app/lib/mv-own-song.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const setup = { topic: "a barber who made it", genre: "rap", pace: "fast", seconds: 30, aspect: "16:9", lyrics: "bold", artist: "/a.jpg", artistGender: "f", singVoice: true, customArtists: [{ img: "/c.jpg", name: "C" }], cast: [{ img: "/b.jpg", name: "B" }], feat: ["/b.jpg"], style: "trap", sound: "tuba riff", set: "studio", own: "line one\nline two", ask: "[]" };
+const setup = { topic: "a barber who made it", genre: "rap", pace: "fast", seconds: 30, aspect: "16:9", lyrics: "bold", artist: "/a.jpg", artistGender: "f", singVoice: true, customArtists: [{ img: "/c.jpg", name: "C" }], cast: [{ img: "/b.jpg", name: "B" }], feat: ["/b.jpg"], style: "trap", lang: "en", sound: "tuba riff", set: "studio", own: "line one\nline two", ask: "[]" };
 
 test("what the room was set to comes back exactly, as an object or as text", () => {
   assert.deepEqual(readSongSetup(setup), setup);
