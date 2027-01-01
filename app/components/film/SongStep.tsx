@@ -6,7 +6,7 @@ import { Ico } from "../../lib/icons";
 import { useT } from "../../lib/ui-lang";
 import { beatShown } from "../../lib/mv-own-song";
 
-export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean };
+export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean; kept?: number[] };
 type Treat = { title?: string; musicMood: string; scenes: Array<{ visual: string; caption?: string }> };
 type Answer<T> = { state?: string; payload?: { song?: SongMade; treatment?: T; error?: string }; ahead?: number };
 
@@ -52,7 +52,7 @@ export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: 
       }
     } catch { fail(); }
   };
-  return { song, busy, error, since, make, stop, clear: () => { stop(); setSong(null); setError(""); } };
+  return { song, busy, error, since, make, stop, adopt: (s: SongMade) => { stop(); setError(""); setSong(s); }, clear: () => { stop(); setSong(null); setError(""); } };
 }
 
 const clock = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -87,6 +87,7 @@ export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; ti
   const part = len > 0 ? Math.min(1, at / len) : 0;
   return (
     <div className={`sgs-pl${slim ? " is-slim" : ""}`}>
+      {slim ? <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} /> : null /* (on its own, over the storyboard: nothing else there brings its rules) */}
       <audio ref={a} src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }}
         onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setLen(e.currentTarget.duration); }} />
       <div className="sgs-pl-r">
@@ -116,7 +117,9 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   const [beat, setBeat] = useState("");
   const [words, setWords] = useState("");
   const [now, setNow] = useState(0);
-  const lines = useMemo(() => linesIn(treatment), [treatment]);
+  const kept = job.song?.kept;
+  // (once it is sung, the words are the ones you hear: a line left out to fit the length is not shown as sung)
+  const lines = useMemo(() => linesIn(treatment && kept?.length ? { ...treatment, scenes: treatment.scenes.filter((_, i) => kept.includes(i)) } : treatment), [treatment, kept]);
   useEffect(() => { if (!job.busy) return; setNow(Date.now()); const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, [job.busy]);
   useEffect(() => { if (job.song) { setEdit(""); setBeat(""); } }, [job.song?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownBeat = beatShown(treatment?.musicMood);
@@ -130,6 +133,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
 
       {ready ? <SongPlayer url={job.song!.url} title={treatment?.title || t("Your song")} sub={genreLabel} seconds={job.song!.seconds} />
         : <div className="sgs-wait"><span className={`sgs-eq${writing || job.busy ? " is-on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></span><b>{treatment?.title || t("Your song")}</b>{job.busy ? <small>{clock(secs)}</small> : null}</div>}
+      {job.busy ? <p className="sgs-note">{t("You can leave this page. Your song lands in your Archive, under Music.")}</p> : null}
       {job.error ? <p className="sgs-err" role="alert">{t(job.error)}</p> : null}
 
       {ready && !edit ? <div className="sgs-two">
@@ -152,6 +156,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
       {ready && !edit ? <>
         <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{t("Use this song, make the video")}</button>
         <p className="sgs-note">{t("Your video uses this exact song. Next you see every scene, free.")}</p>
+        <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a></p>
       </> : !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
     </section>
   );
@@ -203,6 +208,7 @@ const SONG_CSS = `
 .sgs-ly p{margin:0 0 5px;}
 .sgs-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:var(--g);color:#fff;font-family:inherit;font-size:16.5px;font-weight:700;cursor:pointer;}
 .sgs-note{margin:10px 0 0;text-align:center;font-size:13px;color:var(--ink2);}
+.sgs-note a{color:var(--g);font-weight:600;}
 .sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
 @media (prefers-reduced-motion:reduce){.sgs-eq.is-on i{animation:none;height:60%;}}
 `;

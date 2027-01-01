@@ -5,7 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beatShown, captionsOfScript, cleanSongId, linesHeld, lyricLinesOf, songStillFits, spreadLines, topicOfWords, wordsFit } from "../app/lib/mv-own-song.ts";
-const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8").replace(/\r\n/g, "\n");
+const HOME = process.cwd(); // (a test below moves to a folder of its own)
+const read = (p: string) => fs.readFileSync(path.join(HOME, p), "utf8").replace(/\r\n/g, "\n");
 
 test("their words are sung word for word: nothing added, nothing lost, in order", () => {
   const text = "[Verse 1]\nYellow sign buzzing on the corner, late\n1. Mama's keys still swinging on the front gate\n\nChorus:\nSame corner now, same corner now\n(Hook)\nNobody handed me this, I figured out how";
@@ -73,4 +74,17 @@ test("songs wait in a line of their own", async () => {
   assert.equal(j.scriptJobState("s0", script).state, "done", "six songs being sung hold up nobody's script");
   assert.equal(j.startScriptJob("s0", "song", song, {}, "song"), j.startScriptJob("s0", "song", song, {}, "song"), "one song at a time for an account");
   free(); await new Promise((r) => setTimeout(r, 30));
+});
+
+test("a room that was changed makes a new song, never the old video", () => {
+  const ui = read("app/routes/web.film.tsx").replace(/\r\n/g, "\n");
+  assert.match(ui, /if \(!roomMoved \|\| songSource !== "write"\) return;\s+setSeeds\(null\); setTreatment\(null\); songJob\.clear\(\)/);
+  assert.ok(ui.includes('seeds && !roomMoved ? t("Open my video") : t("Make my song")'));
+  const sig = ui.slice(ui.indexOf("const roomIs = "), ui.indexOf("const madeFrom"));
+  for (const k of ["topic", "filmGenre", "mvSeconds", "mvSet", "mvStyle", "mvSound", "ownText", "artistPick", "castExtra", "featPick"]) assert.ok(sig.includes(k), k);
+});
+
+test("the small player brings its own look: over the storyboard nothing else does", () => {
+  const s = read("app/components/film/SongStep.tsx"), p = s.slice(s.indexOf("export function SongPlayer"), s.indexOf("export function SongStep"));
+  assert.ok(p.includes("{slim ? <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />"));
 });

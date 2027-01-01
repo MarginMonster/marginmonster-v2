@@ -9,6 +9,12 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Open my video": "Abrir mi video",
+  "Free. Hear it before you make the video": "Gratis. Escúchala antes de hacer el video",
+  "Saved in your Archive, under Music.": "Guardada en tu Archivo, en Música.",
+  "Open it": "Abrirla",
+  "You can leave this page. Your song lands in your Archive, under Music.": "Puedes salir de esta página. Tu canción llegará a tu Archivo, en Música.",
+  "Make the video": "Hacer el video",
   "Write them for me": "Escríbela por mí",
   "I have my own": "Tengo la mía",
   "Tell us what it's about and we write it. One line is enough.": "Cuéntanos de qué trata y la escribimos. Basta una línea.",
@@ -5350,6 +5356,12 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Open my video": "Ouvrir ma vidéo",
+  "Free. Hear it before you make the video": "Gratuit. Écoutez-la avant de faire la vidéo",
+  "Saved in your Archive, under Music.": "Enregistrée dans vos Archives, sous Musique.",
+  "Open it": "L'ouvrir",
+  "You can leave this page. Your song lands in your Archive, under Music.": "Vous pouvez quitter cette page. Votre chanson arrivera dans vos Archives, sous Musique.",
+  "Make the video": "Faire la vidéo",
   "Write them for me": "Écrivez-les pour moi",
   "I have my own": "J'ai les miennes",
   "Tell us what it's about and we write it. One line is enough.": "Dites-nous de quoi ça parle et on l'écrit. Une ligne suffit.",
@@ -10674,6 +10686,12 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Open my video": "Mein Video öffnen",
+  "Free. Hear it before you make the video": "Kostenlos. Hör es dir an, bevor du das Video machst",
+  "Saved in your Archive, under Music.": "In deinem Archiv unter Musik gespeichert.",
+  "Open it": "Öffnen",
+  "You can leave this page. Your song lands in your Archive, under Music.": "Du kannst die Seite verlassen. Dein Song landet im Archiv unter Musik.",
+  "Make the video": "Video machen",
   "Write them for me": "Schreibt ihn für mich",
   "I have my own": "Ich habe meinen eigenen",
   "Tell us what it's about and we write it. One line is enough.": "Sag uns, worum es geht, und wir schreiben ihn. Eine Zeile reicht.",
@@ -16008,6 +16026,12 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Open my video": "打开我的视频",
+  "Free. Hear it before you make the video": "免费。制作视频前先听一听",
+  "Saved in your Archive, under Music.": "已保存到你的存档“音乐”中。",
+  "Open it": "打开",
+  "You can leave this page. Your song lands in your Archive, under Music.": "你可以离开此页面，歌曲会出现在存档的“音乐”中。",
+  "Make the video": "制作视频",
   "Write them for me": "帮我写",
   "I have my own": "我有自己的歌词",
   "Tell us what it's about and we write it. One line is enough.": "告诉我们主题，我们来写。一句话就够。",
@@ -21392,6 +21416,12 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Open my video": "میری ویڈیو کھولیں",
+  "Free. Hear it before you make the video": "مفت۔ ویڈیو بنانے سے پہلے سن لیں",
+  "Saved in your Archive, under Music.": "آپ کے آرکائیو میں موسیقی کے تحت محفوظ ہے۔",
+  "Open it": "کھولیں",
+  "You can leave this page. Your song lands in your Archive, under Music.": "آپ یہ صفحہ چھوڑ سکتے ہیں۔ آپ کا گانا آرکائیو میں موسیقی کے تحت آ جائے گا۔",
+  "Make the video": "ویڈیو بنائیں",
   "Write them for me": "میرے لیے لکھیں",
   "I have my own": "میرے پاس اپنے ہیں",
   "Tell us what it's about and we write it. One line is enough.": "بتائیں کس بارے میں ہے، ہم لکھ دیں گے۔ ایک سطر کافی ہے۔",

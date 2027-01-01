@@ -657,7 +657,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return ownCast.get(id) || null;
   };
   const mapAsset = (a: (typeof assets)[number]) => {
-      let body: { videoUrl?: string; imageUrl?: string; audioUrl?: string; title?: string; html?: string; needsRegen?: boolean } = {};
+      let body: { videoUrl?: string; imageUrl?: string; audioUrl?: string; title?: string; html?: string; needsRegen?: boolean; lyrics?: string; songId?: string } = {};
       try { body = JSON.parse(a.bodyJson || "{}"); } catch { /* ignore */ }
       // MEDIA WE KNOW IS GONE.
       //
@@ -683,6 +683,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         expired,
         isVideo: a.type === "VIDEO_AD",
         isAudio: a.type === "AUDIO",
+        // A SONG (mv-own-song.server.ts → archiveSong): its words, and whether the builder can open on it
+        lyrics: a.type === "AUDIO" && typeof body.lyrics === "string" && body.lyrics ? body.lyrics.slice(0, 6000) : undefined,
+        filmable: a.type === "AUDIO" && typeof body.songId === "string" && !!body.songId,
         // Output shape so the viewer can frame landscape (16:9) / square videos properly, not squeeze
         // them into the portrait stage. Refined from the real video dimensions once it loads.
         aspect: (() => { try { const m = JSON.parse(a.metaJson || "{}"); return typeof m.aspect === "string" ? m.aspect : null; } catch { return null; } })(),
@@ -1676,6 +1679,9 @@ ${FORGE_CSS}
 .wa-audiofull{width:100%;background:linear-gradient(150deg,#0C7A46,#14201A);display:flex;flex-direction:column;align-items:center;gap:16px;padding:40px 20px;}
 .wa-audiofull .wa-audio-ico{color:var(--paper);opacity:.92;}
 .wa-audiofull audio{width:min(420px,88%);}
+.wa-audiosleeve{width:min(260px,62%);aspect-ratio:1;object-fit:cover;border-radius:16px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);}
+.wa-lyrics{width:min(420px,88%);max-height:220px;overflow:auto;color:#F3EFE2;font-size:15px;line-height:1.5;text-align:center;}
+.wa-lyrics p{margin:0 0 5px;}
 .wa-cd{position:absolute;top:8px;left:8px;background:rgba(20,32,26,.8);color:#E7C879;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;letter-spacing:.02em;}
 .wa-cd.urgent{background:#8C2E1B;color:#fff;}
 .wa-track{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1px solid var(--line,#e4e1d5);border-radius:10px;background:rgba(255,255,255,.55);}
@@ -3816,8 +3822,9 @@ export default function WebArchive() {
                 </>
               ) : viewer.isAudio && viewer.media ? (
                 <div className="wa-audiofull">
-                  <span className="wa-audio-ico"><Ico n="music" size={46} /></span>
+                  {viewer.poster ? <img className="wa-audiosleeve" src={viewer.poster} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <span className="wa-audio-ico"><Ico n="music" size={46} /></span>}
                   <audio src={viewer.media} controls autoPlay />
+                  {viewer.lyrics ? <div className="wa-lyrics" tabIndex={0} role="group" aria-label={t("The words")}>{viewer.lyrics.split("\n").map((l, i) => <p key={i}>{l}</p>)}</div> : null}
                 </div>
               ) : viewer.media ? (
                 <img className="wa-vfull" src={viewer.media} alt={viewer.title} />
@@ -4002,6 +4009,7 @@ export default function WebArchive() {
                     )}
                     {/* EVERY video opens in the editor (web.cut.$id.tsx — the owner 12-26: "not all videos have the edit option"); a film
                         with scenes reaches its actor swap from inside it */}
+                    {viewer.isAudio && viewer.filmable && viewer.media && <a className="wa-vbtn" href={`/web/film?room=music&song=${viewer.id}`}><Ico n="video" /> {t("Make the video")}</a>}
                     {viewer.isVideo && viewer.media && <a className="wa-vbtn ghost" href={`/web/cut/${viewer.id}`} title={t("Open the editor: split, speed, mute, blend the joins")}><Ico n="video" /> {t("Edit")}</a>}
                     {/* A narrated story's WORDS can be changed and the story told again with the same pictures:
                         it opens in the Movie Maker's own storyboard (story-edit.ts) and lands as a new piece. */}

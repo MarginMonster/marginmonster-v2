@@ -52,11 +52,11 @@ export async function action({ request }: ActionFunctionArgs) {
   const wantsVoice = form.get("singVoice") === "1";
   const asked = `${str(form.get("note"), 300)} ${str(form.get("topic"), 300)} ${beat}`;
 
-  const { mayMakeSong, keepSong, changeBeat, SONGS_A_DAY } = await import("../lib/mv-own-song.server");
+  const { archiveSong, mayMakeSong, keepSong, changeBeat, SONGS_A_DAY } = await import("../lib/mv-own-song.server");
   if (!isAdminEmail(who.account.email) && !mayMakeSong(shop.id)) return json({ error: `That's ${SONGS_A_DAY} songs today. More tomorrow, or make the video with the one you have.` }, { status: 429 });
   const { startScriptJob } = await import("../lib/script-jobs.server");
   const job = startScriptJob(shop.id, "song", async () => {
-    const { lyricLinesOf, spreadLines, beatShown } = await import("../lib/mv-own-song");
+    const { lyricLinesOf, spreadLines, beatShown, readSongSetup, sungCaptions } = await import("../lib/mv-own-song");
     const { hardBrief, hitsHard, subgenreOf } = await import("../lib/mv-songcraft");
     const style = str(form.get("style"), 30);
     const lines = lyricLinesOf(words);
@@ -87,8 +87,9 @@ export async function action({ request }: ActionFunctionArgs) {
     })) as { songPath: string; voiceMatched?: boolean; featuredNames?: string[]; seconds?: number; kept?: number[] | null };
     const file = path.basename(out.songPath);
     // (the scenes as they stand NOW: a featured singer's scene may have changed places with the line it sings)
-    const song = keepSong({ shopId: shop.id, file, captions: treatment.scenes.map((s) => s.caption || ""), sceneSeconds, genre, star, voiced: !!out.voiceMatched, featured: out.featuredNames || [], askedVoice: !!starVoice, askedFeatures: featureVoices.map((v) => v.name), ...(out.kept?.length ? { kept: out.kept } : {}) });
-    return json({ song: { id: song.id, url: `/renders/${file}`, seconds: out.seconds || scenes.length * sceneSeconds, voiced: song.voiced }, treatment });
+    const song = keepSong({ shopId: shop.id, file, captions: treatment.scenes.map((s) => s.caption || ""), sceneSeconds, genre, star, voiced: !!out.voiceMatched, featured: out.featuredNames || [], askedVoice: !!starVoice, askedFeatures: featureVoices.map((v) => v.name), ...(out.kept?.length ? { kept: out.kept } : {}), title: treatment.title, seconds: out.seconds || scenes.length * sceneSeconds, treatment, setup: readSongSetup(String(form.get("setup") || "")) });
+    await archiveSong({ shopId: shop.id, file, title: treatment.title, captions: sungCaptions(song.captions, song.kept), mood, genre, seconds: song.seconds || 0, ...(song.setup ? { songId: song.id } : {}) });
+    return json({ song: { id: song.id, url: `/renders/${file}`, seconds: out.seconds || scenes.length * sceneSeconds, voiced: song.voiced, ...(song.kept?.length ? { kept: song.kept } : {}) }, treatment });
   }, { error: FAILED }, "song");
   return json({ job });
 }

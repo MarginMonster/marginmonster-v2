@@ -1313,7 +1313,7 @@ export function FilmHouse({ startLabel, words, spoken, engines, lockWay = false,
                 <span className="fh-start-go">{PLAY}{startLabel || t("Start")}</span>
                 {total ? <span className="fh-total">{v2 && length?.free ? [t("Free right now"), ...total.split(" · ").slice(1)].join(" · ") : total}</span> : null}
                 {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
-                <small>{v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
+                <small>{startLabel ? t("Free. Hear it before you make the video") : v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
               </button>
             </div>);
             /* (v2: THEIR HORROR FILMS, at the page's foot — the owner, 2026-12-10: "doesn't need a tab button… potentially at

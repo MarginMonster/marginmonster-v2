@@ -1587,6 +1587,8 @@ export async function generateMusicVideo(opts: {
   }
   const songDur = ffprobeDuration(songPath);
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
+  // (EVERY SONG HAS ITS SPOT IN THE ARCHIVE — mv-own-song.server.ts; not one they brought, which they have)
+  if (!opts.songOnly && !opts.songUrl && !resume.ckArtist) await (await import("./mv-own-song.server")).archiveVideosSong({ shopId: opts.shopId, file: songPath, title: treatment.title || "", captions: scenes.map((s) => s.caption || ""), mood: treatment.musicMood, genre, seconds: Math.round(songDur) });
   if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, kept: sungOnly ? scenes.map((s, i) => (sungOnly!.has(s) ? i : -1)).filter((i) => i >= 0) : null, seconds: Math.round(songDur * 10) / 10 });
 
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those

@@ -4,8 +4,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cleanSongId, songStillFits } from "./mv-own-song";
+import { beatShown, cleanSongId, readSongSetup, songStillFits, type SongSetup } from "./mv-own-song";
 
 export type KeptSong = {
   id: string; shopId: string; at: number; /** the finished song, a file name in /renders */ file: string;
@@ -13,6 +14,7 @@ export type KeptSong = {
   /** whose picture stars, when it is sung in their own voice */ star: string; voiced: boolean;
   /** the features whose verse is in it, by name */ featured: string[];
   /** what was ASKED of its voices: the star's own voice, and whose verses (an ask that could not be met is not asked again) */ askedVoice: boolean; askedFeatures: string[];
+  title?: string; seconds?: number; /** the whole song as it was written, and what the room was set to: opened again from the Archive */ treatment?: unknown; setup?: SongSetup | null;
   /** the scenes whose lines are sung, when the singer had no time for them all */ kept?: number[];
 };
 const DIR = () => path.join(process.cwd(), "data", "mv-songs");
@@ -38,6 +40,34 @@ export function songOf(shopId: string, id: unknown): (KeptSong & { path: string 
     return rec.shopId === shopId && !!rec.file && fs.existsSync(file) ? { ...rec, path: file } : null;
   } catch { return null; }
 }
+/** EVERY SONG HAS ITS SPOT IN THE ARCHIVE (the owner, 2027-01-01: "every song needs a spot in archive for customers homie"): on the
+ *  Music shelf, with its words — kept the moment it is made, so a page closed on the way loses nothing. Never fails a song. */
+export async function archiveSong(o: { shopId: string; file: string; title: string; captions: string[]; mood?: string; genre: string; seconds: number; songId?: string }): Promise<string> {
+  try {
+    const lyrics = o.captions.flatMap((c) => c.split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean).join("\n");
+    const a = await db.asset.create({ data: {
+      shopId: o.shopId, type: "AUDIO", status: "PENDING", title: (o.title || "Your song").slice(0, 80),
+      bodyJson: JSON.stringify({ audioUrl: `/renders/${path.basename(o.file)}`, lyrics, prompt: beatShown(o.mood).slice(0, 500), ...(o.songId ? { songId: o.songId } : {}) }),
+      metaJson: JSON.stringify({ kind: "song", section: "creator", engine: "musicvideo", genre: o.genre, seconds: o.seconds }),
+    } });
+    return a.id;
+  } catch (e) { console.error(`[mv-song] the song could not be put in the Archive: ${e instanceof Error ? e.message.slice(0, 160) : e}`); return ""; }
+}
+/** A song a video sang for itself (its words were changed after it was heard, or it was never heard): it gets its spot too. */
+export async function archiveVideosSong(o: Parameters<typeof archiveSong>[0]): Promise<void> {
+  const there = await db.asset.findFirst({ where: { shopId: o.shopId, type: "AUDIO", bodyJson: { contains: path.basename(o.file) } }, select: { id: true } }).catch(() => null);
+  if (!there) await archiveSong(o);
+}
+/** "MAKE THE VIDEO" on a song in the Archive: the builder is handed the song, its words and what the room was set to. */
+export async function songToOpen(shopId: string, assetId: string): Promise<{ song: { id: string; url: string; seconds: number; voiced: boolean; kept?: number[] }; treatment: unknown; setup: SongSetup; captions: string[] } | null> {
+  const a = await db.asset.findFirst({ where: { id: assetId, shopId, type: "AUDIO" }, select: { bodyJson: true } });
+  let id = "";
+  try { id = cleanSongId((JSON.parse(a?.bodyJson || "{}") as { songId?: unknown }).songId); } catch { /* not one of these */ }
+  const s = songOf(shopId, id);
+  const setup = s ? readSongSetup(s.setup) : null;
+  return s && setup && s.treatment ? { song: { id: s.id, url: `/renders/${path.basename(s.file)}`, seconds: s.seconds || 0, voiced: s.voiced, ...(s.kept?.length ? { kept: s.kept } : {}) }, treatment: s.treatment, setup, captions: s.captions } : null;
+}
+
 const asked = new Map<string, number[]>();
 /** One more song for this account today? (Counted when it is ASKED for: a failed one cost us too.) */
 export function mayMakeSong(shopId: string, now = Date.now()): boolean {

@@ -77,5 +77,33 @@ const plain = (s: string | null | undefined): string => String(s || "").toLowerC
 export function songStillFits(song: { captions: string[]; sceneSeconds: number; genre?: string }, now: { captions: string[]; sceneSeconds: number; genre?: string }): boolean {
   return song.sceneSeconds === now.sceneSeconds && (!now.genre || !song.genre || song.genre === now.genre) && song.captions.length === now.captions.length && song.captions.every((c, i) => plain(c) === plain(now.captions[i]));
 }
+/** The lines that are really SUNG: a song sung again from fewer scenes to fit its length leaves the others' lines out (`kept`). */
+export function sungCaptions(captions: string[], kept?: number[] | null): string[] {
+  const sung = kept?.length ? captions.filter((_, i) => kept.includes(i)) : captions;
+  return sung.some((c) => c.trim()) ? sung : captions;
+}
+
+/** EVERYTHING THE ROOM WAS SET TO when the song was made — kept with it, so that "Make the video" in the Archive opens the
+ *  builder exactly there. What comes back is only ever the shapes the builder expects. */
+export type SongSetup = {
+  topic: string; genre: string; pace: string; seconds: number; aspect: "9:16" | "16:9" | "1:1"; lyrics: string;
+  artist: string; artistGender: "m" | "f"; singVoice: boolean; customArtists: Array<{ img: string; name: string }>; cast: Array<{ img: string; name: string }>; feat: string[];
+  style: string; sound: string; set: string; own: string; /** what was asked of the voices, as the page compares it */ ask: string;
+};
+export function readSongSetup(raw: unknown): SongSetup | null {
+  let o: Record<string, unknown>;
+  try { const v: unknown = typeof raw === "string" ? JSON.parse(raw.slice(0, 60_000)) : raw; if (!v || typeof v !== "object" || Array.isArray(v)) return null; o = v as Record<string, unknown>; } catch { return null; }
+  const s = (k: string, max: number): string => (typeof o[k] === "string" ? (o[k] as string).slice(0, max) : "");
+  const people = (k: string): Array<{ img: string; name: string }> => (Array.isArray(o[k]) ? (o[k] as Array<{ img?: unknown; name?: unknown }>) : []).filter((x) => x && typeof x.img === "string" && x.img).slice(0, 12).map((x) => ({ img: String(x.img).slice(0, 2000), name: typeof x.name === "string" ? x.name.slice(0, 60) : "" }));
+  const seconds = Number(o.seconds);
+  if (!s("genre", 20) || !(seconds >= 5 && seconds <= 600)) return null;
+  const aspect = s("aspect", 5);
+  return {
+    topic: s("topic", 600), genre: s("genre", 20), pace: s("pace", 12), seconds, aspect: aspect === "16:9" || aspect === "1:1" ? aspect : "9:16", lyrics: s("lyrics", 20),
+    artist: s("artist", 2000), artistGender: o.artistGender === "f" ? "f" : "m", singVoice: o.singVoice === true, customArtists: people("customArtists"), cast: people("cast"),
+    feat: (Array.isArray(o.feat) ? o.feat : []).filter((x): x is string => typeof x === "string").slice(0, 6).map((x) => x.slice(0, 2000)),
+    style: s("style", 30), sound: s("sound", 300), set: s("set", 20), own: s("own", OWN_WORDS_MAX), ask: s("ask", 4000),
+  };
+}
 /** A song's own id: 16 hex characters and nothing else (it becomes a file name). */
 export const cleanSongId = (id: unknown): string => (/^[a-f0-9]{16}$/.test(String(id || "")) ? String(id) : "");

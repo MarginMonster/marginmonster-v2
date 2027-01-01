@@ -396,6 +396,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let openStory: StoryToEdit | null = null;
   const askedEdit = (new URL(request.url).searchParams.get("edit") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   if (askedEdit && !openEpisode) { try { openStory = await storyToEdit(shop.id, askedEdit, shop.contentLang); } catch { openStory = null; } }
+  // "MAKE THE VIDEO" on a song in the Archive (?song=<its id> — mv-own-song.server.ts): this shop's own song, or the page as usual
+  const askedSong = (new URL(request.url).searchParams.get("song") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  const openSong = askedSong ? await (await import("../lib/mv-own-song.server")).songToOpen(shop.id, askedSong).catch(() => null) : null;
   // THE HOUSE's shelf of tapes ("Your films" — film-rooms.ts → shelfFilms): this shop's newest films of a room that is
   // drawn as a house (Horror), read off the story films ALREADY loaded above for "Next episode". No query of its own.
   const jsonOf = (raw: string | null): Record<string, unknown> => { try { const v: unknown = JSON.parse(raw || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; } catch { return {}; } };
@@ -470,6 +473,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // the day the guide box's three starters are dealt by — the server's, so the page never deals them twice
     day: Math.floor(Date.now() / 86_400_000),
     hasPlan: !!shop.activePlan?.active,
+    openSong,
     trialing: planTrialing(shop.activePlan),
     canFilm: capabilitiesFor(shop.activePlan).has("creatorvideo"),
     outputLang: normalizeContentLang(shop.contentLang),
@@ -4638,6 +4642,7 @@ export default function FilmStudio() {
   const askSong = (tr2: Treatment, change?: { beat?: string; words?: string }) => {
     songAsked.current = songAsk;
     void songJob.make({
+      setup: JSON.stringify({ topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick || "", artistGender, singVoice, customArtists, cast: castExtra.map((c) => ({ img: c.img, name: c.name })), feat: featPick, style: mvStyle, sound: mvSound, set: mvSet, own: ownOn ? ownText : "", ask: songAsk }),
       treatment: JSON.stringify(tr2), genre: filmGenre, sceneSeconds: String(mvSceneSec), style: mvStyle, note: mvSound.trim(), topic,
       star: artistPick || "", starName: artistName || "", starGender: artistGender, ...(singVoice && artistPick ? { singVoice: "1" } : {}),
       cast: JSON.stringify(castExtra.map((c) => ({ img: c.img, name: c.name, gender: castGenders.find((g) => g.name === c.name)?.gender }))), features: JSON.stringify(featured.map((m) => m.name.trim())),
@@ -4645,6 +4650,23 @@ export default function FilmStudio() {
     });
   };
   useEffect(() => { if (!treatment) { songJob.clear(); setSongOf(null); } }, [treatment]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A SONG FROM THE ARCHIVE OPENS WHERE IT WAS LEFT: the room as it was set, the song there to be heard, one tap from its video
+  const songOpened = useRef(false);
+  useEffect(() => {
+    const o = d.openSong;
+    if (!o || songOpened.current) return;
+    songOpened.current = true;
+    const k = o.setup, tr2 = o.treatment as Treatment;
+    restoring.current = true;
+    window.setTimeout(() => { restoring.current = false; }, 600);
+    setTemplate("musicvideo"); setHeroId(FILM_HEROES.find((h) => h.tmpl === "musicvideo")?.id || "musicvideo"); setEntered(true); setAnim(""); setZoomKey(null);
+    setTopic(k.topic); setFilmGenre(k.genre); setPacePick(isPace(k.pace) ? k.pace : ""); setMvSeconds(k.seconds); setScenes(o.captions.length); // (a music video: a line a scene)
+    setMvAspect(k.aspect); setMvLyrics(k.lyrics === "bold" || k.lyrics === "subtitles" ? k.lyrics : "off");
+    setCustomArtists((cur) => [...cur, ...k.customArtists.filter((c) => !cur.some((x) => x.img === c.img))]);
+    setArtistPick(k.artist); setArtistGender(k.artistGender); setSingVoice(k.singVoice); setCastExtra(k.cast); setFeatPick(k.feat);
+    setMvStyle(k.style); setMvSound(k.sound); setMvSet(k.set === "studio" ? k.set : ""); setOwnOn(!!k.own); setOwnText(k.own); setSongSource("write");
+    setTreatment(tr2); songJob.adopt(o.song); setSongOf({ captions: o.captions, ask: k.ask });
+  }, [d.openSong]); // eslint-disable-line react-hooks/exhaustive-deps
   const songStage = songFirst && !seeds && !seedBusy && (writing || chainToScenes || !!treatment);
   const songHeld = !!songJob.song && !!songOf && songOf.ask === songAsk && songStillFits({ captions: songOf.captions, sceneSeconds: mvSceneSec }, { captions: ((seeds?.treatment || treatment)?.scenes || []).map((x) => x.caption || ""), sceneSeconds: mvSceneSec });
   const makeStoryboard = () => {
@@ -4654,15 +4676,28 @@ export default function FilmStudio() {
     if (noIdeaYet()) return;                                                 // a story with no idea yet: the box asks first (nothing is thrown away)
     if (seeds) { setSeeds(null); songJob.clear(); setSongOf(null); }         // start over — fresh song + scenes
     setChainToScenes(true);
+    if (tmpl?.lipSyncSinger) madeFrom.current = roomIs;
     writeTreatment();
   };
   /* the Music room's Start asked for the song and its scenes (startRoom): made once its builder is up, the same free
    * request its "Make the scenes" button makes — and only if nothing is written, drawn or being made already */
   const roomSongs = useRef(false);
+  /* WHAT THE SONG IN HAND WAS MADE FROM: everything in the room that changes the song itself (not its shape on screen) */
+  const roomIs = JSON.stringify([topic.trim(), filmGenre, mvSeconds, pacePick, mvSet, mvStyle, mvSound.trim(), ownOn ? ownText.trim() : "", artistPick || "", artistGender, singVoice, castExtra.map((c) => c.img), featPick]);
+  const madeFrom = useRef("");
+  useEffect(() => { if (!treatment && !seeds) { if (!writing) madeFrom.current = ""; } else if (!madeFrom.current) madeFrom.current = roomIs; }); // (one put back from a draft or the Archive: as it stands then)
+  const roomMoved = !!madeFrom.current && madeFrom.current !== roomIs;
   useEffect(() => {
     if (!roomSongs.current || !entered || !tmpl?.lipSyncSinger) return;
     roomSongs.current = false;
-    if (treatment || seeds || writing || seedBusy) return;
+    if (writing || seedBusy) return;
+    // (walked back to the room and changed what it is about: a new song, never the old video under a button that says "Make my song")
+    if (treatment || seeds) {
+      if (!roomMoved || songSource !== "write") return;
+      setSeeds(null); setTreatment(null); songJob.clear(); setSongOf(null); setChainToScenes(true);
+      madeFrom.current = roomIs; writeTreatment();
+      return;
+    }
     makeStoryboard();
   });
   // (the room's Start asked for the story and its pictures — startRoom → roomDraws: done once the told builder it opened is up)
@@ -6846,7 +6881,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
-            startLabel={mvStage && songSource === "write" ? t("Make my song") : undefined}
+            startLabel={mvStage && songSource === "write" ? (seeds && !roomMoved ? t("Open my video") : t("Make my song")) : undefined}
             words={mvStage && songSource === "write" ? { own: ownOn, pick: pickOwn, text: ownText, set: takeOwn, note: (() => {
               const n = lyricLinesOf(ownText).length, held = linesHeld(filmGenre, mvSeconds), fit = wordsFit(filmGenre, mvSeconds, n);
               return fit === "none" ? t("One line of the song on each line. Only use words you wrote or have the right to use.")
