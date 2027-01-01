@@ -40,3 +40,12 @@ test("only the shop's own song opens, and the Archive shows its words and the wa
   assert.ok(arch.includes("/web/film?room=music&song=${viewer.id}") && arch.includes("viewer.lyrics"));
   assert.ok(film.includes("songToOpen(shop.id, askedSong)") && film.includes("songJob.adopt(o.song)"));
 });
+
+test("what a song was made from is kept on the disk that survives a release", () => {
+  // (the live site, 2027-01-01: "Make the video" on a saved song opened an empty room — its record had gone with the last release)
+  const src = fs.readFileSync(new URL("../app/lib/mv-own-song.server.ts", import.meta.url), "utf8");
+  const mount = /mountPath: \/app\/(\S+)/.exec(fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8"))![1];
+  const dir = [.../const DIR = \(\) => path\.join\(process\.cwd\(\), ([^)]+)\)/.exec(src)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).join("/");
+  assert.ok(dir.startsWith(mount + "/"), `${dir} is not on ${mount}`);
+  assert.ok(fs.readFileSync(new URL("../app/routes/web.archive.tsx", import.meta.url), "utf8").includes("!!songOf(shop.id, body.songId)"), "the button is there only while it works");
+});

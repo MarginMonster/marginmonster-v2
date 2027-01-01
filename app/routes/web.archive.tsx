@@ -25,6 +25,7 @@ import { timingLine } from "../lib/narrated-core";
 import { storyTypicalSeconds } from "../lib/story-motion";
 import { heroName } from "../lib/film-heroes";
 import { storyMotionOn } from "../lib/story-motion.server";
+import { songOf } from "../lib/mv-own-song.server";
 import { useT } from "../lib/ui-lang";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -685,7 +686,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         isAudio: a.type === "AUDIO",
         // A SONG (mv-own-song.server.ts → archiveSong): its words, and whether the builder can open on it
         lyrics: a.type === "AUDIO" && typeof body.lyrics === "string" && body.lyrics ? body.lyrics.slice(0, 6000) : undefined,
-        filmable: a.type === "AUDIO" && typeof body.songId === "string" && !!body.songId,
+        // (only while what it was made from is still kept: a song without it opened an empty room)
+        filmable: a.type === "AUDIO" && typeof body.songId === "string" && !!songOf(shop.id, body.songId),
         // Output shape so the viewer can frame landscape (16:9) / square videos properly, not squeeze
         // them into the portrait stage. Refined from the real video dimensions once it loads.
         aspect: (() => { try { const m = JSON.parse(a.metaJson || "{}"); return typeof m.aspect === "string" ? m.aspect : null; } catch { return null; } })(),

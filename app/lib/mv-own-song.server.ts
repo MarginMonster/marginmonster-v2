@@ -17,7 +17,9 @@ export type KeptSong = {
   title?: string; seconds?: number; /** the whole song as it was written, and what the room was set to: opened again from the Archive */ treatment?: unknown; setup?: SongSetup | null;
   /** the scenes whose lines are sung, when the singer had no time for them all */ kept?: number[];
 };
-const DIR = () => path.join(process.cwd(), "data", "mv-songs");
+// (ON THE DISK THAT STAYS — data/renders is the mounted one; "data/mv-songs" was wiped by every release, and with it every song's way
+//  to its video: found on the live site, 2027-01-01. A folder of its own: the cleanup looks at files only, and /renders/<file> serves none of it.)
+const DIR = () => path.join(process.cwd(), "data", "renders", "mv-songs");
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const fileOf = (id: string) => path.join(DIR(), `${id}.json`);
 
