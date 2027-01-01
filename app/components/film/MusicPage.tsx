@@ -15,10 +15,12 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 export type HousePage = { open: (slot: number) => void; openSlot: number | null; tray: ReactNode; films: ReactNode; length: ReactNode; sheet: ReactNode; offer: ReactNode; calm: boolean };
 export type MusicRow = { key: string; title: string; now: string; body: ReactNode };
 
-const V = "?v=1";
+const V = "?v=2";
 const pic = (k: string) => `/music-page/p-${k}.jpg${V}`;
 /** the places that are a photograph only (their take walked out of frame) */
 const STILL: readonly string[] = ["laundromat"];
+/** how high the face sits in each take — a phone's strip is a third of the picture, and the title lies across its foot */
+const faceAt = (k: string) => (k === "block" ? " at-low" : ["country", "grocery", "studio", "rock", "pop", "garage"].includes(k) ? " at-high" : "");
 const clip = (k: string) => `/music-page/p-${k}.mp4${V}`;
 /** the clip that stands on the stage while no place is picked: one of the genre's own */
 const SCENE: Readonly<Record<string, string>> = { rap: "block", pop: "pop", rock: "rock", rnb: "diner", country: "country", latin: "rooftop", afro: "market", kpop: "dance", desi: "wedding", reggae: "beach", arabic: "desert", electronic: "warehouse" };
@@ -81,8 +83,8 @@ export function MusicPage({ house, t, back, topic, ideaMax, onTopic, words, star
   return (<>
     <style dangerouslySetInnerHTML={{ __html: MUSIC_PAGE_CSS }} />
     <section className="mp-stage" aria-label={t("Music Video")}>
-      {under && under !== scene ? <img className="mp-bg" src={pic(under)} alt="" /> : null}
-      <Scene key={scene} k={scene} live={!house.calm} className="mp-bg is-in" />
+      {under && under !== scene ? <img className={`mp-bg${faceAt(under)}`} src={pic(under)} alt="" /> : null}
+      <Scene key={scene} k={scene} live={!house.calm} className={`mp-bg is-in${faceAt(scene)}`} />
       <a className="mp-back" href={back.href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); stop(); back.onBack(); }}><span aria-hidden="true">‹</span> {t("Movies")}</a>
       <div className="mp-credit"><b dir="auto">{title}</b><span>{line}{people ? `, ${t("with {people}", { people })}` : ""}</span></div>
     </section>
@@ -259,7 +261,7 @@ const MUSIC_PAGE_CSS = `
 .fh.is-mvpage button:focus-visible,.fh.is-mvpage a:focus-visible{outline:2px solid #0C7A46;outline-offset:3px;}
 .is-mvpage .hv-films{margin-top:34px;padding-bottom:28px;}
 @media(hover:hover){.is-mvpage .mp-st:hover img{transform:scale(1.03);}}
-@media(max-width:760px){.is-mvpage .mp-bar{bottom:calc(86px + env(safe-area-inset-bottom,0px));padding-bottom:10px;border-bottom:1px solid var(--mpl);}.wb:has(.mm-fab) .is-mvpage .mp-bar{padding-inline-end:84px;}.is-mvpage .mp-room{padding-bottom:8px;}}
+@media(max-width:760px){.is-mvpage .mp-stage{height:min(35svh,290px);min-height:230px;}.is-mvpage .mp-stage .mp-bg{object-position:50% 42%;}.is-mvpage .mp-stage .mp-bg.at-high{object-position:50% 14%;}.is-mvpage .mp-stage .mp-bg.at-low{object-position:50% 48%;}.is-mvpage .mp-stage .mp-credit{bottom:14px;}.is-mvpage .mp-stage .mp-credit b{font-size:27px;}.is-mvpage .mp-bar{bottom:calc(86px + env(safe-area-inset-bottom,0px));padding-bottom:10px;border-bottom:1px solid var(--mpl);}/* (the helper cat is not on a phone: no gap is kept for it) */.is-mvpage .mp-room{padding-bottom:8px;}}
 @media(max-width:480px){.is-mvpage .mp-h{column-gap:8px;}.is-mvpage .mp-h h2{font-size:20px;}.is-mvpage .mp-link{font-size:13.5px;}.is-mvpage .mp-go{justify-content:center;}.is-mvpage .mp-go small{display:none;}}
 @media(min-width:620px) and (max-width:1023px){.is-mvpage .mp-where,.is-mvpage .mp-sgs{grid-template-columns:repeat(4,minmax(0,1fr));}.is-mvpage .mp-got{grid-template-columns:repeat(4,minmax(0,1fr));}}
 @media(min-width:1024px){
