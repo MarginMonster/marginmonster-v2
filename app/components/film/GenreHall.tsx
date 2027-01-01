@@ -67,7 +67,12 @@ const GENRE_HALL_CSS = `
 .fh.is-v2 .is-genre .hv-sh-glow{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse 62% 46% at 50% 62%,color-mix(in srgb,var(--glow) 26%,rgba(255,250,235,.34)),transparent 100%);mix-blend-mode:soft-light;}
 .fh.is-v2 .is-genre .hv-hc-refl{display:none !important;}
 /* BIGGER PEOPLE on a computer (the owner, 2027-01-01: "on desktop we can definitely make the avatars bigger to be seen easier here") */
-@media(min-width:1024px){.fh.is-v2 .is-genre .hv-hc{height:calc(var(--th)*1.38);}}
+/* …and the "Step 1" note never stands on a face: an empty stage keeps its people below it, and once somebody is cast it has done its job */
+@media(min-width:1024px){
+.fh.is-v2 .is-genre .hv-hc{height:calc(var(--th)*1.18);}
+.fh.is-v2 .is-genre .hv-hallcast:has(.hv-hc:not(.is-add)) .hv-hc{height:calc(var(--th)*1.38);}
+.fh.is-v2 .is-genre .hv-hallcast:has(.hv-hc:not(.is-add)) .hv-step1{display:none;}
+}
 .fh.is-v2 .is-genre .hv-hc-ripple{border:0;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,.28) 55%,transparent);box-shadow:none;animation:none;opacity:1;}
 .fh.is-v2 .is-genre .hv-hc-ripple::before,.fh.is-v2 .is-genre .hv-hc-ripple::after{display:none;}
 /* the name in the room's own colour, glossy as Horror's is */

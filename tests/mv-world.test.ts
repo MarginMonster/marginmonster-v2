@@ -92,6 +92,12 @@ test("the picker ticks everybody who is picked, and 'Leave it empty' only while 
   assert.ok(house.includes("on: where >= 0, note: where >= 0") && house.includes("on: !inSlot && nobodyYet"));
 });
 
+test("bigger people on a computer never stand behind the Step 1 note", () => {
+  const css = read("app/components/film/GenreHall.tsx");
+  assert.match(css, /hv-hallcast:has\(\.hv-hc:not\(\.is-add\)\) \.hv-step1\{display:none;\}/);
+  assert.match(css, /hv-hc\{height:calc\(var\(--th\)\*1\.18\);\}/);
+});
+
 test("nobody is called a busker", () => {
   for (const f of ["app/lib/film-houses.ts", "app/lib/ui-i18n-dict.ts", "app/lib/film-engine.server.ts"]) assert.ok(!/busker/i.test(read(f)), f);
 });
