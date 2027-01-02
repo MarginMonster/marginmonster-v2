@@ -153,6 +153,10 @@ export const beatLineSyllables = (bpm: number): number => Math.max(5, Math.min(1
  *  spills into a third bar. One line a scene when that many fit: the captions ARE the lines the singer is given. */
 export const SUNG_LINE_SYLLABLES = 8, SUNG_TIGHT_SYLLABLES = 6;
 /** seconds the singing engine takes a line, sung alone, rests and all (measured: see beatPlan) */
+/** THE SONG GOES OUT FROM WHERE THE VOICE STOPS (every walk, 2027-01-02: the listening model said "abrupt end" of a song whose
+ *  voice was done at 18.3 s of 20 — the beat played on alone and was cut in 1.2 s). The fade of the whole song starts a quarter
+ *  of a second before the voice stops and is never shorter than it was, nor longer than the reach a stopping breath is looked for in. */
+export const outroFade = (total: number, stopAt: number): number => Math.min(BREAK_REACH, Math.max(1.2, Math.round((total - stopAt + 0.25) * 100) / 100));
 export const SUNG_LINE_CYCLE = 6.1;
 /** THE SINGER IS HANDED AS MANY LINES AS THE SONG HOLDS. The captions are a line a scene, so a song of three lines over four scenes
  *  arrives as four — and sung as four it runs past the end. The two neighbours that are shortest together are one line again

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, beatPlan, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, phrasesOf, pulseFor, ridesOut, sheetFor, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, beatPlan, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, outroFade, phrasesOf, pulseFor, ridesOut, sheetFor, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -122,7 +122,7 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   // (…but a last line that is nearly all in is heard out — beat-combine.ts ridesOut: the line being sung as the song ends)
   const across = phrasesOf(heard, SR).map(([p, q]) => [p / lay.ratio + shift, q / lay.ratio + shift]).find(([p, q]) => p < total - 0.35 && q > total - 0.35);
   const rides = !!across && ridesOut(across[0], across[1], total - 0.35);
-  const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : cut != null && stopAt == null ? 2.4 : 1.2;
+  const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : stopAt != null ? outroFade(total, stopAt) : cut != null ? 2.4 : 1.2;
   // (moved in pitch by playing it faster or slower, then brought back to its own time — and on to the beat's, in one step)
   const vox = `${src}aresample=44100${semis ? `,asetrate=${Math.round(44100 * pitch)},aresample=44100` : ""}${Math.abs(speed - 1) > 0.0005 ? `,atempo=${speed.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25${stopAt == null ? "" : `,afade=t=out:st=${stopAt.toFixed(2)}:d=0.15`}[v]`;
   const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);

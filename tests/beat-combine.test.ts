@@ -226,7 +226,7 @@ test("THE TAKE THAT FITS IS THE ONE USED: two takes of one pop lyric ran 20.7 s 
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : cut != null && stopAt == null ? 2.4 : 1.2;"));
+  assert.ok(srv.includes("const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : stopAt != null ? outroFade(total, stopAt) : cut != null ? 2.4 : 1.2;"));
 });
 
 test("THE PULSE THEY ASKED FOR: a fast beat read at its kicks is told to the singer at its real pulse (the rock walk: 80 for a 160 beat)", async () => {
@@ -293,4 +293,13 @@ test("THE SINGER IS HANDED AS MANY LINES AS THE SONG HOLDS: the captions' halves
   assert.ok(SUNG_JOIN_MAX >= 12 && SUNG_JOIN_MAX <= 14);
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(srv.includes("const lyrics = rap ? o.lyrics : sheetFor(o.lyrics, beatPlan(o.seconds, bt.bpm, false).lines);"), "a rap is a line a bar and is left");
+});
+
+test("THE SONG GOES OUT FROM WHERE THE VOICE STOPS (every walk: 'abrupt end' — the beat played on alone and was cut in 1.2 s)", async () => {
+  const { outroFade, BREAK_REACH } = await import("../app/lib/beat-combine.ts");
+  assert.equal(outroFade(20, 18.3), 1.95, "the fade starts a quarter of a second before the voice stops");
+  assert.equal(outroFade(20, 19.4), 1.2, "never shorter than it was");
+  assert.equal(outroFade(20, 17.5), BREAK_REACH, "never longer than the reach a stopping breath is looked for in");
+  const server = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(server.includes("fade = rides ? 1.6 : stopAt != null ? outroFade(total, stopAt) : cut != null ? 2.4 : 1.2;"));
 });

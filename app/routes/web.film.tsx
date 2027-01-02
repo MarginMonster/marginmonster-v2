@@ -8084,7 +8084,7 @@ export default function FilmStudio() {
                 </button>
               )) : (
                 <button type="button" className="mm-go" onClick={makeStoryboard} disabled={writing || seedBusy || chainToScenes || !d.hasPlan}>
-                  {writing ? <>… {t("Writing your song")}</>
+                  {writing ? <>… {songFirst && songJob.song ? t("Building the scenes") : t("Writing your song")}</>
                     : (seedBusy || chainToScenes) ? <>… {t("Building the scenes")}</>
                     : songFirst && !songJob.song ? <><Ico n="music" size={17} /> {t("Make my song")}</>
                     : <><Ico n="wand" size={17} /> {t("Make the scenes — free")}</>}
