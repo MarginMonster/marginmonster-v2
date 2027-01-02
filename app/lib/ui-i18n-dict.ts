@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Next: outfits, place and lyrics on screen. They open when you pick your song.": "Después: ropa, lugar y letra en pantalla. Se abren cuando eliges tu canción.",
   "Change just this part": "Cambiar solo esta parte",
   "Only the lines you changed are sung again. The rest stays the same.": "Solo se vuelven a cantar las líneas que cambiaste. El resto queda igual.",
   "Sing the whole song again": "Cantar toda la canción de nuevo",
@@ -5493,6 +5494,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Next: outfits, place and lyrics on screen. They open when you pick your song.": "Ensuite : tenues, lieu et paroles à l'écran. Ils s'ouvrent quand vous choisissez votre chanson.",
   "Change just this part": "Changer juste ce passage",
   "Only the lines you changed are sung again. The rest stays the same.": "Seules les lignes modifiées sont rechantées. Le reste ne change pas.",
   "Sing the whole song again": "Rechanter toute la chanson",
@@ -10960,6 +10962,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Next: outfits, place and lyrics on screen. They open when you pick your song.": "Danach: Outfits, Ort und Text im Bild. Sie öffnen sich, sobald du deinen Song wählst.",
   "Change just this part": "Nur diesen Teil ändern",
   "Only the lines you changed are sung again. The rest stays the same.": "Nur die geänderten Zeilen werden neu gesungen. Der Rest bleibt gleich.",
   "Sing the whole song again": "Den ganzen Song neu singen",
@@ -16438,6 +16441,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Next: outfits, place and lyrics on screen. They open when you pick your song.": "接下来：服装、地点和屏幕歌词。选好歌曲后即可设置。",
   "Change just this part": "只改这一段",
   "Only the lines you changed are sung again. The rest stays the same.": "只重唱你改过的几行，其余保持不变。",
   "Sing the whole song again": "整首重新演唱",
@@ -21965,6 +21969,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Next: outfits, place and lyrics on screen. They open when you pick your song.": "اگلا: لباس، جگہ اور اسکرین پر بول۔ گانا چننے پر یہ کھل جائیں گے۔",
   "Change just this part": "صرف یہ حصہ بدلیں",
   "Only the lines you changed are sung again. The rest stays the same.": "صرف آپ کی بدلی ہوئی سطریں دوبارہ گائی جائیں گی۔ باقی ویسا ہی رہے گا۔",
   "Sing the whole song again": "پورا گانا دوبارہ گائیں",

@@ -6926,9 +6926,23 @@ export default function FilmStudio() {
       {mvVerseNode}
       {songRoom && mvLength ? (<>
         <span className="mk-sub">{t("How long?")}</span>
-        <div className="mk-len"><LengthSlider {...mvLength} t={t} /></div>
+        {/* (the shape and the three engines stand UNDER THE SLIDER, as in every other movie — the owner, 2027-01-02: "once again missing the engine toggles") */}
+        <div className="mk-len"><LengthSlider {...mvLength} foot={<LengthFoot shape={mvShape} engines={roomEngines} t={t} />} t={t} /></div>
         {treatmentFetcher.data?.error && !writing ? <p className="fs-err" role="alert">{treatmentFetcher.data.error}</p> : null}
-        <button type="button" className="mk-make" onClick={makeRoomSong} aria-disabled={!topic.trim()}><Ico n="music" size={20} /><span><b>{t("Make my song")}</b><small>{topic.trim() ? t("Free. Hear it right here in a couple of minutes.") : ownOn ? t("Paste your lyrics first") : t("Say what the song is about")}</small></span></button>
+        {/* WHAT IS PICKED AND WHAT IS STILL NEEDED, before the button, and the button locked until it is there — the other rooms' own line
+            (the owner, 2027-01-02: "There needs to be the thing that says whats missing before the CTA also preventing the button") */}
+        <div className={`hv-picked mk-need${topic.trim() ? "" : " is-missing"}`} aria-label={t("Your song")}>
+          <span className="hv-picked-faces" aria-hidden="true">
+            {[artistPick, ...castExtra.map((x) => x.img)].filter(Boolean).slice(0, 4).map((img) => <img key={img} src={img} alt="" loading="lazy" />)}
+            {!artistPick && !castExtra.length ? <i>?</i> : null}
+          </span>
+          <span className="hv-picked-tx">{topic.trim() && !ownOn ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
+            t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), (SUBGENRES[filmGenre] || []).find((x) => x.key === mvStyle)?.label || "", lengthLabel(mvSeconds), mvAspect,
+            roomEngines ? roomEngines.options.filter((o) => o.key === filmEngine).map((o) => `${o.maker} ${o.res}`)[0] || "" : "",
+          ].filter(Boolean).join(" · ")}</span>
+          {topic.trim() ? null : <button type="button" className="hv-picked-miss mk-miss" onClick={() => { const e = document.getElementById("fr-idea"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }}>{t("Still needed:")} {t(ownOn ? "Paste your lyrics first" : "Say what the song is about")} <span aria-hidden="true">↑</span></button>}
+        </div>
+        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? "music" : "lock"} size={20} /><span><b>{t("Make my song")}</b>{topic.trim() ? <small>{t("Free. Hear it right here in a couple of minutes.")}</small> : null}</span></button>
       </>) : null}
   </>) : null;
   /* WHAT KIND OF MUSIC VIDEO — asked first, on a screen of its own; then its room (the owner, 2027-01-01: "tapping music video should prompt
@@ -7170,7 +7184,7 @@ export default function FilmStudio() {
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={mvTypes ? askMvType : leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}
             startLabel={mvStage ? (drawnReady || seeds && !roomMoved && (songSource === "upload" || wroteSet.current === mvSet) ? t("Open my video") : t("Make my video")) : undefined} startNote={mvStage ? t("Free. See every scene before you make the video") : undefined}
-            held={songOpen ? undefined : <p className="mk-next"><Ico n="lock" size={15} /><span>{t("Next: outfits, place, lyrics on screen and the engine. They open when you pick your song.")}</span></p>}
+            held={songOpen ? undefined : <p className="mk-next"><Ico n="lock" size={15} /><span>{t("Next: outfits, place and lyrics on screen. They open when you pick your song.")}</span></p>}
             words={mvStage && songSource === "write" ? roomWords : undefined} page={musicPage} songStep={roomSong}
             extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? ideaStep + (studioSession ? 4 : 5) : roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}

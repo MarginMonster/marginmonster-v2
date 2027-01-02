@@ -65,7 +65,7 @@ test("the type first, then its room: one song step, and the other movies' own pi
 
 test("EVERY PICTURE LOOKS REAL: plain light, nothing branded, and a neon arcade still is one when it is asked for", () => {
   const eng = read("app/lib/film-engine.server.ts");
-  for (const p of [soloEditPrompt, soloStillPrompt]) assert.match(p({ genre: "Pop", role: "perform", frame: "a medium shot", visual: "A corner store at midnight", micOk: false }), /no colored neon glow.*no words, brand names or logos on anything/);
+  for (const p of [soloEditPrompt, soloStillPrompt]) assert.match(p({ genre: "Pop", role: "perform", frame: "a medium shot", visual: "A corner store at midnight", micOk: false }), /no colored neon glow.*no words, patches, brand names or logos on anything/);
   assert.match(castStillPrompt({ genre: "Pop", role: "perform", frame: "a medium shot", visual: "A corner store", costars: 1, micOk: false }), /no colored neon glow/);
   assert.doesNotMatch(realShot("a neon arcade at night"), /no colored neon/);
   assert.ok(eng.includes("${MV_PLACE_RULE}") && !/look: "a PREMIUM/.test(eng));

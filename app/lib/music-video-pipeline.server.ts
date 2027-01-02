@@ -28,6 +28,7 @@ import { checkpointJob, download, ffprobeDuration, repPoll, runFfmpeg } from "./
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falVideoSubmit, falVideoPoll, falLipSync, falEnabled } from "./fal-video.server";
 import { mirrorRender } from "./object-storage.server";
+import { bpmOf, handsPerform, handsShown, type Hit } from "./mv-hands";
 import { trimTitle } from "./text-trim";
 import { filmTemplate, previewFilmTreatment, GENRES, genreOrDefault, PROPS, type FilmTreatment } from "./film-engine.server";
 import { singToDisk } from "./music-generation.server";
@@ -55,7 +56,7 @@ import { castRecordOf } from "./archive-stars";
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
 // Real, PREMIUM look — cinematic high-end music video, but real photography (not CGI/AI-looking).
-const REALISM = "Photorealistic, like the finished frame of a real music video shot on location — no film crew or cameras in view, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no brands or logos unless the scene names one; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
+const REALISM = "Photorealistic, like the finished frame of a real music video shot on location — no film crew or cameras in view, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no brands or logos unless the scene names one — clothes are plain too, with no patches, labels or badges sewn on; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
 // There is exactly ONE artist. Wide / full-body shots otherwise sometimes composed or animated a
 // SECOND copy of the same person standing beside them (the "two artists in the barn" glitch).
 const ONE_PERSON = "There is exactly ONE artist in the shot — a single person; never a duplicate, twin, clone or second copy of them.";
@@ -1667,6 +1668,17 @@ export async function generateMusicVideo(opts: {
   if (!opts.songOnly && !opts.songUrl && !resume.ckArtist) await (await import("./mv-own-song.server")).archiveVideosSong({ shopId: opts.shopId, file: songPath, title: treatment.title || "", captions: scenes.map((s) => s.caption || ""), mood: treatment.musicMood, genre, seconds: Math.round(songDur) });
   if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, kept: sungOnly ? scenes.map((s, i) => (sungOnly!.has(s) ? i : -1)).filter((i) => i >= 0) : null, seconds: Math.round(songDur * 10) / 10 });
 
+  // WHAT THE HANDS DO ON WHICH WORD (mv-hands.ts — the owner, 2027-01-02): heard and written while the pictures are made ready
+  const bpm = bpmOf(beats);
+  const handsReady: Promise<Record<number, Hit[]>> = (async () => {
+    if (resume.ckHands) { try { return JSON.parse(resume.ckHands) as Record<number, Hit[]>; } catch { /* asked again */ } }
+    const shots = scenes.map((s, n) => ({ n, visual: s.visual, shot: shotFor(s, n, scenes.length, D) })).filter((x) => x.shot.role === "perform" && handsShown(framingOf(x.shot, x.visual, 0).frame, framingOf(x.shot, x.visual, 0).ride)).map(({ n, visual }) => ({ n, visual }));
+    if (!shots.length) return {};
+    const made = await (await import("./mv-hands.server")).handsFor({ songPath, songUrl: await hostRender(base, songPath), captions: scenes.map((s) => s.caption || ""), shots, D, genre, genreLabel: g.label, jobId });
+    if (Object.keys(made).length) await ckpt({ ckHands: JSON.stringify(made) });
+    return made;
+  })().catch((e) => { console.error(`[mv-hands] filmed without them: ${e instanceof Error ? e.message.slice(0, 160) : e}`); return {}; });
+
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the
   //      SHARED seed path the preview uses (hero + prop anchors + vision-gated per-scene edits).
@@ -1766,7 +1778,10 @@ export async function generateMusicVideo(opts: {
     // "there is NO microphone", which fought a stage scene whose still showed one.)
     const sungBy = shot.role === "perform" ? singerOf(_s, extraNames) : -1;
     const manner = mannerOf(treatment.looks, sungBy >= 0 ? extraNames[sungBy] : opts.artistName || "");
-    const motionPrompt = shot.role === "perform"
+    const hits = shot.role === "perform" ? (await handsReady)[i] || [] : [];
+    const motionPrompt = shot.role === "perform" && hits.length
+      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. ${handsPerform({ genre, genreLabel: g.label, perform: g.perform, hits, bpm })}, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
+      : shot.role === "perform"
       ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
       : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to

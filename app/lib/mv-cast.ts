@@ -166,7 +166,7 @@ export const CAST_PROMPT_MAX = 1200; // (all the picture call reads)
 export const MV_PLACE_RULE = "Its light is what such a place really has: daylight, ceiling lights, lamps, street lights, headlights. NEVER a colored neon wash or a glossy glow unless the idea asks for it. Everything is its real size, used and ordinary.";
 const NEON_ASKED = /\b(?:neon|blacklight|laser|strobe|disco|stage lights?|spotlights?|club|arcade|rave)\b/i;
 export const realShot = (visual: string | null | undefined): string =>
-  `The finished video, shot on location, no film crew or cameras in view: ${NEON_ASKED.test(String(visual || "")) ? "" : "the plain light the place really has, no colored neon glow, "}true colors, used real surfaces, ordinary skin, everything its real size. Packets, bottles, signs and cars are plain and blank: no words, brand names or logos on anything`;
+  `The finished video, shot on location, no film crew or cameras in view: ${NEON_ASKED.test(String(visual || "")) ? "" : "the plain light the place really has, no colored neon glow, "}true colors, used real surfaces, ordinary skin, everything its real size. Packets, bottles, signs, cars and clothes are plain and blank: no words, patches, brand names or logos on anything`;
 /** How the people of a CUT SCENE are told to dress — the locked wardrobe, in so many words… */
 export const CUT_SCENE_DRESSED = "each with their own face and hair, and each DRESSED EXACTLY as in their reference image — the same garments, the same colours";
 /** …said only while the setting keeps at least this much room to be read. */

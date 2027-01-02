@@ -74,3 +74,12 @@ test("a song left while it is being changed comes back with the song it was", as
   const first = readRoomSong(packRoomSong({ ...base, state: "singing" }, 1000), 2000);
   assert.ok(first && first.state === "singing" && !first.song);
 });
+test("the engines are under the length slider, before the song as after it", () => {
+  const ui = read("app/routes/web.film.tsx");
+  assert.ok(ui.includes("<LengthSlider {...mvLength} foot={<LengthFoot shape={mvShape} engines={roomEngines} t={t} />} t={t} />"), "he has asked for this four times: never without them again");
+});
+test("what is still needed is said before the button, and the button is locked until it is there", () => {
+  const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!topic.trim()}");
+  assert.ok(at > 0 && cta > at, "the line stands above the button");
+  assert.ok(ui.slice(at, cta).includes("t(\"Still needed:\")"));
+});

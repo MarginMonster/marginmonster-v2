@@ -70,7 +70,7 @@ test("the lip-sync model runs on a performance only where it fits the singer's m
   // motion clip) — but it was FILMED as a performance, so the jaw works
   assert.ok(mv.includes("if (shot.role === \"perform\" && await lipSyncFits(i)) {"));
   assert.ok(!mv.includes("if (shot.role === \"perform\") {\n          // PERFORMANCE: dedicated lip-sync"));
-  const prompt = mv.slice(mv.indexOf("const motionPrompt = shot.role === \"perform\""), mv.indexOf("const quietFaces ="));
+  const prompt = mv.slice(mv.indexOf("const motionPrompt = shot.role === \"perform\" && hits.length"), mv.indexOf("const quietFaces ="));
   assert.ok(prompt.includes("The artist ${g.perform}."), "the motion prompt still asks for the singing");
   assert.ok(mv.includes("const quietFaces = shot.role === \"perform\" ? \"\" :"), "and its mouth is not told to stay shut");
 });

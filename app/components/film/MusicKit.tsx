@@ -73,7 +73,9 @@ export const MUSIC_KIT_CSS = `
 .mk-eq{display:flex;align-items:center;gap:3px;height:28px;}.mk-eq i{width:4px;height:45%;border-radius:3px;background:#F5C518;}.mk-eq i:nth-child(2){height:90%;}.mk-eq i:nth-child(3){height:60%;}.mk-kept.is-live .mk-eq i{height:100%;animation:mkEq .9s ease-in-out infinite alternate;}.mk-kept.is-live .mk-eq i:nth-child(2){animation-delay:.25s;}.mk-kept.is-live .mk-eq i:nth-child(3){animation-delay:.5s;}.mk-kept.is-live .mk-eq i:nth-child(4){animation-delay:.12s;}@keyframes mkEq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}@media (prefers-reduced-motion:reduce){.mk-kept.is-live .mk-eq i{animation:none;}}
 .fh.is-v2 .mk-make{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:64px;margin-top:18px;padding:10px 16px;border:0;border-radius:16px;background:linear-gradient(100deg,#12A85E,#0C7A46 60%,#075530);color:#fff;font-family:Poppins,sans-serif;text-align:start;cursor:pointer;box-shadow:0 14px 30px -16px rgba(12,122,70,.8);}
 .fh.is-v2 .mk-make b{display:block;font-size:17.5px;line-height:1.25;font-weight:700;}.fh.is-v2 .mk-make small{display:block;font:500 13px/1.35 Inter,system-ui,sans-serif;color:#E4F5EA;}
-.fh.is-v2 .mk-make[aria-disabled=true]{background:#E3E7DC;color:#4A554E;box-shadow:none;}.fh.is-v2 .mk-make[aria-disabled=true] small{color:#4A554E;}
+.fh.is-v2 .mk-make:disabled{background:#E3E7DC;color:#4A554E;box-shadow:none;cursor:not-allowed;}
+.fh.is-v2 .mk-need{margin:18px 0 0;}.fh.is-v2 .mk-need+.mk-make{margin-top:12px;}.fh.is-v2 .mk-need .hv-picked-tx{flex:1 1 0;min-width:0;font-size:14px;}
+.fh.is-v2 .mk-need .mk-miss{min-height:44px;padding:0 8px;border:0;background:none;text-align:start;font:600 14.5px/1.35 Poppins,sans-serif;cursor:pointer;}.fh.is-v2 .mk-need .mk-miss:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;border-radius:10px;}
 .fh.is-v2 .mk-make:focus-visible{outline:3px solid #C99A2E;outline-offset:3px;}
 .fh.is-v2 .mk-len .fk-len-est{display:none;}.fh.is-v2 .mk-len .fk-len .fk-len-time{color:#0C7A46;}
 .fh.is-v2 .mk-foot .fk-len-foot{margin-top:0;}.fh.is-v2 .mk-foot .hv-lx:first-child{margin-top:0;padding-top:0;border-top:0;}
