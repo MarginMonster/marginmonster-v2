@@ -38,7 +38,7 @@ import { MV_ENGINES, mvEngineOf } from "./mv-engine";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, endFade, fadedGraph, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, SOLO_EDIT_MAX, handsLine,
-  MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
+  MOUTH_CHECK_PROMPT, LOGO_OFF_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, logoCheckPrompt, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
 import { gritFilter, gritLayer } from "./mv-feature";
@@ -829,6 +829,13 @@ async function buildMusicVideoSeeds(p: {
     const w = wardrobeOf(ownImg);
     let styled = await editSubjectIntoScene(w.src || own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: w.pictured, manner, realism: REALISM }), STYLE_PROMPT_MAX);
     if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, manner, realism: REALISM }), STYLE_PROMPT_MAX);
+    // no maker's mark nobody asked for: every scene is drawn from this picture (mv-cast.ts logoCheckPrompt). Their own clothes are left alone.
+    if (styled && w.outfit && !w.pictured) try {
+      const marked = /^\W*yes\b/i.test(String(await anthropicVision(logoCheckPrompt(w.outfit), [abs(styled) || styled], { maxTokens: 10, model: "claude-sonnet-4-6" })));
+      const bare = marked ? await editSubjectIntoScene(abs(styled) || styled, LOGO_OFF_PROMPT, STYLE_PROMPT_MAX) : null;
+      console.log(`[musicvideo] the outfit: ${!marked ? "no maker's mark" : bare ? "a maker's mark was taken off" : "a maker's mark is still on it"}`);
+      if (bare) styled = bare;
+    } catch (e) { console.error(`[musicvideo] the outfit was not checked for logos: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     return { styled, own };
   };
 

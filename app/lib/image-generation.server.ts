@@ -4421,7 +4421,7 @@ export async function editSubjectIntoScene(subjectUrl: string, prompt: string, m
     // storyboard in one shape and cropped to another in the film (seen on a monster's video, 2026-11-22:
     // five stills 768×1344, the solo one 1792×2400). Measured on the real model: asked for 9:16, 16:9 and
     // 1:1 from a portrait reference, the person is held exactly and the scene fills the frame (10 of 10).
-    const { url } = await editImg2Img(subjectUrl, (prompt || "").trim().slice(0, Math.max(200, Math.min(1400, maxPrompt))), "google/nano-banana-pro", undefined, shape);
+    const { url } = await editImg2Img(subjectUrl, (prompt || "").trim().slice(0, Math.max(200, Math.min(1700, maxPrompt))), "google/nano-banana-pro", undefined, shape);
     return await persistRemote(url, "jpg");
   } catch (e) {
     artLog("image-ad", `subject-into-scene failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`);

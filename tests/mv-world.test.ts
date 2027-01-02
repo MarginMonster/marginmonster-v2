@@ -101,7 +101,7 @@ test("the group is named in the scene's own words, and looked at: strangers in p
   // (car shots gave half the picture to empty floor; an establishing wide keeps its room)
   const cutShot = (frame: string) => soloEditPrompt({ role: "broll", frame, visual: `night, six ${who} beside the car`, micOk: false });
   assert.match(cutShot("a medium shot"), /no stretch of empty floor/); assert.ok(!/empty floor/.test(cutShot("an establishing wide shot")));
-  assert.ok(cutShot("a medium shot").length <= 1140 && cutShot("a medium shot").includes("beside the car")); // (well inside SOLO_EDIT_MAX, the setting whole)
+  assert.ok(cutShot("a medium shot").length <= 1300 && cutShot("a medium shot").includes("beside the car")); // (well inside SOLO_EDIT_MAX, the setting whole)
   assert.match(othersCheckPrompt(who), /do NOT match/); assert.match(othersCheckPrompt(who), /partly hidden/);
   assert.deepEqual(parseOthersCheck('I see… {"others": 7, "match": 0}'), { others: 7, match: 0 }); assert.equal(parseOthersCheck("no idea"), null);
   // (it pointed at nobody, and called seven "six": each one is written down first)

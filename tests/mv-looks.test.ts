@@ -51,3 +51,18 @@ test("no film crew in the picture, and a crowd is not the artist over and over",
   assert.match(six, /EVERY one of the 6 looks exactly like that/); assert.match(six, /None of them is the artist again/); assert.doesNotMatch(six, /OWN face, hair, age and clothes/);
   assert.match(castStylePrompt({ genreLabel: "Rap", look: "a real rap video" }), /ALONE in the picture: nobody behind them, no film crew or cameras/);
 });
+
+test("a crew that is only counted is a crew of different people, never the star again (2027-01-02, nine of OMAR)", async () => {
+  const { soloEditPrompt, othersPhrase, sameDress, logoCheckPrompt, LOGO_OFF_PROMPT } = await import("../app/lib/mv-cast.ts");
+  const visual = "Night, under street lights, on the narrow street right outside the lit front window of a brick corner bakery: a crew of eight young men and women in plain clothes dance hard, arms and knees up, Omar in the middle facing the camera, nodding and stepping to the beat, nobody singing.";
+  assert.equal(othersPhrase(visual).startsWith("young men and women in plain clothes"), true, othersPhrase(visual));
+  const p = soloEditPrompt({ role: "broll", frame: "a dynamic shot of the artist moving", visual, micOk: false });
+  assert.match(p, /EXACTLY 8 young men and women[^—]* — 8 DIFFERENT people/); assert.doesNotMatch(p, /looks exactly like that/);
+  assert.match(p, /nobody else has the artist's face/); assert.ok(p.includes("dance hard, arms and knees up"), "what they do is read too");
+  assert.equal(sameDress("six young women in black balaclavas and tracksuits lined up beside it"), true);
+  assert.equal(sameDress("five friends laugh on a stoop"), false);
+  // a maker's mark nobody asked for is looked for, and taken off
+  assert.ok(logoCheckPrompt("black work apron").includes('"black work apron"') && /Change one thing only/.test(LOGO_OFF_PROMPT));
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  assert.ok(pipe.includes("if (styled && w.outfit && !w.pictured) try {") && pipe.includes("LOGO_OFF_PROMPT, STYLE_PROMPT_MAX"), "only an outfit we dressed them in: their own clothes are left alone");
+});

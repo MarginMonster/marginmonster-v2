@@ -158,6 +158,12 @@ export function castStylePrompt(o: { genreLabel: string; look: string; perform?:
   return `${dressed} ${shot} ${lookWithoutWardrobe(o.look)}. ${o.realism || ""}`.replace(/\s+/g, " ").trim();
 }
 
+/** …AND LOOKED AT (2027-01-02: asked for blank cloth, three test draws came back bare and the next live one wore the patch again): is there a
+ *  maker's mark on them that the outfit's own words never asked for? A brand the maker names is theirs to have. */
+export const logoCheckPrompt = (outfit: string): string => `Look at the clothes, hat and shoes of the main person in this picture. They were asked to wear: "${outfit}". Is there any maker's label, sewn patch, logo, emblem or word on what they wear that those words do not ask for? Look at the chest, the pockets and the hat. Answer with one word: yes or no.`;
+/** …then that one thing is taken off, and nothing else (three of three on the real portrait). */
+export const LOGO_OFF_PROMPT = "Keep this photograph exactly as it is: the same person, same face, same pose, same garments and colors, same place, same light. Change one thing only: every maker's label, logo, emblem and word on their clothes, hat and shoes is gone, and the same plain cloth or leather continues where it was.";
+
 /** The still for a shot that has the artist AND co-stars in it. Reference image 1 is the artist; 2 (and
  *  3) the co-stars, in that order. Everything the model must get right comes before the setting, and the
  *  whole thing stays under CAST_PROMPT_MAX so none of it is cut off. (880: a ride in a car needs its own
@@ -230,7 +236,7 @@ export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: strin
 /** The same shot made the other way: the artist's own picture EDITED into the scene (the upright path the
  *  approved videos were made on). Who they are, the microphone rule, the framing, then as much of the
  *  setting as fits — it used to lose most of a long setting to the length limit, mid-sentence. */
-export const SOLO_EDIT_MAX = 1340; // (860 until a group had to be named outright: the setting was what got cut)
+export const SOLO_EDIT_MAX = 1640; // (1340 until "a crew of eight" lost everything they were doing, 2027-01-02)  (860 until a group had to be named outright: the setting was what got cut)
 export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
   // (on a stage the model, left to itself, holds the microphone right at the mouth — and the mouth is what
@@ -268,7 +274,7 @@ export function othersCount(visual: string | null | undefined): number {
  *  (the first video made through the app, 2027-01-01). */
 export function othersPhrase(visual: string | null | undefined): string {
   const s = String(visual || "");
-  const m = new RegExp("(?:[\\w'-]+\\s+){0,4}?\\b(?:" + GROUP + "|crew|gang|choir|band|entourage|squad|troupe|posse|crowd)\\b(?:\\s+(?:in|with|wearing|dressed)\\s+[^,.;:]+)?", "i").exec(s.replace(new RegExp("^.*?\\b(?=(?:" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:[\\w'-]+\\s+){0,4}?(?:" + GROUP + ")\\b)", "i"), ""));
+  const m = new RegExp("(?:[\\w'-]+\\s+){0,4}?\\b(?:" + GROUP + "|crew|gang|choir|band|entourage|squad|troupe|posse|crowd)\\b(?:\\s+and\\s+(?:[\\w'-]+\\s+){0,2}?(?:" + GROUP + "))?(?:\\s+(?:in|with|wearing|dressed)\\s+[^,.;:]+)?", "i").exec(s.replace(new RegExp("^.*?\\b(?=(?:" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:[\\w'-]+\\s+){0,4}?(?:" + GROUP + ")\\b)", "i"), ""));
   if (!m) return "";
   const words = m[0].replace(new RegExp("^(?:" + NUMBERS.slice(2).join("|") + "|\\d{1,2})\\s+(?:of\\s+the\\s+(?:\\w+\\s+)?(?=(?:[\\w'-]+\\s+)*?(?:" + GROUP + ")))?", "i"), "").split(/\s+/);
   // (their clothes, not what they do next: "…and tracksuits following in formation")
@@ -276,21 +282,22 @@ export function othersPhrase(visual: string | null | undefined): string {
   return words.slice(0, stop > 0 ? stop : 14).join(" ").trim();
 }
 /** …and nobody is the artist again (2027-01-01, "Wok Stay Hot": a crowd of dancers came back as six more of JAMAL, durag and chain included). */
+/** a group the scene puts in the same thing — six women in black balaclavas — is meant to match; "in plain clothes", or only counted, is not
+ *  (2027-01-02: "eight young men and women in plain clothes … EVERY one looks exactly like that" came back as the star nine times) */
+export const sameDress = (visual: string): boolean => { const who = othersPhrase(visual); return /\s(?:in|with|wearing|dressed)\s/i.test(who) && !/\b(?:plain|everyday|ordinary|normal|regular|casual|street|different|their own)\s+(?:\w+\s+)?(?:clothes|clothing|wear|outfits?)\b/i.test(who); };
 const ownFaces = (visual: string): string => {
-  // (a group the scene counts or dresses — six women in black balaclavas — is meant to match)
-  const meant = othersCount(visual) > 0 || /\s(?:in|with|wearing|dressed)\s/i.test(othersPhrase(visual));
-  return meant ? " None of them is the artist again." : " Each of these others is a DIFFERENT person, men and women, with their OWN face, hair, age and clothes: nobody else has the artist's face, headwear, jacket or jewelry.";
+  return sameDress(visual) ? " None of them is the artist again: each is somebody else, with another build and, where a face shows, another face; nobody else wears the artist's own outfit." : " Each of these others is a DIFFERENT person, men and women, with their OWN face, hair, age and clothes: nobody else has the artist's face, headwear, jacket or jewelry.";
 };
 /** …said so that they are counted: who, how many there are, and where they stand. */
 const countLine = (visual: string, cast: number): string => {
   const n = othersCount(visual), who = othersPhrase(visual);
-  if (!n) return who ? ` The other people: ${who} — EVERY one of them looks exactly like that.` : "";
+  if (!n) return who ? ` The other people: ${who}${sameDress(visual) ? " — EVERY one of them looks exactly like that" : ""}.` : "";
   const left = Math.ceil(n / 2), right = n - left;
-  return ` The other people: EXACTLY ${n} ${who} — EVERY one of the ${n} looks exactly like that, all clearly visible, ${left} to the left and ${right} to the right, so ${n + cast} people in all.`;
+  return ` The other people: EXACTLY ${n} ${who} — ${sameDress(visual) ? `EVERY one of the ${n} looks exactly like that` : `${n} DIFFERENT people`}, all clearly visible, ${left} to the left and ${right} to the right, so ${n + cast} people in all.`;
 };
 /** IS IT THEM? Counting heads let six strangers in party dresses pass for six women in balaclavas. */
 // (the wording is the one that read eight real frames best, 2027-01-01: asked for a bare number it was wrong by one in three)
-export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist. Count ALL the other people, including small ones in the distance and anyone partly hidden (legs, a shoulder, the top of a head). Go head by head from the left edge to the right edge: for EACH head one short numbered line with its rough position as a percentage across the picture, and yes or no for the match. A person MATCHES when they are plainly meant to be one of "${who}": the mask, hat or costume in those words is there and the clothes are that kind (a hoodie or zip top for a tracksuit, a slightly different shade: fine). Without the mask or the costume they do NOT match. Then end with this JSON, its numbers added up from what you wrote: {"others": <number>, "match": <number>}`;
+export const othersCheckPrompt = (who: string): string => `Look at this music-video frame. Leave out the main artist, ONE person. Anybody else with that same face in that same outfit is a COPY of the artist: count them, and they never match. Count ALL the other people, including small ones in the distance and anyone partly hidden (legs, a shoulder, the top of a head). Go head by head from the left edge to the right edge: for EACH head one short numbered line with its rough position as a percentage across the picture, and yes or no for the match. A person MATCHES when they are plainly meant to be one of "${who}": the mask, hat or costume in those words is there and the clothes are that kind (a hoodie or zip top for a tracksuit, a slightly different shade: fine). Without the mask or the costume they do NOT match. Then end with this JSON, its numbers added up from what you wrote: {"others": <number>, "match": <number>}`;
 export function parseOthersCheck(raw: string): { others: number; match: number } | null {
   try { const j = JSON.parse((String(raw || "").match(/\{[^{}]*\}/g) || [""]).slice(-1)[0]) as { others?: unknown; match?: unknown }; const others = Number(j.others), match = Number(j.match); return Number.isFinite(others) && Number.isFinite(match) && others >= 0 && match >= 0 ? { others, match: Math.min(match, others) } : null; } catch { return null; }
 }
