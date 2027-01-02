@@ -38,7 +38,7 @@ test("the engine is told the shot he liked: the word, the second, the gesture, a
 });
 test("only hands that are in the picture and free, and the song's own tempo", () => {
   assert.ok(handsShown("a MEDIUM shot of the artist performing straight to camera, framed from the waist up", false) && handsShown("a cool, composed WIDE shot of the artist performing to camera, full body", false));
-  assert.ok(!handsShown("a MEDIUM CLOSE-UP of the artist performing to camera — head and shoulders in frame", false) && !handsShown("a MEDIUM shot", true));
+  assert.ok(!handsShown("a tight CLOSE-UP of the face", false) && !handsShown("a MEDIUM shot", true));
   assert.equal(bpmOf([0.25, 0.89, 1.54, 2.18, 2.82, 3.46]), 94); assert.equal(bpmOf([1, 2]), 0);
 });
 test("it never costs a video anything else: asked once, kept over a restart, and filmed as before when it fails", () => {
@@ -47,4 +47,18 @@ test("it never costs a video anything else: asked once, kept over a restart, and
   assert.ok(p.includes("const hits = shot.role === \"perform\" ? (await handsReady)[i] || [] : [];") && p.includes("The artist ${g.perform}. Keep the movement NATURAL and VARIED"), "a shot without them is asked for as it was");
   assert.ok(s.includes("MV_HANDS") && s.includes("return {}; }"));
   assert.ok(lab.includes("!isAdminEmail(who.account.email)"));
+});
+
+test("no answer is taken for an answer: another number, a list written as text, and asked again when empty (2027-01-02)", async () => {
+  const m = await import("../app/lib/mv-hands.ts"), fsx = await import("node:fs");
+  const shots = [{ n: 1, visual: "a medium shot", words: [{ word: "Burnt", start: 1.8, end: 2 }, { word: "wrists,", start: 2.2, end: 2.5 }, { word: "three", start: 3.8, end: 4 }] }];
+  const hits = [{ word: 0, move: "one flat palm chops down in front of the chest" }, { word: 2, move: "three fingers held up beside the chest" }];
+  assert.equal(m.readHits({ shots: [{ n: 0, hits }] }, shots, 5)[1].length, 2, "the only shot asked for is the one answered");
+  assert.equal(m.readHits({ shots: JSON.stringify([{ n: 1, hits: JSON.stringify(hits) }]) }, shots, 5)[1].length, 2);
+  assert.deepEqual(m.readHits({ shots: "placeholder" }, shots, 5), {});
+  assert.equal(m.readHits({ shots: [{ n: 1, hits: [{ word: 0, move: "both hands flip outward showing scarred wrists" }] }] }, shots, 5)[1], undefined);
+  assert.equal(m.handsShown("a MEDIUM CLOSE-UP of the artist performing to camera — head and shoulders in frame, NOT a tight face-filling extreme close-up", false), true);
+  assert.equal(m.handsShown("a tight close-up of the face", false), false); assert.equal(m.handsShown("a medium shot", true), false);
+  const srv = fsx.readFileSync("app/lib/mv-hands.server.ts", "utf8");
+  assert.ok(srv.includes("const left = shots.filter((s) => !hits[s.n]);") && srv.includes("strict: true"));
 });

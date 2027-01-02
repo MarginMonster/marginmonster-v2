@@ -42,24 +42,27 @@ export function handsAsk(o: { genre: string; genreLabel: string; shots: Readonly
     `• "move" is what the hands do on it, in 5 to 14 plain words a camera can see: which hand, what it does, where (chest height, inside the picture). Good ones: "one flat palm lands on top of the other" on "stacked"; "two fingers flick a signature in the air" on "signed"; "the palm hits their own chest and stays there" on "mine". An idea with no picture gets a punch: "one hand chops down in front of the chest".\n` +
     `• Never the same move twice in a shot. The shot's last one may be held.\n` +
     `• A hand that holds something in the shot (a microphone, a cup, a wheel, an instrument) keeps holding it: only the free hand moves (never a move that needs both), and no new thing appears in any hand. An empty hand is empty: say the shape it makes, never an "invisible" or "imaginary" thing in it.\n` +
-    `• Hands stay clear of the mouth and face. No weapon or gun shapes, no gang signs, nothing rude or sexual.\n\n` +
+    `• Hands stay clear of the mouth and face. Only the hands act: nothing about the body changes (no scars, no blood, no flour that was not there). No weapon or gun shapes, no gang signs, nothing rude or sexual.\n\n` +
     o.shots.map((s) => `SHOT ${s.n} — ${s.visual.replace(/\s+/g, " ").slice(0, 300)}\n${s.words.map((w, i) => `${i}:${w.word}`).join(" ")}`).join("\n\n");
 }
 export const HANDS_SCHEMA = { type: "object", properties: { shots: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, hits: { type: "array", items: { type: "object", properties: { word: { type: "integer" }, move: { type: "string" } }, required: ["word", "move"], additionalProperties: false } } }, required: ["n", "hits"], additionalProperties: false } } }, required: ["shots"], additionalProperties: false } as const;
 
-const NOT_THESE = /\b(?:gun|pistol|trigger|weapon|knife|shoot(?:ing|s)?|gang|middle finger|crotch|groin|breasts?|butt|throat|slit|mouth|lips|invisible|imaginary|pretend)\b/i;
+const NOT_THESE = /\b(?:gun|pistol|trigger|weapon|knife|shoot(?:ing|s)?|gang|middle finger|crotch|groin|breasts?|butt|throat|slit|mouth|lips|invisible|imaginary|pretend|scars?|scarred|blood\w*|wounds?)\b/i;
 /** (small words carry nothing: seen live, a chop on "the") */
 const SMALL = new Set("a an the and or but of to in on at by for from with as is am are was were be been it its i i'm im me my you your he she we they them that this so if then than just do did".split(" "));
 const small = (w: string): boolean => SMALL.has(w.toLowerCase().replace(/[^a-z']/g, ""));
 const clean = (s: unknown, max: number): string => String(typeof s === "string" ? s : "").replace(/["“”`]/g, "").replace(/\s+/g, " ").trim().replace(/[.;,]+$/, "").slice(0, max);
+const asList = (v: unknown): unknown => { if (typeof v !== "string") return v; try { const j = JSON.parse(v) as unknown; return Array.isArray(j) ? j : (j as { shots?: unknown } | null)?.shots; } catch { return v; } };
 /** What is taken of the answer: real words of that shot, at OUR times, in order, with room between them. */
 export function readHits(raw: unknown, shots: ReadonlyArray<HandShot>, D: number): Record<number, Hit[]> {
   const out: Record<number, Hit[]> = {};
-  const list = (raw as { shots?: unknown } | null)?.shots;
+  // (asked for a list, the writer now and then hands back the list written out as text)
+  const list = asList((raw as { shots?: unknown } | null)?.shots);
   for (const s of Array.isArray(list) ? (list as Array<{ n?: unknown; hits?: unknown }>) : []) {
-    const shot = shots.find((x) => x.n === Number(s?.n));
-    if (!shot || !Array.isArray(s.hits) || out[shot.n]) continue;
-    const hits = (s.hits as Array<{ word?: unknown; move?: unknown }>).map((h) => ({ w: shot.words[Number(h?.word)], move: clean(h?.move, 110) })).filter((h) => h.w && !small(h.w.word) && h.move.length > 6 && !NOT_THESE.test(h.move))
+    // (one shot asked for, one shot answered: it is that one, whatever number it was given)
+    const shot = shots.find((x) => x.n === Number(s?.n)) || (shots.length === 1 ? shots[0] : undefined), said = asList(s?.hits);
+    if (!shot || !Array.isArray(said) || out[shot.n]) continue;
+    const hits = (said as Array<{ word?: unknown; move?: unknown }>).map((h) => ({ w: shot.words[Number(h?.word)], move: clean(h?.move, 110) })).filter((h) => h.w && !small(h.w.word) && h.move.length > 6 && !NOT_THESE.test(h.move))
       .map((h) => ({ at: Math.round(h.w.start * 10) / 10, word: clean(h.w.word, 30).replace(/[^\p{L}\p{N}' -]+/gu, ""), move: h.move })).sort((a, b) => a.at - b.at);
     const kept: Hit[] = [];
     for (const h of hits) if (kept.length < mostHits(D) && (!kept.length || h.at - kept[kept.length - 1].at >= HIT_GAP)) kept.push(h);
@@ -72,8 +75,9 @@ export function bpmOf(beats: ReadonlyArray<number>): number {
   const gaps = beats.slice(1).map((b, i) => b - beats[i]).filter((g) => g > 0.2 && g < 2).sort((a, b) => a - b);
   return gaps.length < 4 ? 0 : Math.round(60 / gaps[Math.floor(gaps.length / 2)]);
 }
-/** A SHOT WHOSE HANDS CAN BE SEEN AND ARE FREE: not a close-up of a face, not somebody in a moving car. */
-export const handsShown = (frame: string, ride: boolean): boolean => !ride && !/close-?up|closer|face/i.test(frame);
+/** A SHOT WHOSE HANDS CAN BE SEEN AND ARE FREE: not a close-up of a face, not somebody in a moving car. (A MEDIUM close-up shows them:
+ *  it is drawn from the waist up with the hands at the chest — "Proof at Four", 2027-01-02, whose kitchen verse was left to wave.) */
+export const handsShown = (frame: string, ride: boolean): boolean => !ride && (/medium close-?up/i.test(frame) || !/close-?up|closer|face/i.test(frame));
 
 /** The performance, as the engine is told it — the words of the shot he liked. */
 export function handsPerform(o: { genre: string; genreLabel: string; perform: string; hits: ReadonlyArray<Hit>; bpm: number }): string {

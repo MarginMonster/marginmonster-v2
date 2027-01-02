@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { linkedFromCache, socialProviderEnabled } from "./social-provider.server";
 import { cadenceOf } from "./creator-series.server";
 import { POSTABLE_PLATFORMS, draftCaptionFor, postAssetToSocials } from "./post-asset.server";
-import { QUEUE_CAP, nextFreeSlots, normalizePerDay } from "./post-queue.ts";
+import { QUEUE_CAP, nextFreeSlots, normalizePerDay, pickedInstant } from "./post-queue.ts";
 import { networkName, takes } from "./social-networks";
 
 /** A claimed row older than this is not slow, it is orphaned — see the header. */
@@ -213,14 +213,13 @@ export async function queueAdd(shopId: string, assetIdsRaw: string): Promise<Que
       if (room === 0 && ids.some((id) => hasMedia.has(id) && !already.has(id))) return { error: "full" as const };
       return { ok: true as const, queued: 0, skipped: ids.length, firstDueAt: null, lastDueAt: null };
     }
-    const last = waiting.reduce<number | null>((m, w) => (m == null || w.dueAt.getTime() > m ? w.dueAt.getTime() : m), null);
+    // (the next FREE slot, not the one after the last piece: a piece the member moved three weeks out must not drag every new one behind it)
     const slots = nextFreeSlots({
       now: Date.now(),
       tz: shop.timezone,
       perDay: shop.queuePerDay,
       count: toAdd.length,
       taken: waiting.map((w) => w.dueAt),
-      after: last,
     });
     const rows = toAdd.slice(0, slots.length).map((assetId, i) => ({ shopId, assetId, dueAt: slots[i], status: "PENDING", platformsJson: "[]" }));
     if (rows.length) await db.scheduledPost.createMany({ data: rows });
@@ -391,6 +390,17 @@ export async function queueEdit(
   });
   if (w.count === 1) return { ok: true };
   // claimed (or removed) between the read and the write
+  const now = await db.scheduledPost.findFirst({ where: { id, shopId }, select: { status: true } });
+  return { error: now?.status === "POSTING" ? "posting" : "not-found" };
+}
+
+/** The day and time the member picked for a waiting piece (the shop's own wall clock). Pinned to PENDING. Never posts. */
+export async function queueWhen(shopId: string, id: string, when: unknown): Promise<{ ok: true } | { error: "not-found" | "posting" | "bad-time" | "too-soon" | "too-far" }> {
+  const shop = await db.shop.findUnique({ where: { id: shopId }, select: { timezone: true } });
+  const t = pickedInstant(when, Date.now(), shop?.timezone);
+  if ("error" in t) return t;
+  const w = await db.scheduledPost.updateMany({ where: { id, shopId, status: "PENDING" }, data: { dueAt: t.at } });
+  if (w.count === 1) return { ok: true };
   const now = await db.scheduledPost.findFirst({ where: { id, shopId }, select: { status: true } });
   return { error: now?.status === "POSTING" ? "posting" : "not-found" };
 }

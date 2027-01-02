@@ -198,3 +198,21 @@ test("phone-first: the box never zooms iOS, every tap target is 44 px", () => {
     assert.ok(rule.includes("min-height:44px"), sel);
   }
 });
+
+test("the member picks the day and the time, on the shop's own clock", async () => {
+  const { pickedInstant, wallClock, PICK_MAX_DAYS } = await import("../app/lib/post-queue.ts");
+  const now = Date.parse("2027-01-02T12:00:00Z"), ny = "America/New_York";
+  const ok = pickedInstant("2027-01-05T18:30", now, ny);
+  assert.ok("at" in ok && ok.at.toISOString() === "2027-01-05T23:30:00.000Z", JSON.stringify(ok));
+  assert.equal(wallClock("2027-01-05T23:30:00.000Z", ny), "2027-01-05T18:30", "and the box shows it back the same");
+  const summer = pickedInstant("2027-03-20T18:30", now, ny); // (past the clock change)
+  assert.ok("at" in summer && summer.at.toISOString() === "2027-03-20T22:30:00.000Z");
+  assert.deepEqual(pickedInstant("2027-01-02T06:59", now, ny), { error: "too-soon" });
+  assert.deepEqual(pickedInstant("2027-09-01T10:00", now, ny), { error: "too-far" }); assert.equal(PICK_MAX_DAYS, 90);
+  for (const bad of ["", "tomorrow", "2027-13-40T10:00", null, undefined]) assert.deepEqual(pickedInstant(bad, now, ny), { error: "bad-time" }, String(bad));
+  const w = fnBody(q, "export async function queueWhen(");
+  assert.ok(w.includes('where: { id, shopId, status: "PENDING" }, data: { dueAt: t.at }'), "only a waiting piece, only this shop's, only its time");
+  for (const banned of ["postAssetToSocials", "publishPost", "sendOne"]) assert.ok(!w.includes(banned), banned);
+  assert.ok(route.includes('if (moved && "error" in moved) return fail(moved.error);') && route.indexOf("queueWhen(shop.id") < route.indexOf("r = await queueEdit("), "a time that cannot be used saves nothing");
+  assert.ok(!q.includes("after: last"), "one piece moved far out does not drag every new piece behind it");
+});

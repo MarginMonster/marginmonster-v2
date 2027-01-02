@@ -12,7 +12,7 @@
  * so a queue slot and a campaign slot agree about what "18:00" means for a shop in Lahore or Sydney.
  */
 
-import { zonedDateString, zonedInstant } from "./timezone.ts";
+import { isValidTimeZone, offsetMs, zonedDateString, zonedInstant } from "./timezone.ts";
 
 export type PerDay = 1 | 2 | 3;
 
@@ -42,6 +42,22 @@ const ms = (v: Date | number | string): number => (v instanceof Date ? v.getTime
 export function addDays(date: string, days: number): string {
   const t = Date.parse(`${date}T00:00:00Z`);
   return new Date(t + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** A DAY AND TIME THE MEMBER PICKED ("2027-01-05T18:30", the wall clock in the shop's own zone) as an instant — or why not. */
+export const PICK_MAX_DAYS = 90;
+export function pickedInstant(raw: unknown, now: Date | number, tz?: string | null): { at: Date } | { error: "bad-time" | "too-soon" | "too-far" } {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?$/.exec(String(raw ?? "").trim());
+  const at = m ? zonedInstant(m[1], m[2], tz) : new Date(NaN);
+  if (!Number.isFinite(at.getTime())) return { error: "bad-time" };
+  if (at.getTime() < ms(now) + 60_000) return { error: "too-soon" };
+  if (at.getTime() > ms(now) + PICK_MAX_DAYS * 86_400_000) return { error: "too-far" };
+  return { at };
+}
+/** An instant as the wall clock of the shop's zone, the way a date-and-time box reads it: "2027-01-05T18:30". */
+export function wallClock(instant: Date | number | string, tz?: string | null): string {
+  const t = ms(instant);
+  return new Date(t + (isValidTimeZone(tz) ? offsetMs(new Date(t), tz) : 0)).toISOString().slice(0, 16);
 }
 
 /**

@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Times are {zone}.": "Las horas son de {zone}.",
+  "When it goes out": "Cuándo se publica",
+  "Pick a day and a time for it.": "Elige un día y una hora.",
+  "That time has already passed. Pick a later one, or tap Post now.": "Esa hora ya pasó. Elige una más tarde o toca Publicar ahora.",
+  "Pick a day in the next three months.": "Elige un día de los próximos tres meses.",
   "Funk bass and brass stabs": "Bajo funk y golpes de metal",
   "{n} lines": "{n} líneas",
   "{n} lines too many for this length. Trim some or the end gets cut.": "{n} líneas de más para esta duración. Recorta o se corta el final.",
@@ -5567,6 +5572,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Times are {zone}.": "Heures : {zone}.",
+  "When it goes out": "Quand ça part",
+  "Pick a day and a time for it.": "Choisissez un jour et une heure.",
+  "That time has already passed. Pick a later one, or tap Post now.": "Cette heure est déjà passée. Choisissez-en une plus tard ou touchez Publier maintenant.",
+  "Pick a day in the next three months.": "Choisissez un jour dans les trois prochains mois.",
   "Funk bass and brass stabs": "Basse funk et cuivres",
   "{n} lines": "{n} lignes",
   "{n} lines too many for this length. Trim some or the end gets cut.": "{n} lignes de trop pour cette durée. Raccourcis ou la fin sera coupée.",
@@ -11108,6 +11118,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Times are {zone}.": "Uhrzeiten: {zone}.",
+  "When it goes out": "Wann es rausgeht",
+  "Pick a day and a time for it.": "Wähle einen Tag und eine Uhrzeit.",
+  "That time has already passed. Pick a later one, or tap Post now.": "Diese Zeit ist schon vorbei. Wähle eine spätere oder tippe auf Jetzt posten.",
+  "Pick a day in the next three months.": "Wähle einen Tag in den nächsten drei Monaten.",
   "Funk bass and brass stabs": "Funk-Bass und Bläser-Stabs",
   "{n} lines": "{n} Zeilen",
   "{n} lines too many for this length. Trim some or the end gets cut.": "{n} Zeilen zu viel für diese Länge. Kürze, sonst fehlt das Ende.",
@@ -16660,6 +16675,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Times are {zone}.": "时间按{zone}显示。",
+  "When it goes out": "发布时间",
+  "Pick a day and a time for it.": "请选择日期和时间。",
+  "That time has already passed. Pick a later one, or tap Post now.": "这个时间已经过了。请选择更晚的时间，或点“立即发布”。",
+  "Pick a day in the next three months.": "请选择三个月以内的日期。",
   "Funk bass and brass stabs": "放克贝斯与铜管重音",
   "{n} lines": "{n} 行",
   "{n} lines too many for this length. Trim some or the end gets cut.": "比此长度多 {n} 行。删减一些，否则结尾会被截掉。",
@@ -22261,6 +22281,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Times are {zone}.": "اوقات {zone} کے مطابق ہیں۔",
+  "When it goes out": "یہ کب پوسٹ ہوگا",
+  "Pick a day and a time for it.": "اس کے لیے دن اور وقت چنیں۔",
+  "That time has already passed. Pick a later one, or tap Post now.": "یہ وقت گزر چکا ہے۔ بعد کا وقت چنیں، یا ابھی پوسٹ کریں پر ٹیپ کریں۔",
+  "Pick a day in the next three months.": "اگلے تین مہینوں میں سے کوئی دن چنیں۔",
   "Funk bass and brass stabs": "فنک بیس اور ہارن کے وار",
   "{n} lines": "{n} سطریں",
   "{n} lines too many for this length. Trim some or the end gets cut.": "اس لمبائی سے {n} سطریں زیادہ۔ کچھ کم کریں ورنہ آخر کٹ جائے گا۔",

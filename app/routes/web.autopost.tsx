@@ -9,9 +9,9 @@ import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { linkedFromCache, socialProviderEnabled } from "../lib/social-provider.server";
 import { isValidTimeZone } from "../lib/timezone";
-import { dayBucket, normalizePerDay, queueRunsOut, weekAhead } from "../lib/post-queue";
+import { PICK_MAX_DAYS, dayBucket, normalizePerDay, queueRunsOut, wallClock, weekAhead } from "../lib/post-queue";
 import {
-  loadComingUp, queueAdd, queueDraft, queueEdit, queuePostNow, queueRemove, queueRetry, queueRetryMissed, setQueuePerDay, skipChannelDrop, type ComingUpRow,
+  loadComingUp, queueAdd, queueDraft, queueEdit, queuePostNow, queueRemove, queueRetry, queueRetryMissed, queueWhen, setQueuePerDay, skipChannelDrop, type ComingUpRow,
 } from "../lib/post-queue.server";
 import { networkName } from "../lib/social-networks";
 
@@ -54,6 +54,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     time: timeFmt.format(new Date(r.at)),
     bucket: dayBucket(r.at, now, tz),
     dateLabel: dateFmt.format(new Date(r.at)),
+    wall: wallClock(r.at, tz), // what the date-and-time box shows
     dueNow: r.status === "PENDING" && Date.parse(r.at) <= now,
   });
   // THE WEEK AT A GLANCE (post-queue → weekAhead): the next seven days of the shop's own calendar with
@@ -70,6 +71,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     linked, channels, channelsPaused, productChannels, productChannelsPaused, campaigns, campaignsPaused,
     week: days.map((w) => ({ ...w, wd: wdFmt.format(noon(w.date)), num: numFmt.format(noon(w.date)), label: dayFmt.format(noon(w.date)) })),
+    // the clock every time on this page is read on, by name, and the days a post can be moved to
+    zone: new Intl.DateTimeFormat(lang, { timeZone: tz, timeZoneName: "long" }).formatToParts(new Date(now)).find((x) => x.type === "timeZoneName")?.value || tz,
+    pickFrom: wallClock(now, tz), pickTo: wallClock(now + PICK_MAX_DAYS * 86_400_000, tz),
     runsOut: dry ? dayFmt.format(noon(dry)) : null,
     perDay: normalizePerDay(shop.queuePerDay),
     upcoming: queue.upcoming.map(dress),
@@ -101,6 +105,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     posting: tr(lang, "That piece is posting right now, so it can't be stopped."),
     started: tr(lang, "That channel has already started making this video — refresh to see it."),
     "too-long": tr(lang, "Keep your caption to 860 characters or fewer."),
+    "bad-time": tr(lang, "Pick a day and a time for it."),
+    "too-soon": tr(lang, "That time has already passed. Pick a later one, or tap Post now."),
+    "too-far": tr(lang, "Pick a day in the next three months."),
     "none-picked": tr(lang, "Tick at least one network for it to post to."),
   };
   const fail = (code: string) => json({ error: ERR[code] || tr(lang, "Something went wrong — try again.") });
@@ -116,6 +123,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if ("error" in r) return fail(r.error);
       return json({ ok: true as const, caption: r.caption, own: r.own, networks: r.networks });
     }
+    // the edit form's one Save may carry a new day and time too: set first, so a time that cannot be used saves nothing
+    const when = intent === "queueEdit" ? field("when") : "";
+    const moved = when ? await queueWhen(shop.id, field("id"), when) : null;
+    if (moved && "error" in moved) return fail(moved.error);
     let r: { ok: true } | { error: string };
     if (intent === "queueEdit") r = await queueEdit(shop.id, field("id"), String(form.get("caption") ?? ""), field("platforms"));
     else if (intent === "queueRemove") r = await queueRemove(shop.id, field("id"));
@@ -241,7 +252,7 @@ function ComingUp() {
       <div className="ap-q-head">
         <div>
           <h2 id="ap-q-title">{t("Coming up")}</h2>
-          <p className="ap-q-lede">{t("Add any piece to your queue and it posts itself at the next good time.")}</p>
+          <p className="ap-q-lede">{t("Add any piece to your queue and it posts itself at the next good time.")} {t("Times are {zone}.", { zone: d.zone })}</p>
         </div>
         <per.Form method="post" className="ap-q-per" role="group" aria-label={t("Posts per day")}>
           <input type="hidden" name="intent" value="queuePerDay" />
@@ -333,6 +344,7 @@ function QueueRow({ r }: { r: Row }) {
   const [editing, setEditing] = useState<{ draftBase: unknown; saveBase: unknown } | null>(null);
   const [text, setText] = useState<string | null>(null); // null = not changed yet
   const [ticks, setTicks] = useState<string[] | null>(null); // null = not changed yet
+  const [when, setWhen] = useState<string | null>(null); // null = not changed yet
   const saved = !!editing && ed.state === "idle" && !!ed.data && "ok" in ed.data && ed.data !== editing.saveBase;
   const open = canEdit && !!editing && !saved;
   const fresh = !!editing && dr.state === "idle" && dr.data !== editing.draftBase;
@@ -345,6 +357,7 @@ function QueueRow({ r }: { r: Row }) {
     setEditing({ draftBase: dr.data, saveBase: ed.data });
     setText(null);
     setTicks(null);
+    setWhen(null);
     dr.submit({ intent: "queueDraft", id: r.id }, { method: "post" });
   };
   const missed = r.error?.startsWith("missed:") ? r.error.slice(7).split(",").filter(Boolean) : [];
@@ -429,10 +442,12 @@ function QueueRow({ r }: { r: Row }) {
               setText={setText}
               on={ticks ? draft.networks.filter((n) => ticks.includes(n.key)).map((n) => n.key) : draft.networks.filter((n) => n.on).map((n) => n.key)}
               setTicks={setTicks}
+              when={when ?? r.wall}
+              setWhen={setWhen}
               saving={saving}
               saveErr={saveErr}
               onCancel={() => setEditing(null)}
-              onSave={(caption, platforms) => ed.submit({ intent: "queueEdit", id: r.id, caption, platforms }, { method: "post" })}
+              onSave={(caption, platforms) => ed.submit({ intent: "queueEdit", id: r.id, caption, platforms, ...(when !== null && when !== r.wall ? { when } : {}) }, { method: "post" })}
             />
           )}
         </div>
@@ -449,6 +464,8 @@ function QueueEditForm(p: {
   setText: (s: string) => void;
   on: string[];
   setTicks: (k: string[]) => void;
+  when: string;
+  setWhen: (s: string) => void;
   saving: boolean;
   saveErr: string | null;
   onCancel: () => void;
@@ -456,6 +473,7 @@ function QueueEditForm(p: {
 }) {
   const t = useT();
   const { draft, text, on } = p;
+  const d = useLoaderData<typeof loader>();
   // What "the automatic caption" looks like in the box: the draft itself, or — when the member's own words
   // are loaded — an empty box (empty = the caption written for the piece goes out).
   const autoText = draft.own ? "" : draft.caption;
@@ -504,6 +522,8 @@ function QueueEditForm(p: {
           ))
         )}
       </fieldset>
+      <label className="ap-q-edit-l" htmlFor={`${tid}-when`}>{t("When it goes out")}</label>
+      <input id={`${tid}-when`} className="ap-q-when" type="datetime-local" required value={p.when} min={d.pickFrom} max={d.pickTo} onChange={(e) => p.setWhen(e.target.value)} />
       {p.saveErr && <p className="ap-q-err" role="alert">{p.saveErr}</p>}
       <span className="ap-q-edit-acts">
         <button type="button" className="ap-q-btn" onClick={p.onCancel}>{t("Cancel")}</button>
@@ -605,6 +625,8 @@ a.ap-week-c:focus-visible{outline:3px solid var(--green,#0C7A46);outline-offset:
 .ap-q-edit-l{padding:0;font-family:Poppins,sans-serif;font-size:13.5px;font-weight:800;color:var(--ink,#14201A);}
 .ap-q-text{box-sizing:border-box;width:100%;min-height:120px;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#E1DECD);background:#fff;color:var(--ink,#14201A);font-family:inherit;font-size:16px;line-height:1.45;resize:vertical;}
 .ap-q-text:focus{outline:2px solid var(--green,#0C7A46);outline-offset:1px;border-color:var(--green,#0C7A46);}
+.ap-q-when{box-sizing:border-box;width:100%;max-width:280px;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#E1DECD);background:#fff;color:var(--ink,#14201A);font-family:inherit;font-size:16px;font-weight:700;}
+.ap-q-when:focus{outline:2px solid var(--green,#0C7A46);outline-offset:1px;border-color:var(--green,#0C7A46);}
 .ap-q-text-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:12.5px;line-height:1.4;color:var(--ink2,#4A554E);}
 .ap-q-count{font-variant-numeric:tabular-nums;}
 .ap-q-link{align-self:flex-start;min-height:44px;padding:0 2px;border:0;background:none;color:var(--green,#0C7A46);font-size:13.5px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
