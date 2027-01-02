@@ -58,6 +58,10 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
   // card, and its wait and its error appeared above the card, off the screen)
   const [spot, setSpot] = useState<"top" | "card" | "save">("top");
   const [overArm, setOverArm] = useState(false);
+  // ONCE THERE IS A BEAT THE PICKERS FOLD AWAY (review 2027-01-02: all four stayed open above the finished beat, three screens on a phone):
+  // one line says what it is, "Change" opens them again, and a beat made from new picks folds them back
+  const [openFor, setOpenFor] = useState("");
+  const root = useRef<HTMLDivElement | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const demo = useRef<HTMLAudioElement | null>(null);
   const turn = useRef(0);
@@ -67,14 +71,18 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
   now.current = { pick, takes };
   const key = JSON.stringify([genre, style, pick]);
   const stale = !!take && take.of !== key;
+  const folded = !!take && !stale && openFor !== take.url;
   const stopDemo = () => { demo.current?.pause(); setHearing(""); };
   // (another kind of song starts from that kind's own beat, and what was made for the last kind is put aside)
   useEffect(() => { turn.current++; audio.current?.pause(); stopDemo(); setBusy(""); setName(""); setError(""); setOps([]); setSay(""); setPicking(false); if (value && value.genre !== genre) onChange(null, ""); }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { turn.current++; audio.current?.pause(); demo.current?.pause(); }, []);
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(""); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
-  // (a beat just made or changed plays itself; one that was already here when the page opened waits to be played)
-  const shown = useRef(false);
-  useEffect(() => { if (take && shown.current) void audio.current?.play().catch(() => {}); shown.current = true; }, [take?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (a beat just made or changed plays itself and is brought into view; one that was already here when the page opened waits to be played.
+  //  "Already here" is not "here at the first draw": a kept beat is handed in a moment after the page opens, and it played itself on load)
+  const fresh = useRef("");
+  useEffect(() => { if (take && fresh.current === take.url) { void audio.current?.play().catch(() => {}); root.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }, [take?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (on a phone the page behind the instrument pop-up stays still while they are picked)
+  useEffect(() => { if (!picking || typeof window === "undefined" || !window.matchMedia("(max-width:560px)").matches) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [picking]);
   // Helpurr walks while it is made: to most of the way in the time it usually takes, then slowly on
   useEffect(() => {
     if (!busy) return;
@@ -124,7 +132,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
     const url = await ask(form(), live, "We couldn't make that beat. Try again in a moment.");
     if (!url || !live()) return;
     // (a beat made from CHANGED PICKS is one more take, so Undo brings the tuned one back; "Start over" starts over)
-    setAt(0); setOps([]); setSay(""); setName(""); setBusy(""); keep(now.current.pick, from === "top" && now.current.takes.length ? [...now.current.takes, { url, of, ops: [], said: [] }] : [{ url, of, ops: [], said: [] }]);
+    setAt(0); setOps([]); setSay(""); setName(""); setBusy(""); fresh.current = url; keep(now.current.pick, from === "top" && now.current.takes.length ? [...now.current.takes, { url, of, ops: [], said: [] }] : [{ url, of, ops: [], said: [] }]);
   };
   /** THE SAME beat, changed: what is asked is done to the one being heard. */
   const change = async () => {
@@ -136,9 +144,9 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
     const url = await ask(f, live, "We couldn't change that beat. Try again in a moment.");
     if (!url || !live()) return;
     const tk: Take = { url, of: take.of, ops: cleanOps([...take.ops, ...ops]), said: words ? [...take.said, words] : take.said };
-    setAt(0); setOps([]); setSay(""); setBusy(""); keep(now.current.pick, [...now.current.takes, tk]);
+    setAt(0); setOps([]); setSay(""); setBusy(""); fresh.current = tk.url; keep(now.current.pick, [...now.current.takes, tk]);
   };
-  const undo = () => { if (busy || takes.length < 2) return; setAt(0); keep(pick, takes.slice(0, -1)); };
+  const undo = () => { if (busy || takes.length < 2) return; setAt(0); fresh.current = takes[takes.length - 2].url; keep(pick, takes.slice(0, -1)); };
   /** NAMED AND SAVED: the beat being heard gets its spot in the Archive. */
   const save = async () => {
     const as = name.replace(/\s+/g, " ").trim();
@@ -166,10 +174,11 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
   const waitCard = busy ? <div className="bm-wait" role="status"><HelpurrBar pct={pct} small /><b>{busy === "make" ? t("Making your beat…") : t("Changing your beat…")}</b>{busy === "make" || say.trim() ? <small>{t("About twenty seconds.")}</small> : null}</div> : null;
   const errLine = error ? <p className="bm-err" role="alert">{t(error)}</p> : null;
   return (
-    <div className="bm">
+    <div className="bm" ref={root}>
       <style dangerouslySetInnerHTML={{ __html: BEAT_MAKER_CSS }} />
-      <p className="bm-line" aria-live="polite">{line}</p>
+      <div className={`bm-top${folded ? " is-folded" : ""}`}><p className="bm-line" aria-live="polite">{line}</p>{take && !stale && !busy ? <button type="button" className="bm-chg bm-refold" aria-expanded={!folded} onClick={() => setOpenFor(folded ? take.url : "")}>{folded ? t("Change") : t("Done")}</button> : null}</div>
       {!mine && note ? <p className="bm-was">{t("Your beat so far: {beat}", { beat: note })}</p> : null}
+      <div className="bm-picks" hidden={folded}>
       <span className="bm-h">{t("How should it feel?")}</span>
       <div className="bm-feels" role="group" aria-label={t("How should it feel?")}>
         {BEAT_FEELS.map((f) => <button type="button" key={f.key} data-feel={f.key} aria-pressed={pick.feel === f.key} onClick={() => put({ feel: f.key })}>{t(f.label)}</button>)}
@@ -193,12 +202,14 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
       </div>
       <label className="bm-h" htmlFor="bm-own">{t("Add a sound")} <small>{t("Optional")}</small></label>
       <input id="bm-own" className="bm-own" value={pick.own} maxLength={BEAT_OWN_MAX} placeholder={t("Rain, a crowd, a church choir, demonic voices")} onChange={(e) => put({ own: e.target.value.replace(/[\r\n]+/g, " ") })} />
+      </div>
       {(!take || stale) && !busy ? <>
         <button type="button" className="bm-go" onClick={() => void make("top")}><Ico n="headphones" size={20} />{t("Hear my beat")}</button>
         {take ? null : <p className="bm-hint">{t("Free to hear. Skip it and we match the beat to your words.")}</p>}
       </> : null}
       {!take || spot === "top" ? <>{waitCard}{errLine}</> : null}
-      {take ? (
+      {/* INK IS FOR PLAYBACK ONLY: the beat is one dark player; naming it, saving it and changing it stand under it on the page's own card */}
+      {take ? (<>
         <div className={`bm-out${stale ? " is-stale" : ""}`}>
           <audio ref={audio} src={take.url} loop preload="auto" onPlay={() => { stopDemo(); setOn(true); }} onPause={() => setOn(false)} onTimeUpdate={(e) => setAt(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)} />
           <div className="bm-row">
@@ -206,24 +217,27 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
             <div><b>{t("Your beat")}{takes.length > 1 ? <em>{takes.length === 2 ? t("1 change") : t("{n} changes", { n: takes.length - 1 })}</em> : null}</b><small>{stale ? t("Your picks changed since this beat was made.") : t("Your song is sung over this exact beat.")}</small><span className="bm-bar"><i style={{ width: `${Math.round(at * 100)}%` }} /></span></div>
             {takes.length > 1 ? <button type="button" className="bm-undo" onClick={undo} disabled={!!busy}><Ico n="refresh" size={14} />{t("Undo")}</button> : null}
           </div>
+        </div>
+        <div className="bm-edit">
           <div className="bm-save">
             <input id="bm-name" aria-label={t("Name your beat")} value={name} maxLength={60} placeholder={take.name || t("Name your beat")} onChange={(e) => setName(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
             <button type="button" disabled={saving} aria-disabled={!name.trim() || name.trim() === take.name} onClick={() => { if (!name.trim() || name.trim() === take.name) { document.getElementById("bm-name")?.focus(); return; } void save(); }}>{take.name && (!name.trim() || name.trim() === take.name) ? <><Ico n="check" size={15} />{t("Saved")}</> : saving ? t("Saving…") : t("Save to Archive")}</button>
           </div>
           {spot === "save" ? errLine : null}
           {take.name && (!name.trim() || name.trim() === take.name) ? <small className="bm-saved">{t("“{name}” is in your Archive, under Music.", { name: take.name })}</small> : null}
-          <label className="bm-nh" htmlFor="bm-say">{t("Edit this beat")}</label>
-          <textarea id="bm-say" className="bm-say" rows={2} value={say} maxLength={BEAT_SAY_MAX} placeholder={t("Say what to change: heavier drums, less piano, add claps")} onChange={(e) => setSay(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void change(); } }} />
+          <details className="bm-ed"><summary className="bm-nh">{t("Edit this beat")}</summary>
+          <textarea id="bm-say" className="bm-say" rows={2} aria-label={t("Edit this beat")} value={say} maxLength={BEAT_SAY_MAX} placeholder={t("Say what to change: heavier drums, less piano, add claps")} onChange={(e) => setSay(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void change(); } }} />
           <div className="bm-fix" role="group" aria-label={t("Edit this beat")}>
             {BEAT_OPS.map((o) => <button type="button" key={o} data-op={o} aria-pressed={ops.includes(o)} onClick={() => tap(o)}>{t(OP_LABEL[o])}</button>)}
           </div>
           {busy && spot === "card" ? waitCard : <button type="button" className="bm-do" disabled={!!busy} aria-disabled={!ops.length && !say.trim()} onClick={() => { if (!ops.length && !say.trim()) { document.getElementById("bm-say")?.focus(); return; } void change(); }}><Ico n="wand" size={18} />{t("Change this beat")}</button>}
           {spot === "card" ? errLine : null}
           <small className="bm-same">{t("Changes are made to the beat you are hearing, one on top of the last.")}</small>
+          </details>
           {/* (asks twice: it replaces the beat being heard, and nothing brings that one back unless it was saved) */}
           {stale ? null : <button type="button" className={`bm-new${overArm ? " is-arm" : ""}`} onClick={() => { if (!overArm) { setOverArm(true); window.setTimeout(() => setOverArm(false), 3500); return; } setOverArm(false); void make("card"); }} disabled={!!busy}>{overArm ? t("Tap again to start over") : t("Start over with a new beat")}</button>}
         </div>
-      ) : null}
+      </>) : null}
       {picking && typeof document !== "undefined" ? createPortal(
         <div className="bm bm-pop" role="presentation" onClick={() => { stopDemo(); setPicking(false); }}>
           <div className="bm-sheet" role="dialog" aria-modal="true" aria-label={t("Pick up to 3 instruments")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { stopDemo(); setPicking(false); } }}>
@@ -335,4 +349,63 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 @keyframes bmRise{from{transform:translateY(14px);opacity:0;}}
 @media(max-width:560px){:root .bm .bm-things{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;}:root .bm .bm-line{font-size:18px;}:root .bm .bm-slot>b{font-size:13px;}:root .bm .bm-row{flex-wrap:wrap;}:root .bm .bm-sheet-ft small{font-size:12.5px;}}
 @media(prefers-reduced-motion:reduce){:root .bm.bm-pop,:root .bm .bm-sheet,:root .bm .bm-tile.is-on .bm-tile-pick i{animation:none;}}
+/* ONE SYSTEM (review 2027-01-02): ink is for playback, green is go and picked, a white control has one line round it;
+   14 for what is tapped or typed in, 16 for pictures, 20 for cards; nothing to tap under 44 px; nothing typed in under 16 px */
+:root .bm{scroll-margin-top:84px;}
+:root .bm .bm-top{display:flex;align-items:center;gap:8px;border-radius:16px;background:#EAF6EF;}
+:root .bm .bm-top .bm-line{flex:1 1 auto;min-width:0;background:none;}
+:root .bm .bm-top .bm-refold{flex:none;margin-inline-end:12px;background:#fff;}
+:root .bm .bm-top.is-folded .bm-line{padding:12px 14px;font-size:15.5px;line-height:1.4;}
+:root .bm .bm-picks[hidden]{display:none;}
+:root .bm .bm-h{margin:16px 0 8px;font:700 14.5px/1.3 Poppins,system-ui,sans-serif;}
+:root .bm .bm-chg,:root .bm .bm-hear{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#EAF6EF;color:#0A5F37;font:700 13px/1 Poppins,system-ui,sans-serif;}
+:root .bm .bm-chg::after,:root .bm .bm-hear::after{content:"";position:absolute;inset:-4px;}
+:root .bm .bm-hear svg{flex:none;}
+:root .bm .bm-hear[aria-pressed=true]{background:#F5C518;color:#14201A;}
+:root .bm .bm-feels button,:root .bm .bm-speeds button{min-height:52px;border-radius:14px;}
+:root .bm .bm-slot,:root .bm .bm-tile{border-radius:16px;background:#fff;box-shadow:0 0 0 1.5px #DDD5BF;}
+:root .bm .bm-slot.is-empty{background:none;box-shadow:none;border-color:#BFB69B;}
+:root .bm .bm-tile-pick span{background:#fff;}
+:root .bm .bm-tile.is-on{box-shadow:0 0 0 2px #0C7A46;}
+:root .bm .bm-x{width:32px;height:32px;}
+:root .bm .bm-x::after{content:"";position:absolute;inset:-6px;}
+:root .bm .bm-own,:root .bm .bm-say,:root .bm .bm-save input{font-size:16px;}
+:root .bm .bm-go{border-radius:14px;box-shadow:none;}
+:root .bm .bm-hint{text-align:start;}
+:root .bm .bm-out{margin-top:16px;padding:12px 14px;border-radius:20px;}
+:root .bm .bm-bar i{background:#F5C518;}
+:root .bm .bm-row b em{color:rgba(255,253,247,.72);}
+:root .bm .bm-undo{position:relative;min-height:36px;padding:0 14px;border-radius:999px;background:rgba(255,253,247,.14);color:#FFFDF7;font:700 13px/1 Poppins,system-ui,sans-serif;}
+:root .bm .bm-undo::after{content:"";position:absolute;inset:-4px;}
+:root .bm .bm-edit{margin-top:12px;}
+:root .bm .bm-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0;}
+:root .bm .bm-save input{min-height:50px;padding:0 14px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font-weight:500;}
+:root .bm .bm-save input::placeholder{color:#5B675F;}
+:root .bm .bm-save button{justify-content:center;min-height:48px;padding:0 18px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:700 14.5px Poppins,system-ui,sans-serif;}
+:root .bm .bm-do{min-height:52px;margin-top:12px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:700 15px Poppins,system-ui,sans-serif;}
+:root .bm .bm-save button svg,:root .bm .bm-do svg{color:#0C7A46;}
+:root .bm .bm-save button:disabled,:root .bm .bm-save button[aria-disabled="true"],:root .bm .bm-do:disabled,:root .bm .bm-do[aria-disabled="true"]{background:#fff;box-shadow:inset 0 0 0 1.5px #E6E0CF;color:#6A746D;}
+:root .bm .bm-saved{color:#0A5F37;font-size:13px;}
+:root .bm .bm-ed{margin-top:12px;}
+:root .bm .bm-ed>summary.bm-nh{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin:0;padding:0 14px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:700 14.5px/1.3 Poppins,system-ui,sans-serif;cursor:pointer;list-style:none;}
+:root .bm .bm-ed>summary::-webkit-details-marker{display:none;}
+:root .bm .bm-ed>summary::after{content:"";width:8px;height:8px;margin-inline-end:4px;border:solid #0C7A46;border-width:0 2px 2px 0;transform:rotate(45deg);}
+:root .bm .bm-ed[open]>summary::after{transform:rotate(-135deg);}
+:root .bm .bm-ed[open]>summary.bm-nh{margin-bottom:10px;}
+:root .bm .bm-ed>summary:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+:root .bm .bm-fix{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px;}
+:root .bm .bm-fix button{min-height:48px;padding:0 6px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:700 14.5px/1.2 Poppins,system-ui,sans-serif;}
+:root .bm .bm-fix button[aria-pressed=true]{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;color:#0A5F37;}
+:root .bm .bm-same{color:#4A554E;text-align:start;font-size:13.5px;}
+:root .bm .bm-new{color:#0C7A46;}
+:root .bm .bm-new.is-arm{color:#A33A1E;}
+:root .bm .bm-sheet{max-height:min(88dvh,820px);}
+@media(max-width:560px){
+:root .bm .bm-row{gap:10px 12px;}:root .bm .bm-pl{width:48px;height:48px;}:root .bm .bm-row>div{flex:1 1 calc(100% - 60px);}:root .bm .bm-undo{margin-inline-start:60px;}
+:root .bm .bm-save{grid-template-columns:1fr;}
+:root .bm .bm-fix{grid-template-columns:repeat(3,minmax(0,1fr));}
+:root .bm .bm-slots{gap:8px;}:root .bm .bm-slot .bm-hear,:root .bm .bm-tile .bm-hear{margin-inline:5px;padding:0 6px;gap:4px;font-size:12px;}
+:root .bm textarea.bm-say{min-height:90px;}
+}
+@media(max-width:359px){:root .bm .bm-slot .bm-hear span{display:none;}}
 `;

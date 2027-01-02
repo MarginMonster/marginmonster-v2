@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Make my own beat": "Crear mi propio ritmo",
+  "Video style": "Estilo de video",
+  "MP3, WAV or M4A.": "MP3, WAV o M4A.",
   "That starts your song over. Tap it again to go ahead.": "Eso reinicia tu canción. Toca otra vez para continuar.",
   "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "No pudimos usar ese archivo. Sube un MP3, WAV o M4A de menos de 25 MB.",
   "Tap again to start over": "Toca otra vez para empezar de nuevo",
@@ -5731,6 +5734,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Make my own beat": "Créer mon propre beat",
+  "Video style": "Style de vidéo",
+  "MP3, WAV or M4A.": "MP3, WAV ou M4A.",
   "That starts your song over. Tap it again to go ahead.": "Cela recommence votre chanson. Touchez encore pour continuer.",
   "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "Impossible d'utiliser ce fichier. Importez un MP3, WAV ou M4A de moins de 25 Mo.",
   "Tap again to start over": "Touchez encore pour recommencer",
@@ -11436,6 +11442,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Make my own beat": "Eigenen Beat machen",
+  "Video style": "Videostil",
+  "MP3, WAV or M4A.": "MP3, WAV oder M4A.",
   "That starts your song over. Tap it again to go ahead.": "Das startet deinen Song neu. Tippe noch einmal, um fortzufahren.",
   "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "Diese Datei konnten wir nicht verwenden. Lade eine MP3, WAV oder M4A unter 25 MB hoch.",
   "Tap again to start over": "Tippe noch einmal, um neu zu beginnen",
@@ -17153,6 +17162,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Make my own beat": "做我自己的节拍",
+  "Video style": "视频风格",
+  "MP3, WAV or M4A.": "MP3、WAV 或 M4A。",
   "That starts your song over. Tap it again to go ahead.": "这会让你的歌曲重新开始。再点一次即可继续。",
   "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "无法使用该文件。请上传小于 25 MB 的 MP3、WAV 或 M4A。",
   "Tap again to start over": "再点一次重新开始",
@@ -22918,6 +22930,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Make my own beat": "اپنی بیٹ بنائیں",
+  "Video style": "ویڈیو کا انداز",
+  "MP3, WAV or M4A.": "MP3، WAV یا M4A۔",
   "That starts your song over. Tap it again to go ahead.": "اس سے آپ کا گانا نئے سرے سے شروع ہوگا۔ آگے بڑھنے کے لیے دوبارہ ٹیپ کریں۔",
   "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "ہم یہ فائل استعمال نہیں کر سکے۔ 25 MB سے کم کی MP3، WAV یا M4A اپ لوڈ کریں۔",
   "Tap again to start over": "نئے سرے سے شروع کرنے کے لیے دوبارہ ٹیپ کریں",

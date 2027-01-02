@@ -123,7 +123,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   /** a beat of their own is under it: nothing is "designed" or "laid down", and the wait does not say so */ hasBeat?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
   /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
-  sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string; /** a beat is being made or changed: the button that sings waits for it */ wait?: string; /** what that button promises, where it is not "in a couple of minutes" (the first song in a new voice takes longer) */ singNote?: string };
+  sheet?: { deck: ReactNode; /** the beat as one quiet row, until it is tapped open */ fold?: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string; /** a beat is being made or changed: the button that sings waits for it */ wait?: string; /** what that button promises, where it is not "in a couple of minutes" (the first song in a new voice takes longer) */ singNote?: string };
 }) {
   const t = useT();
   const [edit, setEdit] = useState<"" | "beat" | "words">("");
@@ -163,7 +163,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   if (sheet && treatment && !job.song && !job.busy && !writing) return (
     <section className="sgs is-room is-sheet">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
-      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckHint={sheet.hint} singLabel={sheet.sing} edited={words.trim() !== lines.join("\n").trim()} wait={sheet.wait} singNote={sheet.singNote} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
+      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckFold={sheet.fold} deckHint={sheet.hint} singLabel={sheet.sing} edited={words.trim() !== lines.join("\n").trim()} wait={sheet.wait} singNote={sheet.singNote} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
       <p className="sgs-note">{newBtn}</p>
     </section>
   );
@@ -183,6 +183,11 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
         : <div className="sgs-wait"><span className={`sgs-eq${writing || job.busy ? " is-on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></span><b>{treatment?.title || t("Your song")}</b>{job.busy ? <small>{clock(secs)}</small> : null}</div>}
       </>}
       {job.error ? <p className="sgs-err" role="alert">{t(job.error)}</p> : null}
+      {/* THE STEP FORWARD STANDS UNDER THE SONG (review 2027-01-02: it stood under the lyrics, a screen and a half down) */}
+      {ready && !edit ? <>
+        <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{room ? <><Ico n="check" size={18} /> {t("Use this song")}</> : t("Use this song, make the video")}</button>
+        <p className="sgs-note sgs-nx">{room ? `${t("Next: your video")} · ${t("Place, outfits and engine")}` : t("Your video uses this exact song. Next you see every scene, free.")}</p>
+      </> : null}
 
       {ready && !edit ? <div className="sgs-two">
         <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
@@ -204,8 +209,6 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
 
       {!edit && lines.length ? <div className="sgs-ly" tabIndex={0} role="group" aria-label={t("The words")}>{lines.map((l, i) => <p key={i}>{l}</p>)}</div> : null}
       {ready && !edit ? <>
-        <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{room ? <><Ico n="check" size={18} /> {t("Use this song")}</> : t("Use this song, make the video")}</button>
-        <p className="sgs-note">{room ? t("Next you set up the video: outfits, place and engine.") : t("Your video uses this exact song. Next you see every scene, free.")}</p>
         <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a>{onNew ? <> · {newBtn}</> : null}</p>
       </> : !ready && !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
     </section>
@@ -270,5 +273,19 @@ const SONG_CSS = `
 :root .sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
 :root .sgs .sgs-new.is-arm{color:#A33A1E;}
 :root .sgs.is-sheet>.sgs-note{margin-top:18px;}
+/* ONE SYSTEM (review 2027-01-02): the step forward is the one green button, the other actions are white with one line round them,
+   and a helper line reads from the start of the line */
+:root .sgs h2{font-size:24px;letter-spacing:-.02em;}
+:root .sgs-go{border-radius:14px;box-shadow:0 10px 22px -14px rgba(12,122,70,.75);}
+:root .sgs-go:hover:not(:disabled){background:#0A6A3C;}
+:root .sgs-two button{border:0;box-shadow:inset 0 0 0 1.5px #DDD5BF;font-weight:700;}
+:root .sgs-two button.is-go{background:#0C7A46;color:#fff;box-shadow:none;}
+:root .sgs-note{font-size:13.5px;line-height:1.45;text-align:start;}
+:root .sgs .wr+.sgs-note{text-align:center;}
+:root .sgs-note a{display:inline-block;padding:12px 2px;margin:-12px 0;text-decoration:underline;text-underline-offset:3px;}
+:root .sgs.is-room .sgs-pl:not(.is-slim){padding:14px 16px;}
+:root .sgs.is-room .sgs-pl:not(.is-slim) .sgs-wave{height:34px;margin-top:12px;}
+:root .sgs.is-room .sgs-go{margin-top:12px;}
+:root .sgs .sgs-nx{margin-top:8px;text-align:center;}
 @media (prefers-reduced-motion:reduce){:root .sgs-eq.is-on i{animation:none;height:60%;}}
 `;

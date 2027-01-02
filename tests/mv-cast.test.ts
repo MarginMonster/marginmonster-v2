@@ -540,7 +540,9 @@ test("the music video's setup ends in ONE button: it makes the scenes, then it r
   // …and once there is one it renders it, with "Start over" as the small button
   assert.ok(card.includes("<button type=\"submit\" className=\"mm-go\" disabled={!canGo || rerollingScene !== null}>"));
   // (2027-01-01: after the Music room, two plain choices: the set-up, or the same scenes drawn again)
-  assert.ok(card.includes(") : seeds ? makeBtn() : (<>") && card.includes("{seeds && mvTidy && fromRoom === \"music\" ? ("));
+  // (2027-01-02, reviewed: the ways back stand UNDER the button, as quiet links — two buttons as big as it stood right above it)
+  assert.ok(card.includes("{seeds ? (mvTidy && fromRoom === \"music\" ? (") && card.includes(") : makeBtn()) : null}"));
+  assert.ok(card.indexOf("{seeds ? (mvTidy && fromRoom === \"music\" ? (") > card.indexOf("className=\"mm-eta\""), "under the button, its time and its cost");
   assert.equal((card.split("className=\"mm-go\"").length - 1) + (card.split("className={`mm-go${").length - 1), 2, "one or the other, never both");
   // (one verb per thing, 2027-01-02: scenes are drawn, the video is made — never "rendered")
   assert.ok(card.includes("{t(\"Free. See every scene before you make the video\")}"));

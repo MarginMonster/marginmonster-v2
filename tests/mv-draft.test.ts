@@ -138,6 +138,8 @@ test("THE SONG they said yes to comes back with the video, and is the one it is 
   assert.equal(old.song, undefined); assert.equal(old.room, undefined);
   for (const bad of [{ ...song, made: { ...song.made, url: "javascript:alert(1)" } }, { ...song, made: { ...song.made, id: "" } }, { ...song, captions: "x" }, "song", 7]) assert.equal(readDraft(packDraft({ ...video(), song: bad as never }, NOW), NOW + 1000)!.song, undefined);
   const ui = read("app", "routes", "web.film.tsx");
-  assert.ok(ui.includes("if (k.song) { songJob.adopt(k.song.made); setSongOf({ captions: k.song.captions, ask: k.song.ask }); }"));
+  // (…and it stands as the one they picked: the room it is picked up in opens on its video, not on "Use this song" again)
+  assert.ok(ui.includes("if (k.song) { songJob.adopt(k.song.made); setSongOf({ captions: k.song.captions, ask: k.song.ask }); setSongYes(k.song.made.id); }"));
+  assert.ok(ui.includes("setFromRoom(room ? room.key : null); // (picked up inside a room it is that room's page"));
   assert.ok(ui.includes("draftSong.current = songJob.song && songOf ? { made: songJob.song, captions: songOf.captions, ask: songOf.ask } : undefined;"));
 });

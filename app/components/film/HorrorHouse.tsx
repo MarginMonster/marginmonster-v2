@@ -357,6 +357,9 @@ const MUSIC_TIPS_AT: Readonly<Record<string, readonly string[]>> = {
   upload: [MUSIC_TIPS[0], "Is there a second voice on it? Add a feature on the stage to be its face."],
   song: ["Read every line before it is sung. Tap the words to change any of them.", MUSIC_TIPS[2]],
   video: ["Not sure? Leave these as they are. You can change any scene next.", "Your video uses this exact song. Next you see every scene, free."],
+  // (once it is sung the cat stops saying "read every line before it is sung"; and after a change it does not say "this exact song")
+  sung: [MUSIC_TIPS[2], "Your video uses this exact song. Next you see every scene, free."],
+  changed: ["You changed something, so we sing it again when you make the video.", "Not sure? Leave these as they are. You can change any scene next."],
 };
 /** EVERY ROOM'S OWN TIPS (the owner, 2026-12-29: "Every Helpurr cat help boxes with information should be section specific
  *  with genuinely useful tips"): what makes THIS kind of film come out well, said in the room that makes it. Between the
