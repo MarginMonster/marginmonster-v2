@@ -22,9 +22,11 @@ export const BENCH_KLING4_ENDPOINTS: readonly string[] = [
  *  4 semitones, and a Kling clone copies the reading it was made from). */
 export const BENCH_VOICE_ENDPOINTS: readonly string[] = ["fal-ai/minimax/speech-02-hd", /** one test clone, of a made-up stock voice (the owner, 12-24: does a voice cloned on fal speak where ours speak?) */ "fal-ai/minimax/voice-clone"];
 /** …and WAN FROM WORDS ALONE (the owner, 12-23: "send just mehroz prompt to wan and see what happens without our guards") */
-export const BENCH_WAN_ENDPOINTS: readonly string[] = ["alibaba/wan-3.0/text-to-video"];
+export const BENCH_WAN_ENDPOINTS: readonly string[] = ["alibaba/wan-3.0/text-to-video", /** the music video's shot, silent as it is filmed today, and the same engine given the song (the owner, 2027-01-02: the rappers' hands "not to the beat") */ "alibaba/wan-3.0/image-to-video", "alibaba/wan-3.0/reference-to-video"];
+/** …and the lip-sync every singing shot goes through after */
+export const BENCH_SYNC_ENDPOINTS: readonly string[] = ["fal-ai/sync-lipsync/v2/pro"];
 /** Is this one of the bench's endpoints? */
-export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint) || BENCH_VOICE_ENDPOINTS.includes(endpoint) || BENCH_WAN_ENDPOINTS.includes(endpoint);
+export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint) || BENCH_VOICE_ENDPOINTS.includes(endpoint) || BENCH_WAN_ENDPOINTS.includes(endpoint) || BENCH_SYNC_ENDPOINTS.includes(endpoint);
 
 /** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
 export const BENCH_MAX_SUBMITS = 40;
