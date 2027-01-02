@@ -21,7 +21,7 @@ export function StyleDeck({ genre, label, styles, value, onPick, t, children }: 
     audio.current?.pause();
     if (value !== k) onPick(k);
     if (!k || heard?.k === k) { setHeard(null); return; }
-    const a = new Audio(`/beats/b-${genre}-${k}.mp3?v=1`);
+    const a = new Audio(`/beats/b-${genre}-${k}.mp3?v=2`);
     audio.current = a;
     a.ontimeupdate = () => { if (audio.current === a) setHeard({ k, at: a.duration ? a.currentTime / a.duration : 0 }); };
     a.onended = () => { if (audio.current === a) setHeard(null); };

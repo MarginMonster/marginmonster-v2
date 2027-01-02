@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Funk bass and brass stabs": "Bajo funk y golpes de metal",
+  "{n} lines": "{n} líneas",
+  "{n} lines too many for this length. Trim some or the end gets cut.": "{n} líneas de más para esta duración. Recorta o se corta el final.",
   "Deep 808s, rolling hi-hats": "808 graves, hi-hats rápidos",
   "Sliding bass, cold piano": "Bajo deslizante, piano frío",
   "Dusty drums, jazz chops": "Batería vieja, cortes de jazz",
@@ -5564,6 +5567,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Funk bass and brass stabs": "Basse funk et cuivres",
+  "{n} lines": "{n} lignes",
+  "{n} lines too many for this length. Trim some or the end gets cut.": "{n} lignes de trop pour cette durée. Raccourcis ou la fin sera coupée.",
   "Deep 808s, rolling hi-hats": "808 profondes, hi-hats roulants",
   "Sliding bass, cold piano": "Basse glissante, piano froid",
   "Dusty drums, jazz chops": "Batterie brute, samples jazz",
@@ -11102,6 +11108,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Funk bass and brass stabs": "Funk-Bass und Bläser-Stabs",
+  "{n} lines": "{n} Zeilen",
+  "{n} lines too many for this length. Trim some or the end gets cut.": "{n} Zeilen zu viel für diese Länge. Kürze, sonst fehlt das Ende.",
   "Deep 808s, rolling hi-hats": "Tiefe 808s, rollende Hi-Hats",
   "Sliding bass, cold piano": "Gleitender Bass, kaltes Piano",
   "Dusty drums, jazz chops": "Staubige Drums, Jazz-Samples",
@@ -16651,6 +16660,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Funk bass and brass stabs": "放克贝斯与铜管重音",
+  "{n} lines": "{n} 行",
+  "{n} lines too many for this length. Trim some or the end gets cut.": "比此长度多 {n} 行。删减一些，否则结尾会被截掉。",
   "Deep 808s, rolling hi-hats": "深沉808，连滚踩镲",
   "Sliding bass, cold piano": "滑动贝斯，冷峻钢琴",
   "Dusty drums, jazz chops": "复古鼓点，爵士采样",
@@ -22249,6 +22261,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Funk bass and brass stabs": "فنک بیس اور ہارن کے وار",
+  "{n} lines": "{n} سطریں",
+  "{n} lines too many for this length. Trim some or the end gets cut.": "اس لمبائی سے {n} سطریں زیادہ۔ کچھ کم کریں ورنہ آخر کٹ جائے گا۔",
   "Deep 808s, rolling hi-hats": "گہری 808، تیز ہائی ہیٹ",
   "Sliding bass, cold piano": "پھسلتا بیس، سرد پیانو",
   "Dusty drums, jazz chops": "پرانے ڈرم، جاز کے ٹکڑے",

@@ -16,7 +16,7 @@ test("a shot is given the words sung in it, at their seconds into it", () => {
 test("what the writer answers is held to real words, our own times, room between them and decent hands", () => {
   const words = shotWords(song, 1, 5), shots = [{ n: 1, visual: "a bakery kitchen", words }];
   const hits = readHits({ shots: [{ n: 1, hits: [
-    { word: 6, move: "One flat palm lands on top of the other." }, { word: 0, move: "one hand chops down in front of the chest" }, { word: 1, move: "a second chop too close behind the first" },
+    { word: 6, move: "One flat palm lands on top of the other." }, { word: 0, move: "one hand chops down in front of the chest" }, { word: 1, move: "a chop on a word that says nothing" }, { word: 4, move: "two fingers tap the rim of an invisible jar" },
     { word: 3, move: "fingers make a gun shape at the camera" }, { word: 99, move: "a word that is not there at all" }, { word: 8, move: "two fingers flick a signature in the air" }, { word: 5, move: "a hand wipes across the mouth slowly" }] },
     { n: 7, hits: [{ word: 0, move: "a shot nobody asked about" }] }] }, shots, 5);
   assert.deepEqual(Object.keys(hits), ["1"]);

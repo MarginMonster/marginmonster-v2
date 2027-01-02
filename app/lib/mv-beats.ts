@@ -10,7 +10,7 @@ export const BEATS: Readonly<Record<string, Beat>> = {
   "rap-boombap": { line: "Dusty drums, jazz chops", bpm: 90, wave: "883543625959559249325465", scene: "barber" },
   "rap-freestyle": { line: "Bare drums, room for bars", bpm: 95, wave: "958929698496973869676683", scene: "court" },
   "rap-melodic": { line: "Soft pads, bouncy bass", bpm: 130, wave: "975586868642975875296773", scene: "mansion" },
-  "rap-oldschool": { line: "Funk breaks, scratches", bpm: 100, wave: "836586433454254479965994", scene: "carmeet" },
+  "rap-oldschool": { line: "Funk bass and brass stabs", bpm: 100, wave: "969947644547742828747744", scene: "carmeet" },
   // pop
   "pop-dancepop": { line: "Bright synths, big kick", bpm: 120, wave: "769999697676866976989772" },
   "pop-edm": { line: "Festival synths, big drop", bpm: 128, wave: "998764457474899997766552", scene: "warehouse" },
@@ -44,7 +44,7 @@ export const BEATS: Readonly<Record<string, Beat>> = {
   "latin-latintrap": { line: "Dark pads, heavy 808s", bpm: 130, wave: "947644944736844544924572" },
   // afro
   "afro-afrobeats": { line: "Shakers, bright guitar", bpm: 104, wave: "983345469864454598536433" },
-  "afro-amapiano": { line: "Log-drum bass, jazzy piano", bpm: 112, wave: "989944789392633334769653" },
+  "afro-amapiano": { line: "Log-drum bass, jazzy piano", bpm: 112, wave: "775958623676889979859683" },
   "afro-highlife": { line: "Clean guitars and horns", bpm: 115, wave: "999989873545555544445742" },
   "afro-afrofusion": { line: "Moody chords, soft drums", bpm: 96, wave: "865289652896538965289552" },
   "afro-afrohouse": { line: "Tribal drums, deep bass", bpm: 122, wave: "899988876655555545452553" },
@@ -61,22 +61,22 @@ export const BEATS: Readonly<Record<string, Beat>> = {
   "desi-qawwali": { line: "Harmonium, tabla, claps", bpm: 120, wave: "968686984588559656784472" },
   "desi-desihiphop": { line: "Sitar loop, hard drums", bpm: 92, wave: "955555555555595359585972", scene: "laundromat" },
   // reggae
-  "reggae-roots": { line: "One-drop drums, heavy bass", bpm: 76, wave: "555782666577329946976473" },
-  "reggae-dancehall": { line: "Hard digital riddim", bpm: 98, wave: "965598656855763264923995" },
+  "reggae-roots": { line: "One-drop drums, heavy bass", bpm: 76, wave: "877289469463554672259674" },
+  "reggae-dancehall": { line: "Hard digital riddim", bpm: 98, wave: "973457844559744599345792" },
   "reggae-loversrock": { line: "Soft drums, sweet keys", bpm: 72, wave: "769987879976987577833792" },
   "reggae-soca": { line: "Carnival drums and brass", bpm: 158, wave: "847965954955864964965852" },
   // arabic
   "arabic-arabicpop": { line: "Darbuka, strings and oud", bpm: 96, wave: "886394563945649456494462" },
   "arabic-dabke": { line: "Stomping drums, mijwiz", bpm: 110, wave: "994235595483955389344735" },
   "arabic-khaleeji": { line: "Hand claps, frame drums, oud", bpm: 90, wave: "965596469645953697559982" },
-  "arabic-mahraganat": { line: "Cairo street synths, hard drums", bpm: 125, wave: "993939373655255333346382" },
+  "arabic-mahraganat": { line: "Cairo street synths, hard drums", bpm: 125, wave: "855444557596949882637542" },
   "arabic-rai": { line: "Accordion, trumpet, darbuka", bpm: 100, wave: "895459659679794585729652" },
   // electronic
   "electronic-house": { line: "Piano stabs, rolling bass", bpm: 124, wave: "999989877765662564365253" },
   "electronic-techno": { line: "Pounding kick, synth loop", bpm: 134, wave: "996534489975454699965442" },
-  "electronic-dnb": { line: "Fast breaks, deep bass", bpm: 174, wave: "995865466679854954345462" },
+  "electronic-dnb": { line: "Fast breaks, deep bass", bpm: 174, wave: "996255765699887765655683" },
   "electronic-trance": { line: "Long build, bright synths", bpm: 138, wave: "566898356799865679976572" },
-  "electronic-dubstep": { line: "Growling bass, big drop", bpm: 140, wave: "946768696776939779594872" },
+  "electronic-dubstep": { line: "Growling bass, big drop", bpm: 140, wave: "957855793754687559458342" },
 };
 const SCENES: Readonly<Record<string, string>> = { rap: "block", pop: "pop", rock: "rock", rnb: "diner", country: "country", latin: "rooftop", afro: "market", kpop: "dance", desi: "wedding", reggae: "beach", arabic: "desert", electronic: "warehouse" };
 /** (a picture with no clip of its own stays a picture) */

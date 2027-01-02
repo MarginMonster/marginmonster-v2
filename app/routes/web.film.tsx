@@ -6937,7 +6937,7 @@ export default function FilmStudio() {
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
       onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
-      sheet={{ deck: mvDeckNode, onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "", noteOf: songLinesNote }} />
+      sheet={{ deck: mvDeckNode, onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "" }} />
   </>) : <>
       {mvSourceNode}
       {ownOn && songSource === "write" ? (<>
