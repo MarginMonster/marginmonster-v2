@@ -54,3 +54,14 @@ test("the Archive shows a song being made, to its own account only", async () =>
   assert.deepEqual(j.songsBeingMade("shop-a"), []);
   assert.ok(read("app/routes/web.archive.tsx").includes("for (const s of songsBeingMade(shop.id)) cookingCards.push("));
 });
+
+test("back with a song whose scenes were drawn: its button opens them, and draws again only when something they are drawn from changed", () => {
+  const ui = read("app/routes/web.film.tsx");
+  assert.ok(ui.includes("draft.song.made.id === songJob.song.id;"), "only the scenes of this very song");
+  assert.ok(ui.includes("const drawnReady = drawnMine && !!drawnAs && drawnAs === drawnFrom;"));
+  const from = ui.slice(ui.indexOf("const drawnFrom = "), ui.indexOf("const drawnStep"));
+  for (const k of ["topic", "filmGenre", "artistPick", "castExtra", "featPick", "mvSet", "mvAspect", "pacePick", "scenes", "filmProps", "outfits", "mvDress"]) assert.ok(from.includes(k), k);
+  assert.ok(ui.includes("    if (drawnReady) { openDrawn(); return; }\n    const go = room ? roomStart(room, roomPick) : null;"));
+  assert.ok(ui.includes("drawnReady || seeds && !roomMoved"), "the button says what it does");
+  assert.ok(ui.includes("{draft && !seeds && !mvTidy && !drawnReady && !lyricOn"), "an older video is not offered over the one being made");
+});

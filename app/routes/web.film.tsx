@@ -4503,6 +4503,7 @@ export default function FilmStudio() {
       window.requestAnimationFrame(() => document.getElementById("fs-short")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
+    if (drawnReady) { openDrawn(); return; }
     const go = room ? roomStart(room, roomPick) : null;
     if (!go) return;
     if ("href" in go) { handOffIdea(); navigate(go.href); return; }
@@ -4755,6 +4756,28 @@ export default function FilmStudio() {
   }, [songRoom, mvAsk, mvStage]); // eslint-disable-line react-hooks/exhaustive-deps
   // (its video is on the way: the room is free for another song)
   useEffect(() => { if (actionData?.ok && keptSong.current) { keepRoomSong(null); } }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* ITS SCENES WERE DRAWN ALREADY (2027-01-01, found coming back on a phone: the song was there, and "Make my video" drew all of its
+   * scenes again): the room is put as they were drawn, and its button opens them — until something they are drawn from is changed. */
+  const drawnMine = mvStage && !seeds && !!draft?.song && !!songJob.song && songYes === songJob.song.id && draft.song.made.id === songJob.song.id;
+  const drawnFrom = JSON.stringify([topic.trim(), filmGenre, artistPick || "", artistGender, castExtra.map((c) => c.img), featPick, mvSet, mvAspect, pacePick, scenes, filmProps, outfits, mvDress]);
+  const drawnStep = useRef(0);
+  const [drawnPut, setDrawnPut] = useState(0);
+  const [drawnAs, setDrawnAs] = useState("");
+  useEffect(() => {
+    if (!drawnMine || !draft) { drawnStep.current = 0; setDrawnAs(""); return; }
+    if (drawnStep.current === 0) {
+      drawnStep.current = 1;
+      restoring.current = true;
+      window.setTimeout(() => { restoring.current = false; }, 600);
+      setMvAspect(draft.aspect); setPacePick(isPace(draft.pace) ? draft.pace : ""); setScenes(draft.scenes); setFilmProps(draft.props); setCustomProps(draft.customProps);
+      setMvLyrics(draft.lyrics === "bold" || draft.lyrics === "subtitles" ? draft.lyrics : "off");
+      if (draft.room) { setMvSet(mvWhereOf(draft.room.set)); wroteSet.current = mvWhereOf(draft.room.set); }
+      if (filmEngineOf(draft.engine)) pickEngine(filmEngineOf(draft.engine) as FilmEngineKey);
+      setDrawnPut((n) => n + 1);
+    } else if (drawnStep.current === 1) { drawnStep.current = 2; setDrawnAs(drawnFrom); }
+  }, [drawnMine, drawnPut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawnReady = drawnMine && !!drawnAs && drawnAs === drawnFrom;
+  const openDrawn = () => { setFromRoom(room ? room.key : null); resumeDraft(); setMvLyrics(mvLyrics); pickEngine(filmEngine); }; // (the words on screen and the engine draw nothing: as they stand now)
   const makeRoomSong = () => {
     if (writing || songJob.busy) return;
     if (!topic.trim()) { document.getElementById("fr-idea")?.focus(); return; }
@@ -7094,7 +7117,7 @@ export default function FilmStudio() {
       {/* A MUSIC VIDEO IN THE MAKING IS KEPT (mv-draft.ts): found in this browser on arrival, offered back
           with one tap. "Not now" only puts the card away — nothing is thrown out. */}
       {/* (…offered in the lobby and in the Music room — it stood on top of every other room and its builder too, 12-30) */}
-      {draft && !seeds && !lyricOn && (!room || room.kind === "music") && (
+      {draft && !seeds && !mvTidy && !drawnReady && !lyricOn && (!room || room.kind === "music") && (
         <div className="mm-kept" role="status">
           {draft.seeds.imgs.find(Boolean) ? <img className="mm-kept-pic" src={draft.seeds.imgs.find(Boolean) as string} alt="" /> : null}
           <div className="mm-kept-txt">
@@ -7146,7 +7169,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={mvTypes ? askMvType : leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}
-            startLabel={mvStage ? (seeds && !roomMoved && (songSource === "upload" || wroteSet.current === mvSet) ? t("Open my video") : t("Make my video")) : undefined} startNote={mvStage ? t("Free. See every scene before you make the video") : undefined}
+            startLabel={mvStage ? (drawnReady || seeds && !roomMoved && (songSource === "upload" || wroteSet.current === mvSet) ? t("Open my video") : t("Make my video")) : undefined} startNote={mvStage ? t("Free. See every scene before you make the video") : undefined}
             held={songOpen ? undefined : <p className="mk-next"><Ico n="lock" size={15} /><span>{t("Next: outfits, place, lyrics on screen and the engine. They open when you pick your song.")}</span></p>}
             words={mvStage && songSource === "write" ? roomWords : undefined} page={musicPage} songStep={roomSong}
             extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? ideaStep + (studioSession ? 4 : 5) : roomLenStep}
