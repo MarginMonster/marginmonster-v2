@@ -598,8 +598,10 @@ const AD_LIB = /^(?:y+e+a+h*|ya+|uh+|huh|oh+|ooh+|o+|a+h+|ay+|ayy*e*|hey+|woo+|w
  *  was cut off in the middle of a line). The sheet is matched, in order, to the words heard; when it has been sung to its
  *  last words and what follows is an EARLIER line — one the sheet sings only once: a hook sung again is a song ending the
  *  way songs do — `end` is where the sheet was done and `next` where the wandering begins. null = it did not. */
+/** (a recognizer writes "11" where the sheet says "Eleven") */
+const AS_DIGITS: Readonly<Record<string, string>> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12", twenty: "20", thirty: "30", forty: "40", fifty: "50", hundred: "100" };
 export function startedOver(words: ReadonlyArray<{ word: string; start: number; end: number }>, sheet: string): { end: number; next: number } | null {
-  const toks = (x: string): string[] => x.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+  const toks = (x: string): string[] => x.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean).map((w) => AS_DIGITS[w] || w);
   const lines = (sheet || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^\[[^\]]*\]$/.test(l)).map(toks).filter((l) => l.length);
   const want = lines.flat();
   const got = words.filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end)).map((w) => ({ t: toks(w.word).join(""), start: w.start, end: w.end })).filter((w) => w.t);
@@ -609,6 +611,15 @@ export function startedOver(words: ReadonlyArray<{ word: string; start: number; 
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = a[i - 1] === b[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]);
     return d;
   };
+  // …AND BEGAN AGAIN WITHOUT ITS LAST LINE (2027-01-02, "Proof at Four": the last hook's second line never came, and in the last second
+  // the song opened again, "Eleven years—"): its final two to six words are the sheet's very first ones, a line it sings only once.
+  const firstLine = lines[0], lastLine = lines[lines.length - 1];
+  if (lines.filter((l) => l.join(" ") === firstLine.join(" ")).length === 1) for (let n = Math.min(6, firstLine.length); n >= 2; n--) {
+    const at = got.length - n, tail = got.slice(at);
+    if (at < want.length * 0.6 || tail[0].start < got[got.length - 1].end * 0.8 || !tail.every((w, i) => w.t === firstLine[i])) continue;
+    if (firstLine.slice(0, n).join(" ") === lastLine.slice(-n).join(" ")) break; // (a song that ends on the words it opened with)
+    return { end: got[at - 1].end, next: tail[0].start };
+  }
   const d = grid(got.map((w) => w.t), want);
   const all = d[got.length][want.length];
   if (all < want.length * 0.6) return null;
