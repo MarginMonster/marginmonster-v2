@@ -1,0 +1,142 @@
+[
+ {
+  "id": "Q10",
+  "p_yes": 0.43,
+  "confidence": "medium",
+  "why": "Russell won this award last year for The Diplomat, but Emmy Rossum (Furious) has the momentum and is the expert favourite at Critics Choice. Nominees not yet announced.",
+  "saw_price": false
+ },
+ {
+  "id": "Q11",
+  "p_yes": 0.55,
+  "confidence": "medium",
+  "why": "Variety's early board has Pugh (East of Eden) as predicted winner and she leads Critics Choice forecasts; Sally Field (Emmy winner) and Linda Cardellini are real rivals with actor voters.",
+  "saw_price": false
+ },
+ {
+  "id": "Q12",
+  "p_yes": 0.68,
+  "confidence": "medium",
+  "why": "Widow's Bay was the top comedy at the Emmys (14 wins) and Variety predicts it here; main threat is Hacks.",
+  "saw_price": false
+ },
+ {
+  "id": "Q13",
+  "p_yes": 0.47,
+  "confidence": "medium",
+  "why": "Gold Derby projects Madeley as the last of the top five, with Olivia Colman rising close behind; a bubble contender.",
+  "saw_price": false
+ },
+ {
+  "id": "Q14",
+  "p_yes": 0.67,
+  "confidence": "medium",
+  "why": "Gold Derby users gave Gosling about 73% for a nomination; a January piece has him among four actors competing for two open spots.",
+  "saw_price": false
+ },
+ {
+  "id": "Q15",
+  "p_yes": 0.25,
+  "confidence": "medium",
+  "why": "Gold Derby's projected five are Widow's Bay, Hacks, Abbott Elementary, Only Murders and The Bear (52%), with only Elle Fanning predicted for Margo's; the starry cast gives it a chance.",
+  "saw_price": false
+ },
+ {
+  "id": "Q16",
+  "p_yes": 0.78,
+  "confidence": "high",
+  "why": "Malkovich won Venice and several critics prizes (Philadelphia, Georgia, Minnesota) and is about 80% with Gold Derby forecasters; Andrew Scott is the main rival. A betting preview naming him favourite was seen by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q17",
+  "p_yes": 0.61,
+  "confidence": "medium",
+  "why": "Nominated for Furious; Gold Derby forecasters have Rossum about 68% to Keri Russell's 30%, while one crowd ballot has Russell ahead.",
+  "saw_price": false
+ },
+ {
+  "id": "Q18",
+  "p_yes": 0.82,
+  "confidence": "high",
+  "why": "The Invite won adapted screenplay at Chicago, Toronto and Las Vegas, and Gold Derby forecasters have it at 85%; The Odyssey and La Bola Negra are the rivals.",
+  "saw_price": false
+ },
+ {
+  "id": "Q19",
+  "p_yes": 0.64,
+  "confidence": "medium",
+  "why": "Predicted winner at Gold Derby and a blogger's list, but the category is called unpredictable, with fellow Best Picture nominee Wild Horse Nine close.",
+  "saw_price": false
+ },
+ {
+  "id": "Q20",
+  "p_yes": 0.61,
+  "confidence": "medium",
+  "why": "Gold Derby forecasters have The Odyssey at 68%, but I Love Boosters won at Los Angeles and Wicker at San Diego.",
+  "saw_price": false
+ },
+ {
+  "id": "Q21",
+  "p_yes": 0.82,
+  "confidence": "medium",
+  "why": "Gold Derby forecasters have it about 92% and it has 11 nominations, though critics groups split their foreign film prizes (All of a Sudden, Possible Love, La Gradiva).",
+  "saw_price": false
+ },
+ {
+  "id": "Q22",
+  "p_yes": 0.54,
+  "confidence": "low",
+  "why": "This documentary won best picture at San Diego, Seattle, Phoenix, New Jersey, Oklahoma and UK critics, but The Odyssey has a record 19 nominations and is Gold Derby's pick. Market prices were seen by accident and not used.",
+  "saw_price": true
+ },
+ {
+  "id": "Q23",
+  "p_yes": 0.14,
+  "confidence": "medium",
+  "why": "Backrooms won production design at Los Angeles, but The Odyssey is the clear expert favourite (about 82% to 13%).",
+  "saw_price": false
+ },
+ {
+  "id": "Q24",
+  "p_yes": 0.74,
+  "confidence": "medium",
+  "why": "Göransson's score is the consensus pick; Behemoth! and You Can See Everything are the possible upsets.",
+  "saw_price": false
+ },
+ {
+  "id": "Q25",
+  "p_yes": 0.41,
+  "confidence": "medium",
+  "why": "Giamatti won at Chicago and Dallas, but Gold Derby forecasters have Andrew Garfield (Artificial) ahead, 51% to 37%.",
+  "saw_price": false
+ },
+ {
+  "id": "Q26",
+  "p_yes": 0.06,
+  "confidence": "medium",
+  "why": "Nominated for East of Eden alongside co-star Mike Faist, but forecasters favour David Harbour or Charles Melton.",
+  "saw_price": false
+ },
+ {
+  "id": "Q27",
+  "p_yes": 0.8,
+  "confidence": "medium",
+  "why": "Nominated for You Can See Everything and about 85% with Gold Derby forecasters; The Odyssey has two nominees who may split its votes.",
+  "saw_price": false
+ },
+ {
+  "id": "Q28",
+  "p_yes": 0.24,
+  "confidence": "medium",
+  "why": "Nominated, but experts pick Dune: Part Three, whose first two parts both won this award; The Odyssey also beat it at San Diego.",
+  "saw_price": false
+ },
+ {
+  "id": "Q39",
+  "p_yes": 0.6,
+  "confidence": "medium",
+  "why": "Favourite in both adapted screenplay (about 82%) and comedy (about 64%), with outside chances in acting categories.",
+  "saw_price": false
+ }
+]

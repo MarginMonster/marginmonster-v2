@@ -1,0 +1,128 @@
+[
+ {
+  "id": "Q05",
+  "p_yes": 0.48,
+  "confidence": "low",
+  "why": "No. 6 on the Jan 2, 2027 chart; the new week spans Christmas Day but loses radio afterwards, so nearby songs can reshuffle. No position projection found.",
+  "saw_price": true
+ },
+ {
+  "id": "Q06",
+  "p_yes": 0.34,
+  "confidence": "low",
+  "why": "No. 5 on the Jan 2 chart, so it must slip at least two places; it is less radio-reliant than some rivals. No position projection found.",
+  "saw_price": true
+ },
+ {
+  "id": "Q07",
+  "p_yes": 0.42,
+  "confidence": "low",
+  "why": "No. 7 on the Jan 2 chart; probably slips as post-Christmas radio play falls, but it must leave the top 10 without dropping past 15.",
+  "saw_price": false
+ },
+ {
+  "id": "Q08",
+  "p_yes": 0.52,
+  "confidence": "medium",
+  "why": "Goliath S1 was #4 in the US for Dec 21-27, but FlixPatrol had Goliath #2 behind Emily in Paris on Dec 31 and Jan 1, ahead of Raising the Cannons.",
+  "saw_price": false
+ },
+ {
+  "id": "Q09",
+  "p_yes": 0.17,
+  "confidence": "low",
+  "why": "One of five finalists in a fan vote with no winner found; Red Dead Redemption 2 and The Witcher 3 look like at least equal rivals.",
+  "saw_price": false
+ },
+ {
+  "id": "Q29",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "why": "Cruz (The Invite) leads Gold Derby's forecasts, but Hathaway and Morton are close and no critics-group win for her turned up.",
+  "saw_price": false
+ },
+ {
+  "id": "Q30",
+  "p_yes": 0.37,
+  "confidence": "medium",
+  "why": "Won New York Film Critics best actress for Possible Love and is a leading forecaster pick, but Hueller, Efira and Reinsve are live.",
+  "saw_price": false
+ },
+ {
+  "id": "Q31",
+  "p_yes": 0.66,
+  "confidence": "medium",
+  "why": "Nolan is the top forecaster pick and his film leads with nine nominations; the La Bola Negra directors, who won at Cannes, are the main threat.",
+  "saw_price": true
+ },
+ {
+  "id": "Q32",
+  "p_yes": 0.47,
+  "confidence": "medium",
+  "why": "Leads with nine nominations but missed screenplay; La Bola Negra (seven nominations) is a strong rival with an international voting body.",
+  "saw_price": true
+ },
+ {
+  "id": "Q33",
+  "p_yes": 0.66,
+  "confidence": "medium",
+  "why": "Seven nominations and about 75% in Gold Derby's forecast, with Wild Horse Nine the main rival.",
+  "saw_price": false
+ },
+ {
+  "id": "Q34",
+  "p_yes": 0.73,
+  "confidence": "medium",
+  "why": "Clear forecaster favourite, with seven nominations including drama picture, director and screenplay; Fatherland is runner-up.",
+  "saw_price": false
+ },
+ {
+  "id": "Q35",
+  "p_yes": 0.62,
+  "confidence": "medium",
+  "why": "Ludwig Goransson's score is Gold Derby's predicted winner for the most-nominated film.",
+  "saw_price": false
+ },
+ {
+  "id": "Q36",
+  "p_yes": 0.18,
+  "confidence": "medium",
+  "why": "Forecasters favour Wild Horse Nine and La Bola Negra for screenplay, and McDonagh has won this award before.",
+  "saw_price": false
+ },
+ {
+  "id": "Q37",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Giamatti (The Debut) leads Gold Derby's forecast at about 39%, with Andrew Garfield next at about 30%.",
+  "saw_price": false
+ },
+ {
+  "id": "Q38",
+  "p_yes": 0.16,
+  "confidence": "low",
+  "why": "New York critics' best film and this is its only eligible category, but no documentary has won it and The Odyssey looks the stronger pick.",
+  "saw_price": true
+ },
+ {
+  "id": "Q40",
+  "p_yes": 0.37,
+  "confidence": "medium",
+  "why": "Five nominations; Malkovich (Venice and New York critics best actor) is strong and screenplay is live, but both or a picture upset are needed.",
+  "saw_price": false
+ },
+ {
+  "id": "Q41",
+  "p_yes": 0.65,
+  "confidence": "medium",
+  "why": "Emily in Paris S6 opened with 12.7M views in four days; S5 went from 13.5M to 13.3M in week two, so about 12.5M is likely.",
+  "saw_price": false
+ },
+ {
+  "id": "Q42",
+  "p_yes": 0.66,
+  "confidence": "medium",
+  "why": "Latest score found was 19% from 31 reviews, after earlier readings of 6% to 17%; a few more rotten reviews could take it to 17.",
+  "saw_price": false
+ }
+]

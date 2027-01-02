@@ -1,0 +1,1754 @@
+{
+ "saved_at": "2027-01-02T13:00:39.654630+00:00",
+ "rows": [
+  {
+   "id": "Q01",
+   "ticker": "KXBANKRUPTCY-26-750",
+   "title": "How many companies will go bankrupt in 2026?",
+   "yes_means": "Above 750",
+   "group": "Q01",
+   "decided": "2027-01-10T15:00:00Z",
+   "status": "active",
+   "bid": 0.52,
+   "ask": 0.56,
+   "bid_frozen": 0.52,
+   "ask_frozen": 0.56,
+   "p": {
+    "fact_finder": 0.45,
+    "optimist": 0.54,
+    "skeptic": 0.53
+   },
+   "why": {
+    "fact_finder": "S&P counted 372 large filings in H1 2026 (vs 371 in H1 2025, a year that passed 750), so about 380 more were needed in H2; no H2 2026 figures found.",
+    "optimist": "S&P counted 372 filings in H1 2026 vs 371 in H1 2025 (2025 full year: 785); needs about 63 a month in H2, and May-June ran near 71. No H2 2026 figures found.",
+    "skeptic": "S&P counted 372 in H1 2026 (371 in H1 2025, which ended at 785), but no H2 figures found; needs about 379 in H2, and 2024's pace would fall short."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q02",
+   "ticker": "KXPAYROLLS-26DEC-T75000",
+   "title": "Jobs numbers in Dec 2026?",
+   "yes_means": "Above 75,000",
+   "group": "jobs",
+   "decided": "2027-01-08T15:00:00Z",
+   "status": "active",
+   "bid": 0.48,
+   "ask": 0.51,
+   "bid_frozen": 0.48,
+   "ask_frozen": 0.51,
+   "p": {
+    "fact_finder": 0.46,
+    "optimist": 0.46,
+    "skeptic": 0.41
+   },
+   "why": {
+    "fact_finder": "Consensus runs 67k-70k (TD 95k, Continuum 125k) after -6k in November; weekly ADP pace was soft at 4,750 a week in early December.",
+    "optimist": "November was -6,000; one preview puts December consensus near 70,000 with some at 90,000 or more. Jobless claims are very low but distorted by state cyberattacks.",
+    "skeptic": "November was -6,000 with -78,000 in revisions, so the recent trend is well under 75,000; a rebound is plausible, but no December consensus was found."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q03",
+   "ticker": "KXAAAGASW-27JAN04-3.3400",
+   "title": "US gas prices this week",
+   "yes_means": "Above 3.3400",
+   "group": "Q03",
+   "decided": "2027-01-04T15:00:00Z",
+   "status": "active",
+   "bid": 0.61,
+   "ask": 0.63,
+   "bid_frozen": 0.61,
+   "ask_frozen": 0.63,
+   "p": {
+    "fact_finder": 0.2,
+    "optimist": 0.03,
+    "skeptic": 0.44
+   },
+   "why": {
+    "fact_finder": "AAA average was about $3.34 on Dec 31, down from $3.35 on Dec 24, and was drifting down slightly with falling crude.",
+    "optimist": "AAA was $3.3345 on Jan 1, down from $3.3380 the day before and $3.3492 a week earlier, so it must reverse upward by Jan 4.",
+    "skeptic": "AAA was about $3.34 on Dec 30 and 31 after inching up, right on the line; post-holiday demand is soft and strictly above is needed."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "high",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q04",
+   "ticker": "KXU3-26DEC-T4.0",
+   "title": "Unemployment rate in Dec 2026",
+   "yes_means": "Above 4.0%",
+   "group": "jobs",
+   "decided": "2027-01-08T15:00:00Z",
+   "status": "active",
+   "bid": 0.43,
+   "ask": 0.46,
+   "bid_frozen": 0.43,
+   "ask_frozen": 0.46,
+   "p": {
+    "fact_finder": 0.57,
+    "optimist": 0.36,
+    "skeptic": 0.38
+   },
+   "why": {
+    "fact_finder": "November was 4.0% but consensus is 4.1%; about 6.9M unemployed implies an unrounded rate near the top of the 4.0% range. Continuum expects 4.0%.",
+    "optimist": "November was 4.0% (down from 4.1%) and a preview sees 4.0% again or 4.0-4.1%; very low claims lean against a rise.",
+    "skeptic": "November rate was 4.0% (October 4.1%) and one preview expects it unchanged; needs a tick up, with annual seasonal revisions adding noise."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q05",
+   "ticker": "KXBBSINGLE-27JAN09ITS-5T6",
+   "title": "\"It's The Most Wonderful Time Of The Year\" · Billboard Hot 100 rank (Jan 9, 2027)",
+   "yes_means": "Rank 5 to 6",
+   "group": "billboard",
+   "decided": "2027-01-05T18:00:00Z",
+   "status": "active",
+   "bid": 0.78,
+   "ask": 0.82,
+   "bid_frozen": 0.78,
+   "ask_frozen": 0.82,
+   "p": {
+    "fact_finder": 0.48,
+    "optimist": 0.44,
+    "skeptic": 0.42
+   },
+   "why": {
+    "fact_finder": "No. 6 on the Jan 2, 2027 chart; the new week spans Christmas Day but loses radio afterwards, so nearby songs can reshuffle. No position projection found.",
+    "optimist": "No. 6 on the Jan 2 chart; the week includes Christmas Day but current hits return, and the Jan 9, 2021 chart (similar calendar) saw holiday songs slide.",
+    "skeptic": "Reported at No. 6 on the Dec 26 chart with an all-time peak of No. 5; but the Jan 9 chart has only one Christmas Day plus six post-Christmas days, and no projection for this song was found."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q06",
+   "ticker": "KXBBSINGLE-27JAN09SAN-7T10",
+   "title": "\"Santa Tell Me\" · Billboard Hot 100 rank (Jan 9, 2027)",
+   "yes_means": "Rank 7 to 10",
+   "group": "billboard",
+   "decided": "2027-01-05T18:00:00Z",
+   "status": "active",
+   "bid": 0.78,
+   "ask": 0.82,
+   "bid_frozen": 0.78,
+   "ask_frozen": 0.82,
+   "p": {
+    "fact_finder": 0.34,
+    "optimist": 0.27,
+    "skeptic": 0.32
+   },
+   "why": {
+    "fact_finder": "No. 5 on the Jan 2 chart, so it must slip at least two places; it is less radio-reliant than some rivals. No position projection found.",
+    "optimist": "No. 5 on the Jan 2 chart, so it must slip 2 to 5 places; plausible as current hits return, but holding 5 or 6 looks likelier. Saw a related top-10 market price by accident.",
+    "skeptic": "Song usually sits at No. 5 in peak weeks, so a small post-Christmas slide lands in 7-10, but it could hold at 5-6 or fall further; no projection found."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": true,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q07",
+   "ticker": "KXBBSINGLE-27JAN09UND-11T15",
+   "title": "\"Underneath the Tree\" · Billboard Hot 100 rank (Jan 9, 2027)",
+   "yes_means": "Rank 11 to 15",
+   "group": "billboard",
+   "decided": "2027-01-05T18:00:00Z",
+   "status": "active",
+   "bid": 0.77,
+   "ask": 0.82,
+   "bid_frozen": 0.77,
+   "ask_frozen": 0.82,
+   "p": {
+    "fact_finder": 0.42,
+    "optimist": 0.28,
+    "skeptic": 0.27
+   },
+   "why": {
+    "fact_finder": "No. 7 on the Jan 2 chart; probably slips as post-Christmas radio play falls, but it must leave the top 10 without dropping past 15.",
+    "optimist": "No. 7 on the Jan 2 chart; a fall out of the top 10 is plausible as post-Christmas days dominate the week, but 7 to 10 is likelier.",
+    "skeptic": "Was No. 7 on the Dec 19 chart; needs a modest post-Christmas drop to 11-15, and could easily stay in the top 10 or fall below 15."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q08",
+   "ticker": "KXNETFLIXRANKSHOWRUNNERUP-27JAN04-GOL",
+   "title": "#2 US Netflix Show this week?",
+   "yes_means": "Goliath: Season 1",
+   "group": "netflix",
+   "decided": "2027-01-05T15:00:00Z",
+   "status": "active",
+   "bid": 0.19,
+   "ask": 0.25,
+   "bid_frozen": 0.23,
+   "ask_frozen": 0.26,
+   "p": {
+    "fact_finder": 0.52,
+    "optimist": 0.27,
+    "skeptic": 0.25
+   },
+   "why": {
+    "fact_finder": "Goliath S1 was #4 in the US for Dec 21-27, but FlixPatrol had Goliath #2 behind Emily in Paris on Dec 31 and Jan 1, ahead of Raising the Cannons.",
+    "optimist": "Daily US No. 2 on Dec 30 and Jan 1 behind Emily in Paris, but views split across four seasons and The Twin, Raising the Cannons and Raw compete.",
+    "skeptic": "A tracker had Goliath at US No. 2 on Dec 30, but Emily in Paris, Raising The Cannons and The Twin (out Jan 1) all compete, and its long runtime cuts its views count."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q09",
+   "ticker": "KXSTEAMAWARDS-HOF27-ELD",
+   "title": "2026 Steam Awards: Hall of Fame Award",
+   "yes_means": "ELDEN RING",
+   "group": "Q09",
+   "decided": "2027-01-08T23:00:00Z",
+   "status": "active",
+   "bid": 0.35,
+   "ask": 0.39,
+   "bid_frozen": 0.35,
+   "ask_frozen": 0.39,
+   "p": {
+    "fact_finder": 0.17,
+    "optimist": 0.22,
+    "skeptic": 0.2
+   },
+   "why": {
+    "fact_finder": "One of five finalists in a fan vote with no winner found; Red Dead Redemption 2 and The Witcher 3 look like at least equal rivals.",
+    "optimist": "One of five finalists in a player vote with no result found; Red Dead 2, Baldur's Gate 3 and The Witcher 3 are all strong with Steam voters.",
+    "skeptic": "One of five very popular finalists in a fan vote; Red Dead Redemption 2, The Witcher 3 and Baldur's Gate 3 are all strong, and no winner report was found."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q10",
+   "ticker": "KXSAGAWARD-ACTRDRAMA27-KER",
+   "title": "Actor Award for Outstanding Performance by a Female Actor in a Drama Series",
+   "yes_means": "Keri Russell",
+   "group": "actor awards",
+   "decided": "2027-01-06T15:00:00Z",
+   "status": "active",
+   "bid": 0.36,
+   "ask": 0.37,
+   "bid_frozen": 0.36,
+   "ask_frozen": 0.37,
+   "p": {
+    "fact_finder": 0.43,
+    "optimist": 0.42,
+    "skeptic": 0.42
+   },
+   "why": {
+    "fact_finder": "Russell won this award last year for The Diplomat, but Emmy Rossum (Furious) has the momentum and is the expert favourite at Critics Choice. Nominees not yet announced.",
+    "optimist": "Russell is a perennial SAG favourite, back for The Diplomat, which co-leads Critics Choice TV nominations; but Coon, Infiniti and Pfeiffer are live rivals. Saw a price by accident on a related Globes market.",
+    "skeptic": "Established SAG favourite for The Diplomat and Emmy winner Seehorn is not in the field; but Emmy Rossum (Furious) is forecast to beat her at Critics Choice and Coon, Janney, LaNasa can split votes."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": true,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q11",
+   "ticker": "KXSAGAWARD-ACTRLIM27-FLO",
+   "title": "Actor Award for Outstanding Performance by a Female Actor in a Television Movie or Limited Series",
+   "yes_means": "Florence Pugh",
+   "group": "actor awards",
+   "decided": "2027-01-06T15:00:00Z",
+   "status": "active",
+   "bid": 0.67,
+   "ask": 0.72,
+   "bid_frozen": 0.67,
+   "ask_frozen": 0.72,
+   "p": {
+    "fact_finder": 0.55,
+    "optimist": 0.3,
+    "skeptic": 0.5
+   },
+   "why": {
+    "fact_finder": "Variety's early board has Pugh (East of Eden) as predicted winner and she leads Critics Choice forecasts; Sally Field (Emmy winner) and Linda Cardellini are real rivals with actor voters.",
+    "optimist": "Pugh leads East of Eden (co-leads Critics Choice TV nominations) and is Globe-nominated, but Mulligan, Pidgeon, Garner, Adams and Taylor-Joy split a strong field.",
+    "skeptic": "East of Eden dominates limited-series forecasts and Pugh's reviews are superb; risks are Emmy winner Sally Field, if eligible, and the DTF St. Louis and Beef actresses. Nominations are not out yet."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q12",
+   "ticker": "KXSAGAWARD-CASTCOM27-WID",
+   "title": "Actor Award for Outstanding Performance by an Ensemble in a Comedy Series",
+   "yes_means": "Widow's Bay",
+   "group": "actor awards",
+   "decided": "2027-01-06T15:00:00Z",
+   "status": "active",
+   "bid": 0.79,
+   "ask": 0.81,
+   "bid_frozen": 0.79,
+   "ask_frozen": 0.81,
+   "p": {
+    "fact_finder": 0.68,
+    "optimist": 0.57,
+    "skeptic": 0.62
+   },
+   "why": {
+    "fact_finder": "Widow's Bay was the top comedy at the Emmys (14 wins) and Variety predicts it here; main threat is Hacks.",
+    "optimist": "Widow's Bay won the comedy series Emmy with a record 14 awards; main threat is a farewell vote for the final Hacks season.",
+    "skeptic": "Won the comedy series Emmy with a record 14 wins and tops SAG nomination forecasts; the risk is SAG voters favouring the final season of Hacks or a familiar ensemble."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q13",
+   "ticker": "KXSAGNOM-ACTR27-RUT",
+   "title": "Actor Awards Nominations for Outstanding Performance by a Female Actor in a Leading Role",
+   "yes_means": "Ruth Madeley",
+   "group": "actor awards",
+   "decided": "2027-01-07T15:00:00Z",
+   "status": "active",
+   "bid": 0.19,
+   "ask": 0.24,
+   "bid_frozen": 0.19,
+   "ask_frozen": 0.24,
+   "p": {
+    "fact_finder": 0.47,
+    "optimist": 0.14,
+    "skeptic": 0.27
+   },
+   "why": {
+    "fact_finder": "Gold Derby projects Madeley as the last of the top five, with Olivia Colman rising close behind; a bubble contender.",
+    "optimist": "Apple is campaigning her and reviews are good, but I found no confirmed major nomination and one forecaster lists her as supporting.",
+    "skeptic": "Did not appear on the Critics Choice or Globe drama actress lists; some SAG forecasts had her about fifth, others leave her off behind Moore, Navarrette, Wilde, Blunt."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q14",
+   "ticker": "KXSAGNOM-ACTO27-RYA",
+   "title": "Actor Awards Nominations for Outstanding Performance by a Male Actor in a Leading Role",
+   "yes_means": "Ryan Gosling",
+   "group": "actor awards",
+   "decided": "2027-01-07T15:00:00Z",
+   "status": "active",
+   "bid": 0.7,
+   "ask": 0.74,
+   "bid_frozen": 0.7,
+   "ask_frozen": 0.74,
+   "p": {
+    "fact_finder": 0.67,
+    "optimist": 0.75,
+    "skeptic": 0.45
+   },
+   "why": {
+    "fact_finder": "Gold Derby users gave Gosling about 73% for a nomination; a January piece has him among four actors competing for two open spots.",
+    "optimist": "Critics Choice and Golden Globe nominee for a popular Best Picture contender that won National Board of Review best film. Saw an August price on a related Oscar market by accident.",
+    "skeptic": "Has Critics Choice and Globe (comedy) nominations, but Damon, Malkovich and Scott look safe and he fights Ippolito, Turturro and Cruise for two places."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": true,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q15",
+   "ticker": "KXSAGNOM-CASTCOM27-MAR",
+   "title": "Actor Awards Nominations for Outstanding Performance by an Ensemble in a Comedy Series",
+   "yes_means": "Margo's Got Money Troubles",
+   "group": "actor awards",
+   "decided": "2027-01-07T15:00:00Z",
+   "status": "active",
+   "bid": 0.52,
+   "ask": 0.53,
+   "bid_frozen": 0.52,
+   "ask_frozen": 0.53,
+   "p": {
+    "fact_finder": 0.25,
+    "optimist": 0.73,
+    "skeptic": 0.17
+   },
+   "why": {
+    "fact_finder": "Gold Derby's projected five are Widow's Bay, Hacks, Abbott Elementary, Only Murders and The Bear (52%), with only Elle Fanning predicted for Margo's; the starry cast gives it a chance.",
+    "optimist": "Globe comedy series nominee with a starry cast that SAG voters like; five slots and returning shows such as Only Murders and Abbott are the risk.",
+    "skeptic": "Forecasts favour Widow's Bay, Hacks, Abbott, Only Murders and The Bear or Shrinking; Margo's is listed only as a possible surprise, despite a starry cast."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q16",
+   "ticker": "KXCRITICSACTO-27-JMAL",
+   "title": "Critics Choice Awards: Best Actor",
+   "yes_means": "John Malkovich",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.63,
+   "ask": 0.64,
+   "bid_frozen": 0.63,
+   "ask_frozen": 0.64,
+   "p": {
+    "fact_finder": 0.78,
+    "optimist": 0.66,
+    "skeptic": 0.68
+   },
+   "why": {
+    "fact_finder": "Malkovich won Venice and several critics prizes (Philadelphia, Georgia, Minnesota) and is about 80% with Gold Derby forecasters; Andrew Scott is the main rival. A betting preview naming him favourite was seen by accident.",
+    "optimist": "One tally has him leading critics prizes with 21 wins to 9 for Andrew Scott, and a forecaster calls him the clearest acting favourite.",
+    "skeptic": "Leads the critics' awards with about 21 wins to Andrew Scott's nine; Scott took LA and Washington, so an upset is live."
+   },
+   "conf": {
+    "fact_finder": "high",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q17",
+   "ticker": "KXCRITICSDRAMAACTR-27-EROS",
+   "title": "Critics Choice Awards: Best Actress in a Drama Series",
+   "yes_means": "Emmy Rossum",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.71,
+   "ask": 0.75,
+   "bid_frozen": 0.71,
+   "ask_frozen": 0.75,
+   "p": {
+    "fact_finder": 0.61,
+    "optimist": 0.1,
+    "skeptic": 0.6
+   },
+   "why": {
+    "fact_finder": "Nominated for Furious; Gold Derby forecasters have Rossum about 68% to Keri Russell's 30%, while one crowd ballot has Russell ahead.",
+    "optimist": "She is one of six nominees for Furious, but found no sign she is ahead of Russell, Coon or Infiniti.",
+    "skeptic": "Expert and user forecasts put Rossum (Furious) ahead at about two in three, with Keri Russell the clear threat."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q18",
+   "ticker": "KXCRITICSASPLAY-27-INV",
+   "title": "Critics Choice Awards: Best Adapted Screenplay",
+   "yes_means": "The Invite",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.67,
+   "ask": 0.69,
+   "bid_frozen": 0.67,
+   "ask_frozen": 0.69,
+   "p": {
+    "fact_finder": 0.82,
+    "optimist": 0.17,
+    "skeptic": 0.56
+   },
+   "why": {
+    "fact_finder": "The Invite won adapted screenplay at Chicago, Toronto and Las Vegas, and Gold Derby forecasters have it at 85%; The Odyssey and La Bola Negra are the rivals.",
+    "optimist": "Nominated, but faces The Odyssey, Project Hail Mary and La Bola Negra, all with more nominations.",
+    "skeptic": "Forecast winner and a Chicago critics co-winner, but Best Picture heavyweight The Odyssey and La Bola Negra could sweep it."
+   },
+   "conf": {
+    "fact_finder": "high",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q19",
+   "ticker": "KXCRITICSCOM-27-INV",
+   "title": "Critics Choice Awards: Best Comedy",
+   "yes_means": "The Invite",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.63,
+   "ask": 0.64,
+   "bid_frozen": 0.63,
+   "ask_frozen": 0.64,
+   "p": {
+    "fact_finder": 0.64,
+    "optimist": 0.58,
+    "skeptic": 0.67
+   },
+   "why": {
+    "fact_finder": "Predicted winner at Gold Derby and a blogger's list, but the category is called unpredictable, with fellow Best Picture nominee Wild Horse Nine close.",
+    "optimist": "The Invite is a Best Picture nominee with six nominations, which usually helps in comedy; I could not confirm the full comedy field.",
+    "skeptic": "Best Picture nominee and the general favourite; Wild Horse Nine, also a Best Picture nominee, is the main danger."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q20",
+   "ticker": "KXCRITICSCOST-27-ODY",
+   "title": "Critics Choice Awards: Best Costume Design",
+   "yes_means": "The Odyssey",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.4,
+   "ask": 0.41,
+   "bid_frozen": 0.4,
+   "ask_frozen": 0.41,
+   "p": {
+    "fact_finder": 0.61,
+    "optimist": 0.36,
+    "skeptic": 0.52
+   },
+   "why": {
+    "fact_finder": "Gold Derby forecasters have The Odyssey at 68%, but I Love Boosters won at Los Angeles and Wicker at San Diego.",
+    "optimist": "The Odyssey has a record 19 nominations, but Dune: Part Three and period films are strong costume rivals; no expert consensus found.",
+    "skeptic": "Won St. Louis and is the general pick from a 19-nomination film, but Dune, Wuthering Heights and I Love Boosters (LA winner) are real rivals."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q21",
+   "ticker": "KXCRITICSFOREIGN-27-LAB",
+   "title": "Critics Choice Awards: Best Foreign Language Film",
+   "yes_means": "La Bola Negra",
+   "group": "critics",
+   "decided": "2027-01-04T15:00:00Z",
+   "status": "active",
+   "bid": 0.73,
+   "ask": 0.75,
+   "bid_frozen": 0.73,
+   "ask_frozen": 0.75,
+   "p": {
+    "fact_finder": 0.82,
+    "optimist": 0.64,
+    "skeptic": 0.73
+   },
+   "why": {
+    "fact_finder": "Gold Derby forecasters have it about 92% and it has 11 nominations, though critics groups split their foreign film prizes (All of a Sudden, Possible Love, La Gradiva).",
+    "optimist": "11 nominations, a record for a non-English film, including Best Picture; Possible Love is a real rival with several critics prizes. Saw a hint of a related Oscar market by accident.",
+    "skeptic": "Most-nominated non-English film in Critics Choice history and the forecast winner; Possible Love (LA best film) is the upset risk."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": true,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q22",
+   "ticker": "KXCRITICSPIC-27-YOU",
+   "title": "Critics Choice Awards: Best Picture",
+   "yes_means": "You Can See Everything",
+   "group": "critics",
+   "decided": "2027-01-04T15:00:00Z",
+   "status": "active",
+   "bid": 0.72,
+   "ask": 0.73,
+   "bid_frozen": 0.72,
+   "ask_frozen": 0.73,
+   "p": {
+    "fact_finder": 0.54,
+    "optimist": 0.02,
+    "skeptic": 0.36
+   },
+   "why": {
+    "fact_finder": "This documentary won best picture at San Diego, Seattle, Phoenix, New Jersey, Oklahoma and UK critics, but The Odyssey has a record 19 nominations and is Gold Derby's pick. Market prices were seen by accident and not used.",
+    "optimist": "It is a documentary with many critics prizes but is not among the Best Picture nominees.",
+    "skeptic": "Won New York, Chicago, Boston, Toronto and others, but it is a documentary and expert forecasters favour the 19-nomination Odyssey with this more industry-minded group."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "high",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": false,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q23",
+   "ticker": "KXCRITICSPROD-27-BAC",
+   "title": "Critics Choice Awards: Best Production Design",
+   "yes_means": "Backrooms",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.19,
+   "ask": 0.23,
+   "bid_frozen": 0.19,
+   "ask_frozen": 0.23,
+   "p": {
+    "fact_finder": 0.14,
+    "optimist": 0.08,
+    "skeptic": 0.14
+   },
+   "why": {
+    "fact_finder": "Backrooms won production design at Los Angeles, but The Odyssey is the clear expert favourite (about 82% to 13%).",
+    "optimist": "Confirmed nominee with much-praised sets, but The Odyssey and Dune: Part Three are far bigger contenders.",
+    "skeptic": "Won LA critics and is nominated, but The Odyssey is the forecast winner and Dune is also strong."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q24",
+   "ticker": "KXCRITICSSCORE-27-ODY",
+   "title": "Critics Choice Awards: Best Score",
+   "yes_means": "The Odyssey",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.36,
+   "ask": 0.4,
+   "bid_frozen": 0.36,
+   "ask_frozen": 0.4,
+   "p": {
+    "fact_finder": 0.74,
+    "optimist": 0.47,
+    "skeptic": 0.45
+   },
+   "why": {
+    "fact_finder": "Göransson's score is the consensus pick; Behemoth! and You Can See Everything are the possible upsets.",
+    "optimist": "Goransson won this award last year and the film leads nominations; Dune: Part Three and Project Hail Mary are strong rivals.",
+    "skeptic": "Goransson is a forecast winner, but Behemoth! won the score prize at LA, Washington and St. Louis."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q25",
+   "ticker": "KXCRITICSSUPACTO-27-PGIA",
+   "title": "Critics Choice Awards: Best Supporting Actor",
+   "yes_means": "Paul Giamatti",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.4,
+   "ask": 0.41,
+   "bid_frozen": 0.4,
+   "ask_frozen": 0.41,
+   "p": {
+    "fact_finder": 0.41,
+    "optimist": 0.28,
+    "skeptic": 0.24
+   },
+   "why": {
+    "fact_finder": "Giamatti won at Chicago and Dallas, but Gold Derby forecasters have Andrew Garfield (Artificial) ahead, 51% to 37%.",
+    "optimist": "Nominated for The Debut and a two-time Critics Choice film winner, but the field includes Rockwell, Leguizamo and Pattinson with no clear leader found.",
+    "skeptic": "Nominated for The Debut, but Andrew Garfield is the forecast winner and Leguizamo and Rockwell also have critics' support."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q26",
+   "ticker": "KXCRITICSLSERIESSUPACTO-27-HLEE",
+   "title": "Critics Choice Awards: Best Supporting Actor in a Limited Series or Movie Made for Television",
+   "yes_means": "Hoon Lee",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.52,
+   "ask": 0.57,
+   "bid_frozen": 0.52,
+   "ask_frozen": 0.57,
+   "p": {
+    "fact_finder": 0.06,
+    "optimist": 0.24,
+    "skeptic": 0.19
+   },
+   "why": {
+    "fact_finder": "Nominated for East of Eden alongside co-star Mike Faist, but forecasters favour David Harbour or Charles Melton.",
+    "optimist": "One of six nominees with standout reviews for East of Eden, but shares the category with castmate Mike Faist plus Harbour and Melton.",
+    "skeptic": "Nominated and praised for East of Eden, but co-star Mike Faist may split votes and Harbour and Melton rate well; forecasts give him roughly one in five or less."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q27",
+   "ticker": "KXCRITICSSUPACTR-27-AMA",
+   "title": "Critics Choice Awards: Best Supporting Actress",
+   "yes_means": "Amanda Seyfried",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.61,
+   "ask": 0.62,
+   "bid_frozen": 0.61,
+   "ask_frozen": 0.62,
+   "p": {
+    "fact_finder": 0.8,
+    "optimist": 0.02,
+    "skeptic": 0.7
+   },
+   "why": {
+    "fact_finder": "Nominated for You Can See Everything and about 85% with Gold Derby forecasters; The Odyssey has two nominees who may split its votes.",
+    "optimist": "Four nominees found (Cruz, Hathaway, Morton, Okamoto) do not include her, and no search linked her to this race.",
+    "skeptic": "Clear forecast favourite; risks are Okonedo (LA and Chicago winner) and Samantha Morton from The Odyssey."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q28",
+   "ticker": "KXCRITICSVIS-27-PRO",
+   "title": "Critics Choice Awards: Best Visual Effects",
+   "yes_means": "Project Hail Mary",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.23,
+   "ask": 0.24,
+   "bid_frozen": 0.23,
+   "ask_frozen": 0.24,
+   "p": {
+    "fact_finder": 0.24,
+    "optimist": 0.04,
+    "skeptic": 0.15
+   },
+   "why": {
+    "fact_finder": "Nominated, but experts pick Dune: Part Three, whose first two parts both won this award; The Odyssey also beat it at San Diego.",
+    "optimist": "The one visual effects nominee list I found omits Project Hail Mary, so it probably cannot win.",
+    "skeptic": "The Odyssey won St. Louis effects and is the forecast winner, with Dune also strong; no effects win found for Project Hail Mary."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q29",
+   "ticker": "KXGGWINNER-SACTR27-PCRU",
+   "title": "Golden Globe Winner:  Best Supporting Actress in a Motion Picture",
+   "yes_means": "Penélope Cruz",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.44,
+   "ask": 0.47,
+   "bid_frozen": 0.44,
+   "ask_frozen": 0.47,
+   "p": {
+    "fact_finder": 0.5,
+    "optimist": 0.46,
+    "skeptic": 0.4
+   },
+   "why": {
+    "fact_finder": "Cruz (The Invite) leads Gold Derby's forecasts, but Hathaway and Morton are close and no critics-group win for her turned up.",
+    "optimist": "Gold Derby favourite for The Invite with several critics wins, but one crowd poll had her level with Anne Hathaway and other names lead the critics tally.",
+    "skeptic": "Cruz (The Invite) shared the Gotham supporting prize and the film has 7 nominations, but Anne Hathaway (The Odyssey) won Dallas-Fort Worth and is a strong rival."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q30",
+   "ticker": "KXGGWINNER-DACTR27-JDOY",
+   "title": "Golden Globe Winner: Best Actress in a Motion Picture – Drama",
+   "yes_means": "Jeon Do-yeon",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.71,
+   "ask": 0.75,
+   "bid_frozen": 0.71,
+   "ask_frozen": 0.75,
+   "p": {
+    "fact_finder": 0.37,
+    "optimist": 0.67,
+    "skeptic": 0.33
+   },
+   "why": {
+    "fact_finder": "Won New York Film Critics best actress for Possible Love and is a leading forecaster pick, but Hueller, Efira and Reinsve are live.",
+    "optimist": "Won New York and Los Angeles critics prizes; 16 of 19 pundits in one tally pick her, with Sandra Huller next.",
+    "skeptic": "Shared the LAFCA lead prize for Possible Love, but faces Huller, Reinsve, Blunt, Seydoux and Efira with no clear Globe favourite reported."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q31",
+   "ticker": "KXGGWINNER-DIR27-CNOL",
+   "title": "Golden Globe Winner: Best Director",
+   "yes_means": "Christopher Nolan",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.75,
+   "ask": 0.79,
+   "bid_frozen": 0.75,
+   "ask_frozen": 0.79,
+   "p": {
+    "fact_finder": 0.66,
+    "optimist": 0.71,
+    "skeptic": 0.5
+   },
+   "why": {
+    "fact_finder": "Nolan is the top forecaster pick and his film leads with nine nominations; the La Bola Negra directors, who won at Cannes, are the main threat.",
+    "optimist": "Leads critics groups with about 20 director wins and is the Gold Derby pick; the La Bola Negra duo is the main threat. Saw a market price by accident.",
+    "skeptic": "The Odyssey leads with 9 nominations and Nolan is the widely tipped name, but LAFCA chose Hamaguchi and the La Bola Negra directors shared the Cannes prize. Saw Oscar director market price in a search result; not used."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": true,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q32",
+   "ticker": "KXGGWINNER-DRA27-ODY",
+   "title": "Golden Globe Winner: Best Motion Picture - Drama",
+   "yes_means": "The Odyssey",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.53,
+   "ask": 0.54,
+   "bid_frozen": 0.53,
+   "ask_frozen": 0.54,
+   "p": {
+    "fact_finder": 0.47,
+    "optimist": 0.58,
+    "skeptic": 0.42
+   },
+   "why": {
+    "fact_finder": "Leads with nine nominations but missed screenplay; La Bola Negra (seven nominations) is a strong rival with an international voting body.",
+    "optimist": "Most nominated film (9) and about 73% on Gold Derby, but La Bola Negra suits the international voters. Saw market prices by accident.",
+    "skeptic": "Nomination leader with 9, but the major critics' top prizes went elsewhere and La Bola Negra (7 nominations) suits the international voters. Saw a betting comparison by accident; not used."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": true,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q33",
+   "ticker": "KXGGWINNER-COM27-INV",
+   "title": "Golden Globe Winner: Best Motion Picture - Musical or Comedy",
+   "yes_means": "The Invite",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.5,
+   "ask": 0.54,
+   "bid_frozen": 0.5,
+   "ask_frozen": 0.54,
+   "p": {
+    "fact_finder": 0.66,
+    "optimist": 0.69,
+    "skeptic": 0.42
+   },
+   "why": {
+    "fact_finder": "Seven nominations and about 75% in Gold Derby's forecast, with Wild Horse Nine the main rival.",
+    "optimist": "Gold Derby about 75%, with seven nominations; Wild Horse Nine is the main rival.",
+    "skeptic": "Won Gotham best feature and has 7 nominations, but Project Hail Mary (National Board of Review winner), Wild Horse Nine and The Debut are real rivals."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q34",
+   "ticker": "KXGGWINNER-NEL27-LAB",
+   "title": "Golden Globe Winner: Best Motion Picture – Non-English Language",
+   "yes_means": "La Bola Negra",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.7,
+   "ask": 0.74,
+   "bid_frozen": 0.7,
+   "ask_frozen": 0.74,
+   "p": {
+    "fact_finder": 0.73,
+    "optimist": 0.86,
+    "skeptic": 0.5
+   },
+   "why": {
+    "fact_finder": "Clear forecaster favourite, with seven nominations including drama picture, director and screenplay; Fatherland is runner-up.",
+    "optimist": "Clear expert favourite with seven nominations and a contender for Best Drama; Possible Love and Fatherland are the threats.",
+    "skeptic": "Most-nominated non-English film with 7, but Possible Love won LAFCA best picture, and Fjord and All of a Sudden are also in the drama race."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q35",
+   "ticker": "KXGGWINNER-SCORE27-THE",
+   "title": "Golden Globe Winner: Best Original Score - Motion Picture",
+   "yes_means": "The Odyssey",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.62,
+   "ask": 0.66,
+   "bid_frozen": 0.62,
+   "ask_frozen": 0.66,
+   "p": {
+    "fact_finder": 0.62,
+    "optimist": 0.48,
+    "skeptic": 0.5
+   },
+   "why": {
+    "fact_finder": "Ludwig Goransson's score is Gold Derby's predicted winner for the most-nominated film.",
+    "optimist": "Gold Derby pick for Ludwig Goransson, but Behemoth! leads critics groups and Dune: Part Three is a rival. Saw a market favourite by accident.",
+    "skeptic": "Goransson is a strong name on the most-nominated film, but he won last year and faces Zimmer, Pemberton and others; no score precursor results found."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": true,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q36",
+   "ticker": "KXGGWINNER-SCR27-INV",
+   "title": "Golden Globe Winner: Best Screenplay",
+   "yes_means": "The Invite",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.46,
+   "ask": 0.47,
+   "bid_frozen": 0.46,
+   "ask_frozen": 0.47,
+   "p": {
+    "fact_finder": 0.18,
+    "optimist": 0.4,
+    "skeptic": 0.25
+   },
+   "why": {
+    "fact_finder": "Forecasters favour Wild Horse Nine and La Bola Negra for screenplay, and McDonagh has won this award before.",
+    "optimist": "Gold Derby and a crowd poll lean to The Invite, but Martin McDonagh is a past Globe screenplay winner. Saw a rival's betting price by accident.",
+    "skeptic": "Possible Love won LAFCA and Gotham screenplay and Wild Horse Nine won the National Board of Review original screenplay; The Invite has shown no screenplay win in what I found."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": true,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q37",
+   "ticker": "KXGGWINNER-SACTO27-PGIA",
+   "title": "Golden Globe Winner: Best Supporting Actor in a Motion Picture",
+   "yes_means": "Paul Giamatti",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.42,
+   "ask": 0.46,
+   "bid_frozen": 0.42,
+   "ask_frozen": 0.46,
+   "p": {
+    "fact_finder": 0.42,
+    "optimist": 0.42,
+    "skeptic": 0.24
+   },
+   "why": {
+    "fact_finder": "Giamatti (The Debut) leads Gold Derby's forecast at about 39%, with Andrew Garfield next at about 30%.",
+    "optimist": "Gold Derby pick and critics leader with about 9 groups, but Guitarricadelafuente, Leguizamo and Garfield split a close race.",
+    "skeptic": "Six nominees (Garfield, Giamatti, Guitarricadelafuente, Leguizamo, Norton, Rockwell) and no frontrunner evidence found; slightly above an even split."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q38",
+   "ticker": "KXGGWINNER-BOX27-YOU",
+   "title": "Golden Globe Winner: Cinematic and Box Office Achievement",
+   "yes_means": "You Can See Everything",
+   "group": "globes",
+   "decided": "2027-01-11T04:59:00Z",
+   "status": "active",
+   "bid": 0.56,
+   "ask": 0.6,
+   "bid_frozen": 0.56,
+   "ask_frozen": 0.6,
+   "p": {
+    "fact_finder": 0.16,
+    "optimist": 0.5,
+    "skeptic": 0.45
+   },
+   "why": {
+    "fact_finder": "New York critics' best film and this is its only eligible category, but no documentary has won it and The Odyssey looks the stronger pick.",
+    "optimist": "Gold Derby pick and a critics favourite; The Odyssey and Obsession are live rivals. Saw a market price by accident.",
+    "skeptic": "Year's top critics' film (NYFCC) and this is its only Globe nomination, but it grossed only about $120-127M against far bigger hits. Saw a market price by accident; not used."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": true,
+    "optimist": true,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q39",
+   "ticker": "KXCCCOUNT-03JAN27INV-2",
+   "title": "How many awards will The Invite win at the 32nd Critics Choice Awards?",
+   "yes_means": "At least 2",
+   "group": "critics",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.55,
+   "ask": 0.6,
+   "bid_frozen": 0.55,
+   "ask_frozen": 0.6,
+   "p": {
+    "fact_finder": 0.6,
+    "optimist": 0.25,
+    "skeptic": 0.43
+   },
+   "why": {
+    "fact_finder": "Favourite in both adapted screenplay (about 82%) and comedy (about 64%), with outside chances in acting categories.",
+    "optimist": "Six nominations; comedy is a likely win, but a second needs an upset in screenplay, actress or supporting actress (Cruz).",
+    "skeptic": "Six nominations, realistically only comedy and adapted screenplay are winnable, so it needs both; the two are positively linked."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q40",
+   "ticker": "KXGGCOUNT-10JAN27WHN-2",
+   "title": "How many awards will Wild Horse Nine win at the 84th Golden Globe Awards?",
+   "yes_means": "At least 2",
+   "group": "globes",
+   "decided": "2027-01-10T15:00:00Z",
+   "status": "active",
+   "bid": 0.53,
+   "ask": 0.55,
+   "bid_frozen": 0.53,
+   "ask_frozen": 0.55,
+   "p": {
+    "fact_finder": 0.37,
+    "optimist": 0.42,
+    "skeptic": 0.37
+   },
+   "why": {
+    "fact_finder": "Five nominations; Malkovich (Venice and New York critics best actor) is strong and screenplay is live, but both or a picture upset are needed.",
+    "optimist": "Five nominations; Malkovich is a strong favourite, so it needs one more from screenplay, comedy film or Rockwell.",
+    "skeptic": "Malkovich looks strong for comedy actor after Gotham and National Board of Review wins, but a second win (screenplay, comedy picture or Rockwell) is needed from contested races."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": true
+   }
+  },
+  {
+   "id": "Q41",
+   "ticker": "KXNETFLIXTOPVIEWSTV-27JAN04-12",
+   "title": "How many views will the #1 Show on Netflix have this week?",
+   "yes_means": "At least 12 million",
+   "group": "netflix",
+   "decided": "2027-01-05T15:00:00Z",
+   "status": "active",
+   "bid": 0.67,
+   "ask": 0.69,
+   "bid_frozen": 0.67,
+   "ask_frozen": 0.69,
+   "p": {
+    "fact_finder": 0.65,
+    "optimist": 0.49,
+    "skeptic": 0.66
+   },
+   "why": {
+    "fact_finder": "Emily in Paris S6 opened with 12.7M views in four days; S5 went from 13.5M to 13.3M in week two, so about 12.5M is likely.",
+    "optimist": "Emily in Paris season 6 opened to 12.7M in four days; season 5 held at 13.3M in week two, but a drop of over 6% would miss. The Twin adds a small extra path.",
+    "skeptic": "Emily in Paris S6 opened at 12.7M and S5 barely fell in week two (13.5M to 13.3M); The Twin, out Jan 1, gives a second path, though with only three days."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "medium"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q42",
+   "ticker": "KXRT-PEN-17",
+   "title": "Pendulum · Rotten Tomatoes score",
+   "yes_means": "Above 17",
+   "group": "Q42",
+   "decided": "2027-01-04T15:00:00Z",
+   "status": "active",
+   "bid": 0.74,
+   "ask": 0.75,
+   "bid_frozen": 0.74,
+   "ask_frozen": 0.75,
+   "p": {
+    "fact_finder": 0.66,
+    "optimist": 0.51,
+    "skeptic": 0.33
+   },
+   "why": {
+    "fact_finder": "Latest score found was 19% from 31 reviews, after earlier readings of 6% to 17%; a few more rotten reviews could take it to 17.",
+    "optimist": "Reported at 17% from 23 reviews, up from 6% of 17 earlier, so one more positive review would clear the line; an undated report says about 19%.",
+    "skeptic": "One outlet reported an early 10% score and reviews are mostly poor, but the review count was unknown and a few kinder reviews could lift it above 17."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q43",
+   "ticker": "KXAMZNCC-05JAN27B-T107",
+   "title": "Amazon credit card spend growth in December 2026",
+   "yes_means": "Above 107",
+   "group": "card and foot traffic",
+   "decided": "2027-01-05T15:00:00Z",
+   "status": "active",
+   "bid": 0.22,
+   "ask": 0.25,
+   "bid_frozen": 0.22,
+   "ask_frozen": 0.25,
+   "p": {
+    "fact_finder": 0.5,
+    "optimist": 0.48,
+    "skeptic": 0.5
+   },
+   "why": {
+    "fact_finder": "Guess: no Carbon Arc history found. General card spending is up about 4-5% and Amazon usually grows faster, which puts it near the threshold.",
+    "optimist": "No Carbon Arc Amazon reading found; overall card spending was up about 5% in November and Amazon growth was reported slowing. Mostly a guess.",
+    "skeptic": "Guess: no Carbon Arc readings found; general card spending is up about 5% and the threshold sits mid-range."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q44",
+   "ticker": "KXDKSCC-05JAN27B-T84P5",
+   "title": "Dick's Sporting Goods credit card spend growth in December 2026",
+   "yes_means": "Above 84.5",
+   "group": "card and foot traffic",
+   "decided": "2027-01-05T15:00:00Z",
+   "status": "active",
+   "bid": 0.71,
+   "ask": 0.74,
+   "bid_frozen": 0.71,
+   "ask_frozen": 0.74,
+   "p": {
+    "fact_finder": 0.65,
+    "optimist": 0.17,
+    "skeptic": 0.6
+   },
+   "why": {
+    "fact_finder": "Guess: no Carbon Arc history found. The threshold is low within the listed range, which suggests a central value in the upper 80s.",
+    "optimist": "Carbon Arc preliminary reading was 82.2 for Dec 1-25 (fact quoted in a search summary of a market page; no price seen); Dec 26-31 would have to be much stronger to pass 84.5.",
+    "skeptic": "Guess: no Carbon Arc readings found; the threshold is toward the low end of the listed options."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q45",
+   "ticker": "KXMCDFT-06JAN27-T108P5",
+   "title": "McDonald's foot traffic growth in December 2026",
+   "yes_means": "Above 108.5",
+   "group": "card and foot traffic",
+   "decided": "2027-01-06T15:00:00Z",
+   "status": "active",
+   "bid": 0.21,
+   "ask": 0.24,
+   "bid_frozen": 0.22,
+   "ask_frozen": 0.24,
+   "p": {
+    "fact_finder": 0.38,
+    "optimist": 0.52,
+    "skeptic": 0.34
+   },
+   "why": {
+    "fact_finder": "Mostly a guess: no Carbon Arc history found. Placer.ai showed 2026 visits trailing 2025 from March, but early December promotions were strong; +8.5% is a high bar.",
+    "optimist": "No Carbon Arc reading found. Placer.ai had the Dec 1 promo launch slightly below last year's visits, but the closely spaced options near 108.5-111.5 hint at a high running reading. Mostly a guess.",
+    "skeptic": "No Carbon Arc readings found; Placer.ai shows roughly flat to lower McDonald's visits in 2026 and a tough Grinch meal comparison last December."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q46",
+   "ticker": "KXHORMUZMAX-27JAN03-JAN01",
+   "title": "Peak Strait of Hormuz traffic day? (12/28 - 1/3)",
+   "yes_means": "January 1",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.33,
+   "ask": 0.37,
+   "bid_frozen": 0.33,
+   "ask_frozen": 0.37,
+   "p": {
+    "fact_finder": 0.13,
+    "optimist": 0.13,
+    "skeptic": 0.12
+   },
+   "why": {
+    "fact_finder": "Guess: base rate of one in seven days, trimmed slightly because ties split the payout.",
+    "optimist": "Near a one-in-seven guess: daily PortWatch counts are only about 1 to 4, ties split the payout, and no Jan 1 count is known.",
+    "skeptic": "About a one-in-seven base rate, trimmed for the holiday and for tie splitting at very low counts."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q47",
+   "ticker": "KXHORMUZPEAK-27JAN03-T3",
+   "title": "Peak traffic through the Strait of Hormuz? (12/28 - 1/3)",
+   "yes_means": "Above 3",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.63,
+   "ask": 0.65,
+   "bid_frozen": 0.62,
+   "ask_frozen": 0.65,
+   "p": {
+    "fact_finder": 0.85,
+    "optimist": 0.86,
+    "skeptic": 0.74
+   },
+   "why": {
+    "fact_finder": "PortWatch logged 3 transits on both Dec 20 and Dec 27; at roughly 2.5-3 a day, a seven-day peak of 4 or more is likely.",
+    "optimist": "PortWatch daily peaks were 8, 12 and 4 in the December weeks with daily data found; at 2.5-3 a day, seven days all at 3 or less is unlikely.",
+    "skeptic": "PortWatch showed only 1 transit on Dec 13 and 3 on Dec 20, but the best of seven days at a 2 to 3 a day average usually reaches 4 or more."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q48",
+   "ticker": "KXBABELMANDEBWEEKLY-27JAN03-T195",
+   "title": "Traffic through the Bab el-Mandeb Strait? (12/28 - 1/3)",
+   "yes_means": "Above 195",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.43,
+   "ask": 0.48,
+   "bid_frozen": 0.43,
+   "ask_frozen": 0.48,
+   "p": {
+    "fact_finder": 0.47,
+    "optimist": 0.42,
+    "skeptic": 0.45
+   },
+   "why": {
+    "fact_finder": "Mostly a guess: no December PortWatch figure found. Lloyd's List counted a rising 320 in mid-November on a broader method; the holiday week may be slower.",
+    "optimist": "Recent PortWatch weeks were about 184, 200 and 191 (26.3, 28.6, 27.3 a day); slow Red Sea return helps, holiday week may not.",
+    "skeptic": "Needs 28 a day; an undated PortWatch snapshot showed about 26, and Houthi threats and the holiday week weigh on traffic."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q49",
+   "ticker": "KXPANAMAWEEKLY-27JAN03-T205",
+   "title": "Traffic through the Panama Canal? (12/28 - 1/3)",
+   "yes_means": "Above 205",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.33,
+   "ask": 0.34,
+   "bid_frozen": 0.33,
+   "ask_frozen": 0.35,
+   "p": {
+    "fact_finder": 0.45,
+    "optimist": 0.37,
+    "skeptic": 0.34
+   },
+   "why": {
+    "fact_finder": "Canal Authority oceangoing transits averaged 33.6 a day in November with 33 slots, but PortWatch counts may run lower and New Year weeks slow; YES needs over 29.3 a day.",
+    "optimist": "Week to Dec 27 averaged about 30 a day (about 210), but the 30-day average was 27.8 (about 195) and a mid-November week was 197.",
+    "skeptic": "Needs over 29 a day; an undated PortWatch snapshot showed about 28 a day, 14% down on the year, with El Nino slot limits in place."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q50",
+   "ticker": "KXHORMUZWEEKLY-27JAN03-T15",
+   "title": "Traffic through the Strait of Hormuz? (12/28 - 1/3)",
+   "yes_means": "Above 15",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.19,
+   "ask": 0.24,
+   "bid_frozen": 0.19,
+   "ask_frozen": 0.24,
+   "p": {
+    "fact_finder": 0.63,
+    "optimist": 0.68,
+    "skeptic": 0.48
+   },
+   "why": {
+    "fact_finder": "PortWatch readings of 3 on Dec 20 and Dec 27 suggest a weekly total of roughly 14-21.",
+    "optimist": "PortWatch weeks in December were about 20, 26, 26 and 17, and November averaged 2.7 a day (about 19); the latest week was weak and a tanker was hit Dec 28.",
+    "skeptic": "Needs more than 2.1 a day; the PortWatch days found were 1 (Dec 13) and 3 (Dec 20), so it is near a coin flip."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q51",
+   "ticker": "KXSUEZWEEKLY-27JAN03-T290",
+   "title": "Traffic through the Suez Canal? (12/28 - 1/3)",
+   "yes_means": "Above 290",
+   "group": "ships",
+   "decided": "2027-01-05T21:00:00Z",
+   "status": "active",
+   "bid": 0.51,
+   "ask": 0.52,
+   "bid_frozen": 0.51,
+   "ask_frozen": 0.52,
+   "p": {
+    "fact_finder": 0.72,
+    "optimist": 0.7,
+    "skeptic": 0.76
+   },
+   "why": {
+    "fact_finder": "Lloyd's List counted 318 Suez transits for Nov 16-22 and 305 in late October; PortWatch differs somewhat and the holiday week may be slower.",
+    "optimist": "Recent PortWatch weeks were about 298 and 301, with 323 in mid-November, and container lines are returning; New Year's week could dip.",
+    "skeptic": "Needs 41.4 a day; an undated PortWatch snapshot showed about 44 a day and carriers are returning, though the holiday week could dip."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "medium",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q52",
+   "ticker": "KXOPENSOURCESHARE-04JAN27-T70P5",
+   "title": "Open-weight share of token volume for Jan 4, 2027 (Vercel)",
+   "yes_means": "Above 70.5%",
+   "group": "ai usage",
+   "decided": "2027-01-05T15:00:00Z",
+   "status": "active",
+   "bid": 0.27,
+   "ask": 0.32,
+   "bid_frozen": 0.27,
+   "ask_frozen": 0.32,
+   "p": {
+    "fact_finder": 0.14,
+    "optimist": 0.12,
+    "skeptic": 0.2
+   },
+   "why": {
+    "fact_finder": "Open-weight share ended November at 62% (another analysis says 66% for the month) after a September peak above 75%; no late December daily figure found.",
+    "optimist": "Open-weight share ended November at 62% (66% in another report); it topped 75% in September, so it is possible, but no late December daily figure was found.",
+    "skeptic": "Open-weight share was 62% to 66% in November, below the September peak above 75%; no early January daily data found."
+   },
+   "conf": {
+    "fact_finder": "medium",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  },
+  {
+   "id": "Q53",
+   "ticker": "KXOPENVREQ-02JAN27-T16P2",
+   "title": "OpenAI’s share of requests for Jan 2, 2027 (Vercel)",
+   "yes_means": "Above 16.2%",
+   "group": "ai usage",
+   "decided": "2027-01-03T15:00:00Z",
+   "status": "active",
+   "bid": 0.74,
+   "ask": 0.75,
+   "bid_frozen": 0.74,
+   "ask_frozen": 0.75,
+   "p": {
+    "fact_finder": 0.7,
+    "optimist": 0.7,
+    "skeptic": 0.67
+   },
+   "why": {
+    "fact_finder": "Guess: no OpenAI request share found. The threshold is near the bottom of the listed range, which suggests the recent share is higher.",
+    "optimist": "No daily request share found for OpenAI (only an undated 12.8% of tokens); 16.2% is near the bottom of the listed options. Mostly a guess.",
+    "skeptic": "Guess: no OpenAI request share found, only token and spend shares; the threshold is near the low end of the listed options."
+   },
+   "conf": {
+    "fact_finder": "low",
+    "optimist": "low",
+    "skeptic": "low"
+   },
+   "saw": {
+    "fact_finder": false,
+    "optimist": false,
+    "skeptic": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,128 @@
+[
+ {
+  "id": "Q05",
+  "p_yes": 0.44,
+  "confidence": "low",
+  "why": "No. 6 on the Jan 2 chart; the week includes Christmas Day but current hits return, and the Jan 9, 2021 chart (similar calendar) saw holiday songs slide.",
+  "saw_price": false
+ },
+ {
+  "id": "Q06",
+  "p_yes": 0.27,
+  "confidence": "low",
+  "why": "No. 5 on the Jan 2 chart, so it must slip 2 to 5 places; plausible as current hits return, but holding 5 or 6 looks likelier. Saw a related top-10 market price by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q07",
+  "p_yes": 0.28,
+  "confidence": "low",
+  "why": "No. 7 on the Jan 2 chart; a fall out of the top 10 is plausible as post-Christmas days dominate the week, but 7 to 10 is likelier.",
+  "saw_price": false
+ },
+ {
+  "id": "Q08",
+  "p_yes": 0.27,
+  "confidence": "medium",
+  "why": "Daily US No. 2 on Dec 30 and Jan 1 behind Emily in Paris, but views split across four seasons and The Twin, Raising the Cannons and Raw compete.",
+  "saw_price": false
+ },
+ {
+  "id": "Q09",
+  "p_yes": 0.22,
+  "confidence": "low",
+  "why": "One of five finalists in a player vote with no result found; Red Dead 2, Baldur's Gate 3 and The Witcher 3 are all strong with Steam voters.",
+  "saw_price": false
+ },
+ {
+  "id": "Q29",
+  "p_yes": 0.46,
+  "confidence": "medium",
+  "why": "Gold Derby favourite for The Invite with several critics wins, but one crowd poll had her level with Anne Hathaway and other names lead the critics tally.",
+  "saw_price": false
+ },
+ {
+  "id": "Q30",
+  "p_yes": 0.67,
+  "confidence": "medium",
+  "why": "Won New York and Los Angeles critics prizes; 16 of 19 pundits in one tally pick her, with Sandra Huller next.",
+  "saw_price": false
+ },
+ {
+  "id": "Q31",
+  "p_yes": 0.71,
+  "confidence": "medium",
+  "why": "Leads critics groups with about 20 director wins and is the Gold Derby pick; the La Bola Negra duo is the main threat. Saw a market price by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q32",
+  "p_yes": 0.58,
+  "confidence": "medium",
+  "why": "Most nominated film (9) and about 73% on Gold Derby, but La Bola Negra suits the international voters. Saw market prices by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q33",
+  "p_yes": 0.69,
+  "confidence": "medium",
+  "why": "Gold Derby about 75%, with seven nominations; Wild Horse Nine is the main rival.",
+  "saw_price": false
+ },
+ {
+  "id": "Q34",
+  "p_yes": 0.86,
+  "confidence": "medium",
+  "why": "Clear expert favourite with seven nominations and a contender for Best Drama; Possible Love and Fatherland are the threats.",
+  "saw_price": false
+ },
+ {
+  "id": "Q35",
+  "p_yes": 0.48,
+  "confidence": "low",
+  "why": "Gold Derby pick for Ludwig Goransson, but Behemoth! leads critics groups and Dune: Part Three is a rival. Saw a market favourite by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q36",
+  "p_yes": 0.4,
+  "confidence": "low",
+  "why": "Gold Derby and a crowd poll lean to The Invite, but Martin McDonagh is a past Globe screenplay winner. Saw a rival's betting price by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q37",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Gold Derby pick and critics leader with about 9 groups, but Guitarricadelafuente, Leguizamo and Garfield split a close race.",
+  "saw_price": false
+ },
+ {
+  "id": "Q38",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "why": "Gold Derby pick and a critics favourite; The Odyssey and Obsession are live rivals. Saw a market price by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q40",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Five nominations; Malkovich is a strong favourite, so it needs one more from screenplay, comedy film or Rockwell.",
+  "saw_price": false
+ },
+ {
+  "id": "Q41",
+  "p_yes": 0.49,
+  "confidence": "medium",
+  "why": "Emily in Paris season 6 opened to 12.7M in four days; season 5 held at 13.3M in week two, but a drop of over 6% would miss. The Twin adds a small extra path.",
+  "saw_price": false
+ },
+ {
+  "id": "Q42",
+  "p_yes": 0.51,
+  "confidence": "low",
+  "why": "Reported at 17% from 23 reviews, up from 6% of 17 earlier, so one more positive review would clear the line; an undated report says about 19%.",
+  "saw_price": false
+ }
+]

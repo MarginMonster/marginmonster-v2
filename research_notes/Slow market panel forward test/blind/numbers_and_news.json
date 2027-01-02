@@ -1,0 +1,323 @@
+[
+ {
+  "id": "Q01",
+  "title": "How many companies will go bankrupt in 2026?",
+  "sub": "In 2026",
+  "yes_means": "Above 750",
+  "rules": "If the number of corporate bankruptcies is greater than 750, then the market resolves to Yes. ",
+  "decided": "2027-01-10T15:00:00Z",
+  "options": [
+   "Above 550",
+   "Above 600",
+   "Above 650",
+   "Above 750",
+   "Above 800",
+   "Above 850",
+   "Above 900",
+   "Above 950",
+   "Above 1,000",
+   "Above 1,050",
+   "Above 1,100",
+   "Above 1,150",
+   "Above 1,200"
+  ]
+ },
+ {
+  "id": "Q02",
+  "title": "Jobs numbers in Dec 2026?",
+  "sub": "In Dec 2026",
+  "yes_means": "Above 75,000",
+  "rules": "If the increase in total non-farm payroll employment is above 75,000 as reported by the Bureau of Labor Statistics Monthly Employment Situation Report for the month of December 2026, then the market resolves to Yes. ",
+  "decided": "2027-01-08T15:00:00Z",
+  "options": [
+   "Above -100,000",
+   "Above -75,000",
+   "Above -50,000",
+   "Above -25,000",
+   "Above 0",
+   "Above 25,000",
+   "Above 50,000",
+   "Above 75,000",
+   "Above 100,000",
+   "Above 125,000",
+   "Above 150,000",
+   "Above 175,000",
+   "Above 200,000"
+  ]
+ },
+ {
+  "id": "Q03",
+  "title": "US gas prices this week",
+  "sub": "On Jan 4, 2027",
+  "yes_means": "Above 3.3400",
+  "rules": "If average regular gas prices for United States are strictly greater than $3.3400 on Jan 4, 2027 according to AAA, then the market resolves to Yes. ",
+  "decided": "2027-01-04T15:00:00Z",
+  "options": [
+   "Above 3.1400",
+   "Above 3.1600",
+   "Above 3.1800",
+   "Above 3.2000",
+   "Above 3.2200",
+   "Above 3.2400",
+   "Above 3.2600",
+   "Above 3.2800",
+   "Above 3.3000",
+   "Above 3.3200",
+   "Above 3.3300",
+   "Above 3.3400",
+   "Above 3.3500",
+   "Above 3.3600"
+  ]
+ },
+ {
+  "id": "Q04",
+  "title": "Unemployment rate in Dec 2026",
+  "sub": "In Dec 2026",
+  "yes_means": "Above 4.0%",
+  "rules": "If the seasonally adjusted unemployment rate (U-3) reported by the Bureau of Labor Statistics in the Employment Situation Report is above 4.0% in December 2026, then the market resolves to Yes. Use the “Unemployment rate” row in Summary Table A (“Household data, seasonally adjusted”) for the reference month. Use the percentage as published to one decimal place in the first official, non-preliminary release.",
+  "decided": "2027-01-08T15:00:00Z",
+  "options": [
+   "Above 3.5%",
+   "Above 3.6%",
+   "Above 3.7%",
+   "Above 3.8%",
+   "Above 3.9%",
+   "Above 4.0%",
+   "Above 4.1%",
+   "Above 4.2%",
+   "Above 4.3%",
+   "Above 4.4%",
+   "Above 4.5%",
+   "Above 4.6%",
+   "Above 4.7%",
+   "Above 4.8%"
+  ]
+ },
+ {
+  "id": "Q43",
+  "title": "Amazon credit card spend growth in December 2026",
+  "sub": "December 2026",
+  "yes_means": "Above 107",
+  "rules": "If the Carbon Arc Prisms growth index for the credit card spend of Amazon for the United States is above 107 index points at December 2026, the market resolves to Yes. This market uses the first Growth value Carbon Arc publishes for Amazon in the United States for each specified completed month in the Historical view of the E-commerce & Marketplaces Credit Card Prism, rounded to one decimal place. Carbon Arc expects the data for December 2026 to be complete by January 5, 2027. If publication is delayed, determination waits for the first completed-month value until expiration. If no reliable value is available by expiration, markets resolve to the last fair price unless a “No data” strike is listed, in which case only that strike resolves to Yes.\n\nThe index measures year-over-year change in credit card spend. An index of 100 means spend equaled the same mon",
+  "decided": "2027-01-05T15:00:00Z",
+  "options": [
+   "Above 84",
+   "Above 95.5",
+   "Above 101.5",
+   "Above 107",
+   "Above 113",
+   "Above 119.5",
+   "Above 127",
+   "Above 144.5"
+  ]
+ },
+ {
+  "id": "Q44",
+  "title": "Dick's Sporting Goods credit card spend growth in December 2026",
+  "sub": "December 2026",
+  "yes_means": "Above 84.5",
+  "rules": "If the Carbon Arc Prisms growth index for the credit card spend of Dick's Sporting Goods for the United States is above 84.5 index points at December 2026, the market resolves to Yes. This market uses the first Growth value Carbon Arc publishes for Dick's Sporting Goods in the United States for each specified completed month in the Historical view of the Athletic Wear Credit Card Prism, rounded to one decimal place. Carbon Arc expects the data for December 2026 to be complete by January 5, 2027. If publication is delayed, determination waits for the first completed-month value until expiration. If no reliable value is available by expiration, markets resolve to the last fair price unless a “No data” strike is listed, in which case only that strike resolves to Yes.\n\nThe index measures year-over-year change in credit card spend. An index of 100 means spend equaled the same ",
+  "decided": "2027-01-05T15:00:00Z",
+  "options": [
+   "Above 81.5",
+   "Above 82.5",
+   "Above 83.5",
+   "Above 84.5",
+   "Above 85.5",
+   "Above 86.5",
+   "Above 87.5",
+   "Above 90.5",
+   "Above 91.5",
+   "Above 93",
+   "Above 94",
+   "Above 95.5",
+   "Above 97",
+   "Above 100"
+  ]
+ },
+ {
+  "id": "Q45",
+  "title": "McDonald's foot traffic growth in December 2026",
+  "sub": "December 2026",
+  "yes_means": "Above 108.5",
+  "rules": "If the Carbon Arc growth index for foot traffic for McDonald's is above 108.5 index points at December 2026, the market resolves to Yes. This market uses the first Growth value Carbon Arc publishes for McDonald's once December 2026 appears as a completed month in the Historical view of the specified Foot Traffic Prism, rounded to one decimal place. Carbon Arc expects the data for December 2026 to be complete by January 6, 2027. If publication is delayed, determination will wait for that value until the market expires. If reliable data is still unavailable at expiration, the contract’s no-data rules apply.\n\nThe index measures year-over-year change in visits for McDonald's. A value of 100 means visits matched the same month last year, 103 means 3% more visits, and 97 means 3% fewer. Carbon Arc calculates the index from its Foot",
+  "decided": "2027-01-06T15:00:00Z",
+  "options": [
+   "Above 93.5",
+   "Above 97",
+   "Above 98.5",
+   "Above 100",
+   "Above 101.5",
+   "Above 103",
+   "Above 105",
+   "Above 108.5",
+   "Above 109.5",
+   "Above 110.5",
+   "Above 111.5"
+  ]
+ },
+ {
+  "id": "Q46",
+  "title": "Peak Strait of Hormuz traffic day? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "January 1",
+  "rules": "If Jan 1, 2027 is the date with the highest number of transit calls through the Strait of Hormuz as reported by the IMF PortWatch in the listed week, then the market resolves to Yes. Daily counts will be evaluated from Dec 28, 2026 to Jan 3, 2027. If multiple days tie for the highest number of transit calls, the market for each tied day will resolve to 1/N, where N is the number of tied days.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "December 28",
+   "December 29",
+   "December 30",
+   "December 31",
+   "January 1",
+   "January 2",
+   "January 3"
+  ]
+ },
+ {
+  "id": "Q47",
+  "title": "Peak traffic through the Strait of Hormuz? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "Above 3",
+  "rules": "If the highest single-day number of transit calls through the Strait of Hormuz as reported by the IMF PortWatch is above 3 from Dec 28, 2026 to Jan 3, 2027, then the market resolves to Yes. The Expiration Value is determined by identifying the highest single-day count from Dec 28, 2026 to Jan 3, 2027.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "Above 2",
+   "Above 3",
+   "Above 4",
+   "Above 5",
+   "Above 6",
+   "Above 7",
+   "Above 8",
+   "Above 9",
+   "Above 10",
+   "Above 12",
+   "Above 14"
+  ]
+ },
+ {
+  "id": "Q48",
+  "title": "Traffic through the Bab el-Mandeb Strait? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "Above 195",
+  "rules": "If the number of transit calls through the Bab el-Mandeb Strait as reported by the IMF PortWatch is above 195 from Dec 28, 2026 to Jan 3, 2027, then the market resolves to Yes. The total is calculated by summing daily counts from Dec 28, 2026 to Jan 3, 2027.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "Above 160",
+   "Above 170",
+   "Above 175",
+   "Above 180",
+   "Above 185",
+   "Above 190",
+   "Above 195",
+   "Above 200",
+   "Above 205",
+   "Above 210",
+   "Above 220",
+   "Above 230"
+  ]
+ },
+ {
+  "id": "Q49",
+  "title": "Traffic through the Panama Canal? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "Above 205",
+  "rules": "If the number of transit calls through the Panama Canal as reported by the IMF PortWatch is above 205 from Dec 28, 2026 to Jan 3, 2027, then the market resolves to Yes. The total is calculated by summing daily counts from Dec 28, 2026 to Jan 3, 2027.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "Above 180",
+   "Above 185",
+   "Above 190",
+   "Above 193",
+   "Above 195",
+   "Above 197",
+   "Above 200",
+   "Above 205",
+   "Above 210",
+   "Above 215",
+   "Above 220"
+  ]
+ },
+ {
+  "id": "Q50",
+  "title": "Traffic through the Strait of Hormuz? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "Above 15",
+  "rules": "If the number of transit calls through the Strait of Hormuz as reported by the IMF PortWatch is above 15 from Dec 28, 2026 to Jan 3, 2027, then the market resolves to Yes. The total is calculated by summing daily counts from Dec 28, 2026 to Jan 3, 2027.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "Above 5",
+   "Above 10",
+   "Above 12",
+   "Above 13",
+   "Above 14",
+   "Above 15",
+   "Above 17",
+   "Above 18",
+   "Above 20",
+   "Above 21",
+   "Above 22",
+   "Above 23",
+   "Above 25",
+   "Above 27"
+  ]
+ },
+ {
+  "id": "Q51",
+  "title": "Traffic through the Suez Canal? (12/28 - 1/3)",
+  "sub": "12/28 - 1/3",
+  "yes_means": "Above 290",
+  "rules": "If the number of transit calls through the Suez Canal as reported by the IMF PortWatch is above 290 from Dec 28, 2026 to Jan 3, 2027, then the market resolves to Yes. The total is calculated by summing daily counts from Dec 28, 2026 to Jan 3, 2027.",
+  "decided": "2027-01-05T21:00:00Z",
+  "options": [
+   "Above 280",
+   "Above 290",
+   "Above 300",
+   "Above 305",
+   "Above 310",
+   "Above 315",
+   "Above 320",
+   "Above 330",
+   "Above 340",
+   "Above 350",
+   "Above 360"
+  ]
+ },
+ {
+  "id": "Q52",
+  "title": "Open-weight share of token volume for Jan 4, 2027 (Vercel)",
+  "sub": "Jan 4, 2027",
+  "yes_means": "Above 70.5%",
+  "rules": "If the daily share of AI Gateway token volume attributed to models Vercel classifies as open weights is above 70.5% for Jan 4, 2027, then the market resolves to Yes. Use Vercel’s Top Models chart grouped by weights with All Types selected. Measure the open weights share of all AI Gateway token volume. Use the first share Vercel publishes after each day ends. Round to one decimal place, with ties rounded up.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with Vercel. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-05T15:00:00Z",
+  "options": [
+   "Above 56.6%",
+   "Above 58.1%",
+   "Above 60.1%",
+   "Above 60.9%",
+   "Above 63.3%",
+   "Above 64.6%",
+   "Above 65.6%",
+   "Above 67.1%",
+   "Above 70.5%"
+  ]
+ },
+ {
+  "id": "Q53",
+  "title": "OpenAI’s share of requests for Jan 2, 2027 (Vercel)",
+  "sub": "Jan 2, 2027",
+  "yes_means": "Above 16.2%",
+  "rules": "If OpenAI’s daily share of AI Gateway requests within the open and closed weights category is above 16.2% for Jan 2, 2027, then the market resolves to Yes. Use Vercel’s Top Labs chart grouped by lab with open and closed weights, All Labs and All Types selected. Use the first share Vercel publishes after each day ends. Round to one decimal place, with ties rounded up.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with Vercel. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-03T15:00:00Z",
+  "options": [
+   "Above 15.7%",
+   "Above 16.2%",
+   "Above 17.3%",
+   "Above 19.0%",
+   "Above 19.7%",
+   "Above 20.3%",
+   "Above 20.9%",
+   "Above 21.9%",
+   "Above 22.4%"
+  ]
+ }
+]

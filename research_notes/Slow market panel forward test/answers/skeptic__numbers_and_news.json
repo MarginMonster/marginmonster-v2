@@ -1,0 +1,107 @@
+[
+ {
+  "id": "Q01",
+  "p_yes": 0.53,
+  "confidence": "low",
+  "why": "S&P counted 372 in H1 2026 (371 in H1 2025, which ended at 785), but no H2 figures found; needs about 379 in H2, and 2024's pace would fall short.",
+  "saw_price": false
+ },
+ {
+  "id": "Q02",
+  "p_yes": 0.41,
+  "confidence": "low",
+  "why": "November was -6,000 with -78,000 in revisions, so the recent trend is well under 75,000; a rebound is plausible, but no December consensus was found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q03",
+  "p_yes": 0.44,
+  "confidence": "medium",
+  "why": "AAA was about $3.34 on Dec 30 and 31 after inching up, right on the line; post-holiday demand is soft and strictly above is needed.",
+  "saw_price": false
+ },
+ {
+  "id": "Q04",
+  "p_yes": 0.38,
+  "confidence": "medium",
+  "why": "November rate was 4.0% (October 4.1%) and one preview expects it unchanged; needs a tick up, with annual seasonal revisions adding noise.",
+  "saw_price": false
+ },
+ {
+  "id": "Q43",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "why": "Guess: no Carbon Arc readings found; general card spending is up about 5% and the threshold sits mid-range.",
+  "saw_price": false
+ },
+ {
+  "id": "Q44",
+  "p_yes": 0.6,
+  "confidence": "low",
+  "why": "Guess: no Carbon Arc readings found; the threshold is toward the low end of the listed options.",
+  "saw_price": false
+ },
+ {
+  "id": "Q45",
+  "p_yes": 0.34,
+  "confidence": "low",
+  "why": "No Carbon Arc readings found; Placer.ai shows roughly flat to lower McDonald's visits in 2026 and a tough Grinch meal comparison last December.",
+  "saw_price": false
+ },
+ {
+  "id": "Q46",
+  "p_yes": 0.12,
+  "confidence": "low",
+  "why": "About a one-in-seven base rate, trimmed for the holiday and for tie splitting at very low counts.",
+  "saw_price": false
+ },
+ {
+  "id": "Q47",
+  "p_yes": 0.74,
+  "confidence": "low",
+  "why": "PortWatch showed only 1 transit on Dec 13 and 3 on Dec 20, but the best of seven days at a 2 to 3 a day average usually reaches 4 or more.",
+  "saw_price": false
+ },
+ {
+  "id": "Q48",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "why": "Needs 28 a day; an undated PortWatch snapshot showed about 26, and Houthi threats and the holiday week weigh on traffic.",
+  "saw_price": false
+ },
+ {
+  "id": "Q49",
+  "p_yes": 0.34,
+  "confidence": "low",
+  "why": "Needs over 29 a day; an undated PortWatch snapshot showed about 28 a day, 14% down on the year, with El Nino slot limits in place.",
+  "saw_price": false
+ },
+ {
+  "id": "Q50",
+  "p_yes": 0.48,
+  "confidence": "low",
+  "why": "Needs more than 2.1 a day; the PortWatch days found were 1 (Dec 13) and 3 (Dec 20), so it is near a coin flip.",
+  "saw_price": false
+ },
+ {
+  "id": "Q51",
+  "p_yes": 0.76,
+  "confidence": "low",
+  "why": "Needs 41.4 a day; an undated PortWatch snapshot showed about 44 a day and carriers are returning, though the holiday week could dip.",
+  "saw_price": false
+ },
+ {
+  "id": "Q52",
+  "p_yes": 0.2,
+  "confidence": "low",
+  "why": "Open-weight share was 62% to 66% in November, below the September peak above 75%; no early January daily data found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q53",
+  "p_yes": 0.67,
+  "confidence": "low",
+  "why": "Guess: no OpenAI request share found, only token and spend shares; the threshold is near the low end of the listed options.",
+  "saw_price": false
+ }
+]

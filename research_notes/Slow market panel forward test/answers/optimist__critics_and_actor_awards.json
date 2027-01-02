@@ -1,0 +1,142 @@
+[
+ {
+  "id": "Q10",
+  "p_yes": 0.42,
+  "confidence": "low",
+  "why": "Russell is a perennial SAG favourite, back for The Diplomat, which co-leads Critics Choice TV nominations; but Coon, Infiniti and Pfeiffer are live rivals. Saw a price by accident on a related Globes market.",
+  "saw_price": true
+ },
+ {
+  "id": "Q11",
+  "p_yes": 0.3,
+  "confidence": "low",
+  "why": "Pugh leads East of Eden (co-leads Critics Choice TV nominations) and is Globe-nominated, but Mulligan, Pidgeon, Garner, Adams and Taylor-Joy split a strong field.",
+  "saw_price": false
+ },
+ {
+  "id": "Q12",
+  "p_yes": 0.57,
+  "confidence": "medium",
+  "why": "Widow's Bay won the comedy series Emmy with a record 14 awards; main threat is a farewell vote for the final Hacks season.",
+  "saw_price": false
+ },
+ {
+  "id": "Q13",
+  "p_yes": 0.14,
+  "confidence": "low",
+  "why": "Apple is campaigning her and reviews are good, but I found no confirmed major nomination and one forecaster lists her as supporting.",
+  "saw_price": false
+ },
+ {
+  "id": "Q14",
+  "p_yes": 0.75,
+  "confidence": "medium",
+  "why": "Critics Choice and Golden Globe nominee for a popular Best Picture contender that won National Board of Review best film. Saw an August price on a related Oscar market by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q15",
+  "p_yes": 0.73,
+  "confidence": "medium",
+  "why": "Globe comedy series nominee with a starry cast that SAG voters like; five slots and returning shows such as Only Murders and Abbott are the risk.",
+  "saw_price": false
+ },
+ {
+  "id": "Q16",
+  "p_yes": 0.66,
+  "confidence": "medium",
+  "why": "One tally has him leading critics prizes with 21 wins to 9 for Andrew Scott, and a forecaster calls him the clearest acting favourite.",
+  "saw_price": false
+ },
+ {
+  "id": "Q17",
+  "p_yes": 0.1,
+  "confidence": "medium",
+  "why": "She is one of six nominees for Furious, but found no sign she is ahead of Russell, Coon or Infiniti.",
+  "saw_price": false
+ },
+ {
+  "id": "Q18",
+  "p_yes": 0.17,
+  "confidence": "low",
+  "why": "Nominated, but faces The Odyssey, Project Hail Mary and La Bola Negra, all with more nominations.",
+  "saw_price": false
+ },
+ {
+  "id": "Q19",
+  "p_yes": 0.58,
+  "confidence": "low",
+  "why": "The Invite is a Best Picture nominee with six nominations, which usually helps in comedy; I could not confirm the full comedy field.",
+  "saw_price": false
+ },
+ {
+  "id": "Q20",
+  "p_yes": 0.36,
+  "confidence": "low",
+  "why": "The Odyssey has a record 19 nominations, but Dune: Part Three and period films are strong costume rivals; no expert consensus found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q21",
+  "p_yes": 0.64,
+  "confidence": "medium",
+  "why": "11 nominations, a record for a non-English film, including Best Picture; Possible Love is a real rival with several critics prizes. Saw a hint of a related Oscar market by accident.",
+  "saw_price": true
+ },
+ {
+  "id": "Q22",
+  "p_yes": 0.02,
+  "confidence": "high",
+  "why": "It is a documentary with many critics prizes but is not among the Best Picture nominees.",
+  "saw_price": false
+ },
+ {
+  "id": "Q23",
+  "p_yes": 0.08,
+  "confidence": "medium",
+  "why": "Confirmed nominee with much-praised sets, but The Odyssey and Dune: Part Three are far bigger contenders.",
+  "saw_price": false
+ },
+ {
+  "id": "Q24",
+  "p_yes": 0.47,
+  "confidence": "low",
+  "why": "Goransson won this award last year and the film leads nominations; Dune: Part Three and Project Hail Mary are strong rivals.",
+  "saw_price": false
+ },
+ {
+  "id": "Q25",
+  "p_yes": 0.28,
+  "confidence": "low",
+  "why": "Nominated for The Debut and a two-time Critics Choice film winner, but the field includes Rockwell, Leguizamo and Pattinson with no clear leader found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q26",
+  "p_yes": 0.24,
+  "confidence": "low",
+  "why": "One of six nominees with standout reviews for East of Eden, but shares the category with castmate Mike Faist plus Harbour and Melton.",
+  "saw_price": false
+ },
+ {
+  "id": "Q27",
+  "p_yes": 0.02,
+  "confidence": "medium",
+  "why": "Four nominees found (Cruz, Hathaway, Morton, Okamoto) do not include her, and no search linked her to this race.",
+  "saw_price": false
+ },
+ {
+  "id": "Q28",
+  "p_yes": 0.04,
+  "confidence": "medium",
+  "why": "The one visual effects nominee list I found omits Project Hail Mary, so it probably cannot win.",
+  "saw_price": false
+ },
+ {
+  "id": "Q39",
+  "p_yes": 0.25,
+  "confidence": "low",
+  "why": "Six nominations; comedy is a likely win, but a second needs an upset in screenplay, actress or supporting actress (Cruz).",
+  "saw_price": false
+ }
+]

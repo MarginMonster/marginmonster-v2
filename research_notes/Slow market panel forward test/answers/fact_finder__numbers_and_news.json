@@ -1,0 +1,107 @@
+[
+ {
+  "id": "Q01",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "why": "S&P counted 372 large filings in H1 2026 (vs 371 in H1 2025, a year that passed 750), so about 380 more were needed in H2; no H2 2026 figures found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q02",
+  "p_yes": 0.46,
+  "confidence": "medium",
+  "why": "Consensus runs 67k-70k (TD 95k, Continuum 125k) after -6k in November; weekly ADP pace was soft at 4,750 a week in early December.",
+  "saw_price": false
+ },
+ {
+  "id": "Q03",
+  "p_yes": 0.2,
+  "confidence": "medium",
+  "why": "AAA average was about $3.34 on Dec 31, down from $3.35 on Dec 24, and was drifting down slightly with falling crude.",
+  "saw_price": false
+ },
+ {
+  "id": "Q04",
+  "p_yes": 0.57,
+  "confidence": "medium",
+  "why": "November was 4.0% but consensus is 4.1%; about 6.9M unemployed implies an unrounded rate near the top of the 4.0% range. Continuum expects 4.0%.",
+  "saw_price": false
+ },
+ {
+  "id": "Q43",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "why": "Guess: no Carbon Arc history found. General card spending is up about 4-5% and Amazon usually grows faster, which puts it near the threshold.",
+  "saw_price": false
+ },
+ {
+  "id": "Q44",
+  "p_yes": 0.65,
+  "confidence": "low",
+  "why": "Guess: no Carbon Arc history found. The threshold is low within the listed range, which suggests a central value in the upper 80s.",
+  "saw_price": false
+ },
+ {
+  "id": "Q45",
+  "p_yes": 0.38,
+  "confidence": "low",
+  "why": "Mostly a guess: no Carbon Arc history found. Placer.ai showed 2026 visits trailing 2025 from March, but early December promotions were strong; +8.5% is a high bar.",
+  "saw_price": false
+ },
+ {
+  "id": "Q46",
+  "p_yes": 0.13,
+  "confidence": "low",
+  "why": "Guess: base rate of one in seven days, trimmed slightly because ties split the payout.",
+  "saw_price": false
+ },
+ {
+  "id": "Q47",
+  "p_yes": 0.85,
+  "confidence": "medium",
+  "why": "PortWatch logged 3 transits on both Dec 20 and Dec 27; at roughly 2.5-3 a day, a seven-day peak of 4 or more is likely.",
+  "saw_price": false
+ },
+ {
+  "id": "Q48",
+  "p_yes": 0.47,
+  "confidence": "low",
+  "why": "Mostly a guess: no December PortWatch figure found. Lloyd's List counted a rising 320 in mid-November on a broader method; the holiday week may be slower.",
+  "saw_price": false
+ },
+ {
+  "id": "Q49",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "why": "Canal Authority oceangoing transits averaged 33.6 a day in November with 33 slots, but PortWatch counts may run lower and New Year weeks slow; YES needs over 29.3 a day.",
+  "saw_price": false
+ },
+ {
+  "id": "Q50",
+  "p_yes": 0.63,
+  "confidence": "low",
+  "why": "PortWatch readings of 3 on Dec 20 and Dec 27 suggest a weekly total of roughly 14-21.",
+  "saw_price": false
+ },
+ {
+  "id": "Q51",
+  "p_yes": 0.72,
+  "confidence": "low",
+  "why": "Lloyd's List counted 318 Suez transits for Nov 16-22 and 305 in late October; PortWatch differs somewhat and the holiday week may be slower.",
+  "saw_price": false
+ },
+ {
+  "id": "Q52",
+  "p_yes": 0.14,
+  "confidence": "medium",
+  "why": "Open-weight share ended November at 62% (another analysis says 66% for the month) after a September peak above 75%; no late December daily figure found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q53",
+  "p_yes": 0.7,
+  "confidence": "low",
+  "why": "Guess: no OpenAI request share found. The threshold is near the bottom of the listed range, which suggests the recent share is higher.",
+  "saw_price": false
+ }
+]

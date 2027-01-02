@@ -1,0 +1,107 @@
+[
+ {
+  "id": "Q01",
+  "p_yes": 0.54,
+  "confidence": "low",
+  "why": "S&P counted 372 filings in H1 2026 vs 371 in H1 2025 (2025 full year: 785); needs about 63 a month in H2, and May-June ran near 71. No H2 2026 figures found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q02",
+  "p_yes": 0.46,
+  "confidence": "medium",
+  "why": "November was -6,000; one preview puts December consensus near 70,000 with some at 90,000 or more. Jobless claims are very low but distorted by state cyberattacks.",
+  "saw_price": false
+ },
+ {
+  "id": "Q03",
+  "p_yes": 0.03,
+  "confidence": "high",
+  "why": "AAA was $3.3345 on Jan 1, down from $3.3380 the day before and $3.3492 a week earlier, so it must reverse upward by Jan 4.",
+  "saw_price": false
+ },
+ {
+  "id": "Q04",
+  "p_yes": 0.36,
+  "confidence": "medium",
+  "why": "November was 4.0% (down from 4.1%) and a preview sees 4.0% again or 4.0-4.1%; very low claims lean against a rise.",
+  "saw_price": false
+ },
+ {
+  "id": "Q43",
+  "p_yes": 0.48,
+  "confidence": "low",
+  "why": "No Carbon Arc Amazon reading found; overall card spending was up about 5% in November and Amazon growth was reported slowing. Mostly a guess.",
+  "saw_price": false
+ },
+ {
+  "id": "Q44",
+  "p_yes": 0.17,
+  "confidence": "medium",
+  "why": "Carbon Arc preliminary reading was 82.2 for Dec 1-25 (fact quoted in a search summary of a market page; no price seen); Dec 26-31 would have to be much stronger to pass 84.5.",
+  "saw_price": false
+ },
+ {
+  "id": "Q45",
+  "p_yes": 0.52,
+  "confidence": "low",
+  "why": "No Carbon Arc reading found. Placer.ai had the Dec 1 promo launch slightly below last year's visits, but the closely spaced options near 108.5-111.5 hint at a high running reading. Mostly a guess.",
+  "saw_price": false
+ },
+ {
+  "id": "Q46",
+  "p_yes": 0.13,
+  "confidence": "low",
+  "why": "Near a one-in-seven guess: daily PortWatch counts are only about 1 to 4, ties split the payout, and no Jan 1 count is known.",
+  "saw_price": false
+ },
+ {
+  "id": "Q47",
+  "p_yes": 0.86,
+  "confidence": "medium",
+  "why": "PortWatch daily peaks were 8, 12 and 4 in the December weeks with daily data found; at 2.5-3 a day, seven days all at 3 or less is unlikely.",
+  "saw_price": false
+ },
+ {
+  "id": "Q48",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Recent PortWatch weeks were about 184, 200 and 191 (26.3, 28.6, 27.3 a day); slow Red Sea return helps, holiday week may not.",
+  "saw_price": false
+ },
+ {
+  "id": "Q49",
+  "p_yes": 0.37,
+  "confidence": "medium",
+  "why": "Week to Dec 27 averaged about 30 a day (about 210), but the 30-day average was 27.8 (about 195) and a mid-November week was 197.",
+  "saw_price": false
+ },
+ {
+  "id": "Q50",
+  "p_yes": 0.68,
+  "confidence": "medium",
+  "why": "PortWatch weeks in December were about 20, 26, 26 and 17, and November averaged 2.7 a day (about 19); the latest week was weak and a tanker was hit Dec 28.",
+  "saw_price": false
+ },
+ {
+  "id": "Q51",
+  "p_yes": 0.7,
+  "confidence": "medium",
+  "why": "Recent PortWatch weeks were about 298 and 301, with 323 in mid-November, and container lines are returning; New Year's week could dip.",
+  "saw_price": false
+ },
+ {
+  "id": "Q52",
+  "p_yes": 0.12,
+  "confidence": "low",
+  "why": "Open-weight share ended November at 62% (66% in another report); it topped 75% in September, so it is possible, but no late December daily figure was found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q53",
+  "p_yes": 0.7,
+  "confidence": "low",
+  "why": "No daily request share found for OpenAI (only an undated 12.8% of tokens); 16.2% is near the bottom of the listed options. Mostly a guess.",
+  "saw_price": false
+ }
+]

@@ -1,0 +1,142 @@
+[
+ {
+  "id": "Q10",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Established SAG favourite for The Diplomat and Emmy winner Seehorn is not in the field; but Emmy Rossum (Furious) is forecast to beat her at Critics Choice and Coon, Janney, LaNasa can split votes.",
+  "saw_price": false
+ },
+ {
+  "id": "Q11",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "why": "East of Eden dominates limited-series forecasts and Pugh's reviews are superb; risks are Emmy winner Sally Field, if eligible, and the DTF St. Louis and Beef actresses. Nominations are not out yet.",
+  "saw_price": false
+ },
+ {
+  "id": "Q12",
+  "p_yes": 0.62,
+  "confidence": "medium",
+  "why": "Won the comedy series Emmy with a record 14 wins and tops SAG nomination forecasts; the risk is SAG voters favouring the final season of Hacks or a familiar ensemble.",
+  "saw_price": false
+ },
+ {
+  "id": "Q13",
+  "p_yes": 0.27,
+  "confidence": "medium",
+  "why": "Did not appear on the Critics Choice or Globe drama actress lists; some SAG forecasts had her about fifth, others leave her off behind Moore, Navarrette, Wilde, Blunt.",
+  "saw_price": false
+ },
+ {
+  "id": "Q14",
+  "p_yes": 0.45,
+  "confidence": "medium",
+  "why": "Has Critics Choice and Globe (comedy) nominations, but Damon, Malkovich and Scott look safe and he fights Ippolito, Turturro and Cruise for two places.",
+  "saw_price": true
+ },
+ {
+  "id": "Q15",
+  "p_yes": 0.17,
+  "confidence": "medium",
+  "why": "Forecasts favour Widow's Bay, Hacks, Abbott, Only Murders and The Bear or Shrinking; Margo's is listed only as a possible surprise, despite a starry cast.",
+  "saw_price": false
+ },
+ {
+  "id": "Q16",
+  "p_yes": 0.68,
+  "confidence": "medium",
+  "why": "Leads the critics' awards with about 21 wins to Andrew Scott's nine; Scott took LA and Washington, so an upset is live.",
+  "saw_price": false
+ },
+ {
+  "id": "Q17",
+  "p_yes": 0.6,
+  "confidence": "medium",
+  "why": "Expert and user forecasts put Rossum (Furious) ahead at about two in three, with Keri Russell the clear threat.",
+  "saw_price": false
+ },
+ {
+  "id": "Q18",
+  "p_yes": 0.56,
+  "confidence": "medium",
+  "why": "Forecast winner and a Chicago critics co-winner, but Best Picture heavyweight The Odyssey and La Bola Negra could sweep it.",
+  "saw_price": false
+ },
+ {
+  "id": "Q19",
+  "p_yes": 0.67,
+  "confidence": "medium",
+  "why": "Best Picture nominee and the general favourite; Wild Horse Nine, also a Best Picture nominee, is the main danger.",
+  "saw_price": true
+ },
+ {
+  "id": "Q20",
+  "p_yes": 0.52,
+  "confidence": "medium",
+  "why": "Won St. Louis and is the general pick from a 19-nomination film, but Dune, Wuthering Heights and I Love Boosters (LA winner) are real rivals.",
+  "saw_price": false
+ },
+ {
+  "id": "Q21",
+  "p_yes": 0.73,
+  "confidence": "medium",
+  "why": "Most-nominated non-English film in Critics Choice history and the forecast winner; Possible Love (LA best film) is the upset risk.",
+  "saw_price": false
+ },
+ {
+  "id": "Q22",
+  "p_yes": 0.36,
+  "confidence": "low",
+  "why": "Won New York, Chicago, Boston, Toronto and others, but it is a documentary and expert forecasters favour the 19-nomination Odyssey with this more industry-minded group.",
+  "saw_price": true
+ },
+ {
+  "id": "Q23",
+  "p_yes": 0.14,
+  "confidence": "medium",
+  "why": "Won LA critics and is nominated, but The Odyssey is the forecast winner and Dune is also strong.",
+  "saw_price": false
+ },
+ {
+  "id": "Q24",
+  "p_yes": 0.45,
+  "confidence": "medium",
+  "why": "Goransson is a forecast winner, but Behemoth! won the score prize at LA, Washington and St. Louis.",
+  "saw_price": false
+ },
+ {
+  "id": "Q25",
+  "p_yes": 0.24,
+  "confidence": "medium",
+  "why": "Nominated for The Debut, but Andrew Garfield is the forecast winner and Leguizamo and Rockwell also have critics' support.",
+  "saw_price": false
+ },
+ {
+  "id": "Q26",
+  "p_yes": 0.19,
+  "confidence": "low",
+  "why": "Nominated and praised for East of Eden, but co-star Mike Faist may split votes and Harbour and Melton rate well; forecasts give him roughly one in five or less.",
+  "saw_price": false
+ },
+ {
+  "id": "Q27",
+  "p_yes": 0.7,
+  "confidence": "medium",
+  "why": "Clear forecast favourite; risks are Okonedo (LA and Chicago winner) and Samantha Morton from The Odyssey.",
+  "saw_price": false
+ },
+ {
+  "id": "Q28",
+  "p_yes": 0.15,
+  "confidence": "medium",
+  "why": "The Odyssey won St. Louis effects and is the forecast winner, with Dune also strong; no effects win found for Project Hail Mary.",
+  "saw_price": false
+ },
+ {
+  "id": "Q39",
+  "p_yes": 0.43,
+  "confidence": "medium",
+  "why": "Six nominations, realistically only comedy and adapted screenplay are winnable, so it needs both; the two are positively linked.",
+  "saw_price": false
+ }
+]

@@ -1,0 +1,373 @@
+[
+ {
+  "id": "Q05",
+  "title": "\"It's The Most Wonderful Time Of The Year\" · Billboard Hot 100 rank (Jan 9, 2027)",
+  "sub": "It's The Most Wonderful Time Of The Year | Jan 9, 2027",
+  "yes_means": "Rank 5 to 6",
+  "rules": "If \"It's The Most Wonderful Time Of The Year\" by Andy Williams ranks between No. 5 and No. 6, inclusive, on the Billboard Hot 100 for the chart dated Jan 9, 2027, then the market resolves to Yes. Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Billboard. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-05T18:00:00Z",
+  "options": [
+   "Rank 1 to 2",
+   "Rank 3 to 4",
+   "Rank 5 to 6",
+   "Rank 7 to 10",
+   "Rank 11 to 15",
+   "Rank 16 to 20",
+   "Rank 21 to 30",
+   "Rank 31 to 40",
+   "Rank 41 to 50",
+   "Rank 51 to 74",
+   "Rank 75 to 100"
+  ]
+ },
+ {
+  "id": "Q06",
+  "title": "\"Santa Tell Me\" · Billboard Hot 100 rank (Jan 9, 2027)",
+  "sub": "Santa Tell Me | Jan 9, 2027",
+  "yes_means": "Rank 7 to 10",
+  "rules": "If \"Santa Tell Me\" by Ariana Grande ranks between No. 7 and No. 10, inclusive, on the Billboard Hot 100 for the chart dated Jan 9, 2027, then the market resolves to Yes. Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Billboard. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-05T18:00:00Z",
+  "options": [
+   "Rank 1 to 2",
+   "Rank 3 to 4",
+   "Rank 5 to 6",
+   "Rank 7 to 10",
+   "Rank 11 to 15",
+   "Rank 16 to 20",
+   "Rank 21 to 30",
+   "Rank 31 to 40",
+   "Rank 41 to 50",
+   "Rank 51 to 74",
+   "Rank 75 to 100"
+  ]
+ },
+ {
+  "id": "Q07",
+  "title": "\"Underneath the Tree\" · Billboard Hot 100 rank (Jan 9, 2027)",
+  "sub": "Underneath the Tree | Jan 9, 2027",
+  "yes_means": "Rank 11 to 15",
+  "rules": "If \"Underneath the Tree\" by Kelly Clarkson ranks between No. 11 and No. 15, inclusive, on the Billboard Hot 100 for the chart dated Jan 9, 2027, then the market resolves to Yes. Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Billboard. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-05T18:00:00Z",
+  "options": [
+   "Rank 1 to 2",
+   "Rank 3 to 4",
+   "Rank 5 to 6",
+   "Rank 7 to 10",
+   "Rank 11 to 15",
+   "Rank 16 to 20",
+   "Rank 21 to 30",
+   "Rank 31 to 40",
+   "Rank 41 to 50",
+   "Rank 51 to 74",
+   "Rank 75 to 100"
+  ]
+ },
+ {
+  "id": "Q08",
+  "title": "#2 US Netflix Show this week?",
+  "sub": "The chart published on Jan 5, 2027",
+  "yes_means": "Goliath: Season 1",
+  "rules": "If Goliath: Season 1 is #2 on the Netflix Top 10 US Show on the chart published on Jan 5, 2027, then the market resolves to Yes. The Netflix charts are updated on Tuesday. Therefore, the market will close at 11:59 PM ET the day before. The chart published on Jan 5, 2027 will be for the week ending the previous Sunday.\n\nThis market and these products have not been endorsed by Netflix. Any references to Netflix, or any associated marks are descriptive only and do not indicate an endorsement of this product or any affiliation between Netflix and Kalshi.",
+  "decided": "2027-01-05T15:00:00Z",
+  "options": [
+   "Raising The Cannons: Season 1",
+   "Emily in Paris: Season 6",
+   "The Murder of JonBenét Ramsey: Limited Series",
+   "Goliath: Season 1",
+   "Raw: 2026 - December 21, 2026",
+   "Gabriel Iglesias: Lone Star Fluffy",
+   "Danny Go!: Season 3",
+   "Oz Pearlman: Magic of the Mind",
+   "The Hunting Wives: Season 2",
+   "Goliath: Season 2",
+   "The Twin: Limited Series"
+  ]
+ },
+ {
+  "id": "Q09",
+  "title": "2026 Steam Awards: Hall of Fame Award",
+  "sub": "Hall of Fame Award",
+  "yes_means": "ELDEN RING",
+  "rules": "If ELDEN RING wins the Hall of Fame Award at The 2026 Steam Awards, then the market resolves to Yes. The 2026 Steam Awards will take place January 2, 2027.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Steam Awards. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-08T23:00:00Z",
+  "options": [
+   "The Witcher 3: Wild Hunt — Remastered",
+   "Baldur's Gate 3",
+   "Red Dead Redemption 2",
+   "ELDEN RING",
+   "Grand Theft Auto V Enhanced",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q29",
+  "title": "Golden Globe Winner:  Best Supporting Actress in a Motion Picture",
+  "sub": "Best Supporting Actress in a Motion Picture | 2027",
+  "yes_means": "Penélope Cruz",
+  "rules": "If Penélope Cruz wins a Golden Globe for Best Supporting Actress in a Motion Picture at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Anne Hathaway",
+   "Penélope Cruz",
+   "Samantha Morton",
+   "Sandra Hüller",
+   "Olivia Colman",
+   "Tao Okamoto",
+   "Glenn Close",
+   "Esmé Creed-Miles",
+   "Mariana Di Girolamo",
+   "Kate O’Flynn",
+   "Merritt Wever",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q30",
+  "title": "Golden Globe Winner: Best Actress in a Motion Picture – Drama",
+  "sub": "Best Actress in a Motion Picture – Drama | 2027",
+  "yes_means": "Jeon Do-yeon",
+  "rules": "If Jeon Do-yeon wins a Golden Globe for Best Actress in a Motion Picture – Drama at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Renate Reinsve",
+   "Virginie Efira",
+   "Sandra Hüller",
+   "Ruth Madeley",
+   "Léa Seydoux",
+   "Inde Navarrette",
+   "Mathilde Arcel",
+   "Carrie Coon",
+   "Jeon Do-yeon",
+   "Daisy Edgar-Jones",
+   "Tie",
+   "Emily Blunt"
+  ]
+ },
+ {
+  "id": "Q31",
+  "title": "Golden Globe Winner: Best Director",
+  "sub": "Best Director | 2027",
+  "yes_means": "Christopher Nolan",
+  "rules": "If Christopher Nolan wins a Golden Globe for Best Director at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Christopher Nolan",
+   "Javier Ambrossi and Javier Calvo",
+   "Martin McDonagh",
+   "Cristian Mungiu",
+   "Ryusuke Hamaguchi",
+   "Olivia Wilde",
+   "Denis Villeneuve",
+   "Paweł Pawlikowski",
+   "Alejandro G. Iñárritu",
+   "Tony Gilroy",
+   "Tie",
+   "Jesse Eisenberg"
+  ]
+ },
+ {
+  "id": "Q32",
+  "title": "Golden Globe Winner: Best Motion Picture - Drama",
+  "sub": "Best Motion Picture - Drama | 2027",
+  "yes_means": "The Odyssey",
+  "rules": "If The Odyssey wins a Golden Globe for Best Motion Picture - Drama at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "The Odyssey",
+   "La Bola Negra",
+   "Dune: Part Three",
+   "Fjord",
+   "All of a Sudden",
+   "Elsinore",
+   "Michael",
+   "Possible Love",
+   "Woman Unknown",
+   "Fatherland",
+   "Obsession",
+   "Wildwood",
+   "I Play Rocky",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q33",
+  "title": "Golden Globe Winner: Best Motion Picture - Musical or Comedy",
+  "sub": "Best Motion Picture - Musical or Comedy | 2027",
+  "yes_means": "The Invite",
+  "rules": "If The Invite wins a Golden Globe for Best Motion Picture - Musical or Comedy at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Wild Horse Nine",
+   "Project Hail Mary",
+   "Digger",
+   "The Debut",
+   "The Invite",
+   "Primetime",
+   "Club Kid",
+   "I Play Rocky",
+   "The Devil Wears Prada 2",
+   "The Further Mis-Adventures of Cliff Booth",
+   "Michael",
+   "The Drama",
+   "Tender Loving Care",
+   "Obsession"
+  ]
+ },
+ {
+  "id": "Q34",
+  "title": "Golden Globe Winner: Best Motion Picture – Non-English Language",
+  "sub": "Best Motion Picture – Non-English Language | 2027",
+  "yes_means": "La Bola Negra",
+  "rules": "If La Bola Negra wins a Golden Globe for Best Motion Picture – Non-English Language at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "All of a Sudden",
+   "Fatherland (2026 Film)",
+   "Fjord",
+   "La Bola Negra",
+   "Minotaur",
+   "Possible Love",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q35",
+  "title": "Golden Globe Winner: Best Original Score - Motion Picture",
+  "sub": "Best Original Score - Motion Picture | 2027",
+  "yes_means": "The Odyssey",
+  "rules": "If The Odyssey wins a Golden Globe for Best Original Score - Motion Picture at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Artificial",
+   "Project Hail Mary",
+   "Dune: Part Three",
+   "The Odyssey",
+   "La Bola Negra",
+   "Behemoth!",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q36",
+  "title": "Golden Globe Winner: Best Screenplay",
+  "sub": "Best Screenplay | 2027",
+  "yes_means": "The Invite",
+  "rules": "If The Invite wins a Golden Globe for Best Screenplay at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Wild Horse Nine",
+   "The Odyssey",
+   "La Bola Negra",
+   "All of a Sudden",
+   "The Debut",
+   "Fjord",
+   "Possible Love",
+   "Elsinore",
+   "The Invite",
+   "Project Hail Mary",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q37",
+  "title": "Golden Globe Winner: Best Supporting Actor in a Motion Picture",
+  "sub": "Best Supporting Actor in a Motion Picture | 2027",
+  "yes_means": "Paul Giamatti",
+  "rules": "If Paul Giamatti wins a Golden Globe for Best Supporting Actor in a Motion Picture at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Sam Rockwell",
+   "Paul Giamatti",
+   "Guitarricadelafuente",
+   "Colman Domingo",
+   "John Leguizamo",
+   "Edward Norton",
+   "Guy Pearce",
+   "John Goodman",
+   "Jeremy Strong",
+   "Robert Pattinson",
+   "Skylar Gisondo",
+   "Tie",
+   "Andrew Garfield"
+  ]
+ },
+ {
+  "id": "Q38",
+  "title": "Golden Globe Winner: Cinematic and Box Office Achievement",
+  "sub": "Cinematic and Box Office Achievement | 2027",
+  "yes_means": "You Can See Everything",
+  "rules": "If You Can See Everything wins a Golden Globe for Cinematic and Box Office Achievement at the 84th Golden Globe Awards, then the market resolves to Yes. This market and these products have not been endorsed by the Golden Globes. Any references to the “Golden Globes,” or any other associated marks are descriptive only, and do not indicate an endorsement of this product or any affiliation between the Golden Globes and Kalshi. The 84th Golden Globe Awards are expected to be held on January 10, 2027.",
+  "decided": "2027-01-11T04:59:00Z",
+  "options": [
+   "Backrooms",
+   "Godzilla Minus Zero",
+   "Michael",
+   "Obsession",
+   "Spider-Man: Brand New Day",
+   "The Odyssey",
+   "Toy Story 5",
+   "You Can See Everything",
+   "Tie"
+  ]
+ },
+ {
+  "id": "Q40",
+  "title": "How many awards will Wild Horse Nine win at the 84th Golden Globe Awards?",
+  "sub": "84th Golden Globe Awards · Wild Horse Nine",
+  "yes_means": "At least 2",
+  "rules": "If Wild Horse Nine has had at least 2 wins in nominated categories at the 84th Golden Globe Awards, then the market resolves to Yes. When the nominee is a project, an individual award for work on that project counts as a win for the project. Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Golden Globes. All trademarks, logos, and brand names are the property of their respective owners.",
+  "decided": "2027-01-10T15:00:00Z",
+  "options": [
+   "At least 1",
+   "At least 2",
+   "At least 3",
+   "At least 4",
+   "At least 5"
+  ]
+ },
+ {
+  "id": "Q41",
+  "title": "How many views will the #1 Show on Netflix have this week?",
+  "sub": "The chart published on Jan 5, 2027",
+  "yes_means": "At least 12 million",
+  "rules": "If the #1 Show on Netflix has at least 12 million views on the chart published on Jan 5, 2027, then the market resolves to Yes. This market specifically encompasses the number of “Views” (not hours viewed) of\nthe top Show ranked on Netflix’s weekly charts for Global \"Shows  | English\"  chart.\n\nThe Netflix charts are updated on Tuesday. Therefore, the market will close at 11:59 PM ET the day before. The chart published on Jan 5, 2027 will be for the week ending the previous Sunday.\n\nThis market and these products have not been endorsed by Netflix. Any references to Netflix, or any associated marks are descriptive only and do not indicate an endorsement of this product or any affiliation between Netflix and Kalshi.",
+  "decided": "2027-01-05T15:00:00Z",
+  "options": [
+   "At least 6 million",
+   "At least 9 million",
+   "At least 12 million",
+   "At least 15 million",
+   "At least 18 million",
+   "At least 21 million",
+   "At least 25 million",
+   "At least 30 million",
+   "At least 35 million",
+   "At least 40 million",
+   "At least 50 million"
+  ]
+ },
+ {
+  "id": "Q42",
+  "title": "Pendulum · Rotten Tomatoes score",
+  "sub": "Pendulum",
+  "yes_means": "Above 17",
+  "rules": "If Pendulum has a Tomatometer score of above 17 on Jan 4, 2027 at 10:00 AM ET, then the market resolves to Yes. The \"Fresh!\" and \"Certified Fresh!\" subtitles are meant for illustrative purposes only. The Tomatometer score must be above the strike value to resolve as YES (for example, a score of 75 would resolve \"Above 75\" as No.) The market will be determined the Monday after wide release at 10:00 AM ET.\n\nThis market and these products have not been endorsed by Rotten Tomatoes. Any references to Rotten Tomatoes or any associated marks are descriptive only and do not indicate an endorsement of this product or any affiliation between Rotten Tomatoes and Kalshi.",
+  "decided": "2027-01-04T15:00:00Z",
+  "options": [
+   "Above 5",
+   "Above 7",
+   "Above 10",
+   "Above 12",
+   "Above 15",
+   "Above 17",
+   "Above 20",
+   "Above 22",
+   "Above 25",
+   "Above 30",
+   "Above 35",
+   "Above 40",
+   "Above 45",
+   "Above 50"
+  ]
+ }
+]

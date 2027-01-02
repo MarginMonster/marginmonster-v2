@@ -1,0 +1,128 @@
+[
+ {
+  "id": "Q05",
+  "p_yes": 0.42,
+  "confidence": "low",
+  "why": "Reported at No. 6 on the Dec 26 chart with an all-time peak of No. 5; but the Jan 9 chart has only one Christmas Day plus six post-Christmas days, and no projection for this song was found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q06",
+  "p_yes": 0.32,
+  "confidence": "low",
+  "why": "Song usually sits at No. 5 in peak weeks, so a small post-Christmas slide lands in 7-10, but it could hold at 5-6 or fall further; no projection found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q07",
+  "p_yes": 0.27,
+  "confidence": "low",
+  "why": "Was No. 7 on the Dec 19 chart; needs a modest post-Christmas drop to 11-15, and could easily stay in the top 10 or fall below 15.",
+  "saw_price": false
+ },
+ {
+  "id": "Q08",
+  "p_yes": 0.25,
+  "confidence": "low",
+  "why": "A tracker had Goliath at US No. 2 on Dec 30, but Emily in Paris, Raising The Cannons and The Twin (out Jan 1) all compete, and its long runtime cuts its views count.",
+  "saw_price": false
+ },
+ {
+  "id": "Q09",
+  "p_yes": 0.2,
+  "confidence": "low",
+  "why": "One of five very popular finalists in a fan vote; Red Dead Redemption 2, The Witcher 3 and Baldur's Gate 3 are all strong, and no winner report was found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q29",
+  "p_yes": 0.4,
+  "confidence": "medium",
+  "why": "Cruz (The Invite) shared the Gotham supporting prize and the film has 7 nominations, but Anne Hathaway (The Odyssey) won Dallas-Fort Worth and is a strong rival.",
+  "saw_price": false
+ },
+ {
+  "id": "Q30",
+  "p_yes": 0.33,
+  "confidence": "low",
+  "why": "Shared the LAFCA lead prize for Possible Love, but faces Huller, Reinsve, Blunt, Seydoux and Efira with no clear Globe favourite reported.",
+  "saw_price": false
+ },
+ {
+  "id": "Q31",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "why": "The Odyssey leads with 9 nominations and Nolan is the widely tipped name, but LAFCA chose Hamaguchi and the La Bola Negra directors shared the Cannes prize. Saw Oscar director market price in a search result; not used.",
+  "saw_price": true
+ },
+ {
+  "id": "Q32",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Nomination leader with 9, but the major critics' top prizes went elsewhere and La Bola Negra (7 nominations) suits the international voters. Saw a betting comparison by accident; not used.",
+  "saw_price": true
+ },
+ {
+  "id": "Q33",
+  "p_yes": 0.42,
+  "confidence": "medium",
+  "why": "Won Gotham best feature and has 7 nominations, but Project Hail Mary (National Board of Review winner), Wild Horse Nine and The Debut are real rivals.",
+  "saw_price": false
+ },
+ {
+  "id": "Q34",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "why": "Most-nominated non-English film with 7, but Possible Love won LAFCA best picture, and Fjord and All of a Sudden are also in the drama race.",
+  "saw_price": false
+ },
+ {
+  "id": "Q35",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "why": "Goransson is a strong name on the most-nominated film, but he won last year and faces Zimmer, Pemberton and others; no score precursor results found.",
+  "saw_price": false
+ },
+ {
+  "id": "Q36",
+  "p_yes": 0.25,
+  "confidence": "low",
+  "why": "Possible Love won LAFCA and Gotham screenplay and Wild Horse Nine won the National Board of Review original screenplay; The Invite has shown no screenplay win in what I found.",
+  "saw_price": true
+ },
+ {
+  "id": "Q37",
+  "p_yes": 0.24,
+  "confidence": "low",
+  "why": "Six nominees (Garfield, Giamatti, Guitarricadelafuente, Leguizamo, Norton, Rockwell) and no frontrunner evidence found; slightly above an even split.",
+  "saw_price": false
+ },
+ {
+  "id": "Q38",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "why": "Year's top critics' film (NYFCC) and this is its only Globe nomination, but it grossed only about $120-127M against far bigger hits. Saw a market price by accident; not used.",
+  "saw_price": true
+ },
+ {
+  "id": "Q40",
+  "p_yes": 0.37,
+  "confidence": "low",
+  "why": "Malkovich looks strong for comedy actor after Gotham and National Board of Review wins, but a second win (screenplay, comedy picture or Rockwell) is needed from contested races.",
+  "saw_price": true
+ },
+ {
+  "id": "Q41",
+  "p_yes": 0.66,
+  "confidence": "medium",
+  "why": "Emily in Paris S6 opened at 12.7M and S5 barely fell in week two (13.5M to 13.3M); The Twin, out Jan 1, gives a second path, though with only three days.",
+  "saw_price": false
+ },
+ {
+  "id": "Q42",
+  "p_yes": 0.33,
+  "confidence": "low",
+  "why": "One outlet reported an early 10% score and reviews are mostly poor, but the review count was unknown and a few kinder reviews could lift it above 17.",
+  "saw_price": false
+ }
+]
