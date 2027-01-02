@@ -346,7 +346,7 @@ const MUSIC_HINT = ["Pick your artist", "then say what the song is about"] as co
 const MUSIC_STEP = ["Tap to pick your artist", "Or leave it blank and we cast one for the song."] as const;
 const MUSIC_TIPS = [
   "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
-  "Say what the song is about in one line.",
+  "Type a hook or an idea and we write the rest. Or paste your whole song.",
   "Music Video is your artist singing. Lyric Video is the words on screen.",
   "Hear your song first, free. Change it until you love it, then set up the video.",
 ];

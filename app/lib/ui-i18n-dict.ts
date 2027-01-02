@@ -9,6 +9,14 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Type a hook or an idea and we write the rest. Or paste your whole song.": "Escribe un gancho o una idea y escribimos el resto. O pega tu canción entera.",
+  "Type a hook or an idea. Or paste your whole song.": "Escribe un gancho o una idea. O pega tu canción entera.",
+  "Sing my words": "Canta mis palabras",
+  "Word for word, as you typed them.": "Palabra por palabra, tal como las escribiste.",
+  "Write the rest": "Escribe el resto",
+  "We build a full song around your words.": "Creamos una canción completa a partir de tus palabras.",
+  "Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.": "Escribe un gancho o una idea si no tienes canción y toca Escribe el resto. Lees cada palabra antes de que cantemos.",
+  "Type a hook or an idea first": "Escribe primero un gancho o una idea",
   "Combine vocals and beat": "Unir voz y beat",
   "Your song is sung over this exact beat.": "Tu canción se canta sobre este mismo beat.",
   "Edit this scene": "Editar esta escena",
@@ -5707,6 +5715,14 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Type a hook or an idea and we write the rest. Or paste your whole song.": "Écrivez un refrain ou une idée et nous écrivons la suite. Ou collez toute votre chanson.",
+  "Type a hook or an idea. Or paste your whole song.": "Écrivez un refrain ou une idée. Ou collez toute votre chanson.",
+  "Sing my words": "Chantez mes mots",
+  "Word for word, as you typed them.": "Mot pour mot, comme vous les avez écrits.",
+  "Write the rest": "Écrire la suite",
+  "We build a full song around your words.": "Nous construisons une chanson entière autour de vos mots.",
+  "Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.": "Écrivez un refrain ou une idée si vous n'avez pas de chanson, puis touchez Écrire la suite. Vous lisez chaque mot avant qu'on chante.",
+  "Type a hook or an idea first": "Écrivez d'abord un refrain ou une idée",
   "Combine vocals and beat": "Associer la voix et le beat",
   "Your song is sung over this exact beat.": "Votre chanson est chantée sur ce beat exact.",
   "Edit this scene": "Modifier cette scène",
@@ -11388,6 +11404,14 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Type a hook or an idea and we write the rest. Or paste your whole song.": "Schreib eine Hook oder Idee und wir schreiben den Rest. Oder füge deinen ganzen Song ein.",
+  "Type a hook or an idea. Or paste your whole song.": "Schreib eine Hook oder eine Idee. Oder füge deinen ganzen Song ein.",
+  "Sing my words": "Sing meine Worte",
+  "Word for word, as you typed them.": "Wort für Wort, so wie du sie getippt hast.",
+  "Write the rest": "Schreib den Rest",
+  "We build a full song around your words.": "Wir bauen einen ganzen Song um deine Worte.",
+  "Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.": "Schreib eine Hook oder Idee, wenn du keinen Song hast, und tippe auf Schreib den Rest. Du liest jedes Wort, bevor wir singen.",
+  "Type a hook or an idea first": "Schreib zuerst eine Hook oder Idee",
   "Combine vocals and beat": "Stimme und Beat verbinden",
   "Your song is sung over this exact beat.": "Dein Song wird über genau diesen Beat gesungen.",
   "Edit this scene": "Diese Szene bearbeiten",
@@ -17081,6 +17105,14 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Type a hook or an idea and we write the rest. Or paste your whole song.": "输入一句副歌或想法，其余我们来写。也可以粘贴整首歌。",
+  "Type a hook or an idea. Or paste your whole song.": "输入一句副歌或一个想法，或粘贴整首歌。",
+  "Sing my words": "唱我的词",
+  "Word for word, as you typed them.": "逐字照你输入的唱。",
+  "Write the rest": "帮我写完",
+  "We build a full song around your words.": "我们围绕你的词写出整首歌。",
+  "Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.": "没有歌的话，输入一句副歌或想法，然后点“帮我写完”。开唱前你能看到每一个字。",
+  "Type a hook or an idea first": "先输入一句副歌或想法",
   "Combine vocals and beat": "合成人声和节拍",
   "Your song is sung over this exact beat.": "你的歌就唱在这个节拍上。",
   "Edit this scene": "修改这个镜头",
@@ -22822,6 +22854,14 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Type a hook or an idea and we write the rest. Or paste your whole song.": "ہُک یا آئیڈیا لکھیں، باقی ہم لکھ دیں گے۔ یا اپنا پورا گانا پیسٹ کریں۔",
+  "Type a hook or an idea. Or paste your whole song.": "ہُک یا آئیڈیا لکھیں، یا اپنا پورا گانا پیسٹ کریں۔",
+  "Sing my words": "میرے الفاظ گائیں",
+  "Word for word, as you typed them.": "لفظ بہ لفظ، جیسے آپ نے لکھے۔",
+  "Write the rest": "باقی لکھ دیں",
+  "We build a full song around your words.": "ہم آپ کے الفاظ کے گرد پورا گانا بناتے ہیں۔",
+  "Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.": "اگر گانا نہیں ہے تو ہُک یا آئیڈیا لکھیں اور باقی لکھ دیں دبائیں۔ گانے سے پہلے آپ ہر لفظ پڑھتے ہیں۔",
+  "Type a hook or an idea first": "پہلے ہُک یا آئیڈیا لکھیں",
   "Combine vocals and beat": "آواز اور بیٹ ملائیں",
   "Your song is sung over this exact beat.": "آپ کا گانا اسی بیٹ پر گایا جاتا ہے۔",
   "Edit this scene": "اس منظر میں تبدیلی کریں",

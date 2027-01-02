@@ -53,7 +53,8 @@ export function aloneVoice(x: Float32Array, sr: number): { alone: boolean; quiet
   for (let f = 0; f < frames; f++) { let s = 0; for (let i = f * HOP; i < (f + 1) * HOP; i++) { const v = x[i]; s += v * v; y = (1 - a) * v + a * y; lowE += y * y; allE += v * v; } e.push(10 * Math.log10(1e-9 + s / HOP)); }
   e.sort((p, q) => p - q);
   const quiet = e[Math.floor(frames * 0.1)] ?? 0, low = allE ? lowE / allE : 1;
-  return { alone: quiet <= -42 && low < 0.14, quiet: Math.round(quiet * 10) / 10, low: Math.round(low * 1000) / 1000 };
+  // (measured on eight takes, 2027-01-02: voices alone sat at low .04-.06 and quiet -41 to -53 dB; takes with a backing at low .19-.55)
+  return { alone: quiet <= -38 && low < 0.14, quiet: Math.round(quiet * 10) / 10, low: Math.round(low * 1000) / 1000 };
 }
 
 const NOTES = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
@@ -89,6 +90,26 @@ export function layPlan(beat: Tempo, voice: Tempo): { ratio: number; shift: numb
   const period = 60 / beat.bpm, at = voice.phase / ratio;
   let shift = ((beat.phase - at) % period + period) % period; if (shift > period / 2) shift -= period;
   return { ratio: Math.round(ratio * 10000) / 10000, shift: Math.round(shift * 1000) / 1000 };
+}
+
+/** SECONDS ONE LINE TAKES, sung alone to a beat (measured 2027-01-02: at 140 bpm two bars a line, 3.4 s, whatever length was asked
+ *  for — "all done by 14 seconds", "one bar a line" and "about 20 seconds" all came back 27 s for eight lines; at 75 bpm one bar, 3.2 s).
+ *  The singer settles on whole bars of about three seconds: the bar, doubled or halved into 2.3–4.6 s. */
+export const beatLineSeconds = (bpm: number): number => { let bar = 240 / Math.min(220, Math.max(44, bpm)); while (bar < 2.3) bar *= 2; while (bar >= 4.6) bar /= 2; return bar; };
+/** HOW MANY LINES A SONG OF THIS LENGTH HOLDS ON THAT BEAT — the words are written to the beat, so every one of them is sung. */
+export const beatLines = (seconds: number, bpm: number): number => Math.max(2, Math.floor((Math.max(6, seconds) - 0.4) / beatLineSeconds(bpm)));
+
+/** WHERE THE VOICE STOPS WHEN IT WOULD RUN PAST THE END: after its last finished line before `by` seconds — the last breath (a
+ *  quiet tenth of a second) before it. null: the voice is already over by then, nothing is cut. */
+export function lastBreak(x: Float32Array, sr: number, by: number): number | null {
+  const HOP = 256, frames = Math.floor(x.length / HOP), db: number[] = []; let peak = -120;
+  for (let f = 0; f < frames; f++) { let s = 0; for (let i = f * HOP; i < (f + 1) * HOP; i++) s += x[i] * x[i]; const v = 10 * Math.log10(1e-9 + s / HOP); db.push(v); if (v > peak) peak = v; }
+  const quiet = (f: number) => db[f] < peak - 26, at = Math.min(frames - 1, Math.floor((by * sr) / HOP));
+  let after = false; for (let f = at; f < frames; f++) if (!quiet(f)) { after = true; break; }
+  if (!after) return null;
+  const need = Math.ceil((0.1 * sr) / HOP); let run = 0;
+  for (let f = at; f >= 0; f--) { run = quiet(f) ? run + 1 : 0; if (run >= need) return Math.round(((f + run / 2) * HOP / sr) * 1000) / 1000; }
+  return by;
 }
 
 /** A beat shorter than the song is played round: cut to whole bars from its first beat, so the join falls on a downbeat. */

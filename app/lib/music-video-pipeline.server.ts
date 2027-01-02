@@ -1487,6 +1487,10 @@ export async function generateMusicVideo(opts: {
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
+    fit: {
+    // (a song laid over their own beat is already the length that was picked, on the beat as they made it: none of the fitting
+    //  below — a cut opening, a second take, a changed speed — may touch it)
+    if (overBeat) { await ckpt({ ckSong: songPath }); break fit; }
     let opened = await trimSongIntro(songPath, base, sheet);
     // (part five: a long music-only break between two lines is taken in first — it is measured with the rest)
     await tightenBreaks(opened);
@@ -1577,6 +1581,7 @@ export async function generateMusicVideo(opts: {
     await repeatToFill(opened, N * D);
     songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);
     await ckpt({ ckSong: songPath });
+    }
   }
   // EXACT LENGTH — the finished video must be the length the merchant PICKED (and was billed for), not
   // whatever minimax happened to sing (the "set 20s, got 40s" bug). Every scene is one Kling clip of D

@@ -97,7 +97,10 @@ test("the writer is given all of it — the idea's rules right after the idea, a
   assert.ok(page.includes("const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);"));
   // (…and the guide box at the top of the Movie Maker, since 2026-11-26: the same idea, the same `topic`)
   // (…and the Music room's song step, since 2027-01-01: the same `topic` again)
-  assert.equal(page.split("maxLength={IDEA_MAX}").length - 1, 4, "both idea boxes, the guide box, and the Music room's song step");
+  // (…and the Music room's "what happens in the video" box for a song they brought, since 2027-01-02; the song step's one box for
+  //  the words takes a whole pasted song, and the idea read out of it is cut to IDEA_MAX in flatIdea)
+  assert.equal(page.split("maxLength={IDEA_MAX}").length - 1, 5, "both idea boxes, the guide box, the Music room's old step and its video box");
+  assert.ok(page.includes('const flatIdea = (v: string) => v.replace(/\\s*[\\r\\n]+\\s*/g, " / ").trim().slice(0, IDEA_MAX);'));
 });
 
 test("a told story's detail shot shows ONE person's hands — two people's hands on one thing melt together", () => {
@@ -477,7 +480,9 @@ test("the room's picked place rides with every request that carries the idea", a
   assert.equal(placedIdea("A cleaner hears a wheelchair.", ""), "A cleaner hears a wheelchair.");
   const page = read("app", "routes", "web.film.tsx");
   const sends = page.split("filmTopic: topic,").length - 1;
-  assert.ok(sends >= 5, "the requests are still there to check");
+  // (the lyric request sends the idea with what should change when the words are written again: `say ? … : topic`)
+  assert.ok(sends >= 4, "the requests are still there to check");
+  assert.ok(page.includes("filmTopic: say ? `${topic}. This time: ${say}` : topic, filmPlace,"));
   // (one of them is the SERVER building the job from a topic that already has the place in it)
   assert.ok(page.includes("filmTemplate: tmpl.key, filmTopic: topic, filmScenes: scenes,"));
   assert.equal(page.split("filmTopic: topic, filmPlace,").length - 1, sends - 1, "no request from the page sends the idea without the place");

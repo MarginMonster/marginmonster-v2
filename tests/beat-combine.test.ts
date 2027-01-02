@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneVoice, keyOf, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneVoice, beatLineSeconds, beatLines, keyOf, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -58,10 +58,30 @@ test("WHAT IS ASKED: the voice alone, at the beat's tempo, in its key, the words
   assert.doesNotMatch(sung, /voice\.\./);
 });
 
+test("THE WORDS ARE WRITTEN TO THE BEAT: the first live one had eight lines on a 140 bpm beat that holds five in 20 s — it was sped 7% and cut", () => {
+  // (measured: two bars a line at 140, one bar at 75 — whole bars of about three seconds)
+  assert.ok(Math.abs(beatLineSeconds(140) - 3.43) < 0.01 && Math.abs(beatLineSeconds(75) - 3.2) < 0.01 && Math.abs(beatLineSeconds(100) - 2.4) < 0.01);
+  assert.deepEqual([beatLines(10, 140), beatLines(20, 140), beatLines(30, 140), beatLines(20, 75), beatLines(20, 100)], [2, 5, 8, 6, 8]);
+  const eng = fs.readFileSync("app/lib/film-engine.server.ts", "utf8"), page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(eng.includes("const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm) : 0;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
+  assert.ok(page.includes('beatTempo(form.get("filmBeatFile"))') && page.includes("{ filmBeatFile: beatToSing }"), "the page sends the beat with the words' request");
+  // the song is the length that was picked and the beat is never re-timed: none of the usual fitting touches it
+  assert.ok(pipe.includes("if (overBeat) { await ckpt({ ckSong: songPath }); break fit; }"));
+  assert.ok(srv.includes("const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);"));
+});
+
+test("a voice that would run past the end stops after its last finished line, never inside one", () => {
+  // three one-second lines with a quarter-second breath between them, then a fourth that runs to 5.2 s
+  const x = new Float32Array(SR * 6); const say = (a: number, b: number) => { for (let i = Math.round(a * SR); i < Math.round(b * SR); i++) x[i] = Math.sin(2 * Math.PI * 300 * i / SR) * 0.5; };
+  say(0, 1); say(1.25, 2.25); say(2.5, 3.5); say(3.75, 5.2);
+  const cut = lastBreak(x, SR, 4.6)!; assert.ok(cut > 3.5 && cut < 3.75, `cut at ${cut}`);
+  assert.equal(lastBreak(x, SR, 5.5), null, "already over: nothing is cut");
+});
+
 test("THE WIRING: the page sends the beat it is playing, the song is sung over that file, and a song is always made", () => {
   const page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), route = fs.readFileSync("app/routes/api.mv-song.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(page.includes("...(beatToSing && !change?.beat && !change?.patch ? { beatFile: beatToSing } : {}),"));
-  assert.ok(page.includes('{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write my lyrics")}'), "the button says what it does only when it does it");
+  assert.ok(page.includes('{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write the rest")}'), "the button says what it does only when it does it");
   assert.ok(route.includes("...(beatFile && !beat ? { beatFile } : {}),"));
   assert.ok(pipe.includes("if (!overBeat) songPath = await singToDisk("), "sung the usual way when it cannot be laid on their beat");
   assert.ok(srv.includes("return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : \"\";"), "only a beat file of ours");

@@ -51,6 +51,12 @@ import { MAX_COSTARS, MV_PLACE_RULE, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { lyricLinesOf as ownWordLines, spreadLines } from "./mv-own-song";
 import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
+import { beatLineSeconds, beatLines } from "./beat-combine";
+
+/** WHAT THEY TYPED MAY BE THE START OF THE SONG ITSELF (the owner, 2027-01-02: "typing a sentence and we add the rest… an intelligent
+ *  writing system that will write unique songs based on what's put in"): a hook or a few bars are kept word for word and the song is
+ *  built around them; an idea is what the song is about. */
+const THEIR_START = ` WHAT THEY TYPED may be an idea — or the start of the song itself: a hook, a first line, a few bars (where they broke lines, " / " stands). Read it both ways before you write. When it reads as words to be sung, those words ARE in the song, word for word and in their spelling and slang: as the hook when they sound like one, else as its opening lines — and every other line is written to belong with them: same voice, same slang, same attitude, never a more polite one. When it reads as an idea, the song is about it and none of its wording need appear. A greeting or a few loose words ("yo what up") are a voice to write in and a line to open on, never the subject: find the song a person who talks like that would make.`;
 import { placeRule } from "./mv-places";
 import { STUDIO_COSTARS, mvSetOf, studioMicRule, studioRole, studioShotNote, studioVisualRule } from "./mv-set";
 import { FILM_ASKED_RULE } from "./mv-film";
@@ -825,6 +831,9 @@ export async function previewFilmTreatment(opts: {
    *  the maker's own words about the sound. Both steer the words and the production brief the writer hands the singer. */
   songStyle?: string;
   songNote?: string;
+  /** Music Video, THE BEAT THEY MADE (beat-combine.ts): its tempo. The song is sung over that very recording, so the words are
+   *  written to it — as many lines as it holds in this length. */
+  songBeatBpm?: number;
   /** the language it is SUNG in (mv-song.ts → SONG_LANGS); none: the account's */
   songLang?: string;
   /** THE MAKER'S OWN WORDS (mv-own-song.ts): the lyric as they typed it. Laid over the scenes word for word; the writer then
@@ -1178,15 +1187,20 @@ export async function previewFilmTreatment(opts: {
   const googleSong = !!genreKey && googleSings(genreKey) && GOOGLE_LANGS.includes(langCode);
   const rateKey = paceKey(genreKey, langCode);
   const fullLines = googleSong ? googleLines(videoSecs) : fullSongLines(videoSecs);
-  const songWords = songWordsFor(rateKey, videoSecs);
-  const sceneWords = sceneWordsFor(rateKey, sceneSec, videoSecs);
+  // THEIR OWN BEAT (beat-combine.ts): sung alone to it the singer takes a whole bar or two a line whatever is asked, so the COUNT
+  // comes from the beat — on a 140 bpm beat a 20-second song holds five lines, not the eight the engine's own beat would
+  const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm) : 0;
+  const songWords = onBeat ? onBeat * 6 : songWordsFor(rateKey, videoSecs);
+  const sceneWords = onBeat ? Math.max(3, Math.round((onBeat * 6) / Math.max(1, scenes))) : sceneWordsFor(rateKey, sceneSec, videoSecs);
   // how much lyric falls in one scene — on the short engine a RANGE with both ends, said as lines too
   // (mv-song.ts sceneWordRange: "about 11 words" got 13-14, "about 11, never more than 13" got 7-9)
-  const sceneRange = sceneWordRange(rateKey, sceneSec, videoSecs);
+  const sceneRange = onBeat ? { lo: Math.max(2, sceneWords - 1), hi: sceneWords + 2 } : sceneWordRange(rateKey, sceneSec, videoSecs);
   const perScene = fullSong
     ? (sceneSec === 5 ? "1 line — half a line where the tempo is slow, 2 where it is fast" : "1-3 lines, by the tempo")
     : `between ${sceneRange.lo} and ${sceneRange.hi} words (${wordsAsLineCount(sceneWords)})`;
-  const songShape = fullSong && googleSong
+  const songShape = onBeat
+    ? `This video runs ${videoSecs} seconds and THE BEAT IS ALREADY MADE: ${Math.round(opts.songBeatBpm!)} bpm, and the song is sung over that very recording. THE COUNT (measured on this singer, on a beat like it): a line takes about ${beatLineSeconds(opts.songBeatBpm!).toFixed(1)} seconds, so the song is EXACTLY ${onBeat} short lyric lines in TOTAL — five to eight words each, about ${songWords} words — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: with fewer lines than scenes, a line is broken at its breath across two neighbouring scenes, each part its own caption. COUNT the lines before you answer: one more and it is cut off by the end of the video. ${onBeat <= 4 ? "It is a short cut: one hook, said so it lands, with no verse to set it up." : "A short verse and a hook that comes back — WRITE THE HOOK OUT each time it is sung."} Give the tempo in musicMood as ${Math.round(opts.songBeatBpm!)} bpm.`
+    : fullSong && googleSong
     ? `This video runs ${videoSecs} seconds and the song must END with it. THE COUNT (measured on this singer): about ${fullLines} short lyric lines in TOTAL — one either way at most, whatever the tempo — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: with fewer lines than scenes, a long line is broken at its breath across two neighbouring scenes, each part its own caption, and a part of four words or fewer counts as HALF a line. COUNT them before you answer: more and the last lines are cut off by the end of the video, fewer and the singer runs out early. Verses carry the story forward and a hook comes back two or three times — WRITE THE HOOK LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
     : fullSong
     ? `This video runs ${videoSecs} seconds and the song must END with it. THE COUNT (measured on this singer): a sung line takes about two bars — or ONE bar when the tempo is under 80 bpm — and the first word comes about four seconds in. For ${videoSecs} seconds that is: ${tempoTable(videoSecs)} (a half-time trap or drill beat counts at 0.7 of its written tempo). Choose the tempo that suits THIS song, take ITS count, and write exactly that many short lyric lines in TOTAL — one either way at most — spread over the ${scenes} scenes (${perScene} per scene). Every scene sings something: at a slow tempo there are fewer lines than scenes, so a long line is broken at its breath across two neighbouring scenes — each part is its own caption, and a part of four words or fewer counts as HALF a line. COUNT your lines against your tempo before you answer, and give that tempo in bpm in musicMood. More lines than the count and the last lines are cut off by the end of the video; fewer and the singer runs out early. (About ${fullLines} lines is the middle of the road.) Verses carry the story forward and a hook comes back two or three times — WRITE THE HOOK LINES OUT again every time they are sung. Keep every line short (10 words or fewer).`
@@ -1284,7 +1298,7 @@ export async function previewFilmTreatment(opts: {
   // THE LAST SONGS WRITTEN FOR THIS SHOP (mv-songcraft.ts recentLine): named to the writer so the next is not one of them
   const pastSongs: PastSong[] = tmpl.lipSyncSinger ? readSongLog(opts.shopId) : [];
   const captionWritten = tmpl.lipSyncSinger
-    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${ownAsk || songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
+    ? `\nWrite a ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each.\n${songCraft({ genreLabel, style: subgenreOf(genreKey, opts.songStyle), note: soundNoteOf(opts.songNote), recent: pastSongs, featured: featured.length, seconds: videoSecs, hard: songHard })}${ownAsk || songShape}${ownAsk ? "" : THEIR_START} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
       (mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : `• VISUAL — what we SEE in that scene, in at most 40 words: a REAL place where a ${genreLabel} video is truly shot (${tmpl.sceneHint}) and what is happening in it. ${MV_PLACE_RULE} ONE moment — a single frame of film, never a sequence of actions (not "steps out of the car and walks in"). A different location in every scene for visual variety — but ONE WORLD: the same time of day and the same kind of light in every scene (a night video never cuts to daylight), said in each VISUAL; ${FILM_ASKED_RULE}; NO on-screen text, logos or real named people, and no make or brand of anything UNLESS the maker's own words name it (then keep it, by name) — otherwise "an old cream sedan", never the car's name. SOMEONE YOU INVENT (an aunt, a friend in the car) gets their age, build and hair in EVERY VISUAL they are in, in the same words each time: each picture is drawn knowing nothing of the others.\n`) +

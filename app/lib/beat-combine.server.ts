@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneVoice, keyOf, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneVoice, keyOf, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -40,6 +40,13 @@ export function beatToSingOver(sent: unknown): string {
   return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : "";
 }
 
+/** The tempo of a beat of theirs, for the writer: the words are written to it (beat-combine.ts beatLines). 0 when it cannot be read. */
+export async function beatTempo(sent: unknown): Promise<number> {
+  const name = beatToSingOver(sent);
+  if (!name) return 0;
+  try { return tempoOf(await pcmOf(path.join(RENDERS(), name)), SR).bpm; } catch { return 0; }
+}
+
 /** THE SONG: `lyrics` sung by a voice alone, laid over the beat in `beatFile`. Returns the song's path. Throws when no voice could be
  *  made (the caller then sings the song the usual way, so a song is always made). */
 export async function singOverBeat(o: { beatFile: string; lyrics: string; genre: string; genreLabel: string; singer: string; seconds: number }): Promise<string> {
@@ -69,17 +76,22 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
     voice = (await vocalTrack(voiceUrl)).file;
     console.log("[combine] the voice was lifted off its backing");
   }
-  const vt = tempoOf(await pcmOf(voice), SR, bt.bpm), lay = layPlan(bt, vt), voiceSeconds = (ffprobeDuration(voice) || o.seconds) / lay.ratio;
-  const total = Math.max(o.seconds, Math.min(voiceSeconds + Math.max(0, lay.shift) + 0.6, o.seconds + 12)), loop = loopPlan(bt, beatSeconds, total);
+  // THE SONG IS THE LENGTH THAT WAS PICKED, and the beat is never sped up or slowed to get there (the first live one was: the
+  // usual fitting sped the whole mix 7% and cut it). The words were written to the beat, so they fit; a voice that still runs
+  // past the end stops after its last finished line, and the beat plays the song out.
+  const vx = await pcmOf(voice), vt = tempoOf(vx, SR, bt.bpm), lay = layPlan(bt, vt);
+  const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);
   // (the voice's beats are laid on the beat's; when the beat is played round from its first beat, that first beat is the start)
   const shift = loop.loop ? layPlan({ bpm: bt.bpm, phase: 0 }, vt).shift : lay.shift;
   const bed = loop.loop
     ? `[0]aresample=44100,atrim=start=${loop.from}:end=${(loop.from + loop.length).toFixed(3)},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${Math.round(loop.length * 44100)},atrim=0:${total.toFixed(2)},volume=0.9[b]`
     : `[0]aresample=44100,atrim=0:${total.toFixed(2)},volume=0.9[b]`;
-  const vox = `[1]aresample=44100${lay.ratio !== 1 ? `,atempo=${lay.ratio.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25[v]`;
+  // (where the voice is cut, in the song's own seconds: the take's time, stretched and slid)
+  const stop = lastBreak(vx, SR, (total - 0.35 - shift) * lay.ratio), stopAt = stop == null ? null : Math.max(1, stop / lay.ratio + shift);
+  const vox = `[1]aresample=44100${lay.ratio !== 1 ? `,atempo=${lay.ratio.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25${stopAt == null ? "" : `,afade=t=out:st=${stopAt.toFixed(2)}:d=0.15`}[v]`;
   const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);
   const mix = await runFfmpeg(["-y", "-i", beat, "-i", voice, "-filter_complex", `${bed};${vox};[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st=${Math.max(0, total - 1.2).toFixed(2)}:d=1.2[o]`, "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "192k", out]);
   if (mix.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 4_000) throw new Error(`[combine] the mix failed: ${(mix.stderr || "").slice(-200)}`);
-  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${shift}s · ${total.toFixed(1)}s${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
+  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${shift}s · ${total.toFixed(1)}s${stopAt == null ? "" : `, the voice ran past the end and stops after its last whole line at ${stopAt.toFixed(1)}s`}${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
   return out;
 }
