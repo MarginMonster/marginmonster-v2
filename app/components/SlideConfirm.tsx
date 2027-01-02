@@ -67,6 +67,10 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
     return () => window.removeEventListener("keydown", key);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.open, done]);
+  // (the Enter that pressed "Make my video", held a moment too long or pressed twice, landed on the thumb as the sheet opened and
+  //  confirmed with no slide: the video was sent — review 2027-01-02. A key that is still held, or comes in the first moment, is not a yes.)
+  const openedAt = useRef(0);
+  useEffect(() => { if (p.open) openedAt.current = Date.now(); }, [p.open]);
   if (!p.open || typeof document === "undefined") return null;
   const buzz = (ms: number) => { try { (navigator as Navigator & { vibrate?: (n: number) => boolean }).vibrate?.(ms); } catch { /* no haptics here */ } };
   const finish = () => { if (done) return; setDone(true); setAt(1); buzz(18); window.setTimeout(p.onConfirm, 560); };
@@ -76,7 +80,7 @@ export function SlideConfirm(p: { open: boolean; title: string; rows?: SlideBill
   const up = () => { if (!drag.current) return; drag.current = null; setHeld(false); if (at >= SLIDE_DONE_AT) finish(); else setAt(0); };
   const key = (e: React.KeyboardEvent) => {
     if (done) return;
-    if (e.key === "End" || e.key === "Enter") { e.preventDefault(); finish(); }
+    if (e.key === "End" || e.key === "Enter") { e.preventDefault(); if (e.repeat || Date.now() - openedAt.current < 600) return; finish(); }
     else if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); const n = Math.min(1, at + 0.25); if (n >= 1) finish(); else setAt(n); }
     else if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "Home") { e.preventDefault(); setAt(e.key === "Home" ? 0 : Math.max(0, at - 0.25)); }
   };

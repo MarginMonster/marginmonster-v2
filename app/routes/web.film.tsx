@@ -5298,6 +5298,7 @@ export default function FilmStudio() {
   };
   // Tap a scene still to inspect it big (lightbox).
   const [zoomImg, setZoomImg] = useState<string | null>(null);
+  useModalA11y<HTMLDivElement>(!!zoomImg, () => setZoomImg(null)); // (Escape closes the enlarged picture — review 2027-01-02; the ref is not attached: its tags stay as they are)
   // KEEP IN MY CAST: a character the story invented, opened in the character dialog (CharacterForge) with
   // the portrait the story drew — from the big view of that portrait.
   const [keep, setKeep] = useState<ForgeSeed | null>(null);
@@ -10286,7 +10287,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-sc .wb-spin{width:52px;height:52px;}
 .mm-sb-busy-rose{background:linear-gradient(160deg,#0E8A4F,#0A5F38 55%,#084A2C)!important;display:grid;place-items:center;}
 .mm-sc-zoomable{cursor:zoom-in;}
-.mm-lightbox{position:fixed;inset:0;z-index:9999;background:rgba(8,16,12,.9);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;animation:mmlbin .18s ease;}
+.mm-lightbox{position:fixed;inset:0;z-index:10650;background:rgba(8,16,12,.9);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;animation:mmlbin .18s ease;}
 @keyframes mmlbin{from{opacity:0}to{opacity:1}}
 .mm-lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 20px 60px -10px rgba(0,0,0,.7);}
 .mm-lightbox-x{position:fixed;top:18px;right:18px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;}

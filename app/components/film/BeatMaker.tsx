@@ -65,6 +65,9 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
   const audio = useRef<HTMLAudioElement | null>(null);
   const demo = useRef<HTMLAudioElement | null>(null);
   const turn = useRef(0);
+  // ONE TAP ON ANOTHER KIND OF SONG DELETED THE BEAT THEY MADE (review 2027-01-02: the strip is a few cards above it): the beat of the
+  // kind they left is put aside, and comes back — silent — when they tap that kind again. (In memory: a reload does not bring it back.)
+  const shelf = useRef<Record<string, { made: BeatMade; note: string }>>({});
   const take = takes[takes.length - 1] || null;
   // (an answer comes back seconds later: what it is kept beside is what is picked THEN)
   const now = useRef({ pick, takes });
@@ -74,7 +77,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
   const folded = !!take && !stale && openFor !== take.url;
   const stopDemo = () => { demo.current?.pause(); setHearing(""); };
   // (another kind of song starts from that kind's own beat, and what was made for the last kind is put aside)
-  useEffect(() => { turn.current++; audio.current?.pause(); stopDemo(); setBusy(""); setName(""); setError(""); setOps([]); setSay(""); setPicking(false); if (value && value.genre !== genre) onChange(null, ""); }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { turn.current++; audio.current?.pause(); stopDemo(); setBusy(""); setName(""); setError(""); setOps([]); setSay(""); setPicking(false); const back = shelf.current[genre]; delete shelf.current[genre]; if (value && value.genre !== genre) { shelf.current[value.genre] = { made: value, note }; onChange(back ? back.made : null, back ? back.note : ""); } else if (!value && back) onChange(back.made, back.note); }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { turn.current++; audio.current?.pause(); demo.current?.pause(); }, []);
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(""); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // (a beat just made or changed plays itself and is brought into view; one that was already here when the page opened waits to be played.

@@ -87,3 +87,13 @@ test("ONE SYSTEM: one green button look, one line round a white control, one way
   assert.ok(ui.includes(".mm.is-tidy .mm-makegen .mm-tidy2 button,.mm.is-tidy .mm-makegen .mm-preview-btn{width:auto;min-height:44px;"), "the ways back are quiet links");
   assert.ok(ui.includes(".mm-sb-list.is-mv .mm-sc-act,.mm-sb-list.is-mv .mm-sc-act.is-cast,.mm-sb-list.is-mv .mm-sc-act.is-fix{min-height:44px;"));
 });
+
+test("THREE CHECKED CODE FAULTS: a beat is not lost to one tap on another kind, a held Enter is not a yes, the cat does not sit on an enlarged picture", () => {
+  assert.ok(beat.includes("shelf.current[value.genre] = { made: value, note }; onChange(back ? back.made : null, back ? back.note : \"\");"), "the beat of the kind they left is put aside");
+  assert.ok(beat.includes("} else if (!value && back) onChange(back.made, back.note); }, [genre]);"), "…and comes back with its kind");
+  assert.ok(beat.includes("if (take && fresh.current === take.url) {"), "only a beat made or changed just now plays itself: one that comes back, or was kept, waits");
+  const slide = read("app/components/SlideConfirm.tsx");
+  assert.ok(slide.includes("if (e.repeat || Date.now() - openedAt.current < 600) return; finish();"));
+  assert.ok(slide.indexOf("const openedAt = useRef(0);") < slide.indexOf('if (!p.open || typeof document === "undefined") return null;'), "a hook stands above the early return");
+  assert.ok(ui.includes(".mm-lightbox{position:fixed;inset:0;z-index:10650;") && ui.includes("useModalA11y<HTMLDivElement>(!!zoomImg, () => setZoomImg(null));"));
+});
