@@ -93,5 +93,41 @@ test("repairing a song is on the operator's bench only, until it has been heard"
   const lab = read("app/routes/api.lab-song-repair.tsx"), lib = read("app/lib/song-repair.server.ts");
   assert.equal(lab.split("if (no) return no;").length - 1, 2, "both ways in are the admin's");
   assert.ok(lib.includes("export const MIN_REPAIR_MS = 3000;") && lib.includes('"mureka/api/song/edit"'));
-  for (const f of ["app/routes/web.film.tsx", "app/components/film/SongStep.tsx", "app/routes/api.mv-song.tsx"]) assert.ok(!read(f).includes("song-repair"), f);
+  for (const f of ["app/routes/web.film.tsx", "app/components/film/SongStep.tsx", "app/routes/api.mv-song.tsx"]) assert.ok(!read(f).includes("remixBeat"), f); // (a part is a customer's since 2027-01-02; the new beat is not)
+});
+
+test("one line changed is one line sung again: which, where, and the words put back in their places", async () => {
+  const { lineRuns, repairSpan, songLines, putLines } = await import("../app/lib/mv-own-song.ts");
+  const was = ["Flour on the knuckles, key mine now", "My oven, my door, my dough", "Left at sunrise, dead on my feet", "Now sunrise lines up outside", "First tray cooling, no boss clock now", "Flip the sign, open, watch me", "Flour on the knuckles, key mine now", "My oven, my door, my dough"];
+  const edit = (at: Record<number, string>) => was.map((l, i) => at[i] ?? l);
+  assert.deepEqual(lineRuns(was, edit({ 4: "Name on the window, paint still wet", 5: "Whole block waiting, come and get it" })), [{ from: 4, to: 5 }]);
+  assert.deepEqual(lineRuns(was, edit({ 1: "My keys, my door, my dough", 4: "Name on the window" })), [{ from: 1, to: 1 }, { from: 4, to: 4 }]);
+  assert.deepEqual(lineRuns(was, edit({ 0: "FLOUR on the knuckles — key mine now!" })), [], "a comma is not sung");
+  assert.equal(lineRuns(was, was.slice(1)), null, "a line more or less is another song");
+  assert.equal(lineRuns(was, edit({ 0: "a b", 2: "c d", 4: "e f" })), null, "three places");
+  assert.equal(lineRuns(was, edit({ 0: "a", 1: "b", 2: "c", 3: "d", 4: "e" })), null, "most of it");
+  assert.equal(lineRuns(was, edit({ 3: "one two three four five six seven eight nine ten eleven twelve" })), null, "more than there is time for");
+  // the real song, as it was heard (the repair he could not tell was 19.45–24.05)
+  const t = [[9.78, 12], [12.38, 14.26], [14.58, 16.9], [17.2, 19.4], [19.54, 21.96], [22.16, 23.84], [24.18, 26.43], [26.79, 28.67]].map(([start, end]) => ({ start, end }));
+  const s = repairSpan(t, { from: 4, to: 5 }, 30)!;
+  assert.ok(s.from === 4 && s.to === 5 && Math.abs(s.start - 19.45) < 0.08 && Math.abs(s.end - 24.05) < 0.1, JSON.stringify(s));
+  const one = repairSpan(t, { from: 1, to: 1 }, 30)!;
+  assert.ok(one.to === 2 && one.end - one.start >= 3, "a short line takes the one after it along");
+  const end = repairSpan(t, { from: 7, to: 7 }, 29)!;
+  assert.ok(end.from <= 7 && end.to === 7 && end.end <= 29 && end.end - end.start >= 3);
+  assert.equal(repairSpan(t.map((x, i) => (i === 3 ? null : x)), { from: 4, to: 5 }, 30), null, "a neighbour that was not heard: nobody knows where to cut");
+  const caps = ["One line / Two line", "(instrumental)", "Three line", "Four line / Five line"];
+  assert.deepEqual(songLines(caps), ["One line", "Two line", "Three line", "Four line", "Five line"]);
+  assert.deepEqual(putLines(caps, null, ["One line", "TWO", "Three line", "Four line", "FIVE"]), ["One line / TWO", "(instrumental)", "Three line", "Four line / FIVE"]);
+  assert.deepEqual(songLines(caps, [0, 3]), ["One line", "Two line", "Four line", "Five line"], "only what is sung");
+  assert.deepEqual(putLines(caps, [0, 3], ["A", "B", "C", "D"]), ["A / B", "(instrumental)", "Three line", "C / D"]);
+});
+test("a repair never costs them the song they have", () => {
+  const api = read("app/routes/api.mv-song.tsx"), lib = read("app/lib/song-repair.server.ts"), ui = read("app/components/film/SongStep.tsx"), film = read("app/routes/web.film.tsx");
+  assert.ok(api.includes("songOf(shop.id, patchOf)"), "only a song of this account");
+  assert.ok(api.includes("{ error: NOT_PATCHED }, \"song\""));
+  assert.ok(lib.includes("Math.abs(came - seconds) > 0.6") && lib.includes("if (part >= 0.4) good = out;"), "its length and its new words are checked");
+  assert.ok(ui.includes("t(\"Change just this part\")") && ui.includes("t(\"Sing the whole song again\")"));
+  assert.ok(ui.includes("</> : !ready && !writing && !job.busy && treatment ? <button"), "no 'Make my song' under a song that is only being edited");
+  assert.ok(film.includes("if (!(change && keptSong.current?.song)"), "the kept song stays while it is being changed");
 });

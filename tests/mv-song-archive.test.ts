@@ -28,7 +28,8 @@ test("the words kept with a song are the ones that are sung", () => {
 
 test("a song is put on the shelf the moment it is made, and a video's own song once only", () => {
   const api = read("app/routes/api.mv-song.tsx"), srv = read("app/lib/mv-own-song.server.ts"), pipe = read("app/lib/music-video-pipeline.server.ts");
-  assert.ok(api.indexOf("await archiveSong(") > api.indexOf("keepSong({ shopId"), "kept first, then shelved");
+  assert.ok(api.lastIndexOf("await archiveSong(") > api.indexOf("keepSong({ shopId"), "kept first, then shelved");
+  assert.ok(api.indexOf("await archiveSong(") > api.indexOf("keepSong({ ...same"), "…and a repaired one too");
   assert.match(srv, /type: "AUDIO", status: "PENDING"/);
   assert.match(srv, /bodyJson: \{ contains: path\.basename\(o\.file\) \}[\s\S]{0,120}if \(!there\) await archiveSong\(o\)/);
   assert.ok(pipe.includes("if (!opts.songOnly && !opts.songUrl"), "not a track they brought themselves");

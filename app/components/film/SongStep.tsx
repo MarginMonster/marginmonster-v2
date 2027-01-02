@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ico } from "../../lib/icons";
 import { useT } from "../../lib/ui-lang";
-import { beatShown } from "../../lib/mv-own-song";
+import { beatShown, lineRuns, lyricLinesOf } from "../../lib/mv-own-song";
 import { WritersRoom } from "./WritersRoom";
 
 export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean; kept?: number[] };
@@ -117,7 +117,7 @@ const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) =
 export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew }: {
   treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
   /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
-  onMake: (change?: { beat?: string; words?: string }) => void; onUse: () => void; using: boolean;
+  onMake: (change?: { beat?: string; words?: string; /** only the lines that changed, in their place */ patch?: boolean }) => void; onUse: () => void; using: boolean;
   /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
 }) {
@@ -134,14 +134,18 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   const shownBeat = beatShown(treatment?.musicMood);
   const secs = job.busy && job.since ? Math.max(0, Math.round((now - job.since) / 1000)) : 0;
   const ready = !!job.song && !job.busy;
+  // ONE LINE CHANGED IS ONE LINE SUNG AGAIN (mv-own-song.ts lineRuns); a big change is a new take of the whole song
+  const runs = edit === "words" && job.song ? lineRuns(lines.flatMap((l) => lyricLinesOf(l)), lyricLinesOf(words)) : null;
+  const editWords = () => { if (!(job.error && words)) setWords(lines.join("\n")); setEdit("words"); }; // (words that could not be sung are still there to try)
   if (ready && yes && !edit) return (
     <section className="sgs is-room is-yes">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
       <SongPlayer slim url={job.song!.url} title={treatment?.title || t("Your song")} sub={t("Your video uses this exact song.")} seconds={job.song!.seconds} />
       <div className="sgs-two">
-        <button type="button" onClick={() => setEdit("beat")}>{t("Change the song")}</button>
-        <button type="button" onClick={onNew}>{t("Start a new song")}</button>
+        <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
+        <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div>
+      <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
     </section>
   );
   // (the cat's loading screens, as the other movies have — the owner, 2027-01-01: "with the badass cat loading screens")
@@ -163,7 +167,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
 
       {ready && !edit ? <div className="sgs-two">
         <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
-        <button type="button" onClick={() => { setWords(lines.join("\n")); setEdit("words"); }}>{t("Change the words")}</button>
+        <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div> : null}
       {edit === "beat" ? <div className="sgs-edit">
         <label htmlFor="sgs-beat">{t("What should change?")}</label>
@@ -174,7 +178,9 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
       {edit === "words" ? <div className="sgs-edit">
         <label htmlFor="sgs-words">{t("Change any line")}</label>
         <textarea id="sgs-words" rows={Math.min(14, Math.max(5, words.split("\n").length + 1))} maxLength={4000} value={words} onChange={(e) => setWords(e.target.value)} />
-        <div className="sgs-two"><button type="button" onClick={() => setEdit("")}>{t("Keep this one")}</button><button type="button" className="is-go" disabled={!words.trim() || words.trim() === lines.join("\n")} onClick={() => { const w = words; setEdit(""); onMake({ words: w }); }}>{t("Sing it again")}</button></div>
+        <div className="sgs-two"><button type="button" onClick={() => setEdit("")}>{t("Keep this one")}</button><button type="button" className="is-go" disabled={!words.trim() || words.trim() === lines.join("\n")} onClick={() => { const w = words; setEdit(""); onMake({ words: w, ...(runs ? { patch: true } : {}) }); }}>{runs ? t("Change just this part") : t("Sing it again")}</button></div>
+        {runs?.length ? <p className="sgs-note">{t("Only the lines you changed are sung again. The rest stays the same.")} <button type="button" className="sgs-new" onClick={() => { const w = words; setEdit(""); onMake({ words: w }); }}>{t("Sing the whole song again")}</button></p>
+          : !runs && words.trim() ? <p className="sgs-note">{t("That's a big change, so the whole song is sung again.")}</p> : null}
       </div> : null}
 
       {!edit && lines.length ? <div className="sgs-ly" tabIndex={0} role="group" aria-label={t("The words")}>{lines.map((l, i) => <p key={i}>{l}</p>)}</div> : null}
@@ -182,7 +188,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
         <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{room ? <><Ico n="check" size={18} /> {t("Use this song")}</> : t("Use this song, make the video")}</button>
         <p className="sgs-note">{room ? t("Next you set up the video: outfits, place and engine.") : t("Your video uses this exact song. Next you see every scene, free.")}</p>
         <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a>{onNew ? <> · <button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></> : null}</p>
-      </> : !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
+      </> : !ready && !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
     </section>
   );
 }

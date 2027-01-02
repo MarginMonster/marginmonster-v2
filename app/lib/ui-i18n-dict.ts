@@ -9,6 +9,11 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Change just this part": "Cambiar solo esta parte",
+  "Only the lines you changed are sung again. The rest stays the same.": "Solo se vuelven a cantar las líneas que cambiaste. El resto queda igual.",
+  "Sing the whole song again": "Cantar toda la canción de nuevo",
+  "That's a big change, so the whole song is sung again.": "Es un cambio grande, así que se canta toda la canción de nuevo.",
+  "We couldn't change just that part. Your song is safe, just as it was.": "No pudimos cambiar solo esa parte. Tu canción sigue igual que antes.",
   "Try the missed ones": "Probar los que faltaron",
   "It didn't go through. What the network said: {err}": "No se publicó. Lo que dijo la red: {err}",
   "The last post didn't go through": "La última publicación no salió",
@@ -5488,6 +5493,11 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Change just this part": "Changer juste ce passage",
+  "Only the lines you changed are sung again. The rest stays the same.": "Seules les lignes modifiées sont rechantées. Le reste ne change pas.",
+  "Sing the whole song again": "Rechanter toute la chanson",
+  "That's a big change, so the whole song is sung again.": "C'est un gros changement : toute la chanson est rechantée.",
+  "We couldn't change just that part. Your song is safe, just as it was.": "Impossible de changer juste ce passage. Votre chanson est intacte.",
   "Try the missed ones": "Réessayer ceux qui manquent",
   "It didn't go through. What the network said: {err}": "La publication n'est pas passée. Réponse du réseau : {err}",
   "The last post didn't go through": "La dernière publication n'est pas passée",
@@ -10950,6 +10960,11 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Change just this part": "Nur diesen Teil ändern",
+  "Only the lines you changed are sung again. The rest stays the same.": "Nur die geänderten Zeilen werden neu gesungen. Der Rest bleibt gleich.",
+  "Sing the whole song again": "Den ganzen Song neu singen",
+  "That's a big change, so the whole song is sung again.": "Das ist eine große Änderung, deshalb wird der ganze Song neu gesungen.",
+  "We couldn't change just that part. Your song is safe, just as it was.": "Nur diesen Teil konnten wir nicht ändern. Dein Song ist unverändert.",
   "Try the missed ones": "Die verpassten erneut versuchen",
   "It didn't go through. What the network said: {err}": "Es hat nicht geklappt. Das Netzwerk meldet: {err}",
   "The last post didn't go through": "Der letzte Beitrag ging nicht durch",
@@ -16423,6 +16438,11 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Change just this part": "只改这一段",
+  "Only the lines you changed are sung again. The rest stays the same.": "只重唱你改过的几行，其余保持不变。",
+  "Sing the whole song again": "整首重新演唱",
+  "That's a big change, so the whole song is sung again.": "改动较大，所以会整首重新演唱。",
+  "We couldn't change just that part. Your song is safe, just as it was.": "没能只改那一段。你的歌还在，和之前一样。",
   "Try the missed ones": "重试没成功的",
   "It didn't go through. What the network said: {err}": "没有发布成功。平台的说明：{err}",
   "The last post didn't go through": "上一次发布没有成功",
@@ -21945,6 +21965,11 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Change just this part": "صرف یہ حصہ بدلیں",
+  "Only the lines you changed are sung again. The rest stays the same.": "صرف آپ کی بدلی ہوئی سطریں دوبارہ گائی جائیں گی۔ باقی ویسا ہی رہے گا۔",
+  "Sing the whole song again": "پورا گانا دوبارہ گائیں",
+  "That's a big change, so the whole song is sung again.": "یہ بڑی تبدیلی ہے، اس لیے پورا گانا دوبارہ گایا جائے گا۔",
+  "We couldn't change just that part. Your song is safe, just as it was.": "ہم صرف وہ حصہ نہیں بدل سکے۔ آپ کا گانا محفوظ ہے، بالکل پہلے جیسا۔",
   "Try the missed ones": "جو رہ گئے انہیں دوبارہ آزمائیں",
   "It didn't go through. What the network said: {err}": "پوسٹ نہیں ہوئی۔ نیٹ ورک نے کہا: {err}",
   "The last post didn't go through": "آخری پوسٹ نہیں ہو سکی",

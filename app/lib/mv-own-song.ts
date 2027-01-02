@@ -107,3 +107,46 @@ export function readSongSetup(raw: unknown): SongSetup | null {
 }
 /** A song's own id: 16 hex characters and nothing else (it becomes a file name). */
 export const cleanSongId = (id: unknown): string => (/^[a-f0-9]{16}$/.test(String(id || "")) ? String(id) : "");
+
+/* ONE LINE CHANGED IS ONE LINE SUNG AGAIN — the owner, 2027-01-01: "they get a song and it's really close but they want to change it …
+ * could a prompt be sent for a repair instead of total reroll", and of the repaired song, 2027-01-02: "that repair is great in the song
+ * cant even tell". Which lines changed, where they are sung, and the scenes' words with them put in. */
+export type LineRun = { from: number; to: number };
+export const REPAIR_MIN_SECONDS = 3;
+const REPAIR_RUNS = 2;
+/** how much there is to sing: words, or for a script without spaces about two signs to a word */
+const sungSize = (l: string): number => { const signs = (l.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length; return signs ? signs / 2 : l.split(/\s+/).filter(Boolean).length; };
+/** The lines that changed, as stretches of the song. [] nothing to sing; null: too much of it changed, and it is sung again whole. */
+export function lineRuns(was: ReadonlyArray<string>, now: ReadonlyArray<string>): LineRun[] | null {
+  if (!was.length || was.length !== now.length) return null;
+  const runs: LineRun[] = [];
+  let changed = 0;
+  now.forEach((l, i) => {
+    if (plain(l) === plain(was[i])) return;
+    changed++;
+    const last = runs[runs.length - 1];
+    if (last && last.to === i - 1) last.to = i; else runs.push({ from: i, to: i });
+  });
+  if (runs.length > REPAIR_RUNS || changed > Math.max(1, Math.floor(was.length / 2))) return null;
+  const size = (ls: ReadonlyArray<string>, r: LineRun) => ls.slice(r.from, r.to + 1).reduce((n, l) => n + sungSize(l), 0);
+  return runs.every((r) => size(now, r) <= size(was, r) * 1.5 + 2) ? runs : null; // (more words than there is time for)
+}
+/** Where such a stretch is sung, from the end of the line before it to the start of the one after; grown by a whole neighbouring line
+ *  while it is shorter than the engine takes. null when those lines were not heard clearly enough to be found. */
+export function repairSpan(times: ReadonlyArray<{ start: number; end: number } | null>, run: LineRun, seconds: number): (LineRun & { start: number; end: number }) | null {
+  let { from, to } = run;
+  for (;;) {
+    const a = times[from], b = times[to], before = from > 0 ? times[from - 1] : { start: 0, end: 0 }, after = to + 1 < times.length ? times[to + 1] : { start: seconds, end: seconds };
+    if (!a || !b || !before || !after || !(b.end > a.start)) return null;
+    const start = Math.max(0, before.end > a.start - 0.04 ? (before.end + a.start) / 2 : Math.max(before.end + 0.04, a.start - 0.15));
+    const end = Math.min(seconds, after.start < b.end + 0.1 ? (after.start + b.end) / 2 : Math.min(after.start - 0.08, b.end + 0.4));
+    if (end - start >= REPAIR_MIN_SECONDS) return { from, to, start, end };
+    if (to + 1 < times.length) to++; else if (from > 0) from--; else return null;
+  }
+}
+const eachLine = (captions: ReadonlyArray<string>, kept: ReadonlyArray<number> | null | undefined, put: (line: string) => string): string[] =>
+  captions.map((c, i) => (kept?.length && !kept.includes(i) ? c : c.split(/\s*\/\s*/).map((p) => { const l = lyricLinesOf(p)[0]; return l ? put(l) : p; }).join(" / ")));
+/** the lines of a song as it is sung, one by one */
+export function songLines(captions: ReadonlyArray<string>, kept?: ReadonlyArray<number> | null): string[] { const out: string[] = []; eachLine(captions, kept, (l) => { out.push(l); return l; }); return out; }
+/** …and the scenes' words with these in their places */
+export function putLines(captions: ReadonlyArray<string>, kept: ReadonlyArray<number> | null | undefined, lines: ReadonlyArray<string>): string[] { let i = 0; return eachLine(captions, kept, (l) => lines[i++] ?? l); }

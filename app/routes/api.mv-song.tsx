@@ -4,7 +4,8 @@
  *   POST  treatment (the song as it was written: title, musicMood, scenes), genre, sceneSeconds, style, note, topic; who sings
  *         (star, starName, starGender, singVoice, cast [{img,name,gender}], features [name]);
  *         and, to change a song already heard: `beat` (what they want of the beat, in their words) and/or `words` (the whole
- *         lyric, as lines) → { job } — a ticket — or { error }
+ *         lyric, as lines) → { job } — a ticket — or { error }; with `patch` (the id of the song they heard) only the lines that
+ *         changed are sung again, in their place (song-repair.server.ts)
  *   GET   ?id=<ticket> → { state, payload?: { song: { id, url, seconds }, treatment } | { error } }
  *
  * The song is the Music Video's OWN song stage (generateMusicVideo songOnly), so what is heard here is what the video is made of:
@@ -21,6 +22,7 @@ const str = (v: unknown, max: number): string => (typeof v === "string" ? v.trim
 const arr = (raw: unknown): unknown[] => { try { const a = JSON.parse(String(raw || "")); return Array.isArray(a) ? a : []; } catch { return []; } };
 const SIGN_IN = "Sign in first.";
 const FAILED = "We couldn't sing it this time. Try again in a moment.";
+const NOT_PATCHED = "We couldn't change just that part. Your song is safe, just as it was.";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const who = await getWebIdentity(request);
@@ -55,6 +57,25 @@ export async function action({ request }: ActionFunctionArgs) {
   const { archiveSong, mayMakeSong, keepSong, changeBeat, SONGS_A_DAY } = await import("../lib/mv-own-song.server");
   if (!isAdminEmail(who.account.email) && !mayMakeSong(shop.id)) return json({ error: `That's ${SONGS_A_DAY} songs today. More tomorrow, or make the video with the one you have.` }, { status: 429 });
   const { startScriptJob } = await import("../lib/script-jobs.server");
+  const patchOf = str(form.get("patch"), 20);
+  if (patchOf) {
+    const { songOf } = await import("../lib/mv-own-song.server");
+    const { lineRuns, lyricLinesOf, putLines, songLines, sungCaptions } = await import("../lib/mv-own-song");
+    const had = songOf(shop.id, patchOf);
+    const was = had ? songLines(had.captions, had.kept) : [], now = lyricLinesOf(words), runs = lineRuns(was, now);
+    if (!had || !runs || had.captions.length !== scenes.length) return json({ error: NOT_PATCHED }, { status: 409 });
+    const job = startScriptJob(shop.id, "song", async () => {
+      const { repairLines } = await import("../lib/song-repair.server");
+      const file = path.basename(runs.length ? await repairLines({ songPath: had.path, was, now, runs }) : had.file);
+      const captions = putLines(had.captions, had.kept, now);
+      const treatment = { ...sent, title: str(sent.title, 120), musicMood: str(sent.musicMood, 900), scenes: scenes.map((s, i) => ({ ...s, visual: s.visual.slice(0, 900), caption: captions[i] })) };
+      const { id: _id, at: _at, path: _path, ...same } = had;
+      const song = keepSong({ ...same, file, captions, treatment });
+      if (runs.length) await archiveSong({ shopId: shop.id, file, title: treatment.title, captions: sungCaptions(captions, had.kept), mood: treatment.musicMood, genre: had.genre, seconds: had.seconds || 0, ...(song.setup ? { songId: song.id } : {}) });
+      return json({ song: { id: song.id, url: `/renders/${file}`, seconds: had.seconds || scenes.length * sceneSeconds, voiced: had.voiced, ...(had.kept?.length ? { kept: had.kept } : {}) }, treatment });
+    }, { error: NOT_PATCHED }, "song", { part: "song", title: str(sent.title, 120) });
+    return json({ job });
+  }
   const job = startScriptJob(shop.id, "song", async () => {
     const { lyricLinesOf, spreadLines, beatShown, readSongSetup, sungCaptions } = await import("../lib/mv-own-song");
     const { hardBrief, hitsHard, subgenreOf } = await import("../lib/mv-songcraft");

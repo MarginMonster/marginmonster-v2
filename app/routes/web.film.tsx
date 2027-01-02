@@ -4701,15 +4701,15 @@ export default function FilmStudio() {
   draftSong.current = songJob.song && songOf ? { made: songJob.song, captions: songOf.captions, ask: songOf.ask } : undefined;
   const songSetup = () => JSON.stringify({ topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick || "", artistGender, singVoice, customArtists, cast: castExtra.map((c) => ({ img: c.img, name: c.name })), feat: featPick, style: mvStyle, lang: mvLang, sound: mvSound, set: mvSet, own: ownOn ? ownText : "", ask: songAsk });
   const roomWhere = `/web/film?room=music&way=${mvSet === "studio" ? "studio" : "musicvideo"}`;
-  const askSong = (tr2: Treatment, change?: { beat?: string; words?: string }) => {
+  const askSong = (tr2: Treatment, change?: { beat?: string; words?: string; patch?: boolean }) => {
     songAsked.current = songAsk;
-    if (songRoom || keptSong.current) keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment: tr2 });
+    if (!(change && keptSong.current?.song) && (songRoom || keptSong.current)) keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment: tr2 });
     void songJob.make({
       setup: songSetup(),
       treatment: JSON.stringify(tr2), genre: filmGenre, sceneSeconds: String(mvSceneSec), style: mvStyle, note: mvSound.trim(), topic,
       star: artistPick || "", starName: artistName || "", starGender: artistGender, ...(singVoice && artistPick ? { singVoice: "1" } : {}),
       cast: JSON.stringify(castExtra.map((c) => ({ img: c.img, name: c.name, gender: castGenders.find((g) => g.name === c.name)?.gender }))), features: JSON.stringify(featured.map((m) => m.name.trim())),
-      ...(change?.beat ? { beat: change.beat } : {}), ...(change?.words ? { words: change.words } : {}),
+      ...(change?.beat ? { beat: change.beat } : {}), ...(change?.words ? { words: change.words } : {}), ...(change?.patch && songJob.song ? { patch: songJob.song.id } : {}),
     });
   };
   useEffect(() => { if (!treatment) { songJob.clear(); setSongOf(null); } }, [treatment]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -4751,7 +4751,7 @@ export default function FilmStudio() {
     if (k.state === "writing") { treatmentFetcher.pickUp(k.where); return; }
     const tr2 = k.treatment!;
     songAsked.current = k.ask || ""; setTreatment(tr2);
-    if (k.state === "singing" && k.job) void songJob.follow(k.job, at);
+    if (k.state === "singing" && k.job) { if (k.song) { songJob.adopt(k.song); setSongOf({ captions: k.captions || [], ask: k.ask || "" }); } void songJob.follow(k.job, at); }
     else if (k.state === "ready" && k.song) { songJob.adopt(k.song); setSongOf({ captions: k.captions || [], ask: k.ask || "" }); if (k.yes) setSongYes(k.song.id); }
   }, [songRoom, mvAsk, mvStage]); // eslint-disable-line react-hooks/exhaustive-deps
   // (its video is on the way: the room is free for another song)

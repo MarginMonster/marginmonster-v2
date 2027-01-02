@@ -65,3 +65,12 @@ test("back with a song whose scenes were drawn: its button opens them, and draws
   assert.ok(ui.includes("drawnReady || seeds && !roomMoved"), "the button says what it does");
   assert.ok(ui.includes("{draft && !seeds && !mvTidy && !drawnReady && !lyricOn"), "an older video is not offered over the one being made");
 });
+test("a song left while it is being changed comes back with the song it was", async () => {
+  const { packRoomSong, readRoomSong } = await import("../app/lib/mv-room-kept.ts");
+  const setup = { topic: "x", genre: "rap", pace: "", seconds: 30, aspect: "9:16", lyrics: "off", artist: "", artistGender: "m", singVoice: false, customArtists: [], cast: [], feat: [], style: "", lang: "", sound: "", set: "", own: "", ask: "" } as never;
+  const song = { id: "a".repeat(16), url: "/renders/a.mp3", seconds: 30 }, job = "b".repeat(24), base = { where: "/web/film?room=music&way=musicvideo", setup, treatment: { scenes: [{}] }, job };
+  const back = readRoomSong(packRoomSong({ ...base, state: "singing", song, captions: ["one"] }, 1000), 2000);
+  assert.ok(back && back.state === "singing" && back.job === job && (back.song as { id: string }).id === song.id && back.captions?.[0] === "one");
+  const first = readRoomSong(packRoomSong({ ...base, state: "singing" }, 1000), 2000);
+  assert.ok(first && first.state === "singing" && !first.song);
+});

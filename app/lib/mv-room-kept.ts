@@ -28,9 +28,11 @@ export function readRoomSong<S, T>(raw: string | null | undefined, now: number):
     if (o.state === "writing") return { at: o.at, state: o.state, where: o.where, setup };
     if (!words) return null;
     const base = { at: o.at, where: o.where, setup, treatment: o.treatment, ask: typeof o.ask === "string" ? o.ask : "" };
-    if (o.state === "singing" && /^[a-f0-9]{24}$/.test(String(o.job || ""))) return { ...base, state: "singing", job: o.job };
     const url = String((o.song as { url?: unknown } | undefined)?.url || "");
-    if (o.state === "ready" && url.startsWith("/renders/") && Array.isArray(o.captions)) return { ...base, state: "ready", song: o.song, captions: o.captions.map(String), yes: o.yes === true };
+    const had = url.startsWith("/renders/") && Array.isArray(o.captions) ? { song: o.song, captions: o.captions.map(String) } : null;
+    // (a song being CHANGED is still there as it was, should the change not work out)
+    if (o.state === "singing" && /^[a-f0-9]{24}$/.test(String(o.job || ""))) return { ...base, state: "singing", job: o.job, ...(had || {}) };
+    if (o.state === "ready" && had) return { ...base, state: "ready", ...had, yes: o.yes === true };
     return { ...base, state: "written" };
   } catch { return null; }
 }
