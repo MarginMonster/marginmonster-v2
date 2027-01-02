@@ -27,7 +27,9 @@ test("the box says how their words sit in the length", () => {
   // OVER A BEAT OF THEIR OWN the voice is sung alone, and alone it takes its time (the pop walk: four lines ran 20.7 s and 26 s over
   // a 128 bpm beat). The count follows the beat, and one line more than it holds is already "the end gets cut".
   assert.equal(linesHeld("pop", 20), 4); assert.equal(linesHeld("pop", 20, 128), 3);
-  assert.equal(wordsFit("pop", 20, 4), "fits"); assert.equal(wordsFit("pop", 20, 4, 128), "long"); assert.equal(wordsFit("pop", 20, 3, 128), "fits");
+  assert.equal(wordsFit("pop", 20, 4), "fits"); assert.equal(wordsFit("pop", 20, 3, 128), "fits");
+  // (four still fit with the rests tightened — beat-combine.ts beatPlan's `most`; a fifth is the end being cut)
+  assert.equal(wordsFit("pop", 20, 4, 128), "fits"); assert.equal(wordsFit("pop", 20, 5, 128), "long");
   assert.equal(linesHeld("rap", 20, 140), 5); assert.equal(linesHeld("rap", 20, 88), 3);
   const page = fs.readFileSync("app/routes/web.film.tsx", "utf8");
   assert.ok(page.includes("const over = beatToSing ? beatBpm || 120 : 0;") && page.includes("held = linesHeld(filmGenre, mvSeconds, over), fit = wordsFit(filmGenre, mvSeconds, n, over);"));

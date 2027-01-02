@@ -131,17 +131,27 @@ export const ALONE_SYLLABLES_A_SECOND = 1.7;
 export const beatLineSyllables = (bpm: number): number => Math.max(5, Math.min(10, Math.round(1.75 * beatLineSeconds(bpm))));
 /** HOW MANY LINES A SONG OF THIS LENGTH HOLDS ON THAT BEAT — the words are written to the beat, so every one of them is sung:
  *  as many lines as the beat has room for, and never more syllables than the singer has breath for. */
-/** …AND A SUNG LINE TAKES LONGER THAN A RAPPED ONE (the pop walk, 128 bpm: lines of seven or eight syllables took 4 to 5.4 s each,
- *  held notes and all, with a breath after — 5.2 and 6.3 s a line over two takes, against 3.4 for rap). Five seconds a line, eight
- *  syllables at most, 1.35 syllables a second: a 20-second sung song is three lines, and all three are heard. */
-export const SUNG_LINE_SECONDS = 5, SUNG_LINE_SYLLABLES = 8, SUNG_SYLLABLES_A_SECOND = 1.35;
-export const beatPlan = (seconds: number, bpm: number, rap = true): { lines: number; /** the longest a line may be */ syllables: number } => {
-  const s = Math.max(6, seconds), cap = rap ? beatLineSyllables(bpm) : SUNG_LINE_SYLLABLES, breath = (rap ? ALONE_SYLLABLES_A_SECOND : SUNG_SYLLABLES_A_SECOND) * (s - 0.8);
-  const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / (rap ? beatLineSeconds(bpm) : Math.max(SUNG_LINE_SECONDS, beatLineSeconds(bpm)))), Math.floor(breath / cap)));
+/** …AND A SUNG LINE TAKES ITS BARS WHATEVER ITS LENGTH (twelve pop takes over a 128 bpm beat, 2027-01-02: lines of five syllables
+ *  and lines of eight both came every three bars — two bars sung, one of rest, 5.6 s — and a slow take held the longer ones over
+ *  three). So a sung song is counted in LINES: a line's time is the fewest whole bars that make 4.5 s; with its rests tightened
+ *  (tightenRests gives back half a bar a line) a song holds `most` lines, and those are written short — six syllables — so none
+ *  spills into a third bar. One line a scene when that many fit: the captions ARE the lines the singer is given. */
+export const SUNG_LINE_SYLLABLES = 8, SUNG_TIGHT_SYLLABLES = 6;
+export const sungLineSeconds = (bpm: number): number => { const bar = 240 / Math.min(220, Math.max(44, bpm)); return bar * Math.ceil(4.5 / bar); };
+export const beatPlan = (seconds: number, bpm: number, rap = true, /** the scenes the words are spread over (sung: a line a scene, when that many fit) */ scenes = 0): { lines: number; /** the longest a line may be */ syllables: number; /** the most lines it holds, its rests tightened */ most: number } => {
+  const s = Math.max(6, seconds);
+  if (!rap) {
+    const cycle = sungLineSeconds(bpm), bar = 240 / Math.min(220, Math.max(44, bpm));
+    const natural = Math.max(2, Math.floor((s - 0.5) / cycle)), most = Math.max(natural, Math.floor((s - 0.5) / (cycle - bar / 2)));
+    const lines = scenes > natural ? Math.min(scenes, most) : natural;
+    return { lines, syllables: lines * cycle > s - 0.5 ? SUNG_TIGHT_SYLLABLES : SUNG_LINE_SYLLABLES, most };
+  }
+  const cap = beatLineSyllables(bpm), breath = ALONE_SYLLABLES_A_SECOND * (s - 0.8);
+  const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / beatLineSeconds(bpm)), Math.floor(breath / cap)));
   // (a song never has fewer than two lines; on a slow beat in a ten-second cut those two are then shorter ones)
-  return { lines, syllables: Math.max(4, Math.min(cap, Math.floor(breath / lines))) };
+  return { lines, syllables: Math.max(4, Math.min(cap, Math.floor(breath / lines))), most: lines };
 };
-export const beatLines = (seconds: number, bpm: number, rap = true): number => beatPlan(seconds, bpm, rap).lines;
+export const beatLines = (seconds: number, bpm: number, rap = true, scenes = 0): number => beatPlan(seconds, bpm, rap, scenes).lines;
 
 /** WHEN A TAKE FIRST MAKES A SOUND, in seconds: the first sixty-thousandths within 30 dB of its loudest. 0 when it never does. */
 export function firstSound(x: Float32Array, sr: number): number {
@@ -268,5 +278,5 @@ export function voiceAsk(o: { genreLabel: string; rap: boolean; singer: string; 
   // (a slow pulse is said as its double with a half-time feel — how the engine held 75 exactly, measured; a tempo and its double are one pulse)
   const time = o.bpm < 80 ? `${Math.round(o.bpm * 2)} bpm, half-time feel (${Math.round(o.bpm)} bpm head-nod)` : `${Math.round(o.bpm)} bpm`;
   const does = o.rap ? "rapping, one line per bar. Rapped from start to finish, never sung" : `singing${o.key ? ` in the key of ${o.key}` : ""}, every note held in tune`;
-  return `A cappella ${o.rap ? "rap" : `${o.genreLabel} vocal`}, about ${Math.round(o.seconds)} seconds. Only one voice: absolutely no instruments, no drums, no beat, no bass, no music, no backing vocals, no reverb. ${o.singer.trim().replace(/\.?$/, ".")} Close to the microphone, a dry studio vocal booth recording, in strict metronome time at exactly ${time}, ${does}. The voice starts in the first second.\n\nPerform exactly these lyrics, in this order, once through:\n\n${o.lyrics.trim()}`;
+  return `A cappella ${o.rap ? "rap" : `${o.genreLabel} vocal`}, about ${Math.round(o.seconds)} seconds. Only one voice: absolutely no instruments, no drums, no beat, no bass, no music, no backing vocals, no reverb. ${o.singer.trim().replace(/\.?$/, ".")} Close to the microphone, a dry studio vocal booth recording, in strict metronome time at exactly ${time}, ${does}. The voice starts in the first second. The lyrics are performed ONCE: after the last line the voice stops and there is only silence to the end. No repeats, no ad-libs, no humming, no extra words.\n\nPerform exactly these lyrics, in this order, once through:\n\n${o.lyrics.trim()}`;
 }

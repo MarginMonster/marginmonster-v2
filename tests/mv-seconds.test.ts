@@ -318,7 +318,7 @@ test("the song is written to the length its engine will sing it at", async () =>
   // (on a beat they made, the count is the beat's — beat-combine.ts beatLines; else the engine's own pace)
   assert.match(fn, /const sceneWords = onBeat \? Math\.max\(3, Math\.round\(\(onBeat \* beatWords\) \/ Math\.max\(1, scenes\)\)\) : sceneWordsFor\(rateKey, sceneSec, videoSecs\);/);
   assert.match(fn, /NEVER MORE THAN \$\{beatSyl\} SYLLABLES in a line/);
-  assert.match(fn, /const beatSyl = onBeat \? beatPlan\(videoSecs, opts\.songBeatBpm!, beatRap\)\.syllables : 0/);
+  assert.match(fn, /const beatSyl = beatFit \? beatFit\.syllables : 0/);
 
   // THE OPENING: a song whose first word comes late is started a few seconds before it
   assert.equal(introCut(0.6), 0, "a song that starts singing at once is left alone");

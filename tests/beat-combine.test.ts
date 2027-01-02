@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, fitPlan, leadTrim, phrasesOf, tightenRests, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, fitPlan, leadTrim, phrasesOf, sungLineSeconds, tightenRests, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -71,16 +71,29 @@ test("THE WORDS ARE WRITTEN TO THE BEAT: the first live one had eight lines on a
     if (p.lines > 2) assert.ok(p.lines * beatLineSeconds(bpm) <= s, `${s}s at ${bpm} bpm: ${p.lines} lines do not fit the beat`);
   }
   // (two lines is the least a song has: in a ten-second cut on a slow beat they are shorter ones)
-  assert.deepEqual(beatPlan(10, 88), { lines: 2, syllables: 7 });
-  assert.deepEqual(beatPlan(20, 140), { lines: 5, syllables: 6 });
+  assert.deepEqual(beatPlan(10, 88), { lines: 2, syllables: 7, most: 2 });
+  assert.deepEqual(beatPlan(20, 140), { lines: 5, syllables: 6, most: 5 });
   const eng = fs.readFileSync("app/lib/film-engine.server.ts", "utf8"), page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(eng.includes("const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm, beatRap) : 0;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
-  // A SUNG LINE TAKES LONGER THAN A RAPPED ONE (the pop walk: 5.2 and 6.3 s a line over two takes): three lines in 20 s, and never a
-  // count the singer cannot get through
-  assert.deepEqual([beatLines(10, 128, false), beatLines(20, 128, false), beatLines(30, 128, false), beatLines(60, 93, false)], [2, 3, 4, 9]);
-  assert.deepEqual(beatPlan(20, 128, false), { lines: 3, syllables: 8 });
-  assert.deepEqual(beatPlan(10, 128, false), { lines: 2, syllables: 6 });
-  for (const bpm of [60, 88, 100, 128, 150, 178]) for (const s of [10, 20, 30, 60, 120, 180]) { const p = beatPlan(s, bpm, false); assert.ok(p.lines >= 2 && p.lines * p.syllables <= 1.36 * s && (p.lines === 2 || p.lines * 5 <= s), `${s}s at ${bpm} bpm sung: ${p.lines} × ${p.syllables}`); }
+  assert.ok(eng.includes("const beatFit = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatPlan(videoSecs, opts.songBeatBpm, beatRap, scenes) : null;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
+  // A SUNG LINE TAKES ITS BARS WHATEVER ITS LENGTH (twelve pop takes over a 128 bpm beat: five-syllable lines and eight-syllable
+  // lines both came every three bars, 5.6 s). Three lines sit in 20 s as sung; four with the rests tightened, written short.
+  assert.ok(Math.abs(sungLineSeconds(128) - 5.625) < 0.001 && Math.abs(sungLineSeconds(100) - 4.8) < 0.001 && Math.abs(sungLineSeconds(75) - 6.4) < 0.001);
+  assert.deepEqual([beatLines(10, 128, false), beatLines(20, 128, false), beatLines(30, 128, false), beatLines(60, 93, false)], [2, 3, 5, 11]);
+  assert.deepEqual(beatPlan(20, 128, false), { lines: 3, syllables: 8, most: 4 });
+  // THE LIVE ONE: four scenes in 20 s — the writer was told "exactly 3 lines" and wrote four seven-syllable ones, a caption a scene,
+  // and the last was never heard. A line a scene, and short, when that many fit with the rests tightened:
+  assert.deepEqual(beatPlan(20, 128, false, 4), { lines: 4, syllables: 6, most: 4 });
+  assert.deepEqual(beatPlan(20, 128, false, 8), { lines: 4, syllables: 6, most: 4 }, "never more than it holds");
+  assert.deepEqual(beatPlan(20, 128, false, 2), { lines: 3, syllables: 8, most: 4 }, "fewer scenes than lines: two lines share a scene");
+  assert.deepEqual(beatPlan(10, 128, false), { lines: 2, syllables: 6, most: 2 });
+  for (const bpm of [60, 75, 88, 100, 118, 128, 140, 150, 178]) for (const s of [10, 20, 30, 60, 120, 180]) for (const sc of [0, 2, 4, 6, 12, 40]) {
+    const p = beatPlan(s, bpm, false, sc), bar = 240 / bpm;
+    assert.ok(p.lines >= 2 && p.lines <= p.most && (p.lines === 2 || p.lines * (sungLineSeconds(bpm) - bar / 2) <= s - 0.5), `${s}s at ${bpm} bpm sung over ${sc} scenes: ${p.lines} lines do not fit`);
+    assert.ok(p.syllables === 8 || p.syllables === 6);
+  }
+  // THE VOICE STOPS AFTER THE LAST LINE (eight takes: without it the engine filled its thirty seconds with repeats of the hook, and
+  // where the lyrics end could not be told; with it three takes of four stopped)
+  assert.ok(voiceAsk({ genreLabel: "Pop / Dance", rap: false, singer: "A woman", bpm: 128, key: "", seconds: 20, lyrics: "la" }).includes("after the last line the voice stops and there is only silence to the end. No repeats, no ad-libs, no humming, no extra words."));
   assert.ok(page.includes('beatTempo(form.get("filmBeatFile"))') && page.includes("{ filmBeatFile: beatToSing }"), "the page sends the beat with the words' request");
   // the song is the length that was picked and the beat is never re-timed: none of the usual fitting touches it
   assert.ok(pipe.includes("if (overBeat) { await ckpt({ ckSong: songPath }); break fit; }"));

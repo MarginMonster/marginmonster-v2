@@ -58,8 +58,9 @@ export function linesHeld(genre: string, seconds: number, /** the tempo of a bea
 export function wordsFit(genre: string, seconds: number, lines: number, beatBpm = 0): "none" | "short" | "fits" | "long" {
   if (!lines) return "none";
   const held = linesHeld(genre, seconds, beatBpm);
-  // (a voice alone cannot be hurried: over a beat, one line more than it holds is already the end being cut)
-  return lines > (beatBpm > 40 ? held : held * 1.3 + 1) ? "long" : lines < held * 0.6 ? "short" : "fits";
+  // (a voice alone cannot be hurried: over a beat, a line more than it holds is the end being cut)
+  // (…but its rests can be tightened: `most` is what still fits — beat-combine.ts beatPlan)
+  return lines > (beatBpm > 40 ? beatPlan(seconds, beatBpm, genre === "rap").most : held * 1.3 + 1) ? "long" : lines < held * 0.6 ? "short" : "fits";
 }
 
 /** What the song is "about", for everything that asks, when all we have is their words: the first line. */
