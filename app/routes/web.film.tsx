@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { SlideConfirm } from "../components/SlideConfirm";
 import { Ico } from "../lib/icons";
 import { SongPlayer, SongStep, useSongJob, type SongMade } from "../components/film/SongStep";
+import { MakingScreen } from "../components/film/MakingScreen";
 import { BeatMaker, type BeatMade } from "../components/film/BeatMaker";
 import { captionsOfScript, linesHeld, lyricLinesOf, songStillFits, topicOfWords, wordsFit } from "../lib/mv-own-song";
 import { useT } from "../lib/ui-lang";
@@ -5225,6 +5226,32 @@ export default function FilmStudio() {
   // "Regenerate this scene" CTA re-rolls just that scene with it.
   const [scenePropPick, setScenePropPick] = useState<number | null>(null);
   const [scenePropDraft, setScenePropDraft] = useState<string>("");
+  /* EDIT THIS SCENE, IN WORDS (the owner, 2027-01-02, of the cards' props button: "Props are still listed here. Need removed or replaced
+   * with a describe an edit selector for scene"): the change is made to THE picture on the card — the same people, place and framing —
+   * by the picture editor the storyboard already has (editFilmFrame). Free, like a re-roll; the picture that comes back is the one filmed. */
+  const [sceneFixPick, setSceneFixPick] = useState<number | null>(null);
+  const [sceneFixDraft, setSceneFixDraft] = useState("");
+  const [sceneFixErr, setSceneFixErr] = useState("");
+  const sceneFixFetcher = useFetcher<{ frameUrl?: string; sceneIndex?: number; error?: string }>();
+  const applySceneFix = (i: number) => {
+    const cur = seeds?.imgs[i], say = sceneFixDraft.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!seeds || !cur || !say || rerollingScene !== null) return;
+    setSceneFixErr(""); setRerollingScene(i);
+    sceneFixFetcher.submit({ intent: "editFilmFrame", frameUrl: cur, edit: `${say}. Change only that: every face, the clothes, the place and the framing stay as they are.`, sceneIndex: String(i) }, { method: "post" });
+  };
+  useEffect(() => {
+    const fd = sceneFixFetcher.data;
+    if (sceneFixFetcher.state !== "idle" || !fd) return;
+    if (fd.frameUrl && typeof fd.sceneIndex === "number") {
+      const idx = fd.sceneIndex, nimg = fd.frameUrl;
+      setSeeds((prev) => (prev ? { ...prev, imgs: prev.imgs.map((u, j) => (j === idx ? nimg : u)), faults: prev.imgs.map((_, j) => (j === idx ? null : (prev.faults || [])[j] ?? null)), checks: prev.imgs.map((_, j) => (j === idx ? null : (prev.checks || [])[j] ?? null)) } : prev));
+      setSceneFixPick(null); setSceneFixDraft("");
+    } else setSceneFixErr(fd.error || "Couldn't apply that edit — try rewording it.");
+    setRerollingScene(null);
+  }, [sceneFixFetcher.state, sceneFixFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // THE MAKING SCREEN: the page becomes it the moment a music video is sent ("it can't be this")
+  const [makingOpen, setMakingOpen] = useState(false);
+  useEffect(() => { if (actionData?.ok && tmpl?.lipSyncSinger) setMakingOpen(true); }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (sceneCastPick === null && scenePropPick === null) return;
     const el = typeof document !== "undefined" ? document.querySelector(".mm-sc-drawer") : null;
@@ -5831,10 +5858,17 @@ export default function FilmStudio() {
                         </div>
                         {/* EDIT THIS SCENE: who is in it (and what they wear), and what is in it — each opens a drawer under the row */}
                         {seeds && (
-                          <div className="mm-sc-acts">
+                          <><div className="mm-sc-acts">
                             <button type="button" className={`mm-sc-act is-cast${sceneCastPick === i ? " open" : ""}`} onClick={() => openSceneCastPick(i)} disabled={rerollingScene !== null} aria-expanded={sceneCastPick === i} aria-label={t("Edit who's in this scene and what they wear")}><Ico n="star" size={12} /> {t("Cast")}{sceneWearChanged(i) ? <span className="mm-sc-act-tag" title={t("Outfit changed")}><Ico n="shirt" size={10} /></span> : null}</button>
-                            <button type="button" className={`mm-sc-act is-prop${pl ? "" : " empty"}${scenePropPick === i ? " open" : ""}`} onClick={() => openScenePropPick(i)} disabled={rerollingScene !== null} aria-expanded={scenePropPick === i} aria-label={t("Props in this scene")}><Ico n="gem" size={12} /> {pl || t("No props")}</button>
+                            <button type="button" data-scenefix="" className={`mm-sc-act is-fix${sceneFixPick === i ? " open" : ""}`} onClick={() => { setSceneFixErr(""); setSceneFixDraft(""); setSceneFixPick(sceneFixPick === i ? null : i); }} disabled={rerollingScene !== null} aria-expanded={sceneFixPick === i}><Ico n="wand" size={12} /> {t("Edit this scene")}</button>
                           </div>
+                          {sceneFixPick === i ? (
+                            <div className="mm-sc-fix">
+                              <input autoFocus value={sceneFixDraft} maxLength={200} placeholder={t("Say the change: make it night, add rain, he's laughing")} aria-label={t("Edit this scene")} onChange={(e) => setSceneFixDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applySceneFix(i); } }} />
+                              <button type="button" onClick={() => applySceneFix(i)} disabled={!sceneFixDraft.trim() || rerollingScene !== null}>{rerollingScene === i ? t("Changing…") : t("Change it")}</button>
+                              {sceneFixErr ? <p className="fs-err" role="alert">{t(sceneFixErr)}</p> : <small>{t("Only that changes in this picture. Free.")}</small>}
+                            </div>
+                          ) : null}</>
                         )}
                       </>
                     ) : (pl && <div className="mm-sc-chips"><span className="mm-sc-chip mm-chip-pr">{t(pl)}</span></div>)}
@@ -7848,6 +7882,7 @@ export default function FilmStudio() {
             {d.hasPlan && !affordable && <p className="fs-err">{t("Not enough tokens for this length — shorten it, or top up on the Plans page.")}</p>}
             {actionData?.error && <p className="fs-err">{actionData.error}</p>}
             {actionData?.ok && <p className="fs-ok"><Ico n="check" size={14} /> {t("Rolling! Your video is rendering — it'll land in your Archive when it's done. You can keep working.")}</p>}
+            {makingOpen ? <MakingScreen title={(seeds?.treatment as { title?: string } | undefined)?.title?.trim() || t("Your music video")} eta={filmEta({ lipSyncSinger: true, dialogue: false, scenes: mvSceneCount, sceneSec: mvSceneSec, engine: dialogueEngine })} onBack={() => setMakingOpen(false)} t={t} /> : null}
           </div>
         </div>
       )}
@@ -10186,6 +10221,13 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-sc-act-tag{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:var(--green,#0C7A46);color:#fff;margin-left:1px;}
 .mm-sc-act-tag svg{stroke:#fff;}
 .mm-sc-act.open{box-shadow:0 0 0 2px rgba(12,122,70,.35);}
+.mm-sc-act.is-fix{background:#EAF6EF;border-color:#BFE0CD;color:#0A6A3C;}
+.mm-sc-fix{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:6px;}
+.mm-sc-fix input{min-width:0;min-height:40px;padding:0 10px;border:1.5px solid #CFC7B0;border-radius:10px;background:#fff;color:#14201A;font:500 13px Inter,system-ui,sans-serif;}
+.mm-sc-fix input:focus-visible{outline:2px solid #0C7A46;outline-offset:1px;}
+.mm-sc-fix button{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#0C7A46;color:#fff;font:700 12.5px Poppins,system-ui,sans-serif;cursor:pointer;}
+.mm-sc-fix button:disabled{opacity:.5;cursor:default;}
+.mm-sc-fix small,.mm-sc-fix .fs-err{grid-column:1/-1;margin:0;font-size:11.5px;color:#4A554E;}
 .mm-sc.is-editing{border-color:var(--green,#0C7A46);box-shadow:0 0 0 3px rgba(12,122,70,.14);}
 .mm-sc-drawer{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;border:1.5px solid var(--green,#0C7A46);border-radius:14px;background:#FFFDF7;padding:11px 13px 13px;box-shadow:0 8px 22px rgba(20,32,26,.09);animation:mmDrawerIn .18s ease-out;}
 @keyframes mmDrawerIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
