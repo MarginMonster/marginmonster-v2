@@ -45,6 +45,21 @@ export function tempoOf(x: Float32Array, sr: number, near?: number): Tempo {
   return { bpm: Math.round(bpm * 100) / 100, phase: Math.round(phase * 1000) / 1000 };
 }
 
+/** THE PULSE THEY ASKED FOR. A tempo and its double are one pulse, and which of the two a recording is read at depends on its drums:
+ *  a FAST rock beat (heard: about 160) was read as 80 — its kicks — and the singer, told 80, sang it like a ballad: all three takes
+ *  ran seconds past the end of a 20-second song and its last line, the hook, was never heard (the rock walk, 2027-01-02; the same
+ *  words told 160 came back 18.9 s long). The beat was ASKED to be fast or slow (beat-maker.ts BEAT_SPEEDS), so its reading is
+ *  taken at that pulse: a fast one is never told under 96, a slow one never from 140 up. Rap, reggae and R&B keep the reading —
+ *  their own pulse is the slow one even over a quick beat (and a rapper is told a slow reading as its double, half-time: voiceAsk).
+ *  Returns the bpm to look around; the same one = leave it. */
+export const PACE_KEEPS = new Set(["rap", "reggae", "rnb"]);
+export function pulseFor(bpm: number, speed: string, genre: string): number {
+  if (PACE_KEEPS.has(genre) || !(bpm > 0)) return bpm;
+  if (speed === "fast" && bpm < 96) return bpm * 2;
+  if (speed === "slow" && bpm >= 140) return bpm / 2;
+  return bpm;
+}
+
 /** IS IT A VOICE ALONE? Asked for with no backing, the engine sends one about half the time (measured, 2027-01-02). A lone voice falls
  *  silent between its lines and has almost nothing under 90 Hz; a song does neither. */
 export function aloneVoice(x: Float32Array, sr: number): { alone: boolean; quiet: number; low: number } {
@@ -137,14 +152,40 @@ export const beatLineSyllables = (bpm: number): number => Math.max(5, Math.min(1
  *  (tightenRests gives back half a bar a line) a song holds `most` lines, and those are written short — six syllables — so none
  *  spills into a third bar. One line a scene when that many fit: the captions ARE the lines the singer is given. */
 export const SUNG_LINE_SYLLABLES = 8, SUNG_TIGHT_SYLLABLES = 6;
+/** seconds the singing engine takes a line, sung alone, rests and all (measured: see beatPlan) */
+export const SUNG_LINE_CYCLE = 6.1;
+/** THE SINGER IS HANDED AS MANY LINES AS THE SONG HOLDS. The captions are a line a scene, so a song of three lines over four scenes
+ *  arrives as four — and sung as four it runs past the end. The two neighbours that are shortest together are one line again
+ *  (never a line of more than `SUNG_JOIN_MAX` syllables; a sheet far longer than the song holds — their own whole lyric — is left
+ *  as it is: its end is cut, as it always was). Every word stays, in its order. */
+export const SUNG_JOIN_MAX = 13;
+const syllablesOf = (line: string): number => (line.toLowerCase().match(/[aeiouy]+/g) || []).length;
+export function sheetFor(lyrics: string, holds: number): string {
+  const lines = lyrics.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (holds < 1 || lines.length <= holds || lines.length > holds + 2) return lines.join("\n");
+  while (lines.length > holds) {
+    let at = -1, least = Infinity;
+    for (let i = 0; i + 1 < lines.length; i++) { const n = syllablesOf(lines[i]) + syllablesOf(lines[i + 1]); if (n < least) { least = n; at = i; } }
+    if (at < 0 || least > SUNG_JOIN_MAX) break;
+    // (a half that ends on a comma keeps it; one that ends a sentence keeps its stop; a bare one runs on)
+    lines.splice(at, 2, `${lines[at].replace(/[;:]+$/, ",")} ${lines[at + 1]}`);
+  }
+  return lines.join("\n");
+}
 export const sungLineSeconds = (bpm: number): number => { const bar = 240 / Math.min(220, Math.max(44, bpm)); return bar * Math.ceil(4.5 / bar); };
 export const beatPlan = (seconds: number, bpm: number, rap = true, /** the scenes the words are spread over (sung: a line a scene, when that many fit) */ scenes = 0): { lines: number; /** the longest a line may be */ syllables: number; /** the most lines it holds, its rests tightened */ most: number } => {
   const s = Math.max(6, seconds);
   if (!rap) {
-    const cycle = sungLineSeconds(bpm), bar = 240 / Math.min(220, Math.max(44, bpm));
-    const natural = Math.max(2, Math.floor((s - 0.5) / cycle)), most = Math.max(natural, Math.floor((s - 0.5) / (cycle - bar / 2)));
-    const lines = scenes > natural ? Math.min(scenes, most) : natural;
-    return { lines, syllables: lines * cycle > s - 0.5 ? SUNG_TIGHT_SYLLABLES : SUNG_LINE_SYLLABLES, most };
+    // THE ENGINE SINGS A LINE ABOUT EVERY SIX SECONDS, WHATEVER THE TEMPO AND WHATEVER IT IS ASKED (the rock walk, 2027-01-02: four
+    // lines came back 18.9 to 26.2 s long told 80, 120, 128 and 160 bpm — thirteen takes, four of them inside 20 s, and the live
+    // song lost its last line, the hook; three lines came back 18.0 and 19.8 s; two were spread over 17.8 s; ONE short line was
+    // sung once, inside the first six). So a song holds its seconds ÷ 6.1 lines, and not one more because there is a scene for it
+    // (`scenes` no longer adds any): 20 s is three lines, 10 s is one hook. A scene with no line of its own takes half a
+    // neighbour's (the writer's brief), and the singer is handed the halves joined (sheetFor). `most`: one line more still fits,
+    // joined to its neighbour — past that the end of the song is cut.
+    void scenes;
+    const lines = Math.max(1, Math.floor((s + 1.5) / SUNG_LINE_CYCLE));
+    return { lines, syllables: SUNG_LINE_SYLLABLES, most: lines + 1 };
   }
   const cap = beatLineSyllables(bpm), breath = ALONE_SYLLABLES_A_SECOND * (s - 0.8);
   const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / beatLineSeconds(bpm)), Math.floor(breath / cap)));
@@ -245,6 +286,12 @@ export function lastBreak(x: Float32Array, sr: number, by: number): number | nul
 /** …and a break that lies seconds before the end is not taken: a song that loses its last six seconds of voice to end on a breath is
  *  worse than one whose last line goes out with the fade (heard on the second live one: cut at 13.9 s of 20). */
 export const BREAK_REACH = 2.6;
+/** …AND A LAST LINE THAT IS NEARLY ALL IN IS HEARD OUT. When the line that is being sung as the song ends runs only a little past
+ *  it (its held last note) and most of it lies inside, stopping at the breath before it throws the whole line away — on the rock
+ *  walk the hook, the very line the customer had just asked for. It stays, and goes out under the song's own fade.
+ *  `a`, `b`: where that line starts and ends, in the song's seconds; `end`: where the song does. */
+export const RIDE_OUT_TAIL = 1.6, RIDE_OUT_SHARE = 0.6;
+export const ridesOut = (a: number, b: number, end: number): boolean => b > end && b - end <= RIDE_OUT_TAIL && b > a && (end - a) / (b - a) >= RIDE_OUT_SHARE;
 
 /** A beat shorter than the song is played round: cut to whole bars from its first beat, so the join falls on a downbeat. */
 export function loopPlan(beat: Tempo, beatSeconds: number, songSeconds: number): { loop: boolean; from: number; length: number } {

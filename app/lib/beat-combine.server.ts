@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, phrasesOf, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, beatPlan, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, phrasesOf, pulseFor, ridesOut, sheetFor, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -44,17 +44,34 @@ export function beatToSingOver(sent: unknown): string {
 export async function beatTempo(sent: unknown): Promise<number> {
   const name = beatToSingOver(sent);
   if (!name) return 0;
-  try { return tempoOf(await pcmOf(path.join(RENDERS(), name)), SR).bpm; } catch { return 0; }
+  try { return beatPulse(await pcmOf(path.join(RENDERS(), name)), name).bpm; } catch { return 0; }
 }
+
+/** WHAT THE BEAT WAS ASKED TO BE, kept beside the recording when it is made ("fast rock"): the pulse its tempo is read at
+ *  (beat-combine.ts pulseFor). A beat with no note — an older one — is read as it always was. */
+const paceFile = (name: string) => path.join(RENDERS(), name.replace(/\.mp3$/, ".pace"));
+export function notePace(file: unknown, speed: string, genre: string): void {
+  const name = path.basename(String(file || "").split("?")[0]);
+  if (!beatFileOk(name) || !/^[a-z]{2,12}$/.test(speed) || !/^[a-z]{2,16}$/.test(genre)) return;
+  try { fs.writeFileSync(paceFile(name), `${speed} ${genre}`); } catch { /* read as it is, then */ }
+}
+const beatPulse = (x: Float32Array, name: string): Tempo => {
+  const t = tempoOf(x, SR); let speed = "", genre = "";
+  try { [speed = "", genre = ""] = fs.readFileSync(paceFile(name), "utf8").trim().split(" "); } catch { /* no note */ }
+  const want = pulseFor(t.bpm, speed, genre);
+  return want === t.bpm ? t : tempoOf(x, SR, want);
+};
 
 /** THE SONG: `lyrics` sung by a voice alone, laid over the beat in `beatFile`. Returns the song's path. Throws when no voice could be
  *  made (the caller then sings the song the usual way, so a song is always made). */
 export async function singOverBeat(o: { beatFile: string; lyrics: string; genre: string; genreLabel: string; sex?: "m" | "f" | null; seconds: number }): Promise<string> {
   const beat = path.join(RENDERS(), path.basename(o.beatFile));
   if (!beatFileOk(path.basename(beat)) || !fs.existsSync(beat)) throw new Error("[combine] that beat is no longer here");
-  const bx = await pcmOf(beat), bt: Tempo = tempoOf(bx, SR), key = keyOf(bx, SR), beatSeconds = ffprobeDuration(beat) || 30;
+  const bx = await pcmOf(beat), bt: Tempo = beatPulse(bx, path.basename(beat)), key = keyOf(bx, SR), beatSeconds = ffprobeDuration(beat) || 30;
   const rap = o.genre === "rap";
-  const ask = voiceAsk({ genreLabel: o.genreLabel, rap, singer: aloneSinger(o.genre, o.sex), bpm: bt.bpm, key: !rap && key.sure >= 0.5 ? key.key : "", seconds: o.seconds, lyrics: o.lyrics });
+  // (a sung song is handed as many lines as it holds: the captions' halves joined — beat-combine.ts sheetFor. A rap is a line a bar.)
+  const lyrics = rap ? o.lyrics : sheetFor(o.lyrics, beatPlan(o.seconds, bt.bpm, false).lines);
+  const ask = voiceAsk({ genreLabel: o.genreLabel, rap, singer: aloneSinger(o.genre, o.sex), bpm: bt.bpm, key: !rap && key.sure >= 0.5 ? key.key : "", seconds: o.seconds, lyrics });
   // (Google's engine: the short one holds thirty seconds, the long one the length it is told)
   const model = o.seconds <= 32 ? "google/lyria-3" : "google/lyria-3-pro";
   const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);
@@ -102,7 +119,10 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   // (where the voice is cut, in the song's own seconds: the take's time, stretched and slid)
   const stop = lastBreak(heard, SR, (total - 0.35 - shift) * lay.ratio), cut = stop == null ? null : Math.max(1, stop / lay.ratio + shift);
   // (a breath close to the end is where the voice stops; with none close, its last line goes out under a longer fade of the whole song)
-  const stopAt = cut != null && cut >= total - BREAK_REACH ? cut : null, fade = cut != null && stopAt == null ? 2.4 : 1.2;
+  // (…but a last line that is nearly all in is heard out — beat-combine.ts ridesOut: the line being sung as the song ends)
+  const across = phrasesOf(heard, SR).map(([p, q]) => [p / lay.ratio + shift, q / lay.ratio + shift]).find(([p, q]) => p < total - 0.35 && q > total - 0.35);
+  const rides = !!across && ridesOut(across[0], across[1], total - 0.35);
+  const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : cut != null && stopAt == null ? 2.4 : 1.2;
   // (moved in pitch by playing it faster or slower, then brought back to its own time — and on to the beat's, in one step)
   const vox = `${src}aresample=44100${semis ? `,asetrate=${Math.round(44100 * pitch)},aresample=44100` : ""}${Math.abs(speed - 1) > 0.0005 ? `,atempo=${speed.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25${stopAt == null ? "" : `,afade=t=out:st=${stopAt.toFixed(2)}:d=0.15`}[v]`;
   const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);

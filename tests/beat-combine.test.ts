@@ -78,18 +78,18 @@ test("THE WORDS ARE WRITTEN TO THE BEAT: the first live one had eight lines on a
   // A SUNG LINE TAKES ITS BARS WHATEVER ITS LENGTH (twelve pop takes over a 128 bpm beat: five-syllable lines and eight-syllable
   // lines both came every three bars, 5.6 s). Three lines sit in 20 s as sung; four with the rests tightened, written short.
   assert.ok(Math.abs(sungLineSeconds(128) - 5.625) < 0.001 && Math.abs(sungLineSeconds(100) - 4.8) < 0.001 && Math.abs(sungLineSeconds(75) - 6.4) < 0.001);
-  assert.deepEqual([beatLines(10, 128, false), beatLines(20, 128, false), beatLines(30, 128, false), beatLines(60, 93, false)], [2, 3, 5, 11]);
+  assert.deepEqual([beatLines(10, 128, false), beatLines(20, 128, false), beatLines(30, 128, false), beatLines(60, 93, false)], [1, 3, 5, 10]);
   assert.deepEqual(beatPlan(20, 128, false), { lines: 3, syllables: 8, most: 4 });
-  // THE LIVE ONE: four scenes in 20 s — the writer was told "exactly 3 lines" and wrote four seven-syllable ones, a caption a scene,
-  // and the last was never heard. A line a scene, and short, when that many fit with the rests tightened:
-  assert.deepEqual(beatPlan(20, 128, false, 4), { lines: 4, syllables: 6, most: 4 });
-  assert.deepEqual(beatPlan(20, 128, false, 8), { lines: 4, syllables: 6, most: 4 }, "never more than it holds");
+  // FOUR SCENES IN 20 s ARE STILL THREE LINES (the rock walk: four came back 18.9 to 26.2 s long, thirteen takes, and the live song lost its
+  // hook). A scene with no line of its own takes half a neighbour's; the singer is handed the halves joined (sheetFor).
+  assert.deepEqual(beatPlan(20, 128, false, 4), { lines: 3, syllables: 8, most: 4 });
+  assert.deepEqual(beatPlan(20, 160, false, 8), { lines: 3, syllables: 8, most: 4 }, "whatever the tempo, whatever the scenes");
   assert.deepEqual(beatPlan(20, 128, false, 2), { lines: 3, syllables: 8, most: 4 }, "fewer scenes than lines: two lines share a scene");
-  assert.deepEqual(beatPlan(10, 128, false), { lines: 2, syllables: 6, most: 2 });
+  assert.deepEqual(beatPlan(10, 128, false), { lines: 1, syllables: 8, most: 2 }, "ten seconds is one hook: two lines came back spread over 17.8 s");
   for (const bpm of [60, 75, 88, 100, 118, 128, 140, 150, 178]) for (const s of [10, 20, 30, 60, 120, 180]) for (const sc of [0, 2, 4, 6, 12, 40]) {
     const p = beatPlan(s, bpm, false, sc), bar = 240 / bpm;
-    assert.ok(p.lines >= 2 && p.lines <= p.most && (p.lines === 2 || p.lines * (sungLineSeconds(bpm) - bar / 2) <= s - 0.5), `${s}s at ${bpm} bpm sung over ${sc} scenes: ${p.lines} lines do not fit`);
-    assert.ok(p.syllables === 8 || p.syllables === 6);
+    assert.ok(p.lines >= 1 && p.most === p.lines + 1 && p.lines * 6.1 <= s + 1.5 && (p.lines + 1) * 6.1 > s + 1.5 && bar > 0, `${s}s at ${bpm} bpm sung over ${sc} scenes: ${p.lines} lines`);
+    assert.equal(p.syllables, 8);
   }
   // THE VOICE STOPS AFTER THE LAST LINE (eight takes: without it the engine filled its thirty seconds with repeats of the hook, and
   // where the lyrics end could not be told; with it three takes of four stopped)
@@ -226,7 +226,43 @@ test("THE TAKE THAT FITS IS THE ONE USED: two takes of one pop lyric ran 20.7 s 
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("const stopAt = cut != null && cut >= total - BREAK_REACH ? cut : null, fade = cut != null && stopAt == null ? 2.4 : 1.2;"));
+  assert.ok(srv.includes("const stopAt = cut != null && !rides && cut >= total - BREAK_REACH ? cut : null, fade = rides ? 1.6 : cut != null && stopAt == null ? 2.4 : 1.2;"));
+});
+
+test("THE PULSE THEY ASKED FOR: a fast beat read at its kicks is told to the singer at its real pulse (the rock walk: 80 for a 160 beat)", async () => {
+  const { pulseFor, PACE_KEEPS } = await import("../app/lib/beat-combine.ts");
+  assert.equal(pulseFor(80, "fast", "rock"), 160);
+  assert.equal(pulseFor(92, "fast", "country"), 184);
+  assert.equal(pulseFor(96, "fast", "rock"), 96, "a reading that is already quick is left");
+  assert.equal(pulseFor(128, "fast", "pop"), 128);
+  assert.equal(pulseFor(150, "slow", "pop"), 75);
+  assert.equal(pulseFor(120, "slow", "pop"), 120);
+  assert.equal(pulseFor(80, "medium", "rock"), 80, "a middle pick says nothing about which of the two it is");
+  assert.equal(pulseFor(80, "", ""), 80, "an older beat, with no note beside it, is read as it always was");
+  for (const g of ["rap", "reggae", "rnb"]) { assert.ok(PACE_KEEPS.has(g)); assert.equal(pulseFor(80, "fast", g), 80, `${g} keeps its own pulse`); }
+  // …and the recording is then read AROUND that pulse: its beats to the hundredth, and where they fall
+  const t = tempoOf(clicks(160, 0.1), SR, 160);
+  assert.ok(Math.abs(t.bpm - 160) < 0.3, `read ${t.bpm}`);
+  // the wiring: noted when the beat is made or changed, read wherever its tempo is
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8"), route = fs.readFileSync("app/routes/api.mv-beat.tsx", "utf8");
+  assert.ok(srv.includes("const want = pulseFor(t.bpm, speed, genre);") && srv.includes("return want === t.bpm ? t : tempoOf(x, SR, want);"));
+  assert.ok(srv.includes("return beatPulse(await pcmOf(path.join(RENDERS(), name)), name).bpm;"), "the writer's count");
+  assert.ok(srv.includes("bt: Tempo = beatPulse(bx, path.basename(beat))"), "the singer's tempo, the rests and the loop");
+  assert.equal(srv.split("tempoOf(bx, SR)").length, 1, "nowhere is the beat read without its note");
+  assert.ok(route.includes("const paced = (name: string): string => { notePace(name, pick.speed, genre); return name; };"));
+  assert.ok(route.includes("${paced(await beatToDisk(prompt))}") && route.includes("${paced(await beatEditToDisk({ from, ops, say,"), "a new beat and a changed one");
+});
+
+test("A LAST LINE THAT IS NEARLY ALL IN IS HEARD OUT, not thrown away at the breath before it (the rock walk lost its hook)", async () => {
+  const { ridesOut, RIDE_OUT_TAIL, RIDE_OUT_SHARE } = await import("../app/lib/beat-combine.ts");
+  assert.equal(ridesOut(16.4, 20.6, 19.65), true, "a four-second line whose held note runs a second over");
+  assert.equal(ridesOut(19.0, 20.6, 19.65), false, "a line that only starts as the song ends is not heard out: it is cut at the breath");
+  assert.equal(ridesOut(14.0, 22.5, 19.65), false, "seconds over is not a tail");
+  assert.equal(ridesOut(14.0, 19.0, 19.65), false, "a line that is all in needs nothing");
+  assert.ok(RIDE_OUT_TAIL <= 2 && RIDE_OUT_SHARE >= 0.5);
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes(".find(([p, q]) => p < total - 0.35 && q > total - 0.35);"), "the line being sung as the song ends");
+  assert.ok(srv.includes("const rides = !!across && ridesOut(across[0], across[1], total - 0.35);"));
 });
 
 test("THE WIRING: the page sends the beat it is playing, the song is sung over that file, and a song is always made", () => {
@@ -238,4 +274,23 @@ test("THE WIRING: the page sends the beat it is playing, the song is sung over t
   assert.ok(srv.includes("return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : \"\";"), "only a beat file of ours");
   assert.ok(srv.includes("for (let n = 0; n < 3; n++) {") && srv.includes("vocalTrack(voiceUrl)"), "asked up to three times for a voice alone, then lifted off its backing");
   assert.ok(srv.includes('"-i", beat, "-i", voice,'), "laid on the recording itself");
+});
+
+test("THE SINGER IS HANDED AS MANY LINES AS THE SONG HOLDS: the captions' halves are one line again, every word in its order", async () => {
+  const { sheetFor, SUNG_JOIN_MAX } = await import("../app/lib/beat-combine.ts");
+  // the rock walk's own four captions, a 20-second song (three lines)
+  assert.equal(sheetFor("My van died\noutside Tulsa, hey!\nAnd the show starts at nine!\nThumbs out, we still play!", 3), "My van died outside Tulsa, hey!\nAnd the show starts at nine!\nThumbs out, we still play!");
+  // ten seconds, one hook over two scenes
+  assert.equal(sheetFor("Thumbs out,\nwe still play!", 1), "Thumbs out, we still play!");
+  assert.equal(sheetFor("One;\ntwo", 1), "One, two", "a half never ends on a stop the singer would breathe at");
+  // a sheet that already fits is not touched, and their own whole lyric (far more than it holds) is left as it is
+  assert.equal(sheetFor("a\nb\nc", 3), "a\nb\nc");
+  const whole = Array.from({ length: 8 }, (_, i) => `line number ${i}`).join("\n");
+  assert.equal(sheetFor(whole, 3), whole);
+  // never a line nobody has the breath for
+  const long = "Seventeen syllables are far too many for a single breath\nand this second line is every bit as long as that one was\nshort one\nshort two";
+  assert.deepEqual(sheetFor(long, 3).split("\n"), [long.split("\n")[0], long.split("\n")[1], "short one short two"], "the two short ones are joined, the long ones are left whole");
+  assert.ok(SUNG_JOIN_MAX >= 12 && SUNG_JOIN_MAX <= 14);
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("const lyrics = rap ? o.lyrics : sheetFor(o.lyrics, beatPlan(o.seconds, bt.bpm, false).lines);"), "a rap is a line a bar and is left");
 });

@@ -18,7 +18,7 @@ test("the song bench is the video's own writer and song stage, operators only, a
   assert.ok(route.includes("await singVoiceForImg(shopId, m.img)") && route.includes("await singVoiceForImg(shopId, star.img)"));
   assert.ok(!/form\.get\("(?:voiceId|artistVoiceId)"\)/.test(route));
   const pipe = read("app/lib/music-video-pipeline.server.ts");
-  const stop = pipe.indexOf("if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole,");
+  const stop = pipe.indexOf("if (opts.songOnly) return JSON.stringify({ songPath, overBeat, voiceMatched, featuredNames, featuredWhole,");
   assert.ok(stop > 0 && stop < pipe.indexOf("// 3+4) SCENE SEEDS"), "it stops before the scene pictures");
   assert.ok(stop > pipe.indexOf("const mixed = await mixFeaturedVoices("), "…and after the featured verses are on the song");
 });

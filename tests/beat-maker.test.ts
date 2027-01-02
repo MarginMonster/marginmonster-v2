@@ -64,7 +64,7 @@ test("the beat is the operator's to make until he says: the route refuses anyone
   const route = read("app/routes/api.mv-beat.tsx");
   assert.ok(route.indexOf("isAdminEmail(who.account.email)") > 0 && route.indexOf("isAdminEmail(who.account.email)") < route.indexOf("startScriptJob("), "refused before anything is made");
   assert.ok(route.indexOf("mayMakeBeat(") < route.indexOf("startScriptJob("), "counted before it is queued");
-  assert.match(route, /"beat", async \(\) => json\(\{ beat: \{ url: `\/renders\/\$\{await beatToDisk\(prompt\)\}` \} \}\), \{ error: FAILED \}, "song"\)/);
+  assert.match(route, /"beat", async \(\) => json\(\{ beat: \{ url: `\/renders\/\$\{paced\(await beatToDisk\(prompt\)\)\}` \} \}\), \{ error: FAILED \}, "song"\)/);
   const page = read("app/routes/web.film.tsx");
   assert.match(page, /const mvDeckNode = d\.leanAdmin \? \(\s*<BeatMaker /);
   assert.match(page, /\) : \(\s*<StyleDeck genre/);

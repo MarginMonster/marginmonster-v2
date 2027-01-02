@@ -26,6 +26,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (tempo) {
     if (!isAdminEmail(who.account.email)) return json({ bpm: 0 });
     const { beatTempo } = await import("../lib/beat-combine.server");
+    // (read at the pulse the beat was asked to be: beat-combine.ts pulseFor)
     return json({ bpm: Math.round(await beatTempo(tempo)) }, { headers: { "Cache-Control": "private, max-age=600" } });
   }
   const { scriptJobState } = await import("../lib/script-jobs.server");
@@ -57,15 +58,18 @@ export async function action({ request }: ActionFunctionArgs) {
   const prompt = beatPrompt({ genreLabel: GENRES[genre].label, style, pick });
   if (!mayMakeBeat(who.shop.id)) return json({ error: `That's ${BEATS_A_DAY} beats today. More tomorrow.` }, { status: 429 });
   const { startScriptJob } = await import("../lib/script-jobs.server");
+  // (what it was asked to be is kept beside the recording: the pulse its tempo is read at when a song is sung over it)
+  const { notePace } = await import("../lib/beat-combine.server");
+  const paced = (name: string): string => { notePace(name, pick.speed, genre); return name; };
   if (intent === "edit") {
     const ops = cleanOps(String(form.get("ops") || "").split(",")), say = cleanSay(form.get("say"));
     if (!beatFileOk(from)) return json({ error: "Make a beat first." }, { status: 400 });
     if (!ops.length && !say) return json({ error: "Say what to change first." }, { status: 400 });
     // (how much of the recording a change in their words keeps: the operator's to tune while it is his alone)
     const keep = Number(form.get("keep")) > 0 ? Math.min(0.8, Math.max(0.25, Number(form.get("keep")))) : undefined;
-    const job = startScriptJob(who.shop.id, "beat", async () => json({ beat: { url: `/renders/${await beatEditToDisk({ from, ops, say, prompt: say ? editPrompt({ genreLabel: GENRES[genre].label, style, pick, say }) : "", keep })}` } }), { error: CHANGE_FAILED }, "song");
+    const job = startScriptJob(who.shop.id, "beat", async () => json({ beat: { url: `/renders/${paced(await beatEditToDisk({ from, ops, say, prompt: say ? editPrompt({ genreLabel: GENRES[genre].label, style, pick, say }) : "", keep }))}` } }), { error: CHANGE_FAILED }, "song");
     return json({ job });
   }
-  const job = startScriptJob(who.shop.id, "beat", async () => json({ beat: { url: `/renders/${await beatToDisk(prompt)}` } }), { error: FAILED }, "song");
+  const job = startScriptJob(who.shop.id, "beat", async () => json({ beat: { url: `/renders/${paced(await beatToDisk(prompt))}` } }), { error: FAILED }, "song");
   return json({ job });
 }
