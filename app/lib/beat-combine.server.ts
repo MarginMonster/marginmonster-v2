@@ -1,0 +1,85 @@
+/* VOCALS OVER THE BEAT THEY MADE — the doing (beat-combine.ts is the measuring). The beat's recording is read for its tempo and key;
+ * the voice is asked for ALONE at that tempo and in that key; a take that came with a backing is asked for once more, and if it still
+ * has one the voice is lifted off it; then the voice is laid on the recording itself. What comes back is a song whose beat IS the
+ * beat they made — not a fresh take of it. */
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
+import { aloneVoice, keyOf, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { beatFileOk } from "./beat-maker";
+
+const RENDERS = () => path.join(process.cwd(), "data", "renders");
+const rid = () => `${Date.now()}-${crypto.randomBytes(5).toString("hex")}`;
+const SR = 11025;
+
+/** a recording as numbers: one channel, 11 kHz */
+async function pcmOf(file: string): Promise<Float32Array> {
+  const raw = path.join(RENDERS(), `pcm-${rid()}.raw`);
+  try {
+    const r = await runFfmpeg(["-y", "-i", file, "-ac", "1", "-ar", String(SR), "-f", "s16le", raw]);
+    if (r.status !== 0 || !fs.existsSync(raw)) throw new Error(`[combine] could not read ${path.basename(file)}`);
+    const b = fs.readFileSync(raw), x = new Float32Array(b.length >> 1);
+    for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(i * 2) / 32768;
+    return x;
+  } finally { try { fs.unlinkSync(raw); } catch { /* not made */ } }
+}
+
+const urlOf = (raw: unknown): string => {
+  if (typeof raw === "string" && raw) return raw;
+  if (Array.isArray(raw) && typeof raw[0] === "string") return raw[0];
+  const o = raw as { url?: string; audio?: string | { url?: string } } | null;
+  const u = o?.url || (typeof o?.audio === "string" ? o.audio : o?.audio?.url);
+  if (u) return u;
+  throw new Error("[combine] no audio in the answer");
+};
+
+/** The beat of theirs a song may be sung over: a beat file of ours, still on the disk. "" when there is none. */
+export function beatToSingOver(sent: unknown): string {
+  const name = path.basename(String(sent || "").split("?")[0]);
+  return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : "";
+}
+
+/** THE SONG: `lyrics` sung by a voice alone, laid over the beat in `beatFile`. Returns the song's path. Throws when no voice could be
+ *  made (the caller then sings the song the usual way, so a song is always made). */
+export async function singOverBeat(o: { beatFile: string; lyrics: string; genre: string; genreLabel: string; singer: string; seconds: number }): Promise<string> {
+  const beat = path.join(RENDERS(), path.basename(o.beatFile));
+  if (!beatFileOk(path.basename(beat)) || !fs.existsSync(beat)) throw new Error("[combine] that beat is no longer here");
+  const bx = await pcmOf(beat), bt: Tempo = tempoOf(bx, SR), key = keyOf(bx, SR), beatSeconds = ffprobeDuration(beat) || 30;
+  const rap = o.genre === "rap";
+  const ask = voiceAsk({ genreLabel: o.genreLabel, rap, singer: o.singer, bpm: bt.bpm, key: !rap && key.sure >= 0.5 ? key.key : "", seconds: o.seconds, lyrics: o.lyrics });
+  // (Google's engine: the short one holds thirty seconds, the long one the length it is told)
+  const model = o.seconds <= 32 ? "google/lyria-3" : "google/lyria-3-pro";
+  let voice = "", voiceUrl = "", alone = false;
+  for (let n = 0; n < 2 && !alone; n++) {
+    try {
+      const url = urlOf(await repPoll(await repCreate(model, { prompt: ask }), 6 * 60_000, "combine-voice"));
+      const file = path.join(RENDERS(), `vox-${rid()}.mp3`);
+      const res = await fetch(url); if (!res.ok) throw new Error(`fetch ${res.status}`);
+      fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+      const a = aloneVoice(await pcmOf(file), SR);
+      console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low})`);
+      voice = file; voiceUrl = url; alone = a.alone;
+    } catch (e) { console.error(`[combine] take ${n + 1} failed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+  }
+  if (!voice) throw new Error("[combine] no voice was made");
+  if (!alone) {
+    // (lifted off what it came with: the same separation the video's lip-sync is timed by)
+    const { vocalTrack } = await import("./vocal-track.server");
+    voice = (await vocalTrack(voiceUrl)).file;
+    console.log("[combine] the voice was lifted off its backing");
+  }
+  const vt = tempoOf(await pcmOf(voice), SR, bt.bpm), lay = layPlan(bt, vt), voiceSeconds = (ffprobeDuration(voice) || o.seconds) / lay.ratio;
+  const total = Math.max(o.seconds, Math.min(voiceSeconds + Math.max(0, lay.shift) + 0.6, o.seconds + 12)), loop = loopPlan(bt, beatSeconds, total);
+  // (the voice's beats are laid on the beat's; when the beat is played round from its first beat, that first beat is the start)
+  const shift = loop.loop ? layPlan({ bpm: bt.bpm, phase: 0 }, vt).shift : lay.shift;
+  const bed = loop.loop
+    ? `[0]aresample=44100,atrim=start=${loop.from}:end=${(loop.from + loop.length).toFixed(3)},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${Math.round(loop.length * 44100)},atrim=0:${total.toFixed(2)},volume=0.9[b]`
+    : `[0]aresample=44100,atrim=0:${total.toFixed(2)},volume=0.9[b]`;
+  const vox = `[1]aresample=44100${lay.ratio !== 1 ? `,atempo=${lay.ratio.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25[v]`;
+  const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);
+  const mix = await runFfmpeg(["-y", "-i", beat, "-i", voice, "-filter_complex", `${bed};${vox};[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st=${Math.max(0, total - 1.2).toFixed(2)}:d=1.2[o]`, "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "192k", out]);
+  if (mix.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 4_000) throw new Error(`[combine] the mix failed: ${(mix.stderr || "").slice(-200)}`);
+  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${shift}s · ${total.toFixed(1)}s${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
+  return out;
+}

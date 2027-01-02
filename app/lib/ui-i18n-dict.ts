@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Combine vocals and beat": "Unir voz y beat",
+  "Your song is sung over this exact beat.": "Tu canción se canta sobre este mismo beat.",
   "Edit this scene": "Editar esta escena",
   "Say the change: make it night, add rain, he's laughing": "Di el cambio: que sea de noche, añade lluvia, él se ríe",
   "Changing…": "Cambiando…",
@@ -5705,6 +5707,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Combine vocals and beat": "Associer la voix et le beat",
+  "Your song is sung over this exact beat.": "Votre chanson est chantée sur ce beat exact.",
   "Edit this scene": "Modifier cette scène",
   "Say the change: make it night, add rain, he's laughing": "Dites le changement : de nuit, ajoutez de la pluie, il rit",
   "Changing…": "Modification…",
@@ -11384,6 +11388,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Combine vocals and beat": "Stimme und Beat verbinden",
+  "Your song is sung over this exact beat.": "Dein Song wird über genau diesen Beat gesungen.",
   "Edit this scene": "Diese Szene bearbeiten",
   "Say the change: make it night, add rain, he's laughing": "Sag die Änderung: Nacht, Regen dazu, er lacht",
   "Changing…": "Wird geändert…",
@@ -17075,6 +17081,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Combine vocals and beat": "合成人声和节拍",
+  "Your song is sung over this exact beat.": "你的歌就唱在这个节拍上。",
   "Edit this scene": "修改这个镜头",
   "Say the change: make it night, add rain, he's laughing": "说出要改的：改成夜晚、加点雨、他在笑",
   "Changing…": "修改中…",
@@ -22814,6 +22822,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Combine vocals and beat": "آواز اور بیٹ ملائیں",
+  "Your song is sung over this exact beat.": "آپ کا گانا اسی بیٹ پر گایا جاتا ہے۔",
   "Edit this scene": "اس منظر میں تبدیلی کریں",
   "Say the change: make it night, add rain, he's laughing": "تبدیلی بتائیں: رات کر دیں، بارش شامل کریں، وہ ہنس رہا ہے",
   "Changing…": "بدل رہا ہے…",

@@ -4721,6 +4721,8 @@ export default function FilmStudio() {
   draftSong.current = songJob.song && songOf ? { made: songJob.song, captions: songOf.captions, ask: songOf.ask } : undefined;
   const songSetup = () => JSON.stringify({ topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick || "", artistGender, singVoice, customArtists, cast: castExtra.map((c) => ({ img: c.img, name: c.name })), feat: featPick, style: mvStyle, lang: mvLang, sound: mvSound, set: mvSet, own: ownOn ? ownText : "", ask: songAsk });
   const roomWhere = `/web/film?room=music&way=${mvSet === "studio" ? "studio" : "musicvideo"}`;
+  // THE BEAT THEY MADE, to be sung over: the recording on the beat creator's card (the operator's until the creator is everyone's)
+  const beatToSing = d.leanAdmin && beatMade?.genre === filmGenre && beatMade.takes?.length ? (beatMade.takes[beatMade.takes.length - 1].url.split("?")[0].split("/").pop() || "") : "";
   const askSong = (tr2: Treatment, change?: { beat?: string; words?: string; patch?: boolean }) => {
     songAsked.current = songAsk;
     if (!(change && keptSong.current?.song) && (songRoom || keptSong.current)) keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment: tr2 });
@@ -4729,6 +4731,7 @@ export default function FilmStudio() {
       treatment: JSON.stringify(tr2), genre: filmGenre, sceneSeconds: String(mvSceneSec), style: mvStyle, note: mvSound.trim(), topic,
       star: artistPick || "", starName: artistName || "", starGender: artistGender, ...(singVoice && artistPick ? { singVoice: "1" } : {}),
       cast: JSON.stringify(castExtra.map((c) => ({ img: c.img, name: c.name, gender: castGenders.find((g) => g.name === c.name)?.gender }))), features: JSON.stringify(featured.map((m) => m.name.trim())),
+      ...(beatToSing && !change?.beat && !change?.patch ? { beatFile: beatToSing } : {}),
       ...(change?.beat ? { beat: change.beat } : {}), ...(change?.words ? { words: change.words } : {}), ...(change?.patch && songJob.song ? { patch: songJob.song.id } : {}),
     });
   };
@@ -7009,7 +7012,7 @@ export default function FilmStudio() {
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
       onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
-      sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "" }} />
+      sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, ...(beatToSing ? { sing: t("Combine vocals and beat") } : {}), error: treatmentFetcher.data?.error || "" }} />
   </>) : <>
       {mvSourceNode}
       <span className="mk-sub">{t("What kind of song?")}</span>
@@ -7054,7 +7057,7 @@ export default function FilmStudio() {
           ].filter(Boolean).join(" · ")}</span>
           {topic.trim() ? null : <button type="button" className="hv-picked-miss mk-miss" onClick={() => { const e = document.getElementById("fr-idea"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }}>{t("Still needed:")} {t(ownOn ? "Paste your lyrics first" : "Say what the song is about")} <span aria-hidden="true">↑</span></button>}
         </div>
-        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? (ownOn ? "music" : "wand") : "lock"} size={20} /><span><b>{ownOn ? t("Make my song") : t("Write my lyrics")}</b>{topic.trim() ? <small>{ownOn ? t("Free. Hear it right here in a couple of minutes.") : t("Free. You read them and change any word before we sing.")}</small> : null}</span></button>
+        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? (ownOn ? "music" : "wand") : "lock"} size={20} /><span><b>{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write my lyrics")}</b>{topic.trim() ? <small>{ownOn ? t("Free. Hear it right here in a couple of minutes.") : t("Free. You read them and change any word before we sing.")}</small> : null}</span></button>
       </>) : null}
   </>) : null;
   /* WHAT KIND OF MUSIC VIDEO — asked first, on a screen of its own; then its room (the owner, 2027-01-01: "tapping music video should prompt

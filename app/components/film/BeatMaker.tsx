@@ -192,7 +192,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
           <audio ref={audio} src={take.url} loop preload="auto" onPlay={() => { stopDemo(); setOn(true); }} onPause={() => setOn(false)} onTimeUpdate={(e) => setAt(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)} />
           <div className="bm-row">
             <button type="button" className="bm-pl" aria-label={on ? t("Pause") : t("Play the beat")} onClick={() => { const a = audio.current; if (!a) return; if (a.paused) void a.play().catch(() => {}); else a.pause(); }}>{on ? PAUSE : PLAY}</button>
-            <div><b>{t("Your beat")}{takes.length > 1 ? <em>{takes.length === 2 ? t("1 change") : t("{n} changes", { n: takes.length - 1 })}</em> : null}</b><small>{stale ? t("Your picks changed since this beat was made.") : t("Your song is sung over a fresh take of this beat.")}</small><span className="bm-bar"><i style={{ width: `${Math.round(at * 100)}%` }} /></span></div>
+            <div><b>{t("Your beat")}{takes.length > 1 ? <em>{takes.length === 2 ? t("1 change") : t("{n} changes", { n: takes.length - 1 })}</em> : null}</b><small>{stale ? t("Your picks changed since this beat was made.") : t("Your song is sung over this exact beat.")}</small><span className="bm-bar"><i style={{ width: `${Math.round(at * 100)}%` }} /></span></div>
             {takes.length > 1 ? <button type="button" className="bm-undo" onClick={undo} disabled={!!busy}><Ico n="refresh" size={14} />{t("Undo")}</button> : null}
           </div>
           <div className="bm-save">

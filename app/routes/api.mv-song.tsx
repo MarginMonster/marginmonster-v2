@@ -52,6 +52,8 @@ export async function action({ request }: ActionFunctionArgs) {
   const cast = (arr(form.get("cast")) as Array<{ img?: unknown; name?: unknown; gender?: unknown }>).map((c) => ({ img: str(c?.img, 2000), name: str(c?.name, 40), gender: c?.gender === "f" ? "f" as const : c?.gender === "m" ? "m" as const : undefined })).filter((c) => c.img && c.name).slice(0, MAX_COSTARS);
   const features = arr(form.get("features")).map((f) => str(f, 40).toLowerCase()).filter(Boolean);
   const wantsVoice = form.get("singVoice") === "1";
+  // (the beat they made, to be sung over: only a beat file of ours is taken — beat-combine.server.ts)
+  const beatFile = str(form.get("beatFile"), 80);
   const asked = `${str(form.get("note"), 300)} ${str(form.get("topic"), 300)} ${beat}`;
 
   const { archiveSong, mayMakeSong, keepSong, changeBeat, SONGS_A_DAY } = await import("../lib/mv-own-song.server");
@@ -103,14 +105,15 @@ export async function action({ request }: ActionFunctionArgs) {
       artistName: starName || undefined, artistGender: starGender, castNames: cast.map((c) => c.name),
       castGenders: cast.filter((c) => c.gender).map((c) => ({ name: c.name, gender: c.gender! })),
       castExtra: cast.map((c) => ({ img: c.img, name: c.name })),
+      ...(beatFile && !beat ? { beatFile } : {}),
       ...(starVoice ? { singVoice: true, artistVoiceId: starVoice.voiceId } : {}),
       ...(featureVoices.length ? { featureVoices } : {}),
-    })) as { songPath: string; voiceMatched?: boolean; featuredNames?: string[]; seconds?: number; kept?: number[] | null };
+    })) as { songPath: string; overBeat?: boolean; voiceMatched?: boolean; featuredNames?: string[]; seconds?: number; kept?: number[] | null };
     const file = path.basename(out.songPath);
     // (the scenes as they stand NOW: a featured singer's scene may have changed places with the line it sings)
     const song = keepSong({ shopId: shop.id, file, captions: treatment.scenes.map((s) => s.caption || ""), sceneSeconds, genre, star, voiced: !!out.voiceMatched, featured: out.featuredNames || [], askedVoice: !!starVoice, askedFeatures: featureVoices.map((v) => v.name), ...(out.kept?.length ? { kept: out.kept } : {}), title: treatment.title, seconds: out.seconds || scenes.length * sceneSeconds, treatment, setup: readSongSetup(String(form.get("setup") || "")) });
     await archiveSong({ shopId: shop.id, file, title: treatment.title, captions: sungCaptions(song.captions, song.kept), mood, genre, seconds: song.seconds || 0, ...(song.setup ? { songId: song.id } : {}) });
-    return json({ song: { id: song.id, url: `/renders/${file}`, seconds: out.seconds || scenes.length * sceneSeconds, voiced: song.voiced, ...(song.kept?.length ? { kept: song.kept } : {}) }, treatment });
+    return json({ song: { id: song.id, url: `/renders/${file}`, seconds: out.seconds || scenes.length * sceneSeconds, voiced: song.voiced, ...(out.overBeat ? { overBeat: true } : {}), ...(song.kept?.length ? { kept: song.kept } : {}) }, treatment });
   }, { error: FAILED }, "song", { part: "song", title: str(sent.title, 120) });
   return json({ job });
 }

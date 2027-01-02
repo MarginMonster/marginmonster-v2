@@ -1386,6 +1386,8 @@ export async function generateMusicVideo(opts: {
    *  length, in the artist's own voice and with the featured verses where those were asked for — before any picture or
    *  clip is made. Resolves to JSON { songPath, voiceMatched, featuredNames, featuredWhole, seconds } instead of an asset id. */
   songOnly?: boolean;
+  /** THE BEAT THEY MADE (a beat file of ours): the song is sung over that very recording — beat-combine.server.ts */
+  beatFile?: string;
   resume?: { ckTreatment?: string; ckSong?: string; ckArtist?: string; [k: string]: string | undefined };
 }): Promise<string> {
   const tmpl = filmTemplate("musicvideo");
@@ -1440,6 +1442,7 @@ export async function generateMusicVideo(opts: {
   // 2) SONG — one coherent genre track; measure its REAL length (the 2-min target
   //    is only as long as minimax gives) and split into N contiguous segments.
   let songPath = resume.ckSong && fs.existsSync(resume.ckSong) ? resume.ckSong : "";
+  let overBeat = false;
   // (THE LINES THAT ARE SUNG, when the second take was sung from a shorter sheet — mv-song.ts, the net's part four: the
   //  scenes themselves, so a featured scene that changes places later is still the same scene; null = every line)
   let sungOnly: Set<object> | null = resume.ckSongKept ? new Set(resume.ckSongKept.split(",").map((i) => scenes[Number(i)]).filter(Boolean)) : null;
@@ -1472,7 +1475,15 @@ export async function generateMusicVideo(opts: {
     const soundFor = (mood: string | null | undefined, roomy: boolean) => soundLine({ voiceSex, genreLabel: g.label, fixed: g.song, mood, noIntro: roomy ? "" : noIntro, singer: hardLine(genre, opts.artistGender, mood, !roomy) || singerLine(genre, opts.artistGender, !roomy), ...(roomy ? { max: SOUND_MAX_FULL } : {}) });
     const soundOf = (mood: string | null | undefined) => soundFor(mood, fullLength || !!shortModel);
     const oldStyle = soundFor(treatment.musicMood, fullLength);
-    songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, fullModel, seconds: N * D, shortModel, oldStyle, minSeconds: N * D + (fullLength ? 12 : 0) });
+    // THEIR OWN BEAT UNDER THE VOICE (the owner, 2027-01-02: "it should really be combine vocals and beat!" · of the first one, a rap
+    // over his own beat: "sounds great"): the voice is made alone at the beat's tempo and key and laid on the recording itself. When
+    // that cannot be done the song is sung the usual way, so a song is always made.
+    const theirBeat = opts.beatFile ? (await import("./beat-combine.server")).beatToSingOver(opts.beatFile) : "";
+    if (theirBeat) {
+      try { songPath = await (await import("./beat-combine.server")).singOverBeat({ beatFile: theirBeat, lyrics: sheet, genre, genreLabel: g.label, singer: `${voiceSex}${hardLine(genre, opts.artistGender, treatment.musicMood, false) || singerLine(genre, opts.artistGender, false)}`, seconds: N * D }); overBeat = true; }
+      catch (e) { console.error(`[mv] sung the usual way, not over their beat: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    }
+    if (!overBeat) songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, fullModel, seconds: N * D, shortModel, oldStyle, minSeconds: N * D + (fullLength ? 12 : 0) });
     // THE OPENING: the full-length engine always plays about fifteen seconds of music before the first
     // word, and the short one sometimes ten — and a singer on camera in those seconds has nothing to
     // sing. Cut the opening down to a few seconds of pick-up (mv-song.ts introCut).
@@ -1684,7 +1695,7 @@ export async function generateMusicVideo(opts: {
   if (!(songDur > 3)) throw new Error("[musicvideo] song came back too short");
   // (EVERY SONG HAS ITS SPOT IN THE ARCHIVE — mv-own-song.server.ts; not one they brought, which they have)
   if (!opts.songOnly && !opts.songUrl && !resume.ckArtist) await (await import("./mv-own-song.server")).archiveVideosSong({ shopId: opts.shopId, file: songPath, title: treatment.title || "", captions: scenes.map((s) => s.caption || ""), mood: treatment.musicMood, genre, seconds: Math.round(songDur) });
-  if (opts.songOnly) return JSON.stringify({ songPath, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, kept: sungOnly ? scenes.map((s, i) => (sungOnly!.has(s) ? i : -1)).filter((i) => i >= 0) : null, seconds: Math.round(songDur * 10) / 10 });
+  if (opts.songOnly) return JSON.stringify({ songPath, overBeat, voiceMatched, featuredNames, featuredWhole, featuredMoves, songRefit, kept: sungOnly ? scenes.map((s, i) => (sungOnly!.has(s) ? i : -1)).filter((i) => i >= 0) : null, seconds: Math.round(songDur * 10) / 10 });
 
   // WHAT THE HANDS DO ON WHICH WORD (mv-hands.ts — the owner, 2027-01-02): heard and written while the pictures are made ready
   const bpm = bpmOf(beats);

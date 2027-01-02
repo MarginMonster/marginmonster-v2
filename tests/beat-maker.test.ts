@@ -82,10 +82,9 @@ test("the beat's file is one the site serves, and it is trimmed with a soft end"
   assert.match(read("app/routes/renders.$file.tsx"), /\^\[a-zA-Z0-9_-\]\+\\\.\(mp4\|mp3\|/);
 });
 
-test("the creator never promises the very recording: it says a fresh take", () => {
+test("the creator says what is true: the song is sung over this very recording (beat-combine)", () => {
   const ui = read("app/components/film/BeatMaker.tsx");
-  assert.match(ui, /Your song is sung over a fresh take of this beat\./);
-  assert.doesNotMatch(ui, /sung over this beat|this exact beat/i);
+  assert.match(ui, /Your song is sung over this exact beat\./);
   assert.match(ui, /<style dangerouslySetInnerHTML=\{\{ __html: BEAT_MAKER_CSS \}\} \/>/);
 });
 

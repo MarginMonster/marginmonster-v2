@@ -122,7 +122,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
   /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
-  sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string };
+  sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string };
 }) {
   const t = useT();
   const [edit, setEdit] = useState<"" | "beat" | "words">("");
@@ -157,7 +157,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   if (sheet && treatment && !job.song && !job.busy && !writing) return (
     <section className="sgs is-room is-sheet">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
-      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckHint={sheet.hint} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
+      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckHint={sheet.hint} singLabel={sheet.sing} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
       <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
     </section>
   );

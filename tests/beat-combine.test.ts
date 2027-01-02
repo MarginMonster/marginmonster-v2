@@ -1,0 +1,70 @@
+/* VOCALS OVER THE BEAT THEY MADE (beat-combine.ts, beat-combine.server.ts) — the owner, 2027-01-02: "I'm seeing make my song when it
+ * should really be combine vocals and beat!" · of the first one, a rap over his own beat: "That rap over the beat sounds great". */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { aloneVoice, keyOf, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+
+const SR = 11025;
+/** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
+const clicks = (bpm: number, phase: number, seconds = 20, hz = 55) => { const x = new Float32Array(SR * seconds), period = 60 / bpm; for (let t = phase; t < seconds - 0.2; t += period) { const at = Math.round(t * SR); for (let i = 0; i < 1400; i++) x[at + i] += Math.sin(2 * Math.PI * hz * i / SR) * Math.exp(-i / 350) * 0.8; } return x; };
+/** a voice alone: bursts of mid tone with silence between the lines */
+const voice = (seconds = 20) => { const x = new Float32Array(SR * seconds); for (let s = 0; s < seconds; s += 2) for (let i = 0; i < SR * 1.3; i++) x[s * SR + i] = Math.sin(2 * Math.PI * 330 * i / SR) * 0.4 * (0.6 + 0.4 * Math.sin(2 * Math.PI * 5 * i / SR)); return x; };
+
+test("a recording's tempo and where its beats fall, to the hundredth", () => {
+  for (const [bpm, phase] of [[75, 0.16], [100, 0.25], [142, 0.1], [93.3, 0.3]] as const) {
+    const t = tempoOf(clicks(bpm, phase), SR);
+    // (a tempo, its half and its double are one pulse: any of them puts a voice on the beat)
+    assert.ok([0.5, 1, 2].some((k) => Math.abs(t.bpm - bpm * k) < 0.15 * k), `${bpm} read as ${t.bpm}`);
+    const period = Math.min(60 / bpm, 60 / t.bpm), off = Math.abs(((t.phase - phase) % period + period) % period); assert.ok(Math.min(off, period - off) < 0.03, `beats of ${bpm} found ${t.phase} for ${phase}`);
+  }
+  // (a voice made to a beat's tempo is read around that tempo only)
+  assert.ok(Math.abs(tempoOf(clicks(75.2, 0.4), SR, 75).bpm - 75.2) < 0.1);
+});
+
+test("IS IT A VOICE ALONE: silence between its lines and nothing low — a song has neither", () => {
+  assert.equal(aloneVoice(voice(), SR).alone, true);
+  const song = voice(); const bed = clicks(100, 0.1, 20); for (let i = 0; i < song.length; i++) song[i] += bed[i] + Math.sin(2 * Math.PI * 60 * i / SR) * 0.3;
+  assert.equal(aloneVoice(song, SR).alone, false);
+});
+
+test("the key a beat is in, as a singer is told it — and no key when it cannot be told", () => {
+  // A minor: its three notes, held
+  const x = new Float32Array(SR * 8); for (const hz of [220, 261.63, 329.63, 440]) for (let i = 0; i < x.length; i++) x[i] += Math.sin(2 * Math.PI * hz * i / SR) * 0.2;
+  assert.equal(keyOf(x, SR).key, "A minor");
+  const noise = new Float32Array(SR * 8); let r = 7; for (let i = 0; i < noise.length; i++) { r = (r * 16807) % 2147483647; noise[i] = (r / 2147483647 - 0.5) * 0.5; }
+  assert.ok(keyOf(noise, SR).sure < 0.5, "drums alone: the singer is told no key");
+});
+
+test("HOW THE VOICE IS LAID ON THE BEAT: on its tempo, its beats on the beat's — never warped far", () => {
+  assert.deepEqual(layPlan({ bpm: 75, phase: 0.16 }, { bpm: 75.04, phase: 0.156 }), { ratio: 1, shift: 0.004 });
+  const l = layPlan({ bpm: 100, phase: 0.1 }, { bpm: 98, phase: 0.3 });
+  assert.ok(Math.abs(l.ratio - 100 / 98) < 0.001 && Math.abs(l.shift) <= 0.3);
+  assert.equal(layPlan({ bpm: 150, phase: 0 }, { bpm: 75, phase: 0 }).ratio, 1, "a tempo and its double are one pulse");
+  assert.equal(layPlan({ bpm: 100, phase: 0 }, { bpm: 88, phase: 0 }).ratio, 1, "more than 6% off: left as it was sung");
+  // (a beat shorter than the song is played round in whole bars from its first beat)
+  assert.deepEqual(loopPlan({ bpm: 75, phase: 0.16 }, 30, 20), { loop: false, from: 0, length: 30 });
+  const lp = loopPlan({ bpm: 75, phase: 0.16 }, 30, 60); assert.ok(lp.loop && lp.from === 0.16 && Math.abs(lp.length / 3.2 - Math.round(lp.length / 3.2)) < 1e-6 && lp.length <= 29.84);
+});
+
+test("WHAT IS ASKED: the voice alone, at the beat's tempo, in its key, the words once through", () => {
+  const rap = voiceAsk({ genreLabel: "Rap / Hip-Hop", rap: true, singer: "A male rapper with a deep gritty voice", bpm: 75, key: "", seconds: 20, lyrics: "one\ntwo" });
+  assert.match(rap, /^A cappella rap, about 20 seconds\. Only one voice: absolutely no instruments, no drums, no beat/);
+  assert.match(rap, /exactly 150 bpm, half-time feel \(75 bpm head-nod\), rapping/);
+  assert.ok(rap.endsWith("once through:\n\none\ntwo"));
+  const sung = voiceAsk({ genreLabel: "Country", rap: false, singer: "A woman with a warm voice.", bpm: 96, key: "G major", seconds: 30, lyrics: "la" });
+  assert.match(sung, /A cappella Country vocal/); assert.match(sung, /exactly 96 bpm, singing in the key of G major/);
+  assert.match(voiceAsk({ genreLabel: "R&B", rap: false, singer: "A man", bpm: 68, key: "", seconds: 30, lyrics: "la" }), /exactly 136 bpm, half-time feel \(68 bpm head-nod\), singing, every note/);
+  assert.doesNotMatch(sung, /voice\.\./);
+});
+
+test("THE WIRING: the page sends the beat it is playing, the song is sung over that file, and a song is always made", () => {
+  const page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), route = fs.readFileSync("app/routes/api.mv-song.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(page.includes("...(beatToSing && !change?.beat && !change?.patch ? { beatFile: beatToSing } : {}),"));
+  assert.ok(page.includes('{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write my lyrics")}'), "the button says what it does only when it does it");
+  assert.ok(route.includes("...(beatFile && !beat ? { beatFile } : {}),"));
+  assert.ok(pipe.includes("if (!overBeat) songPath = await singToDisk("), "sung the usual way when it cannot be laid on their beat");
+  assert.ok(srv.includes("return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : \"\";"), "only a beat file of ours");
+  assert.ok(srv.includes("for (let n = 0; n < 2 && !alone; n++)") && srv.includes("vocalTrack(voiceUrl)"), "asked twice for a voice alone, then lifted off its backing");
+  assert.ok(srv.includes('"-i", beat, "-i", voice,'), "laid on the recording itself");
+});
