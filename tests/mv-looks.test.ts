@@ -37,3 +37,17 @@ test("the pictures and the clips ask for the song's manner, and read as before w
   assert.ok(eng.includes("tmpl.lipSyncSinger ? MUSIC_SCHEMA :") && eng.includes("looksAsk([(opts.artistName"));
   assert.ok(route.includes("mvWorn(useTr)") && route.includes("mvWorn(seeds?.treatment || treatment)"), "what is drawn is what is filmed");
 });
+
+test("no film crew in the picture, and a crowd is not the artist over and over", async () => {
+  // "Wok Stay Hot", 2027-01-01: a camera and two crewmen stood in the restaurant, and the dancers were six more of JAMAL
+  const { castStillPrompt, soloEditPrompt, soloStillPrompt } = await import("../app/lib/mv-cast.ts");
+  const crowd = "Night, a parking lot: a crowd of young dancers hit sharp moves around JAMAL", alone = "Night, JAMAL walks down a brick alley";
+  for (const mk of [(visual: string) => soloEditPrompt({ role: "broll", frame: "a wide shot", visual, micOk: false }), (visual: string) => soloStillPrompt({ genre: "Rap", role: "broll", frame: "a wide shot", visual, micOk: false }), (visual: string) => castStillPrompt({ genre: "Rap", role: "broll", frame: "a wide shot", visual, costars: 1, micOk: false })]) {
+    assert.match(mk(crowd), /OWN face, hair, age and clothes: nobody else has the artist's face/); assert.doesNotMatch(mk(alone), /nobody else has the artist's face/);
+    for (const v of [crowd, alone]) { assert.match(mk(v), /no film crew or cameras in view/); assert.doesNotMatch(mk(v), /cinema camera/); }
+  }
+  // a group that is meant to match still does
+  const six = soloEditPrompt({ role: "broll", frame: "a medium shot", visual: "Night, six young women in black balaclavas and tracksuits beside the car", micOk: false });
+  assert.match(six, /EVERY one of the 6 looks exactly like that/); assert.match(six, /None of them is the artist again/); assert.doesNotMatch(six, /OWN face, hair, age and clothes/);
+  assert.match(castStylePrompt({ genreLabel: "Rap", look: "a real rap video" }), /ALONE in the picture: nobody behind them, no film crew or cameras/);
+});

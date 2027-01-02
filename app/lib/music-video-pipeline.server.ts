@@ -55,7 +55,7 @@ import { castRecordOf } from "./archive-stars";
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
 // Real, PREMIUM look — cinematic high-end music video, but real photography (not CGI/AI-looking).
-const REALISM = "Photorealistic, like a real music video shot on location — a handheld cinema camera, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no real brands or logos; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
+const REALISM = "Photorealistic, like the finished frame of a real music video shot on location — no film crew or cameras in view, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no real brands or logos; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
 // There is exactly ONE artist. Wide / full-body shots otherwise sometimes composed or animated a
 // SECOND copy of the same person standing beside them (the "two artists in the barn" glitch).
 const ONE_PERSON = "There is exactly ONE artist in the shot — a single person; never a duplicate, twin, clone or second copy of them.";
