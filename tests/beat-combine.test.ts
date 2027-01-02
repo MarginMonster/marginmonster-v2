@@ -313,3 +313,15 @@ test("A BEAT THEY MADE IS NEVER SWAPPED FOR ANOTHER (the country walk: after a r
   const jobs = fs.readFileSync("app/lib/job-queue.server.ts", "utf8");
   assert.ok(jobs.includes('beatFile: typeof payload.filmBeatFile === "string" && payload.filmBeatFile ? payload.filmBeatFile : undefined,'), "the job hands it to the song");
 });
+
+test("A SUNG SHEET OVER THEIR BEAT IS COUNTED, and one that is over is asked for once more (the Latin walk: four lines for twenty seconds, the last never heard)", async () => {
+  const { sheetFor, beatPlan } = await import("../app/lib/beat-combine.ts");
+  const holds = beatPlan(20, 105, false, 4).lines;
+  assert.equal(holds, 3, "twenty seconds of singing is three lines");
+  const four = "Las doce y suena el caldero\nAbuela, sube esa radio\nque se despierte la casa\n¡la casa entera, wepa, wepa!";
+  assert.equal(sheetFor(four, holds).split("\n").length, 4, "four full lines stay four: there are no halves to join");
+  assert.equal(sheetFor("Las doce suena el caldero\nAbuela, sube la radio\nque despierte\nla casa entera", holds).split("\n").length, 3, "two short halves are one line again");
+  const eng = fs.readFileSync("app/lib/film-engine.server.ts", "utf8");
+  assert.ok(eng.includes("if (beatFit && !beatRap && !ownCaps && sungLines(parsed) > onBeat) {"), "counted, for a sung song of ours over their beat");
+  assert.ok(eng.includes("if (usable(again) >= usable(parsed) && sungLines(again) < had) parsed = again;"), "the answer with fewer lines is kept");
+});

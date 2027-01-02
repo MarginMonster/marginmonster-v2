@@ -51,7 +51,7 @@ import { MAX_COSTARS, MV_PLACE_RULE, singerOf } from "./mv-cast";
 import { FEATURE_MIN_SECONDS, defaultFeaturePlan, featureRoles, heardPlan } from "./mv-feature";
 import { lyricLinesOf as ownWordLines, spreadLines } from "./mv-own-song";
 import { hardBrief, hitsHard, hookOf, songCraft, soundNoteOf, subgenreOf, type PastSong } from "./mv-songcraft";
-import { beatLineSeconds, beatPlan, SUNG_LINE_CYCLE } from "./beat-combine";
+import { beatLineSeconds, beatPlan, sheetFor, SUNG_LINE_CYCLE } from "./beat-combine";
 
 /** WHAT THEY TYPED MAY BE THE START OF THE SONG ITSELF (the owner, 2027-01-02: "typing a sentence and we add the rest… an intelligent
  *  writing system that will write unique songs based on what's put in"): a hook or a few bars are kept word for word and the song is
@@ -1985,6 +1985,20 @@ export async function previewFilmTreatment(opts: {
       const again = await write(`${prompt}\nIMPORTANT: your last answer had ${usable(parsed)} scenes. Return EXACTLY ${scenes} scenes — count them before you answer.`);
       if (usable(again) > usable(parsed)) parsed = again;
     } catch { /* keep the first answer */ }
+  }
+  // A SUNG SONG OVER THEIR BEAT HOLDS A COUNTED NUMBER OF LINES (beat-combine.ts beatPlan), and the writer misses it: told "EXACTLY
+  // 3" it wrote four full lines for twenty seconds, all three takes ran past the end, and the last line — the shout the song was
+  // for — was never heard (the Latin walk, 2027-01-02; the rock walk before it). It cannot count; the code can. The lines are
+  // counted as the singer is handed them (sheetFor: two short halves are one line again), and a sheet that is over is asked for
+  // once more, told its own count; the answer with fewer lines is kept. Their own words are never touched (ownCaps, below).
+  const sungLines = (t: FilmTreatment | null): number => sheetFor((t?.scenes || []).filter((x) => x && x.visual).map((x) => (typeof x.caption === "string" ? x.caption.trim() : "")).filter(Boolean).join("\n"), onBeat).split("\n").filter(Boolean).length;
+  if (beatFit && !beatRap && !ownCaps && sungLines(parsed) > onBeat) {
+    const had = sungLines(parsed);
+    try {
+      const again = await write(`${prompt}\nIMPORTANT: your last answer's song had ${had} full lines. This song holds EXACTLY ${onBeat} (about ${onBeat * beatSyl} syllables in all): every take of it ran past the end of the video and its LAST line was never heard. Write the song again with ${onBeat} line${onBeat === 1 ? "" : "s"} in total: say the same thing in fewer words, and keep the line that lands hardest for last.${scenes > onBeat ? ` There are ${scenes} scenes, so break a line at its breath into two short halves (3 to 5 syllables each), one half to each of two neighbouring scenes, until every scene has words.` : ""} Count the lines before you answer.`);
+      if (usable(again) >= usable(parsed) && sungLines(again) < had) parsed = again;
+    } catch { /* keep the first answer */ }
+    console.log(`[film] a sung sheet over their beat came back ${had} lines where ${onBeat} fit: asked again, now ${sungLines(parsed)}`);
   }
   // THE LYRIC MUST FIT ITS VIDEO (the short engine sings the sheet once, at the genre's pace, and stops).
   // The writer is told the range and misses it either way: 13-14 words a scene where 11 fit (the song ran
