@@ -6673,7 +6673,8 @@ export default function FilmStudio() {
   // (SHAPE AND ENGINE ARE IN THE LENGTH CARD — 2026-12-23, the owner: "Shape needs built into the length slider and removed from the
   //  top steps": where the lobby already chose the way, nothing is left of step 02 and every number after it moves up)
   const ideaStep = room && ((wayOf(room) && roomShape) || mvStage) ? 2 : 3;
-  const step = (k: number) => String(ideaStep + k).padStart(2, "0");
+  // (the Music room is in two parts, each counted from 1)
+  const step = (k: number) => (studioV2On && mvStage && !d.musicPage ? String(k) : String(ideaStep + k).padStart(2, "0"));
   const roomEngineChips = studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
   const roomExtrasTop = studioV2On && roomTold ? (<>
     <div className="fh-sec hv-sec-extras">
@@ -6945,9 +6946,9 @@ export default function FilmStudio() {
   const partNow: "" | "song" | "video" = !mvParts ? "" : mvPart === "video" && songIn ? "video" : "song";
   const mvTabs = mvParts ? (<>
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
-    <div className="mvp-tabs" role="group" aria-label={t("Your song, then your video")}>
-      <button type="button" className={partNow === "song" ? "on" : ""} aria-pressed={partNow === "song"} onClick={() => goPart("song")}><i className={songIn && partNow === "video" ? "is-in" : undefined}>{songIn && partNow === "video" ? <Ico n="check" size={15} /> : 1}</i><b>{t("Your song")}</b></button>
-      <button type="button" className={partNow === "video" ? "on" : ""} aria-pressed={partNow === "video"} disabled={!songIn} onClick={() => goPart("video")}><i>{songIn ? 2 : <Ico n="lock" size={13} />}</i><b>{t("Your video")}</b></button>
+    <div className="mvp-tabs" role="group" aria-label={t("Your song, then your video")} data-part={partNow}>
+      <button type="button" className={partNow === "song" ? "on" : ""} aria-pressed={partNow === "song"} onClick={() => goPart("song")}><i className={songIn ? "is-in" : undefined}>{songIn ? <Ico n="check" size={16} /> : 1}</i><span><b>{t("Your song")}</b><small>{songIn ? (songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Ready") : t("Write it or upload it")}</small></span></button>
+      <button type="button" className={partNow === "video" ? "on" : ""} aria-pressed={partNow === "video"} disabled={!songIn} onClick={() => goPart("video")}><i>{songIn ? 2 : <Ico n="lock" size={14} />}</i><span><b>{t("Your video")}</b><small>{songIn ? t("Place, outfits and engine") : t("Opens after your song")}</small></span></button>
     </div>
   </>) : null;
   // (while the song is being made its own step says what is next; the button to the video stands under a song that is in)
@@ -7240,7 +7241,7 @@ export default function FilmStudio() {
             startLabel={mvStage ? (drawnReady || seeds && !roomMoved && (songSource === "upload" || wroteSet.current === mvSet) ? t("Open my video") : t("Make my video")) : undefined} startNote={mvStage ? t("Free. See every scene before you make the video") : undefined}
             partsBar={mvTabs} held={mvHeld || undefined}
             words={mvStage && songSource === "write" ? roomWords : undefined} page={musicPage} songStep={roomSong}
-            extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? ideaStep + (studioSession ? 4 : 5) : roomLenStep}
+            extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? (mvParts ? 0 : ideaStep) + (studioSession ? 4 : 5) : roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={songRoom ? null : mvLength || roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={mvShape || roomShape}

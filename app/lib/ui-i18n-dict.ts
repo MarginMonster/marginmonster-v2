@@ -9,6 +9,9 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Write it or upload it": "Escríbela o súbela",
+  "Opens after your song": "Se abre después de tu canción",
+  "Place, outfits and engine": "Lugar, ropa y motor",
   "A night drive after a breakup. One line is enough.": "Un paseo nocturno en auto tras una ruptura. Basta una línea.",
   "Your song, then your video": "Tu canción y luego tu video",
   "Next: your video": "Siguiente: tu video",
@@ -5580,6 +5583,9 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Write it or upload it": "Écris-la ou importe-la",
+  "Opens after your song": "S'ouvre après ta chanson",
+  "Place, outfits and engine": "Lieu, tenues et moteur",
   "A night drive after a breakup. One line is enough.": "Une virée de nuit après une rupture. Une ligne suffit.",
   "Your song, then your video": "Ta chanson, puis ta vidéo",
   "Next: your video": "Ensuite : ta vidéo",
@@ -11134,6 +11140,9 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Write it or upload it": "Schreiben oder hochladen",
+  "Opens after your song": "Öffnet sich nach deinem Song",
+  "Place, outfits and engine": "Ort, Outfits und Engine",
   "A night drive after a breakup. One line is enough.": "Eine Nachtfahrt nach einer Trennung. Eine Zeile genügt.",
   "Your song, then your video": "Dein Song, dann dein Video",
   "Next: your video": "Weiter: dein Video",
@@ -16699,6 +16708,9 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Write it or upload it": "写一首或上传",
+  "Opens after your song": "歌曲完成后开启",
+  "Place, outfits and engine": "地点、服装和引擎",
   "A night drive after a breakup. One line is enough.": "分手后的深夜兜风。一句话就够了。",
   "Your song, then your video": "先是歌曲，再是视频",
   "Next: your video": "下一步：你的视频",
@@ -22313,6 +22325,9 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Write it or upload it": "لکھیں یا اپ لوڈ کریں",
+  "Opens after your song": "گانے کے بعد کھلے گا",
+  "Place, outfits and engine": "جگہ، لباس اور انجن",
   "A night drive after a breakup. One line is enough.": "بریک اپ کے بعد رات کی ڈرائیو۔ ایک لائن کافی ہے۔",
   "Your song, then your video": "پہلے آپ کا گانا، پھر ویڈیو",
   "Next: your video": "اگلا: آپ کی ویڈیو",
