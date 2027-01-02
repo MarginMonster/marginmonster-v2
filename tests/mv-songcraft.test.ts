@@ -488,6 +488,12 @@ test("a sound in the idea is the beat's, never what the song is about", async ()
     const b = m.songCraft({ genreLabel: g, seconds: 20 });
     assert.ok(b.startsWith("WHAT IS THE SOUND AND WHAT IS THE STORY")); assert.match(b, /the LYRICS NEVER MENTION THEM/); assert.ok(b.includes(`that a ${g} listener would feel`)); assert.doesNotMatch(b, /\$\{/);
   }
+  // one riff under an ordinary beat was "still dont get the china vibe": its instruments are the whole melody, and that reaches the engine whole
+  const b = m.songCraft({ genreLabel: "Rap / Hip-Hop", seconds: 20, hard: true });
+  assert.match(b, /its music IS the whole melody: TWO OR THREE of its own instruments/); assert.match(b, /35 to 50 when a country's/);
+  const asked = "Chinese trap. The whole melody is traditional Chinese music: fast guzheng runs, a crying erhu with long slides, a deep gong; they lead every bar, louder than the drums. 140 bpm half-time, heavy 808s, hard clap.";
+  const sent = m.soundLine({ genreLabel: "Rap / Hip-Hop", fixed: "x", mood: m.hardBrief({ genre: "rap", mood: asked }), singer: m.hardLine("rap", "m", m.hardBrief({ genre: "rap", mood: asked })), max: m.SOUND_MAX_FULL });
+  for (const w of ["Chinese trap", "The whole melody is traditional Chinese music", "guzheng runs", "a crying erhu with long slides", "a deep gong", "they lead every bar", "louder than the drums", "140 bpm"]) assert.ok(sent.includes(w), `${w} — ${sent}`);
   // an instrument from anywhere survives the clean-up that takes the singer out of a brief
   assert.match(m.hardBrief({ genre: "rap", mood: "142 bpm half-time, heavy 808s, a dark guzheng plucks a pentatonic riff, rapped in a low voice." }), /guzheng plucks/);
   assert.match(m.bandOnly("erhu lead line over 808s, deep vocal, sitar drone"), /erhu.*sitar/);
