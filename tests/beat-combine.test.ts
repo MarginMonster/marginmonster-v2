@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneVoice, beatLineSeconds, beatLines, keyOf, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLines, chromaOf, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -78,6 +78,42 @@ test("a voice that would run past the end stops after its last finished line, ne
   assert.equal(lastBreak(x, SR, 5.5), null, "already over: nothing is cut");
 });
 
+test("WHO IS HEARD, AND NOTHING ELSE: the voice alone is never described with its band (four live takes of four came with a backing)", () => {
+  for (const g of ["rap", "pop", "rock", "rnb", "country", "latin", "afro", "kpop", "desi", "reggae", "arabic", "electronic", "something-new"]) {
+    const s = aloneSinger(g, "m"); assert.match(s, /^A male /); assert.doesNotMatch(s, /808|drum|kick|snare|guitar|bass|beat|piano|band|synth/i, g);
+  }
+  assert.match(aloneSinger("rap", "f"), /^A female rapper/); assert.match(aloneSinger("pop", null), /^A pop singer/);
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  assert.ok(srv.includes("singer: aloneSinger(o.genre, o.sex)") && srv.includes("for (let n = 0; n < 3 && !alone; n++)"));
+  assert.ok(pipe.includes("genreLabel: g.label, sex: opts.artistGender, seconds: N * D });"), "the song's own brief, with its 808s, is not what the lone voice is asked with");
+});
+
+test("INTO THE BEAT'S KEY: a tune sung in another key is moved the few semitones that sit it on the beat, never far, never a rap", () => {
+  const tones = (hz: number[]) => { const x = new Float32Array(SR * 8); for (const f of hz) for (let i = 0; i < x.length; i++) x[i] += Math.sin(2 * Math.PI * f * i / SR) * 0.15; return chromaOf(x, SR); };
+  const scale = (root: number) => [0, 2, 4, 5, 7, 9, 11].map((s) => 261.63 * Math.pow(2, (root + s) / 12));
+  // a tune in E flat major over a beat in C major: down three
+  assert.equal(keyShift(tones(scale(3)), "C major").by, -3);
+  assert.ok(keyShift(tones(scale(3)), "C major").gain > 0.3);
+  // the same seven notes are the same key: a tune in E flat major is home over a C minor beat, and is never moved to C major there
+  assert.equal(keyShift(tones(scale(3)), "C minor").by, 0);
+  // …and a tune is never "fixed" into the major of a minor beat's own note (A major over A minor: the clash everybody hears)
+  assert.notEqual(keyShift(tones(scale(7)), "A minor").by, 2);
+  // already in key: left alone
+  assert.equal(keyShift(tones(scale(0)), "C major").by, 0);
+  assert.equal(keyShift(tones(scale(0)), "A minor").by, 0, "a major tune sits in its relative minor as it is");
+  // never further than three
+  for (let r = 0; r < 12; r++) assert.ok(Math.abs(keyShift(tones(scale(r)), "C major").by) <= 3);
+  assert.deepEqual(keyShift(tones(scale(3)), ""), { by: 0, gain: 0 }, "no key told of the beat: nothing is moved");
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("const tune = !rap && key.key && key.sure >= 0.5 ? keyShift(chromaOf(vx, SR), key.key) : { by: 0, gain: 0 };"));
+  assert.ok(srv.includes("const semis = tune.by !== 0 && tune.gain >= KEY_GAIN ? tune.by : 0"));
+});
+
+test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("const stopAt = cut != null && cut >= total - BREAK_REACH ? cut : null, fade = cut != null && stopAt == null ? 2.4 : 1.2;"));
+});
+
 test("THE WIRING: the page sends the beat it is playing, the song is sung over that file, and a song is always made", () => {
   const page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), route = fs.readFileSync("app/routes/api.mv-song.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(page.includes("...(beatToSing && !change?.beat && !change?.patch ? { beatFile: beatToSing } : {}),"));
@@ -85,6 +121,6 @@ test("THE WIRING: the page sends the beat it is playing, the song is sung over t
   assert.ok(route.includes("...(beatFile && !beat ? { beatFile } : {}),"));
   assert.ok(pipe.includes("if (!overBeat) songPath = await singToDisk("), "sung the usual way when it cannot be laid on their beat");
   assert.ok(srv.includes("return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : \"\";"), "only a beat file of ours");
-  assert.ok(srv.includes("for (let n = 0; n < 2 && !alone; n++)") && srv.includes("vocalTrack(voiceUrl)"), "asked twice for a voice alone, then lifted off its backing");
+  assert.ok(srv.includes("for (let n = 0; n < 3 && !alone; n++)") && srv.includes("vocalTrack(voiceUrl)"), "asked three times for a voice alone, then lifted off its backing");
   assert.ok(srv.includes('"-i", beat, "-i", voice,'), "laid on the recording itself");
 });

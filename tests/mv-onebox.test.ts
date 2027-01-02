@@ -24,6 +24,9 @@ test("the writer keeps what they typed: a hook stays word for word, an idea is w
   assert.ok(eng.includes("${ownAsk || songShape}${ownAsk ? \"\" : THEIR_START} Return EXACTLY"));
   assert.match(eng, /those words ARE in the song, word for word and in their spelling and slang/);
   assert.match(eng, /\("yo what up"\) are a voice to write in and a line to open on, never the subject/);
+  // (the first live try wrote a new hook instead of the one typed — an earlier song had used it, and "be different" won)
+  assert.match(eng, /WHEN IN DOUBT THEY ARE LYRICS/);
+  assert.match(eng, /a hook they typed is THE hook even when an earlier song used it/);
 });
 
 test("rerolls: the sheet they read can be written again, with a word on what should change", () => {

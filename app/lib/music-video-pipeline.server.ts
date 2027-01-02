@@ -1480,7 +1480,7 @@ export async function generateMusicVideo(opts: {
     // that cannot be done the song is sung the usual way, so a song is always made.
     const theirBeat = opts.beatFile ? (await import("./beat-combine.server")).beatToSingOver(opts.beatFile) : "";
     if (theirBeat) {
-      try { songPath = await (await import("./beat-combine.server")).singOverBeat({ beatFile: theirBeat, lyrics: sheet, genre, genreLabel: g.label, singer: `${voiceSex}${hardLine(genre, opts.artistGender, treatment.musicMood, false) || singerLine(genre, opts.artistGender, false)}`, seconds: N * D }); overBeat = true; }
+      try { songPath = await (await import("./beat-combine.server")).singOverBeat({ beatFile: theirBeat, lyrics: sheet, genre, genreLabel: g.label, sex: opts.artistGender, seconds: N * D }); overBeat = true; }
       catch (e) { console.error(`[mv] sung the usual way, not over their beat: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     }
     if (!overBeat) songPath = await singToDisk(sheet, soundOf(treatment.musicMood), { fullLength, fullModel, seconds: N * D, shortModel, oldStyle, minSeconds: N * D + (fullLength ? 12 : 0) });

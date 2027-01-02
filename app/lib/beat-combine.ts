@@ -62,7 +62,8 @@ const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29,
 /** The key a recording is in, as a singer is told it ("A minor"), and how sure that is (0–1). Each note's strength across four octaves,
  *  matched to the shape of every major and minor key. Unsure (a beat of drums and little else) → "" and the singer is told no key. */
 const SPREAD_MIN = 0.75; // (measured 2027-01-02: noise .55, real beats .93–1.92)
-export function keyOf(x: Float32Array, sr: number): { key: string; sure: number; /** how far the strongest note stands over the weakest */ spread: number } {
+/** Each of the twelve notes' strength in a recording, across four octaves (C first). */
+export function chromaOf(x: Float32Array, sr: number): number[] {
   const chroma = new Array(12).fill(0), N = Math.min(x.length, sr * 30);
   for (let midi = 36; midi < 84; midi++) {
     const w = 2 * Math.PI * 440 * Math.pow(2, (midi - 69) / 12) / sr, c = 2 * Math.cos(w); let s1 = 0, s2 = 0, pow = 0;
@@ -71,6 +72,28 @@ export function keyOf(x: Float32Array, sr: number): { key: string; sure: number;
     for (let i = 0; i < N; i++) { const s0 = x[i] + c * s1 - s2; s2 = s1; s1 = s0; if ((i + 1) % B === 0) { pow += Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)); s1 = 0; s2 = 0; } }
     chroma[midi % 12] += pow;
   }
+  return chroma;
+}
+/** INTO THE BEAT'S KEY. Asked to sing in a key, the engine does not (asked for A minor: E flat major, then G major — 2027-01-02), and
+ *  a tune in another key over a beat is the one thing nobody can un-hear. So the voice is moved, by the few semitones that sit its
+ *  notes best on the beat's key — never more than `reach` (a voice moved further stops sounding like a person). `gain`: how much
+ *  better it sits there than where it was sung. */
+export function keyShift(voice: number[], beatKey: string, reach = 3): { by: number; gain: number } {
+  const scale = scaleOf(beatKey), all = voice.reduce((p, q) => p + q, 0); if (!scale || voice.length !== 12 || !(all > 0)) return { by: 0, gain: 0 };
+  // HOW MUCH OF WHAT IS SUNG LANDS ON THE BEAT'S SEVEN NOTES once it is moved n semitones (measured on real takes: in key about .8,
+  // out of key .3-.6). The seven notes, not the key's "shape": by shape a tune in A major scored well over an A minor beat — the
+  // one clash everybody hears.
+  const on = (n: number) => { let s = 0; for (let i = 0; i < 12; i++) if (scale.has((((i + n) % 12) + 12) % 12)) s += voice[i]; return s / all; };
+  const at0 = on(0); let by = 0, top = at0;
+  for (let n = 1; n <= reach; n++) for (const s of [n, -n]) { const f = on(s); if (f > top + 0.02) { top = f; by = s; } }
+  return top >= 0.7 ? { by, gain: Math.round((top - at0) * 100) / 100 } : { by: 0, gain: 0 };
+}
+/** the seven notes of a key (a minor key's are its natural ones: the same seven as its relative major) */
+const scaleOf = (key: string): Set<number> | null => { const m = /^(.+) (major|minor)$/.exec(key), k = m ? NOTES.indexOf(m[1]) : -1; return !m || k < 0 ? null : new Set((m[2] === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10]).map((s) => (k + s) % 12)); };
+/** …and only when it sits clearly better there: a voice already in key, or one with no clear tune, is left as it was sung */
+export const KEY_GAIN = 0.12;
+export function keyOf(x: Float32Array, sr: number): { key: string; sure: number; /** how far the strongest note stands over the weakest */ spread: number } {
+  const chroma = chromaOf(x, sr);
   const corr = (p: number[], shift: number) => { let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; for (let i = 0; i < 12; i++) { const a = chroma[(i + shift) % 12], b = p[i]; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b; } return (sxy - sx * sy / 12) / Math.sqrt((sxx - sx * sx / 12) * (syy - sy * sy / 12) + 1e-12); };
   const all: Array<[string, number]> = [];
   for (let k = 0; k < 12; k++) { all.push([`${NOTES[k]} major`, corr(MAJOR, k)]); all.push([`${NOTES[k]} minor`, corr(MINOR, k)]); }
@@ -111,6 +134,9 @@ export function lastBreak(x: Float32Array, sr: number, by: number): number | nul
   for (let f = at; f >= 0; f--) { run = quiet(f) ? run + 1 : 0; if (run >= need) return Math.round(((f + run / 2) * HOP / sr) * 1000) / 1000; }
   return by;
 }
+/** …and a break that lies seconds before the end is not taken: a song that loses its last six seconds of voice to end on a breath is
+ *  worse than one whose last line goes out with the fade (heard on the second live one: cut at 13.9 s of 20). */
+export const BREAK_REACH = 2.6;
 
 /** A beat shorter than the song is played round: cut to whole bars from its first beat, so the join falls on a downbeat. */
 export function loopPlan(beat: Tempo, beatSeconds: number, songSeconds: number): { loop: boolean; from: number; length: number } {
@@ -118,6 +144,26 @@ export function loopPlan(beat: Tempo, beatSeconds: number, songSeconds: number):
   const bar = 4 * 60 / beat.bpm, bars = Math.max(1, Math.floor((beatSeconds - beat.phase - 0.05) / bar));
   return { loop: true, from: beat.phase, length: Math.round(bars * bar * 1000) / 1000 };
 }
+
+/** WHO IS HEARD, AND NOTHING ELSE. The song's usual description names its band ("heavy distorted 808s, a knocking kick and a
+ *  cracking snare…") — asked for with that, every live take came back with a backing (four of four, 2027-01-02), and a voice lifted off
+ *  a backing keeps the backing's pace, not the beat's. So the voice alone is described as a voice alone: its sex, its colour, how it
+ *  delivers. No instrument is named here, ever. */
+const ALONE_VOICES: Record<string, (who: string) => string> = {
+  rap: (w) => `A ${w}rapper with a deep, gritty voice: confident, loud, hard consonants, a tight rhythmic flow`,
+  pop: (w) => `A ${w}pop singer with a bright, clear voice: catchy, sure of every note`,
+  rock: (w) => `A ${w}rock singer with a raw, raspy voice, belting at full power`,
+  rnb: (w) => `A ${w}R&B singer with a smooth, soulful voice: warm, close, with easy runs at the ends of lines`,
+  country: (w) => `A ${w}country singer with a real Southern drawl: full chest voice, sung out strong, natural vibrato at the ends of lines, no autotune`,
+  latin: (w) => `A ${w}reggaeton singer with a relaxed, melodic flow, half sung and half spoken in rhythm`,
+  afro: (w) => `A ${w}Afropop singer from Lagos with a warm, melodic, laid-back voice`,
+  kpop: (w) => `A ${w}K-Pop singer with a bright, polished voice: precise and full of energy`,
+  desi: (w) => `A ${w}Bollywood playback singer with a strong, ornamented voice`,
+  reggae: (w) => `A ${w}reggae singer with a relaxed, sunny voice, every phrase a touch late and easy`,
+  arabic: (w) => `A ${w}Arabic pop singer with a passionate voice and long ornamented notes`,
+  electronic: (w) => `A ${w}dance-pop singer with a clear, airy voice`,
+};
+export const aloneSinger = (genre: string, sex: "m" | "f" | null | undefined): string => (ALONE_VOICES[genre] || ALONE_VOICES.pop)(sex === "f" ? "female " : sex === "m" ? "male " : "");
 
 /** What the engine is asked: the voice alone, at the beat's tempo and in its key, the words once through. */
 export function voiceAsk(o: { genreLabel: string; rap: boolean; singer: string; bpm: number; key: string; seconds: number; lyrics: string }): string {
