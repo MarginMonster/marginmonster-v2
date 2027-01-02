@@ -41,7 +41,9 @@ export async function action({ request }: ActionFunctionArgs) {
   try { sent = JSON.parse(String(form.get("treatment") || "{}")); } catch { /* refused below */ }
   const sceneSeconds = Number(form.get("sceneSeconds")) === 5 ? 5 : 10;
   const scenes = (Array.isArray(sent.scenes) ? (sent.scenes as Scene[]) : []).filter((s) => s && typeof s.visual === "string").slice(0, Math.floor(MV_MAX_SECONDS / sceneSeconds));
-  if (scenes.length < 2) return json({ error: "Write the words first." }, { status: 400 });
+  // (ONE scene is a song: a ten-second video in a genre that cuts slow — country — is a single ten-second scene, and its one hook
+  //  was refused here as "Write the words first." with the words on the page: the country walk, 2027-01-02)
+  if (scenes.length < 1) return json({ error: "Write the words first." }, { status: 400 });
 
   const { genreOrDefault, GENRES } = await import("../lib/film-engine.server");
   const genre = genreOrDefault(str(form.get("genre"), 20));

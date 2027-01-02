@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "1 line": "1 línea",
   "Make it again from there": "Hazlo de nuevo desde ahí",
   "Your video is ready": "Tu video está listo",
   "It's saved in your Archive.": "Está guardado en tu Archivo.",
@@ -5741,6 +5742,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "1 line": "1 ligne",
   "Make it again from there": "Relancez-la depuis là",
   "Your video is ready": "Votre vidéo est prête",
   "It's saved in your Archive.": "Elle est enregistrée dans votre Archive.",
@@ -11456,6 +11458,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "1 line": "1 Zeile",
   "Make it again from there": "Mach es von dort noch einmal",
   "Your video is ready": "Dein Video ist fertig",
   "It's saved in your Archive.": "Es ist in deinem Archiv gespeichert.",
@@ -17183,6 +17186,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "1 line": "1 行",
   "Make it again from there": "从那里再做一次",
   "Your video is ready": "你的视频做好了",
   "It's saved in your Archive.": "已保存到你的档案。",
@@ -22958,6 +22962,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "1 line": "1 سطر",
   "Make it again from there": "وہاں سے دوبارہ بنائیں",
   "Your video is ready": "آپ کی ویڈیو تیار ہے",
   "It's saved in your Archive.": "یہ آپ کے آرکائیو میں محفوظ ہے۔",

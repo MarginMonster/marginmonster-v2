@@ -87,3 +87,11 @@ test("what is still needed is said before the button, and the button is locked u
   assert.ok(at > 0 && cta > at, "the line stands above the button");
   assert.ok(ui.slice(at, cta).includes("t(\"Still needed:\")"));
 });
+
+test("ONE SCENE IS A SONG: a ten-second video in a genre that cuts slow (country) is one scene, and its hook is sung (the country walk)", () => {
+  const api = fs.readFileSync("app/routes/api.mv-song.tsx", "utf8");
+  assert.ok(api.includes('if (scenes.length < 1) return json({ error: "Write the words first." }, { status: 400 });'), "one scene is let through");
+  assert.ok(!api.includes("scenes.length < 2"), "the two-scene floor is gone");
+  const step = fs.readFileSync("app/components/film/SongStep.tsx", "utf8");
+  assert.ok(step.includes('n === 1 ? t("1 line") : t("{n} lines", { n })'), "one line is said as one line");
+});
