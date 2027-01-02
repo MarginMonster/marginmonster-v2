@@ -123,7 +123,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   /** a beat of their own is under it: nothing is "designed" or "laid down", and the wait does not say so */ hasBeat?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
   /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
-  sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string };
+  sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string; /** a beat is being made or changed: the button that sings waits for it */ wait?: string; /** what that button promises, where it is not "in a couple of minutes" (the first song in a new voice takes longer) */ singNote?: string };
 }) {
   const t = useT();
   const [edit, setEdit] = useState<"" | "beat" | "words">("");
@@ -144,6 +144,11 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   // ONE LINE CHANGED IS ONE LINE SUNG AGAIN (mv-own-song.ts lineRuns); a big change is a new take of the whole song
   const runs = edit === "words" && job.song ? lineRuns(lines.flatMap((l) => lyricLinesOf(l)), lyricLinesOf(words)) : null;
   const editWords = () => { if (!(job.error && words)) setWords(lines.join("\n")); setEdit("words"); }; // (words that could not be sung are still there to try)
+  // (a failure is brought to the eye: the page snapped back to the top and the reason sat under the fold — review 2027-01-02)
+  useEffect(() => { if (!(job.error || sheet?.error)) return; const id = window.setTimeout(() => document.querySelector(".sgs .sgs-err")?.scrollIntoView({ block: "center" }), 150); return () => window.clearTimeout(id); }, [job.error, sheet?.error]);
+  // "START A NEW SONG" ASKS TWICE: one tap, ten pixels under "Sing it", wiped the words, the song, the style and the sound at once
+  const [newArm, setNewArm] = useState(false);
+  const newBtn = onNew ? <button type="button" className={`sgs-new${newArm ? " is-arm" : ""}`} onClick={() => { if (!newArm) { setNewArm(true); window.setTimeout(() => setNewArm(false), 3500); return; } setNewArm(false); onNew(); }}>{newArm ? t("Tap again to start over") : t("Start a new song")}</button> : null;
   if (ready && yes && !edit) return (
     <section className="sgs is-room is-yes">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
@@ -152,14 +157,14 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
         <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
         <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div>
-      <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
+      <p className="sgs-note">{newBtn}</p>
     </section>
   );
   if (sheet && treatment && !job.song && !job.busy && !writing) return (
     <section className="sgs is-room is-sheet">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
-      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckHint={sheet.hint} singLabel={sheet.sing} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
-      <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
+      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={(() => { const n = lyricLinesOf(words).length, over = n - lines.length; /* (our own words fit: only lines they add can run over — seen live, 2027-01-02) */ return over > 0 ? t("{n} lines too many for this length. Trim some or the end gets cut.", { n: over }) : t("{n} lines", { n }); })()} onRewrite={sheet.onRewrite} deck={sheet.deck} deckHint={sheet.hint} singLabel={sheet.sing} edited={words.trim() !== lines.join("\n").trim()} wait={sheet.wait} singNote={sheet.singNote} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
+      <p className="sgs-note">{newBtn}</p>
     </section>
   );
   // (the cat's loading screens, as the other movies have — the owner, 2027-01-01: "with the badass cat loading screens")
@@ -201,7 +206,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
       {ready && !edit ? <>
         <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{room ? <><Ico n="check" size={18} /> {t("Use this song")}</> : t("Use this song, make the video")}</button>
         <p className="sgs-note">{room ? t("Next you set up the video: outfits, place and engine.") : t("Your video uses this exact song. Next you see every scene, free.")}</p>
-        <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a>{onNew ? <> · <button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></> : null}</p>
+        <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a>{onNew ? <> · {newBtn}</> : null}</p>
       </> : !ready && !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
     </section>
   );
@@ -263,5 +268,7 @@ const SONG_CSS = `
 :root .sgs .wr-room{padding:0;border:0;background:transparent;}
 :root .sgs-new{border:0;background:none;padding:12px 2px;margin:-12px 0;color:var(--g);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;}
 :root .sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
+:root .sgs .sgs-new.is-arm{color:#A33A1E;}
+:root .sgs.is-sheet>.sgs-note{margin-top:18px;}
 @media (prefers-reduced-motion:reduce){:root .sgs-eq.is-on i{animation:none;height:60%;}}
 `;

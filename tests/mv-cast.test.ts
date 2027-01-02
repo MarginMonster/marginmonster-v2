@@ -538,7 +538,7 @@ test("the music video's setup ends in ONE button: it makes the scenes, then it r
   assert.ok(card.includes("<button type=\"button\" className=\"mm-go\" onClick={makeStoryboard} disabled={writing || seedBusy || chainToScenes || !d.hasPlan}>"));
   assert.ok(card.includes(": <><Ico n=\"wand\" size={17} /> {t(\"Make the scenes — free\")}</>}"));
   // …and once there is one it renders it, with "Start over" as the small button
-  assert.ok(card.includes("<button type=\"submit\" className={`mm-go${alreadySent ? \" is-sent\" : \"\"}`} disabled={!canGo || alreadySent}>"));
+  assert.ok(card.includes("<button type=\"submit\" className=\"mm-go\" disabled={!canGo || rerollingScene !== null}>"));
   // (2027-01-01: after the Music room, two plain choices: the set-up, or the same scenes drawn again)
   assert.ok(card.includes(") : seeds ? makeBtn() : (<>") && card.includes("{seeds && mvTidy && fromRoom === \"music\" ? ("));
   assert.equal((card.split("className=\"mm-go\"").length - 1) + (card.split("className={`mm-go${").length - 1), 2, "one or the other, never both");
@@ -745,8 +745,9 @@ test("the Render button says it worked — and the same storyboard is not sent t
   assert.ok(ui.includes("useEffect(() => { if (actionData?.ok && sigAtSubmit.current) setSentSig(sigAtSubmit.current); }, [actionData]);"));
   // …and the button stays "Rendering" for exactly that storyboard: change anything and it is live again
   assert.ok(ui.includes("const alreadySent = !!renderSig && sentSig === renderSig;"));
-  assert.ok(ui.includes("<button type=\"submit\" className={`mm-go${alreadySent ? \" is-sent\" : \"\"}`} disabled={!canGo || alreadySent}>"));
-  assert.ok(ui.includes(": alreadySent ? <><Ico n=\"check\" size={17} /> {t(\"Your video is being made\")}</>"));
+  // (2027-01-02: once it is sent the button is the way back to the Now-filming screen, not a dead one)
+  assert.ok(ui.includes("<button type=\"submit\" className=\"mm-go\" disabled={!canGo || rerollingScene !== null}>"));
+  assert.ok(ui.includes("<button type=\"button\" className=\"mm-go is-sent\" onClick={() => setMakingOpen(true)}><Ico n=\"check\" size={17} /> {t(\"Your video is being made\")}</button>"));
   assert.ok(ui.includes("{cost > 0 ? <>{t(\"Make my video\")} · {t(\"{n} tokens\", { n: cost })}</> : t(\"Make my video\")}"), "the button that makes the video says so");
   // the same rule, run
   const sent = (sig: string, sentSig: string) => !!sig && sentSig === sig;

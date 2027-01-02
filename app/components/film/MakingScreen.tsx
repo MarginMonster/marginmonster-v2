@@ -7,7 +7,7 @@
  * and a box that moves becomes the "screen" its fixed children are pinned to — so this covered the 1,300-pixel storyboard instead of
  * the window, and a customer who had just slid to confirm at the bottom of the page saw the lower half of the card over a black
  * void. It looked right on the test page, which has no such box. A portal to the body cannot be caught by any ancestor. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ico } from "../../lib/icons";
 import { HELPURR_CSS, HelpurrBar } from "./HelpurrBar";
@@ -19,6 +19,9 @@ export function MakingScreen({ title, eta, minutes = 12, onBack, t }: {
   /** back to the scenes */ onBack: () => void; t: T;
 }) {
   const [pct, setPct] = useState(3);
+  // (keyboard and screen-reader users land in the dialog, on its first way on)
+  const main = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { main.current?.focus(); }, []);
   // (the walk follows the clock: most of the way in the usual time, then slowly on — it never claims to be done)
   useEffect(() => {
     const t0 = Date.now();
@@ -46,7 +49,7 @@ export function MakingScreen({ title, eta, minutes = 12, onBack, t }: {
         <div className="mkg-walk"><HelpurrBar pct={pct} /></div>
         <p className="mkg-sub">{t("You don't have to wait here. It lands in your Archive when it's ready.")}</p>
         <div className="mkg-acts">
-          <a className="mkg-btn is-main" href="/web/archive"><Ico n="film" size={19} /><span><b>{t("Go to my Archive")}</b><small>{t("Your video lands there")}</small></span></a>
+          <a ref={main} className="mkg-btn is-main" href="/web/archive"><Ico n="film" size={19} /><span><b>{t("Go to my Archive")}</b><small>{t("Your video lands there")}</small></span></a>
           <a className="mkg-btn" href="/web/film?room=music"><Ico n="music" size={19} /><span><b>{t("Make another video")}</b><small>{t("A new song, a new look")}</small></span></a>
           <a className="mkg-btn" href="/web"><Ico n="rocket" size={19} /><span><b>{t("Explore EasyMode")}</b><small>{t("Movies, ads, your cast")}</small></span></a>
         </div>

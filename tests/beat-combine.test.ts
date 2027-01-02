@@ -148,7 +148,7 @@ test("THE BASS TELLS A LONE VOICE FROM A BACKED ONE: two clean live takes read -
   assert.ok(a.quiet > -40 && a.quiet < -30, "…at the loudness the live ones read");
   assert.ok(!b.alone && b.low > 0.3, "a bass under it is a backing");
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("(a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))"), "of the takes that came with a backing, the cleanest is the one kept");
+  assert.ok(srv.includes("(a.alone === alone && (a.alone ? fit.over < over - 0.05 || (fit.over <= 0.05 && over <= 0.05 && fit.saved < taken - 0.05) : a.low < least))"), "of the takes that came with a backing, the cleanest is the one kept");
 });
 
 test("THE FIRST WORD COMES IN WITHIN THE FIRST BAR: the fourth live song opened with 3.7 s of beat before a word", () => {
@@ -217,8 +217,10 @@ test("THE TAKE THAT FITS IS THE ONE USED: two takes of one pop lyric ran 20.7 s 
   const late = fitPlan(take([[3.9, 6.9], [8.3, 11.4], [12.8, 15.9], [17.3, 20.4]]), SRL, beat, 20, false);
   assert.ok(late.lead > 1.8 && late.over === 0, `its first word comes in on the first bar (${late.lead}s sooner), and then it fits`);
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; }"));
-  assert.ok(srv.includes("if (alone && over <= 0) break;"), "the first take that is alone and all in is kept, and no more are asked for");
+  assert.ok(srv.includes("if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 || (fit.over <= 0.05 && over <= 0.05 && fit.saved < taken - 0.05) : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; taken = fit.saved; }"));
+  // (2027-01-02, the pop walk: a take that was all in only after 6.6 s of rests were taken out left the voice done five seconds
+  //  early — of two takes that are all in, the one tightened less is kept, and a take that needs more than two bars out asks for another)
+  assert.ok(srv.includes("const twoBars = 2 * 4 * 60 / bt.bpm;") && srv.includes("if (alone && over <= 0 && taken <= twoBars) break;"), "the first take that is alone, all in and barely tightened is kept, and no more are asked for");
   assert.ok(srv.includes("for (let n = 0; n < 3; n++) {"));
 });
 

@@ -83,7 +83,7 @@ test("song, then video: one switch, and the video's part is every control it had
   for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} engineNote={t(\"The engine is the AI that films your video. 1080p is sharper and costs more.\")} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
 });
 test("what is still needed is said before the button, and the button is locked until it is there", () => {
-  const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!topic.trim()}");
+  const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!!beatBusy} aria-disabled={!topic.trim()}"); // (2027-01-02: it looks locked, and the tap leads to the box that is missing)
   assert.ok(at > 0 && cta > at, "the line stands above the button");
   assert.ok(ui.slice(at, cta).includes("t(\"Still needed:\")"));
 });

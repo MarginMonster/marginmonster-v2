@@ -158,7 +158,7 @@ test("THE SET-UP, IN ORDER: two choices, how long near the top with what it is f
   const kind = at('<span className="mk-sub">{t("What kind of song?")}</span>'), len = at('<p className="mk-len-use" aria-live="polite">{t(MV_LENGTH_USE[mvSeconds] || "")}</p>');
   const beat = at('{d.leanAdmin ? t("Your beat") : t("Pick a style")}'), words = at('<div className="mk-words" role="group"'), make = at('className="mk-make" onClick={makeRoomSong}');
   assert.ok(kind < len && len < beat && beat < words && words < make, "kind, length, beat, lyrics, then the button");
-  assert.ok(ui.includes('className={`mk-drop${filmSongUrl ? " is-in" : ""}`}') && ui.includes('t("Upload your song")'), "a real box to drop a song in");
+  assert.ok(ui.includes('className={`mk-drop${filmSongUrl ? " is-in" : ""}${songBusy ? " is-busy" : ""}${songDrag ? " is-over" : ""}`}') && ui.includes('t("Upload your song")'), "a real box to drop a song in");
   assert.ok(ui.includes('t("{star} is the one singing on camera. Choose the voice you hear:"'), "who sings, said plainly");
   const house = read("app/components/film/HorrorHouse.tsx");
   assert.ok(house.includes('{room.kind === "music" && wing === "studio" ? <div className="fh-undertip">'), "the tips stand under the stage");

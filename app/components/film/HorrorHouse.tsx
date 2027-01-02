@@ -917,7 +917,7 @@ export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, s
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
         <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : room.kind === "music" ? (stars?.[0] ? t("Add a feature") : t("Pick your star")) : extra ? t("Add someone") : t("Pick who plays them")}</b>{inSlot ? <button type="button" className="fr-tray-x is-out" onClick={() => c.onStar(slot, null)}>{t("Remove")}</button> : null}<button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
-        {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+        {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t(music ? "That starts your song over. Tap it again to go ahead." : "That starts your script over — tap it again to go ahead.")}</p> : null}
         {dupLine ? <p className="fr-note fr-warn" data-dup="" role="status">{dupLine} {t("Tap their spot to change that.")}</p> : null}
         <CastKindTabs kinds={kinds} kind={kind} roster={c.roster} onKind={(k) => setPickKind({ slot, kind: k })} t={t} />
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}

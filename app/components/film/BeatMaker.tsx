@@ -35,9 +35,10 @@ const photo = (k: string) => `/music-page/inst/i-${k}.jpg`;
 const noteOf = (pick: BeatPick, ops: ReadonlyArray<string>, said: ReadonlyArray<string>): string =>
   beatNote({ ...pick, own: [pick.own, ...cleanOps(ops).map((o) => OP_SAID[o]), ...said].filter(Boolean).join(", ").slice(0, BEAT_OWN_MAX) });
 
-export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }: {
+export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onBusy, t }: {
   genre: string; /** as the page says it */ genreLabel: string; /** a style of that kind, when one is picked */ style: string;
-  value: BeatMade | null; /** the song's sound note as it stands */ note: string; onChange: (made: BeatMade | null, note: string) => void; t: T;
+  value: BeatMade | null; /** the song's sound note as it stands */ note: string; onChange: (made: BeatMade | null, note: string) => void;
+  /** a beat is being made or changed: the page holds its own button for those seconds (leaving mid-way dropped the answer) */ onBusy?: (kind: "" | "make" | "edit") => void; t: T;
 }) {
   const mine = value && value.genre === genre ? value : null;
   const pick = mine?.pick || beatStart(genre);
@@ -53,6 +54,10 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
   const [hearing, setHearing] = useState("");
   const [on, setOn] = useState(false);
   const [at, setAt] = useState(0);
+  // WHERE IT WAS ASKED FROM is where the wait and any failure are shown (review 2027-01-02: "Change this beat" is at the bottom of the
+  // card, and its wait and its error appeared above the card, off the screen)
+  const [spot, setSpot] = useState<"top" | "card" | "save">("top");
+  const [overArm, setOverArm] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const demo = useRef<HTMLAudioElement | null>(null);
   const turn = useRef(0);
@@ -66,6 +71,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
   // (another kind of song starts from that kind's own beat, and what was made for the last kind is put aside)
   useEffect(() => { turn.current++; audio.current?.pause(); stopDemo(); setBusy(""); setName(""); setError(""); setOps([]); setSay(""); setPicking(false); if (value && value.genre !== genre) onChange(null, ""); }, [genre]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { turn.current++; audio.current?.pause(); demo.current?.pause(); }, []);
+  useEffect(() => { onBusy?.(busy); return () => onBusy?.(""); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // (a beat just made or changed plays itself; one that was already here when the page opened waits to be played)
   const shown = useRef(false);
   useEffect(() => { if (take && shown.current) void audio.current?.play().catch(() => {}); shown.current = true; }, [take?.url]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,17 +117,20 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
   const form = (): FormData => { const f = new FormData(); f.append("genre", genre); f.append("style", style); f.append("pick", JSON.stringify(pick)); return f; };
   const begin = (kind: "make" | "edit") => { const my = ++turn.current; audio.current?.pause(); stopDemo(); setBusy(kind); setError(""); return () => turn.current === my; };
   /** A NEW beat, from the picks. */
-  const make = async () => {
+  const make = async (from: "top" | "card") => {
     if (busy) return;
+    setSpot(from);
     const live = begin("make"), of = key;
     const url = await ask(form(), live, "We couldn't make that beat. Try again in a moment.");
     if (!url || !live()) return;
-    setAt(0); setOps([]); setSay(""); setName(""); setBusy(""); keep(now.current.pick, [{ url, of, ops: [], said: [] }]);
+    // (a beat made from CHANGED PICKS is one more take, so Undo brings the tuned one back; "Start over" starts over)
+    setAt(0); setOps([]); setSay(""); setName(""); setBusy(""); keep(now.current.pick, from === "top" && now.current.takes.length ? [...now.current.takes, { url, of, ops: [], said: [] }] : [{ url, of, ops: [], said: [] }]);
   };
   /** THE SAME beat, changed: what is asked is done to the one being heard. */
   const change = async () => {
     const words = say.replace(/\s+/g, " ").trim();
     if (busy || !take || (!ops.length && !words)) return;
+    setSpot("card");
     const live = begin("edit"), f = form();
     f.append("intent", "edit"); f.append("from", take.url); f.append("ops", ops.join(",")); f.append("say", words);
     const url = await ask(f, live, "We couldn't change that beat. Try again in a moment.");
@@ -134,6 +143,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
   const save = async () => {
     const as = name.replace(/\s+/g, " ").trim();
     if (!take || !as || saving) return;
+    setSpot("save");
     setSaving(true); setError("");
     try {
       const f = new FormData();
@@ -153,6 +163,8 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
   const line: ReactNode[] = said.split(/⟦(\d)⟧/).map((s, i) => (i % 2 ? <b key={i}>{words[Number(s)]}</b> : s));
   const listen = (k: string, cls: string) => <button type="button" className={cls} aria-pressed={hearing === k} aria-label={hearing === k ? t("Stop") : t("Listen to someone playing the {name}", { name: nameOf(k) })} onClick={(e) => { e.stopPropagation(); hear(k); }}>{hearing === k ? <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 6h10v12H7z" fill="currentColor" /></svg> : <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>}<span>{hearing === k ? t("Stop") : t("Listen")}</span></button>;
   const full = pick.has.length >= BEAT_HAS_MAX;
+  const waitCard = busy ? <div className="bm-wait" role="status"><HelpurrBar pct={pct} small /><b>{busy === "make" ? t("Making your beat…") : t("Changing your beat…")}</b>{busy === "make" || say.trim() ? <small>{t("About twenty seconds.")}</small> : null}</div> : null;
+  const errLine = error ? <p className="bm-err" role="alert">{t(error)}</p> : null;
   return (
     <div className="bm">
       <style dangerouslySetInnerHTML={{ __html: BEAT_MAKER_CSS }} />
@@ -181,12 +193,11 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
       </div>
       <label className="bm-h" htmlFor="bm-own">{t("Add a sound")} <small>{t("Optional")}</small></label>
       <input id="bm-own" className="bm-own" value={pick.own} maxLength={BEAT_OWN_MAX} placeholder={t("Rain, a crowd, a church choir, demonic voices")} onChange={(e) => put({ own: e.target.value.replace(/[\r\n]+/g, " ") })} />
-      {!take && !busy ? <>
-        <button type="button" className="bm-go" onClick={make}><Ico n="headphones" size={20} />{t("Hear my beat")}</button>
-        <p className="bm-hint">{t("Free to hear. Skip it and we match the beat to your words.")}</p>
+      {(!take || stale) && !busy ? <>
+        <button type="button" className="bm-go" onClick={() => void make("top")}><Ico n="headphones" size={20} />{t("Hear my beat")}</button>
+        {take ? null : <p className="bm-hint">{t("Free to hear. Skip it and we match the beat to your words.")}</p>}
       </> : null}
-      {busy ? <div className="bm-wait" role="status"><HelpurrBar pct={pct} small /><b>{busy === "make" ? t("Making your beat…") : t("Changing your beat…")}</b></div> : null}
-      {error ? <p className="bm-err" role="alert">{t(error)}</p> : null}
+      {!take || spot === "top" ? <>{waitCard}{errLine}</> : null}
       {take ? (
         <div className={`bm-out${stale ? " is-stale" : ""}`}>
           <audio ref={audio} src={take.url} loop preload="auto" onPlay={() => { stopDemo(); setOn(true); }} onPause={() => setOn(false)} onTimeUpdate={(e) => setAt(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)} />
@@ -197,17 +208,20 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
           </div>
           <div className="bm-save">
             <input id="bm-name" aria-label={t("Name your beat")} value={name} maxLength={60} placeholder={take.name || t("Name your beat")} onChange={(e) => setName(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
-            <button type="button" onClick={save} disabled={saving || !name.trim() || name.trim() === take.name}>{take.name && (!name.trim() || name.trim() === take.name) ? <><Ico n="check" size={15} />{t("Saved")}</> : saving ? t("Saving…") : t("Save to Archive")}</button>
+            <button type="button" disabled={saving} aria-disabled={!name.trim() || name.trim() === take.name} onClick={() => { if (!name.trim() || name.trim() === take.name) { document.getElementById("bm-name")?.focus(); return; } void save(); }}>{take.name && (!name.trim() || name.trim() === take.name) ? <><Ico n="check" size={15} />{t("Saved")}</> : saving ? t("Saving…") : t("Save to Archive")}</button>
           </div>
+          {spot === "save" ? errLine : null}
           {take.name && (!name.trim() || name.trim() === take.name) ? <small className="bm-saved">{t("“{name}” is in your Archive, under Music.", { name: take.name })}</small> : null}
           <label className="bm-nh" htmlFor="bm-say">{t("Edit this beat")}</label>
           <textarea id="bm-say" className="bm-say" rows={2} value={say} maxLength={BEAT_SAY_MAX} placeholder={t("Say what to change: heavier drums, less piano, add claps")} onChange={(e) => setSay(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void change(); } }} />
           <div className="bm-fix" role="group" aria-label={t("Edit this beat")}>
             {BEAT_OPS.map((o) => <button type="button" key={o} data-op={o} aria-pressed={ops.includes(o)} onClick={() => tap(o)}>{t(OP_LABEL[o])}</button>)}
           </div>
-          <button type="button" className="bm-do" onClick={change} disabled={!!busy || (!ops.length && !say.trim())}><Ico n="wand" size={18} />{t("Change this beat")}</button>
+          {busy && spot === "card" ? waitCard : <button type="button" className="bm-do" disabled={!!busy} aria-disabled={!ops.length && !say.trim()} onClick={() => { if (!ops.length && !say.trim()) { document.getElementById("bm-say")?.focus(); return; } void change(); }}><Ico n="wand" size={18} />{t("Change this beat")}</button>}
+          {spot === "card" ? errLine : null}
           <small className="bm-same">{t("Changes are made to the beat you are hearing, one on top of the last.")}</small>
-          <button type="button" className={`bm-new${stale ? " is-on" : ""}`} onClick={make} disabled={!!busy}>{stale ? t("Make a new beat with my new picks") : t("Start over with a new beat")}</button>
+          {/* (asks twice: it replaces the beat being heard, and nothing brings that one back unless it was saved) */}
+          {stale ? null : <button type="button" className={`bm-new${overArm ? " is-arm" : ""}`} onClick={() => { if (!overArm) { setOverArm(true); window.setTimeout(() => setOverArm(false), 3500); return; } setOverArm(false); void make("card"); }} disabled={!!busy}>{overArm ? t("Tap again to start over") : t("Start over with a new beat")}</button>}
         </div>
       ) : null}
       {picking && typeof document !== "undefined" ? createPortal(
@@ -263,6 +277,10 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 :root .bm .bm-wait{margin-top:14px;padding:10px 16px 14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;text-align:center;}
 :root .bm .bm-wait b{display:block;margin-top:6px;font:700 15px Poppins,system-ui,sans-serif;color:#14201A;}
 :root .bm .bm-err{margin:10px 2px 0;font-weight:600;font-size:14px;color:#A33A1E;}
+:root .bm .bm-wait small{display:block;margin-top:2px;font:500 13px/1.3 Inter,system-ui,sans-serif;color:#4A554E;}
+:root .bm .bm-out .bm-wait{margin-top:12px;}
+:root .bm .bm-out .bm-err{margin:10px 0 0;color:#FFB9A8;text-align:center;}
+:root .bm .bm-out.is-stale .bm-row small{color:#F5C518;}
 :root .bm .bm-hint{margin:10px 2px 0;font-size:13.5px;color:#4A554E;text-align:center;}
 :root .bm .bm-out{margin-top:14px;padding:14px;border-radius:18px;background:#14201A;color:#F4F1E4;}
 :root .bm .bm-row{display:flex;align-items:center;gap:14px;}
@@ -279,7 +297,7 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 :root .bm .bm-save input{flex:1;min-width:0;min-height:46px;padding:0 13px;border:0;border-radius:13px;background:rgba(244,241,228,.1);box-shadow:inset 0 0 0 1.5px rgba(244,241,228,.28);color:#FFFDF7;font:600 15px Inter,system-ui,sans-serif;}
 :root .bm .bm-save input::placeholder{color:#B9C6BD;opacity:1;}
 :root .bm .bm-save button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 16px;border-radius:13px;background:#5BE49B;color:#0B1310;font:800 14px Poppins,system-ui,sans-serif;}
-:root .bm .bm-save button:disabled{background:rgba(244,241,228,.16);color:#A9B5AD;cursor:default;}
+:root .bm .bm-save button:disabled,:root .bm .bm-save button[aria-disabled="true"]{background:rgba(244,241,228,.16);color:#A9B5AD;cursor:default;}
 :root .bm .bm-saved{display:block;margin-top:7px;font-size:12.5px;color:#5BE49B;}
 :root .bm .bm-nh{display:block;margin:16px 0 8px;font:700 15px Poppins,system-ui,sans-serif;color:#FFFDF7;}
 :root .bm .bm-out .bm-say{background:rgba(244,241,228,.1);box-shadow:inset 0 0 0 1.5px rgba(244,241,228,.28);color:#FFFDF7;}
@@ -288,10 +306,10 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 :root .bm .bm-fix button{min-height:44px;padding:0 15px;border-radius:99px;background:rgba(244,241,228,.13);color:#F4F1E4;font:700 14px Poppins,system-ui,sans-serif;}
 :root .bm .bm-fix button[aria-pressed=true]{background:#5BE49B;color:#0B1310;}
 :root .bm .bm-do{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;margin-top:12px;border-radius:15px;background:#F5C518;color:#14201A;font:800 16px Poppins,system-ui,sans-serif;}
-:root .bm .bm-do:disabled{background:rgba(244,241,228,.16);color:#A9B5AD;cursor:default;}
+:root .bm .bm-do:disabled,:root .bm .bm-do[aria-disabled="true"]{background:rgba(244,241,228,.16);color:#A9B5AD;cursor:default;}
 :root .bm .bm-same{display:block;margin-top:8px;font-size:12.5px;color:#B9C6BD;text-align:center;}
 :root .bm .bm-new{display:block;width:100%;min-height:44px;margin-top:6px;background:none;color:#C6D3CA;font:700 13.5px Poppins,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;text-align:center;}
-:root .bm .bm-new.is-on{margin-top:10px;border-radius:13px;background:rgba(91,228,155,.16);color:#5BE49B;text-decoration:none;}
+:root .bm .bm-new.is-arm{color:#FFB9A8;}
 :root .bm.bm-pop{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:14px;background:rgba(10,16,13,.66);animation:bmFade .18s ease-out;}
 :root .bm .bm-sheet{display:flex;flex-direction:column;width:min(760px,100%);max-height:min(88vh,820px);border-radius:22px;background:#FFFDF7;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);animation:bmRise .24s cubic-bezier(.2,.9,.3,1.1);}
 :root .bm .bm-sheet-hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 18px 12px;border-bottom:1px solid #E6DFCB;}

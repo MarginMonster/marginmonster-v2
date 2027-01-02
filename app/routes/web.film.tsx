@@ -16,7 +16,7 @@ import { Ico } from "../lib/icons";
 import { SongPlayer, SongStep, useSongJob, type SongMade } from "../components/film/SongStep";
 import { MakingScreen } from "../components/film/MakingScreen";
 import { BeatMaker, type BeatMade } from "../components/film/BeatMaker";
-import { captionsOfScript, linesHeld, lyricLinesOf, songStillFits, topicOfWords, wordsFit } from "../lib/mv-own-song";
+import { captionsOfScript, linesHeld, lyricLinesOf, readSongSetup, songStillFits, topicOfWords, wordsFit } from "../lib/mv-own-song";
 import { useT } from "../lib/ui-lang";
 import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from "../lib/speech-meter";
 import { requireWebIdentity } from "../lib/web-auth.server";
@@ -976,6 +976,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "previewFilmTreatment") {
     // (WRITTEN IN THE BACKGROUND — script-jobs.server.ts: `write` is the whole of what this request did; asked with bg=1
     //  the page gets a ticket at once and the answer when it asks after it. Without bg it is answered as it always was.)
+    // (a song's words for a song's failure: the Music room showed the film sentence, "…for Horror, a spookier angle…")
+    const writeFail = tr(lang, form.get("filmSongLang") ? "We couldn't write your words this time. Try again in a moment." : "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably).");
     const write = async (): Promise<Response> => {
     const scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);
     const genre = ((form.get("filmGenre") as string) || "").trim();
@@ -1094,12 +1096,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (soloName && treatment) treatment = { ...treatment, onlyCast: soloName } as typeof treatment;
       return json({ treatment: tell && treatment ? { ...treatment, tell: { format: tell.format, ...(toldSecs ? { secs: toldSecs } : {}) } } : treatment });
     } catch (e) {
-      return json({ error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably)."), detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
+      return json({ error: writeFail, detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }
     };
     if (form.get("bg") === "1") {
       const { startScriptJob } = await import("../lib/script-jobs.server");
-      return json({ scriptJob: startScriptJob(shop.id, "script", write, { error: tr(lang, "Couldn't write that treatment — give it another go, or tweak the premise a little (for Horror, a spookier / less-graphic angle writes more reliably).") }, "script", form.get("filmSongLang") ? { part: "words", title: String(form.get("filmTopic") || "").slice(0, 80) } : undefined) });
+      return json({ scriptJob: startScriptJob(shop.id, "script", write, { error: writeFail }, "script", form.get("filmSongLang") ? { part: "words", title: String(form.get("filmTopic") || "").slice(0, 80) } : undefined) });
     }
     return write();
   }
@@ -2799,6 +2801,8 @@ export default function FilmStudio() {
     try { localStorage.setItem("mm-wardrobe-v1", JSON.stringify({ outfits, outfitStyles })); } catch { /* quota / private mode */ }
   }, [outfits, outfitStyles]);
   const [rerollingScene, setRerollingScene] = useState<number | null>(null);
+  /** a music video's picture that could not be drawn again: its card says so, with the way to try again (the answer used to be dropped) */
+  const [rerollErr, setRerollErr] = useState<number | null>(null);
   // DRAW ONE CHARACTER AGAIN (a told story's own cast): who is being redrawn, and the scenes that follow them
   const [recasting, setRecasting] = useState<{ name: string; scenes: number[] } | null>(null);
   const recastFetcher = useFetcher<{ ok?: boolean; recastName?: string; scenes?: number[]; sceneImgs?: (string | null)[]; sceneFaults?: (number | null)[]; sceneChecks?: unknown[]; castRef?: string | null; castCards?: StoryCastRef[]; error?: string }>();
@@ -2986,6 +2990,8 @@ export default function FilmStudio() {
   // A TEMPLATE for the whole video (mv-set.ts — the owner, 2026-12-31: "Studio template for Easymode music video"):
   // "" = a new place every scene, as before. It changes only what the writer is told about the pictures.
   const [mvSet, setMvSet] = useState<string>(() => (roomOf(rooms, urlRoom)?.kind === "music" && urlWay === "studio" ? "studio" : "")); // (…or a place: mv-places.ts)
+  /** "Describe a setting" was tapped just now: its box takes the cursor once (on every visit to the video part it opened the phone keyboard) */
+  const ownTapped = useRef(false);
   /** the Music room's first screen is up (which type?) — until one is picked, or the address names one */
   const [mvAsk, setMvAsk] = useState(() => { const r = roomOf(rooms, urlRoom); return !!r && !wayOf(r) && !d.openSong; });
   useEffect(() => { if (roomOf(rooms, urlRoom)?.kind !== "music") { setMvAsk(true); return; } if (!d.openSong) setMvAsk(!urlWay); }, [urlRoom, urlWay]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3013,18 +3019,24 @@ export default function FilmStudio() {
   const [songName, setSongName] = useState("");
   const [songBusy, setSongBusy] = useState(false);
   const songInputRef = useRef<HTMLInputElement | null>(null);
+  const [songErr, setSongErr] = useState<"" | "file" | "net">("");
   const uploadSong = async (file?: File | null) => {
     if (!file) return;
+    setSongErr("");
+    // (too big or not a song: said on the page, before anything is sent — the limit was a secret until a grey pop-up named it)
+    if (file.size > 25 * 1024 * 1024 || (!/^audio\//.test(file.type) && !/\.(mp3|wav|m4a|aac|ogg)$/i.test(file.name))) { setSongErr("file"); return; }
     setSongBusy(true);
     try {
       const fd = new FormData(); fd.set("song", file);
       const r = await fetch("/api/film-song-upload", { method: "POST", body: fd });
       const j = await r.json();
       if (j?.songUrl) { setFilmSongUrl(j.songUrl); setSongName(j.name || file.name); }
-      else alert(j?.error || "Couldn't upload that track.");
-    } catch { alert("Couldn't upload that track."); }
+      else setSongErr(r.status === 400 ? "file" : "net");
+    } catch { setSongErr("net"); }
     finally { setSongBusy(false); }
   };
+  // (one line for every place a song is uploaded: a file we cannot use, or a connection that dropped)
+  const songErrLine = songErr ? <p className="fs-err" role="alert">{t(songErr === "file" ? "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB." : "Couldn't upload that song — mind trying again?")}</p> : null;
   // Props (Music Video) — up to 6 "cool shit" items woven into the scenes.
   const [filmProps, setFilmProps] = useState<string[]>([]);
   const toggleProp = (k: string) => setFilmProps((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length < 6 ? [...p, k] : p));
@@ -3705,6 +3717,8 @@ export default function FilmStudio() {
   const askSlide = (e: React.FormEvent<HTMLFormElement>): boolean => { if (slid.current) { slid.current = false; return false; } e.preventDefault(); setSlideFor(e.currentTarget); return true; };
   const [sentSig, setSentSig] = useState("");
   useEffect(() => { if (actionData?.ok && sigAtSubmit.current) setSentSig(sigAtSubmit.current); }, [actionData]);
+  // (…and the send is remembered in this browser: "Make another video" landed under a banner offering the one just sent, with a live make button)
+  useEffect(() => { if (actionData?.ok && tmpl?.lipSyncSinger) { try { window.localStorage.setItem("mm-mv-sent", String(Date.now())); } catch { /* private mode */ } } }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
   // (THE ROLLING CLOCK STARTS WHEN THIS SEND CAME BACK — 12-20: RenderRoom kept its start per title, so a second film with the
   //  same title in the tab opened at 77:48, "Last cut. Almost ready". One stamp per answer, kept while that answer is shown.)
   const sentAt = useRef<{ of: unknown; at: number }>({ of: null, at: 0 });
@@ -3725,6 +3739,8 @@ export default function FilmStudio() {
     if (typeof localStorage === "undefined") return;
     let kept: MvDraft | null = null;
     try { kept = readDraft(localStorage.getItem(MV_DRAFT_KEY), Date.now()); } catch { kept = null; }
+    // (one that was sent is not "still here": a storyboard changed after the send is written later than it, and is)
+    try { if (kept && kept.at <= Number(localStorage.getItem("mm-mv-sent") || 0)) kept = null; } catch { /* private mode */ }
     if (kept && d.templates.some((x) => x.key === kept!.template && x.lipSyncSinger)) setDraft(kept);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -4239,13 +4255,22 @@ export default function FilmStudio() {
     const c = customArtists.find((x) => x.img === img);
     return c ? { id: c.img, name: c.name, img: c.img, spin: null } : null;
   };
+  // A TAP ON THE STAGE ASKS FIRST once there are words or a song (review 2027-01-02: one tap on any face beside a finished song deleted
+  // the lyrics and the song and locked "Your video" again, without a word): the app's own tap-again, which the other rooms already had
+  const [mvCastArm, setMvCastArm] = useState<string | null>(null);
   const musicCasting: RoomCasting | null = mvStage ? {
     stars: [artistPick ? mvFaceOf(artistPick) : null, ...[0, 1].map((k) => (castExtra[k] ? mvFaceOf(castExtra[k].img) : null))],
     roster: mvRoster.map(roomFace),
     monster: null,
-    armed: null,
+    armed: mvCastArm,
+    disarm: () => setMvCastArm(null),
     onStar: (slot, id) => {
       const img = id ? mvRoster.find((r) => r.id === id)?.img || id : "";
+      const standing = slot === 0 ? artistPick : castExtra[slot - 1]?.img;
+      const armKey = id ?? (standing ? mvFaceOf(standing)?.id || standing : "");
+      const same = slot > 0 && !!img && img === artistPick; // changes nothing: it keeps its "already your star" note
+      if (armKey && !same && mvCastArm !== armKey && songRoom && (!!treatment || writing || chainToScenes || songJob.busy)) { setMvCastArm(armKey); return; }
+      setMvCastArm(null);
       if (slot === 0) {
         setArtistPick(!img || img === artistPick ? "" : img);
         if (img) setCastExtra((c) => c.filter((m) => m.img !== img));
@@ -4715,6 +4740,18 @@ export default function FilmStudio() {
    * song you want before progressing further to the rest"): written, sung, heard and picked in step 02; the steps after it open on a yes.
    * Where it had got to is kept in this browser (mv-room-kept.ts), so leaving the page loses nothing. */
   const songRoom = mvStage && studioV2On && songFirst && !d.musicPage;
+  // A SONG DROPPED ANYWHERE ON THE PAGE IS TAKEN while the upload box is up (let go a few pixels outside it, the browser opened the
+  // file itself: the tab became a bare audio player and the set-up was gone), and the box lights up while a file is held over the page
+  const [songDrag, setSongDrag] = useState(false);
+  useEffect(() => {
+    if (!mvStage || songSource !== "upload") return;
+    const hasFile = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+    const over = (e: DragEvent) => { if (!hasFile(e)) return; e.preventDefault(); setSongDrag(true); };
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setSongDrag(false); };
+    const drop = (e: DragEvent) => { if (!hasFile(e)) return; e.preventDefault(); setSongDrag(false); if (!songBusy) void uploadSong(e.dataTransfer!.files[0]); };
+    window.addEventListener("dragover", over); window.addEventListener("dragleave", leave); window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("dragleave", leave); window.removeEventListener("drop", drop); };
+  }, [mvStage, songSource, songBusy]); // eslint-disable-line react-hooks/exhaustive-deps
   const [songYes, setSongYes] = useState("");
   /* SONG, THEN VIDEO (the owner, 2027-01-02: "Either upload a song to make a video for, Or… we can help them make one. After they have a song
    * all the controls should be focused on the video" · "I do genuinely like the 2 toggle for song then video"). The video's part opens once
@@ -4738,6 +4775,8 @@ export default function FilmStudio() {
   const songSetup = () => JSON.stringify({ topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick || "", artistGender, singVoice, customArtists, cast: castExtra.map((c) => ({ img: c.img, name: c.name })), feat: featPick, style: mvStyle, lang: mvLang, sound: mvSound, set: mvSet, own: ownOn ? ownText : "", ask: songAsk });
   const roomWhere = `/web/film?room=music&way=${mvSet === "studio" ? "studio" : "musicvideo"}`;
   // THE BEAT THEY MADE, to be sung over: the recording on the beat creator's card (the operator's until the creator is everyone's)
+  // (a beat on its way: the main button waits those few seconds — pressed before it landed, the creator left the page and its answer was dropped)
+  const [beatBusy, setBeatBusy] = useState<"" | "make" | "edit">("");
   const beatToSing = d.leanAdmin && beatMade?.genre === filmGenre && beatMade.takes?.length ? (beatMade.takes[beatMade.takes.length - 1].url.split("?")[0].split("/").pop() || "") : "";
   // (its tempo, as the server measures the recording: how many lines of theirs fit is counted from it — mv-own-song.ts linesHeld)
   const [beatBpm, setBeatBpm] = useState(0);
@@ -4801,8 +4840,34 @@ export default function FilmStudio() {
     if (k.state === "singing" && k.job) { if (k.song) { songJob.adopt(k.song); setSongOf({ captions: k.captions || [], ask: k.ask || "" }); } void songJob.follow(k.job, at); }
     else if (k.state === "ready" && k.song) { songJob.adopt(k.song); setSongOf({ captions: k.captions || [], ask: k.ask || "" }); if (k.yes) setSongYes(k.song.id); }
   }, [songRoom, mvAsk, mvStage]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* THE SET-UP SURVIVES A RELOAD (review 2027-01-02, and the engineer's own walk: a reload or an app update emptied the lyrics, the kind,
+   * the length, the cast and an uploaded song, while the beat card stayed). Kept in this browser for a day, tied to the room's type,
+   * read back through the same validator the room's kept song uses. Once the words exist the room's own kept song takes over, as before;
+   * a song opened from the Archive is left alone. */
+  const SETUP_KEY = "mm-mv-setup-v1";
+  const partsRoom = mvStage && studioV2On && !d.musicPage;
+  const setupBack = useRef(false);
+  useEffect(() => {
+    if (!partsRoom || mvAsk || setupBack.current) return;
+    setupBack.current = true;
+    if (d.openSong || keptSong.current || treatment || seeds || writing || songJob.busy || entered) return;
+    try {
+      const s = JSON.parse(window.localStorage.getItem(SETUP_KEY) || "null");
+      const setup = s && s.where === roomWhere && typeof s.at === "number" && Date.now() - s.at < 24 * 3_600_000 ? readSongSetup(s.setup) : null;
+      if (!setup) return;
+      putSetup(setup, 0);
+      if (typeof s.box === "string" && s.box) setBoxRaw(s.box.slice(0, 4000));
+      if (typeof s.chose === "boolean") boxChose.current = s.chose;
+      if (s.source === "upload") { setSongSource("upload"); if (typeof s.songUrl === "string" && s.songUrl) { setFilmSongUrl(s.songUrl); setSongName(typeof s.songName === "string" ? s.songName.slice(0, 200) : ""); } }
+    } catch { /* nothing kept */ }
+  }, [partsRoom, mvAsk]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!partsRoom || !setupBack.current || restoring.current || entered || treatment || seeds) return;
+    const id = window.setTimeout(() => { try { window.localStorage.setItem(SETUP_KEY, JSON.stringify({ at: Date.now(), where: roomWhere, setup: JSON.parse(songSetup()), box: boxRaw, chose: boxChose.current, source: songSource, songUrl: filmSongUrl, songName })); } catch { /* private mode */ } }, 500);
+    return () => window.clearTimeout(id);
+  }, [partsRoom, topic, boxRaw, ownOn, ownText, filmGenre, mvSeconds, pacePick, mvAspect, mvLyrics, artistPick, artistGender, singVoice, castExtra, featPick, mvStyle, mvLangPick, mvSound, mvSet, songSource, filmSongUrl, songName, treatment, seeds]); // eslint-disable-line react-hooks/exhaustive-deps
   // (its video is on the way: the room is free for another song)
-  useEffect(() => { if (actionData?.ok && keptSong.current) { keepRoomSong(null); } }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (actionData?.ok && keptSong.current) { keepRoomSong(null); } if (actionData?.ok && tmpl?.lipSyncSinger) { try { window.localStorage.removeItem("mm-mv-setup-v1"); } catch { /* private mode */ } } }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
   /* ITS SCENES WERE DRAWN ALREADY (2027-01-01, found coming back on a phone: the song was there, and "Make my video" drew all of its
    * scenes again): the room is put as they were drawn, and its button opens them — until something they are drawn from is changed. */
   const drawnMine = mvStage && !seeds && !!draft?.song && !!songJob.song && songYes === songJob.song.id && draft.song.made.id === songJob.song.id;
@@ -4830,7 +4895,7 @@ export default function FilmStudio() {
   const beatPicked = JSON.stringify([mvStyle, mvSound.trim()]);
   const wroteBeat = useRef(beatPicked);
   const singWords = (words?: string) => {
-    if (!treatment || writing || songJob.busy) return;
+    if (!treatment || writing || songJob.busy || beatBusy) return;
     // (the words were written for the beat as it was then: one picked since is told to the producer)
     const beat = wroteBeat.current === beatPicked ? "" : [mvStyle ? `Make it ${subgenreOf(filmGenre, mvStyle)?.sound || ""}` : "", mvSound.trim()].filter(Boolean).join(". ") || "Choose the beat that fits these words best";
     setSongYes(""); madeFrom.current = roomIs; wroteBeat.current = beatPicked;
@@ -4842,8 +4907,8 @@ export default function FilmStudio() {
     wroteBeat.current = beatPicked; setChainToScenes(true); madeFrom.current = roomIs; writeTreatment(undefined, undefined, say);
   };
   const makeRoomSong = () => {
-    if (writing || songJob.busy) return;
-    if (!topic.trim()) { document.getElementById("fr-idea")?.focus(); return; }
+    if (writing || songJob.busy || beatBusy) return;
+    if (!topic.trim()) { const box = document.getElementById("fr-idea"); box?.scrollIntoView({ block: "center" }); box?.focus({ preventScroll: true }); return; }
     setSongYes(""); setSeeds(null); setTreatment(null); songJob.clear(); setSongOf(null);
     keepRoomSong({ state: "writing", where: roomWhere, setup: JSON.parse(songSetup()) });
     wroteBeat.current = beatPicked; setChainToScenes(true); madeFrom.current = roomIs; writeTreatment();
@@ -4935,7 +5000,7 @@ export default function FilmStudio() {
       else if (keptSong.current?.state === "writing") keepRoomSong({ ...keptSong.current, state: "written", treatment: tr2, ask: keptSong.current.setup.ask });
       else firePreviewScenes(tr2);
     }
-    else if (treatmentFetcher.data?.error) { setChainToScenes(false); if (keptSong.current?.state === "writing") keepRoomSong(treatment && songRoom ? { ...keptSong.current, state: "written", treatment, ask: songAsk } : null); if (was) { samePics.current = null; wroteSet.current = "?"; } }
+    else if (treatmentFetcher.data?.error) { setChainToScenes(false); if (songRoom) window.setTimeout(() => document.querySelector(".hv-sec-song .fs-err, .hv-sec-song .sgs-err")?.scrollIntoView({ block: "center" }), 150); if (keptSong.current?.state === "writing") keepRoomSong(treatment && songRoom ? { ...keptSong.current, state: "written", treatment, ask: songAsk } : null); if (was) { samePics.current = null; wroteSet.current = "?"; } }
   }, [treatmentFetcher.data, writing, chainToScenes]); // eslint-disable-line react-hooks/exhaustive-deps
   /* THE LENGTH SLIDER (2026-11-25). The owner, of the Length step's buttons ("≈ 10s · 2 shots" … "≈ 30s · 6
    * shots"): "The how long can be adjusted to a sexy slider allowing up to 5 minutes with estimated final pricing
@@ -5161,6 +5226,7 @@ export default function FilmStudio() {
     const sc = singerOverride !== undefined ? { ...seeds.treatment.scenes[i], singer: singerOverride } : seeds.treatment.scenes[i];
     const leadImg = sceneLeadImg(sc, i, seeds.treatment.scenes.length);
     const leadRef = leadImg ? sceneRefOf(i, leadImg, costarImgToRef(leadImg), wearOverride) : null;
+    setRerollErr(null);
     setRerollingScene(i);
     rerollSceneFetcher.submit(
       { intent: "rerollFilmScene", template, filmGenre, filmTopic: topic, filmPlace, ...(leadRef ? { sceneLeadRef: leadRef } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), filmAspect: tmpl?.lipSyncSinger ? mvAspect : filmAspect, ...(narrated ? { filmMode: "narrated", approvedTreatment: JSON.stringify(seeds.treatment), ...(pickedCast.length ? { filmCast: filmCastJson } : {}) } : {}), artistRef: sceneArtistRef || "", castRef: seeds.castRef || "", sceneVisual: seeds.treatment.scenes[i]?.visual || "", sceneWhere: seeds.treatment.scenes[i]?.where || "", ...(seeds.treatment.cast?.length ? { sceneCastWords: JSON.stringify(seeds.treatment.cast) } : {}), sceneIndex: String(i), sceneKind: sceneKind(seeds.treatment.scenes[i], i, seeds.treatment.scenes.length), sceneCount: String(seeds.treatment.scenes.length), ...(pk ? { propKey: pk } : {}), ...(sceneCastRefs.length ? { sceneCastRefs: JSON.stringify(sceneCastRefs) } : {}), ...(customProps.length ? { filmCustomProps: JSON.stringify(customProps) } : {}), ...(who ? { sceneWho: JSON.stringify(who) } : {}), ...(tmpl?.lipSyncSinger ? { filmManner: mannerOf((seeds.treatment as { looks?: unknown }).looks, leadRef && sc?.singer ? sc.singer : artistName) } : {}) },
@@ -5259,11 +5325,17 @@ export default function FilmStudio() {
   const [sceneFixPick, setSceneFixPick] = useState<number | null>(null);
   const [sceneFixDraft, setSceneFixDraft] = useState("");
   const [sceneFixErr, setSceneFixErr] = useState("");
+  // TAP-AGAIN, the app's own pattern, on the four taps that threw work away at once in a music video (review 2027-01-02): a scene's X
+  // (a 25 px dot, and a removed scene also has the song sung again), "Draw every scene again", "Start over" and the stage's faces
+  const [sceneArm, setSceneArm] = useState<number | null>(null);
+  useEffect(() => { if (sceneArm === null) return; const id = window.setTimeout(() => setSceneArm(null), 3500); return () => window.clearTimeout(id); }, [sceneArm]);
+  const [redrawArm, setRedrawArm] = useState(false);
+  const [overArm, setOverArm] = useState(false);
   const sceneFixFetcher = useFetcher<{ frameUrl?: string; sceneIndex?: number; error?: string }>();
   const applySceneFix = (i: number) => {
     const cur = seeds?.imgs[i], say = sceneFixDraft.replace(/\s+/g, " ").trim().slice(0, 200);
     if (!seeds || !cur || !say || rerollingScene !== null) return;
-    setSceneFixErr(""); setRerollingScene(i);
+    setSceneFixErr(""); setRerollErr(null); setRerollingScene(i);
     sceneFixFetcher.submit({ intent: "editFilmFrame", frameUrl: cur, edit: `${say}. Change only that: every face, the clothes, the place and the framing stay as they are.`, sceneIndex: String(i) }, { method: "post" });
   };
   useEffect(() => {
@@ -5312,7 +5384,7 @@ export default function FilmStudio() {
         setSeeds((prev) => (prev ? { ...prev, ...(cast || {}),
           treatment: nv ? { ...prev.treatment, scenes: prev.treatment.scenes.map((s, j) => (j === idx ? { ...s, visual: nv } : s)) } : prev.treatment,
           imgs: prev.imgs.map((u, j) => (j === idx ? nimg : u)), faults: prev.imgs.map((_, j) => (j === idx ? nf : (prev.faults || [])[j] ?? null)), checks: prev.imgs.map((_, j) => (j === idx ? nc : (prev.checks || [])[j] ?? null)) } : prev));
-      }
+      } else if (rd.error && tmpl?.lipSyncSinger) setRerollErr(typeof rd.sceneIndex === "number" ? rd.sceneIndex : rerollingScene);
       setRerollingScene(null);
     }
   }, [rerollSceneFetcher.state, rerollSceneFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -5447,7 +5519,7 @@ export default function FilmStudio() {
   const castMemberName = (img: string): string => (img === artistPick ? artistName : (castExtra.find((m) => m.img === img)?.name || ""));
   const openSceneCastPick = (i: number) => {
     if (sceneCastPick === i) { setSceneCastPick(null); return; }
-    setScenePropPick(null);
+    setScenePropPick(null); setSceneFixPick(null);
     setSceneWearDraft({ ...(sceneOutfits[i] || {}) }); setSceneWearText({}); setSceneWearNewFor(null);
     setSceneCastDraft(seeds ? sceneCostars(seeds.treatment.scenes, i) : []);
     setSceneSingerDraft(seeds ? sceneSingerName(seeds.treatment.scenes[i], i, seeds.treatment.scenes.length) : "");
@@ -5618,7 +5690,7 @@ export default function FilmStudio() {
   const structEditScenes = (fn: (cur: { scenes: Scene[]; imgs: (string | null)[]; prop: Record<number, string> }) => { scenes: Scene[]; imgs: (string | null)[]; prop: Record<number, string> }) => {
     // Adding / removing / reordering shifts scene indices — the per-scene cast overrides (keyed by
     // index) would misalign, so clear them back to the intelligent default rather than mismatch faces.
-    setCastForScene({}); setSceneCastPick(null);
+    setCastForScene({}); setSceneCastPick(null); setScenePropPick(null); setSceneFixPick(null); setSceneFixDraft(""); setSceneFixErr("");
     if (seeds) {
       setSeeds((prev) => {
         if (!prev) return prev;
@@ -5637,6 +5709,7 @@ export default function FilmStudio() {
   };
   const sbAddScene = () => structEditScenes(({ scenes, imgs, prop }) => ({ scenes: [...scenes, { visual: "", caption: "", kind: "broll" }], imgs: [...imgs, null], prop }));
   const sbRemoveScene = (i: number) => {
+    setRerollErr(null);
     setSceneOutfits((prev) => reindexWear(prev, i));
     structEditScenes(({ scenes, imgs, prop }) => ({ scenes: scenes.filter((_, j) => j !== i), imgs: imgs.filter((_, j) => j !== i), prop: reindexProp(prop, i) }));
   };
@@ -5688,8 +5761,9 @@ export default function FilmStudio() {
     // (the owner 12-17, a told film: "The writing your story still looks pretty not good" — the same writers' room as Acted)
     if (writing && !tmpl?.lipSyncSinger) return <WritersRoom t={t} scary={tmpl?.key === "horror"} writing onWrite={makeStoryboard} error={null} />;
     return (<>
-      <button type="button" className="mm-preview-btn" onClick={makeStoryboard} disabled={busy || !d.hasPlan}>
+      <button type="button" className="mm-preview-btn" onClick={() => { if (tmpl?.lipSyncSinger && hasStills && !overArm) { setOverArm(true); window.setTimeout(() => setOverArm(false), 3500); return; } setOverArm(false); makeStoryboard(); }} disabled={busy || !d.hasPlan}>
         {busy ? (writing ? <>… {tmpl?.lipSyncSinger ? t("Writing your song") : t("Writing your story")}</> : <>… {tmpl?.lipSyncSinger ? t("Building the scenes") : t("Drawing the scenes")}</>)
+          : hasStills && overArm ? t("Tap again to start over")
           : hasStills ? <><Ico n="refresh" size={13} /> {tmpl?.lipSyncSinger ? (songSource === "upload" && filmSongUrl ? t("Start over — new scenes") : t("Start over — new song + scenes")) : t("Start over — a new story")}</>
           : tmpl?.lipSyncSinger ? <><Ico n="wand" size={14} /> {t("Make the scenes — free")}</>
           : <><Ico n="wand" size={14} /> {t("Write it and draw it — free")}</>}
@@ -5838,11 +5912,12 @@ export default function FilmStudio() {
                 <Fragment key={i}>
                 <div className={`mm-sc${isMv ? (perform ? " is-perform" : " is-broll") : ""}${editing ? " is-editing" : ""}`} data-check={isMv && seeds && (seeds.checks || [])[i] != null ? JSON.stringify((seeds.checks || [])[i]) : undefined}>
                   <div className="mm-sc-frame" style={(isMv ? mvAspect : narrated ? filmAspect : "9:16") !== "9:16" ? { aspectRatio: (isMv ? mvAspect : filmAspect) === "16:9" ? "16 / 9" : "1 / 1" } : undefined}>
-                    {u ? <img src={u} alt={t("Scene {n}", { n: i + 1 })} loading="lazy" className="mm-sc-zoomable" onClick={() => setZoomImg(u)} /> : <span className="mm-sc-load wb-cookimg" aria-hidden="true"><span className="wb-bufwrap"><span className="wb-spin" /></span></span>}
-                    {(rerollingScene === i || !!recasting?.scenes.includes(i)) && <span className="mm-sb-busy mm-sb-busy-rose"><span className="wb-bufwrap"><span className="wb-spin" /></span></span>}
+                    {u ? <img src={u} alt={t("Scene {n}", { n: i + 1 })} loading="lazy" className="mm-sc-zoomable" onClick={() => setZoomImg(u)} /> : isMv && seeds && (seeds.artistRef || seeds.castRef) && rerollingScene !== i ? <button type="button" className="mm-sc-empty" onClick={() => rerollScene(i)} disabled={!(sc?.visual || "").trim() || rerollingScene !== null}><Ico n="wand" size={18} />{t("Draw")}</button> : <span className="mm-sc-load wb-cookimg" aria-hidden="true"><span className="wb-bufwrap"><span className="wb-spin" /></span></span>}
+                    {(rerollingScene === i || !!recasting?.scenes.includes(i)) && <span className="mm-sb-busy mm-sb-busy-rose"><span className="wb-bufwrap"><span className="wb-spin" /></span>{isMv ? <b className="mm-sb-busy-tx">{t("Drawing…")}</b> : null}</span>}
                     <span className="mm-sb-num">{i + 1}</span>
                     {/* the picture was looked at and something was still off (someone missing, doubled, or a stray microphone) */}
-                    {flagged && <button type="button" className="mm-sb-flag" onClick={() => rerollScene(i)} disabled={rerollingScene !== null || !!recasting} title={narrated ? t("We checked this picture and something looks off. Tap to draw it again.") : t("We checked this picture and something looks off — someone missing or doubled, the wrong clothes, or a stray microphone. Tap to draw it again.")}><Ico n="refresh" size={11} /> {flagWhy(i)}</button>}
+                    {flagged && rerollErr !== i && <button type="button" className="mm-sb-flag" onClick={() => rerollScene(i)} disabled={rerollingScene !== null || !!recasting} title={narrated ? t("We checked this picture and something looks off. Tap to draw it again.") : t("We checked this picture and something looks off — someone missing or doubled, the wrong clothes, or a stray microphone. Tap to draw it again.")}><Ico n="refresh" size={11} /> {flagWhy(i)}</button>}
+                    {isMv && rerollErr === i && rerollingScene !== i ? <button type="button" className="mm-sb-flag" onClick={() => rerollScene(i)} disabled={rerollingScene !== null}><Ico n="refresh" size={11} /> {t("Try again")}</button> : null}
                     {/* THIS PICTURE'S CAMERA (a story told over its stills, 2026-11-26): the story's, quietly, until the
                         maker gives the picture its own — then it is said in green. One tap opens the row under the card. */}
                     {narrated && lenStill && !!seeds && (() => {
@@ -5854,7 +5929,7 @@ export default function FilmStudio() {
                         </button>
                       );
                     })()}
-                    <button type="button" className="mm-sc-x" onClick={() => sbRemoveScene(i)} disabled={strip.scenes.length <= 1} title={t("Remove this scene")} aria-label={t("Remove scene {n}", { n: i + 1 })}>✕</button>
+                    <button type="button" className={`mm-sc-x${isMv && sceneArm === i ? " is-arm" : ""}`} onClick={() => { if (isMv && sceneArm !== i) { setSceneArm(i); return; } setSceneArm(null); sbRemoveScene(i); }} disabled={strip.scenes.length <= 1} title={t("Remove this scene")} aria-label={isMv && sceneArm === i ? t("Tap again to remove scene {n} and its lines", { n: i + 1 }) : t("Remove scene {n}", { n: i + 1 })}>{isMv && sceneArm === i ? t("Tap again to delete") : "✕"}</button>
                     {seeds && (narrated || seeds.artistRef || seeds.castRef) && <button type="button" className="mm-sb-reroll" onClick={() => rerollScene(i)} disabled={rerollingScene !== null || !!recasting} title={t("Re-roll this scene")} aria-label={t("Re-roll scene {n}", { n: i + 1 })}><Ico n="refresh" size={12} /></button>}
                   </div>
                   <div className="mm-sc-bd">
@@ -5886,13 +5961,13 @@ export default function FilmStudio() {
                         {/* EDIT THIS SCENE: who is in it (and what they wear), and what is in it — each opens a drawer under the row */}
                         {seeds && (
                           <><div className="mm-sc-acts">
-                            <button type="button" className={`mm-sc-act is-cast${sceneCastPick === i ? " open" : ""}`} onClick={() => openSceneCastPick(i)} disabled={rerollingScene !== null} aria-expanded={sceneCastPick === i} aria-label={t("Edit who's in this scene and what they wear")}><Ico n="star" size={12} /> {t("Cast")}{sceneWearChanged(i) ? <span className="mm-sc-act-tag" title={t("Outfit changed")}><Ico n="shirt" size={10} /></span> : null}</button>
-                            <button type="button" data-scenefix="" className={`mm-sc-act is-fix${sceneFixPick === i ? " open" : ""}`} onClick={() => { setSceneFixErr(""); setSceneFixDraft(""); setSceneFixPick(sceneFixPick === i ? null : i); }} disabled={rerollingScene !== null} aria-expanded={sceneFixPick === i}><Ico n="wand" size={12} /> {t("Edit this scene")}</button>
+                            <button type="button" className={`mm-sc-act is-cast${sceneCastPick === i ? " open" : ""}`} onClick={() => openSceneCastPick(i)} disabled={rerollingScene === i} aria-expanded={sceneCastPick === i} aria-label={t("Edit who's in this scene and what they wear")}><Ico n="star" size={12} /> {t("Cast")}{sceneWearChanged(i) ? <span className="mm-sc-act-tag" title={t("Outfit changed")}><Ico n="shirt" size={10} /></span> : null}</button>
+                            <button type="button" data-scenefix="" className={`mm-sc-act is-fix${sceneFixPick === i ? " open" : ""}`} onClick={() => { setSceneFixErr(""); setSceneFixDraft(""); setSceneFixPick(sceneFixPick === i ? null : i); }} disabled={rerollingScene === i} aria-expanded={sceneFixPick === i}><Ico n="wand" size={12} /> {t("Edit this scene")}</button>
                           </div>
                           {sceneFixPick === i ? (
                             <div className="mm-sc-fix">
                               <textarea rows={2} autoFocus value={sceneFixDraft} maxLength={200} placeholder={t("Say the change: make it night, add rain, he's laughing")} aria-label={t("Edit this scene")} onChange={(e) => setSceneFixDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applySceneFix(i); } }} />
-                              <button type="button" onClick={() => applySceneFix(i)} disabled={!sceneFixDraft.trim() || rerollingScene !== null}>{rerollingScene === i ? t("Changing…") : t("Change it")}</button>
+                              <button type="button" onClick={() => applySceneFix(i)} disabled={!sceneFixDraft.trim() || rerollingScene !== null}>{rerollingScene === i ? t("Changing…") : rerollingScene !== null ? `${t("Scene {n}", { n: rerollingScene + 1 })}: ${t("Drawing…")}` : t("Change it")}</button>
                               {sceneFixErr ? <p className="fs-err" role="alert">{t(sceneFixErr)}</p> : <small>{t("Only that changes in this picture. Free.")}</small>}
                             </div>
                           ) : null}</>
@@ -6047,7 +6122,7 @@ export default function FilmStudio() {
               );
             })}
           </div>
-          <button type="button" className="mm-sc-add" onClick={sbAddScene}>+ {t("Add a scene")}</button>
+          <button type="button" className="mm-sc-add" onClick={() => { const n = strip.scenes.length; sbAddScene(); window.setTimeout(() => document.querySelectorAll<HTMLTextAreaElement>(".mm-sb-list.is-mv .mm-sc-what")[n]?.focus(), 80); }}>+ {t("Add a scene")}</button>
         </>
         );
       })()}
@@ -6794,7 +6869,7 @@ export default function FilmStudio() {
       ) : null;
   /* THE PLAYER (components/film/StyleDeck.tsx — the owner's pick, 2027-01-02: "Do B"): every style a track with its own beat, and a beat of their own at its foot */
   const mvDeckNode = d.leanAdmin ? (
-        <BeatMaker genre={filmGenre} genreLabel={t((d.genres || []).find((g) => g.key === filmGenre)?.label || "")} style={mvStyle} value={beatMade} note={mvSound} onChange={(m, n) => { setBeatMade(m); setMvSound(n); try { if (m?.takes?.length) window.localStorage.setItem("mm-beat-v1", JSON.stringify({ at: Date.now(), made: m, note: n })); else window.localStorage.removeItem("mm-beat-v1"); } catch { /* private mode: it lives in the page */ } }} t={t} />
+        <BeatMaker genre={filmGenre} genreLabel={t((d.genres || []).find((g) => g.key === filmGenre)?.label || "")} style={mvStyle} value={beatMade} note={mvSound} onBusy={setBeatBusy} onChange={(m, n) => { setBeatMade(m); setMvSound(n); try { if (m?.takes?.length) window.localStorage.setItem("mm-beat-v1", JSON.stringify({ at: Date.now(), made: m, note: n })); else window.localStorage.removeItem("mm-beat-v1"); } catch { /* private mode: it lives in the page */ } }} t={t} />
       ) : (
         <StyleDeck genre={filmGenre} label={(d.genres || []).find((g) => g.key === filmGenre)?.label || ""} styles={SUBGENRES[filmGenre] || []} value={mvStyle} onPick={setMvStyle} t={t}>
           <input className="hv-mv-beatbox" aria-label={t("Describe your beat")} value={mvSound} maxLength={300} onChange={(e) => setMvSound(e.target.value.replace(/[\r\n]+/g, " "))} placeholder={t("Or describe your beat: slow piano, heavy drums, a choir")} />
@@ -6805,7 +6880,7 @@ export default function FilmStudio() {
       ) : null;
   const mvSourceNode = (<>
       <div className="hv-songsrc is-two" role="group" aria-labelledby="fh-h-song">
-        <button type="button" data-src="write" className={`hv-src${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => setSongSource("write")}>
+        <button type="button" data-src="write" className={`hv-src${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => { if (songSource === "write") return; setSongSource("write"); const back = boxRaw.trim() ? boxRaw : ownText; if (back.trim()) takeBox(back); }}>
           <span className="hv-src-ico" aria-hidden="true"><Ico n="wand" size={20} /></span>
           <span className="hv-src-tx"><b>{t("Make me a song")}</b><small>{t("Your beat, your words, your singer. We make it with you.")}</small></span>
         </button>
@@ -6815,12 +6890,13 @@ export default function FilmStudio() {
         </button>
       </div>
       {songSource === "upload" ? (
-        <div className={`mk-drop${filmSongUrl ? " is-in" : ""}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!songBusy) uploadSong(e.dataTransfer.files?.[0]); }}>
-          <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => uploadSong(e.currentTarget.files?.[0])} />
+        <div className={`mk-drop${filmSongUrl ? " is-in" : ""}${songBusy ? " is-busy" : ""}${songDrag ? " is-over" : ""}`}>
+          <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void uploadSong(f); }} />
           <span className="mk-drop-ico" aria-hidden="true"><Ico n={filmSongUrl ? "check" : "upload"} size={26} /></span>
           <b>{songBusy ? t("Uploading…") : filmSongUrl ? songName || t("Song uploaded") : t("Upload your song")}</b>
-          <small>{filmSongUrl ? t("We build the whole video around this track: your artist, the shots and the lip-sync.") : t("MP3, WAV or M4A. Drop it here or choose the file.")}</small>
+          {songBusy ? null : <small>{filmSongUrl ? t("We build the whole video around this track: your artist, the shots and the lip-sync.") : t("MP3, WAV or M4A. Drop it here or choose the file.")}</small>}
           <button type="button" className="mk-drop-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>{filmSongUrl ? t("Choose another file") : t("Choose file")}</button>
+          {songErrLine}
         </div>
       ) : null}
   </>);
@@ -6904,7 +6980,7 @@ export default function FilmStudio() {
         <button type="button" className="hv-where-arrow is-prev" aria-label={t("Earlier places")} onClick={(e) => stripGo(e, -1)}>‹</button>
         <div className="hv-where" role="group" aria-labelledby="fh-h-where">
           <button type="button" className={`hv-place hv-place-any${mvSet ? "" : " on"}`} aria-pressed={!mvSet} onClick={() => pickMvPlace("")}><span className="hv-place-pic" aria-hidden="true"><AutoPic /></span><b>{t("Automatic")}</b></button>
-          <button type="button" className={`hv-place hv-place-own${mvSet.startsWith("own:") ? " on" : ""}`} aria-pressed={mvSet.startsWith("own:")} onClick={() => { if (!mvSet.startsWith("own:")) pickMvPlace("own:"); }}><span className="hv-place-pic" aria-hidden="true"><Ico n="pencil" size={22} /></span><b>{t("Describe a setting")}</b></button>
+          <button type="button" className={`hv-place hv-place-own${mvSet.startsWith("own:") ? " on" : ""}`} aria-pressed={mvSet.startsWith("own:")} onClick={() => { if (!mvSet.startsWith("own:")) { ownTapped.current = true; pickMvPlace("own:"); } }}><span className="hv-place-pic" aria-hidden="true"><Ico n="pencil" size={22} /></span><b>{t("Describe a setting")}</b></button>
           {placesFor(filmGenre).map((p) => (
             <button type="button" key={p.key} data-place={p.key} className={`hv-place${mvSet === p.key ? " on" : ""}`} aria-pressed={mvSet === p.key} onClick={() => pickMvPlace(p.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(${MUSIC_PIC(p.key)})`, backgroundPosition: "50% 30%" }} /><b>{t(p.label)}</b></button>
           ))}
@@ -6912,7 +6988,7 @@ export default function FilmStudio() {
         <button type="button" className="hv-where-arrow is-next" aria-label={t("More places")} onClick={(e) => stripGo(e, 1)}>›</button>
       </div>
       {mvSet.startsWith("own:") ? (
-        <textarea className="hv-place-box" rows={2} maxLength={OWN_PLACE_MAX} autoFocus value={mvSet.slice(4)} onChange={(e) => pickMvPlace(`own:${e.target.value.replace(/[\r\n]+/g, " ")}`)} placeholder={t("My uncle's garage in Houston, tools on the wall, an old truck inside")} aria-label={t("Describe a setting")} />
+        <textarea className="hv-place-box" rows={2} maxLength={OWN_PLACE_MAX} ref={(el) => { if (el && ownTapped.current) { ownTapped.current = false; el.focus(); } }} value={mvSet.slice(4)} onChange={(e) => pickMvPlace(`own:${e.target.value.replace(/[\r\n]+/g, " ")}`)} placeholder={t("My uncle's garage in Houston, tools on the wall, an old truck inside")} aria-label={t("Describe a setting")} />
       ) : mvSet ? null : <p className="hv-place-auto">{t("A new place in every scene, picked to fit your song.")}</p>}
     </div>)}
     <div className="fh-sec hv-sec-extras hv-mv-cut" style={pacesNow.length < 2 ? { display: "none" } : undefined}>
@@ -7020,16 +7096,18 @@ export default function FilmStudio() {
   const mvTabs = mvParts ? (<>
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <div className="mvp-tabs" role="group" aria-label={t("Your song, then your video")} data-part={partNow}>
-      <button type="button" className={partNow === "song" ? "on" : ""} aria-pressed={partNow === "song"} onClick={() => goPart("song")}><i className={songIn ? "is-in" : undefined}>{songIn ? <Ico n="check" size={16} /> : 1}</i><span><b>{t("Your song")}</b><small className={songIn || (songSource === "write" && songJob.song) ? "is-title" : undefined}>{songIn || (songSource === "write" && songJob.song) ? (songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Ready") : t("Write it or upload it")}</small></span></button>
-      <button type="button" className={partNow === "video" ? "on" : ""} aria-pressed={partNow === "video"} disabled={!songIn} onClick={() => goPart("video")}><i>{songIn ? 2 : <Ico n="lock" size={14} />}</i><span><b>{t("Your video")}</b><small>{songIn ? t("Place, outfits and engine") : t("Opens after your song")}</small></span></button>
+      <button type="button" className={partNow === "song" ? "on" : ""} aria-pressed={partNow === "song"} onClick={() => goPart("song")}><i className={songIn ? "is-in" : undefined}>{songIn ? <Ico n="check" size={16} /> : 1}</i><span><b>{t("Your song")}</b><small className={songIn || (songSource === "write" && songJob.song) ? "is-title" : undefined}>{songIn || (songSource === "write" && songJob.song) ? (songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Ready") : songSource === "write" && (writing || (chainToScenes && !treatment)) ? t("Writing your words") : songSource === "write" && songJob.busy ? t("Singing your song") : songSource === "write" && treatment ? t("Your words are ready") : t("Write it or upload it")}</small></span></button>
+      <button type="button" className={partNow === "video" ? "on" : ""} aria-pressed={partNow === "video"} aria-disabled={!songIn} onClick={() => { if (songIn) { goPart("video"); return; } const el = Array.from(document.querySelectorAll<HTMLElement>(".hv-sec-song .sgs-go, .hv-sec-song .mk-make, .hv-sec-song .mk-drop-btn")).pop(); el?.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }}><i>{songIn ? 2 : <Ico n="lock" size={14} />}</i><span><b>{t("Your video")}</b><small>{songIn ? t("Place, outfits and engine") : t("Opens after your song")}</small></span></button>
     </div>
   </>) : null;
   // (while the song is being made its own step says what is next; the button to the video stands under a song that is in)
   const mvHeld = partNow !== "song" ? null : songIn
     ? <button type="button" className="mk-make" onClick={() => goPart("video")}><Ico n="film" size={20} /><span><b>{t("Next: your video")}</b><small>{t("Outfits, place, shape and engine.")}</small></span></button>
+    // (under a finished song the next step is said once, by its own "Use this song" button — it was said three times)
+    : songSource === "write" && !!songJob.song && !songJob.busy && !writing ? <></>
     : <p className="mk-next"><Ico n="lock" size={15} /><span>{t(songSource === "upload" ? "Your video opens when your song is uploaded." : "Your video opens when you pick your song.")}</span></p>;
   const mvSongBar = (<div className="mvp-song">
-    <SongPlayer slim url={songSource === "upload" ? filmSongUrl : songJob.song?.url || ""} title={(songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Your song")} sub={t("Your video uses this exact song.")} seconds={songSource === "upload" ? 0 : songJob.song?.seconds || 0} />
+    <SongPlayer slim url={songSource === "upload" ? filmSongUrl : songJob.song?.url || ""} title={(songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Your song")} sub={songSource === "upload" || songHeld ? t("Your video uses this exact song.") : t("You changed something, so we sing it again when you make the video.")} seconds={songSource === "upload" ? 0 : songJob.song?.seconds || 0} />
     <button type="button" className="mvp-change" onClick={() => goPart("song")}>{t("Change song")}</button>
     {songSource === "upload" ? (<>
       <label className="mk-sub" htmlFor="fr-idea">{t("What happens in the video?")}</label>
@@ -7041,7 +7119,7 @@ export default function FilmStudio() {
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room hasBeat={!!beatToSing} treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
       onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
-      sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, ...(beatToSing ? { sing: t("Combine vocals and beat") } : {}), error: treatmentFetcher.data?.error || "" }} />
+      sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, ...(beatToSing ? { sing: t("Combine vocals and beat") } : {}), ...(beatBusy ? { wait: t(beatBusy === "edit" ? "Changing your beat…" : "Making your beat…") } : {}), ...(singVoice && artistPick ? { singNote: t("Free. Hear it before you make the video") } : {}), error: treatmentFetcher.data?.error || "" }} />
   </>) : <>
       {mvSourceNode}
       <span className="mk-sub">{t("What kind of song?")}</span>
@@ -7087,7 +7165,7 @@ export default function FilmStudio() {
           ].filter(Boolean).join(" · ")}</span>
           {topic.trim() ? null : <button type="button" className="hv-picked-miss mk-miss" onClick={() => { const e = document.getElementById("fr-idea"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }}>{t("Still needed:")} {t(ownOn ? "Paste your lyrics first" : "Type a hook or an idea first")} <span aria-hidden="true">↑</span></button>}
         </div>
-        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? (ownOn ? "music" : "wand") : "lock"} size={20} /><span><b>{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write the rest")}</b>{topic.trim() ? <small>{ownOn ? t("Free. Hear it right here in a couple of minutes.") : t("Free. You read them and change any word before we sing.")}</small> : null}</span></button>
+        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!!beatBusy} aria-disabled={!topic.trim()}><Ico n={topic.trim() ? (ownOn ? "music" : "wand") : "lock"} size={20} /><span><b>{ownOn ? (beatToSing ? t("Combine vocals and beat") : t("Make my song")) : t("Write the rest")}</b>{beatBusy ? <small>{t(beatBusy === "edit" ? "Changing your beat…" : "Making your beat…")}</small> : topic.trim() ? <small>{ownOn ? t(singVoice && artistPick ? "Free. Hear it before you make the video" : "Free. Hear it right here in a couple of minutes.") : t("Free. You read them and change any word before we sing.")}</small> : null}</span></button>
       </>) : null}
   </>) : null;
   /* WHAT KIND OF MUSIC VIDEO — asked first, on a screen of its own; then its room (the owner, 2027-01-01: "tapping music video should prompt
@@ -7695,11 +7773,12 @@ export default function FilmStudio() {
               </div>
               {songSource === "upload" && (
                 <div className="fs-songup" style={{ marginTop: 12 }}>
-                  <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => uploadSong(e.currentTarget.files?.[0])} />
+                  <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void uploadSong(f); }} />
                   <button type="button" className="fs-songup-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>
                     {songBusy ? <>… {t("Uploading")}</> : filmSongUrl ? <><Ico n="check" size={14} /> {songName || t("Song uploaded")}</> : <><Ico n="music" size={14} /> {t("Choose a song file")}</>}
                   </button>
                   {filmSongUrl && <p className="fs-hint">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p>}
+                  {songErrLine}
                 </div>
               )}
             </div>
@@ -7855,12 +7934,17 @@ export default function FilmStudio() {
             {seeds && mvTidy && fromRoom === "music" ? (
               <div className="mm-tidy2">
                 <button type="button" onClick={exitFormat}>{t("Change the set-up")}</button>
-                <button type="button" onClick={() => { setSeeds(null); previewScenes(); }} disabled={seedBusy}>{t("Draw every scene again")}</button>
+                <button type="button" className={redrawArm ? "is-arm" : undefined} onClick={() => { if (!redrawArm) { setRedrawArm(true); window.setTimeout(() => setRedrawArm(false), 3500); return; } setRedrawArm(false); setSeeds(null); previewScenes(); }} disabled={seedBusy}>{redrawArm ? t("Tap again to redraw") : t("Draw every scene again")}</button>
               </div>
             ) : seeds ? makeBtn() : (<>
-              {sceneSeedsFetcher.data?.error && <p className="fs-err">{sceneSeedsFetcher.data.error}</p>}
+              {sceneSeedsFetcher.data?.error && <p className="fs-err" role="alert">{sceneSeedsFetcher.data.error}</p>}
               {seedBusy && !mvTidy && seedProgressUI()}
             </>)}
+            {/* A SONG THEY HEARD IS SUNG AGAIN when a sung word, a scene or the cut speed changed (review 2027-01-02: the only notice was a
+                sub-line on the slim player; the make button and the confirm sheet said nothing). Said where the decision is made, with the way back. */}
+            {songFirst && seeds && songJob.song && !songHeld ? (
+              <p className="mm-resing" role="status"><Ico n="warning" size={16} /><span>{t("You changed something, so we sing it again when you make the video.")}</span>{songOf && songOf.ask === songAsk && songOf.captions.length === seeds.treatment.scenes.length ? <button type="button" onClick={() => setSeeds((p) => (p ? { ...p, treatment: { ...p.treatment, scenes: p.treatment.scenes.map((s, j) => ({ ...s, caption: songOf.captions[j] })) } } : p))}>{t("Undo")}</button> : null}</p>
+            ) : null}
             <Form method="post" onSubmit={(e) => { if (askSlide(e)) return; sigAtSubmit.current = renderSig; }}>
               <input type="hidden" name="intent" value="film" />
               {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
@@ -7893,13 +7977,16 @@ export default function FilmStudio() {
               {seeds && <input type="hidden" name="approvedSceneImgs" value={JSON.stringify(seeds.imgs)} />}
               {/* Generating is GATED on making the scenes first — you must script + preview the
                   storyboard (above) before you can spend tokens on the render. */}
-              {seeds ? (
-                <button type="submit" className={`mm-go${alreadySent ? " is-sent" : ""}`} disabled={!canGo || alreadySent}>
-                  {generating ? <>… {t("Starting your video")}</>
-                    : alreadySent ? <><Ico n="check" size={17} /> {t("Your video is being made")}</>
+              {seeds ? (alreadySent ? (
+                /* (sent: the way back to the Now-filming screen, not a dead button) */
+                <button type="button" className="mm-go is-sent" onClick={() => setMakingOpen(true)}><Ico n="check" size={17} /> {t("Your video is being made")}</button>
+              ) : (
+                <button type="submit" className="mm-go" disabled={!canGo || rerollingScene !== null}>
+                  {rerollingScene !== null ? <>… {t("Scene {n}", { n: rerollingScene + 1 })}: {t("Drawing…")}</>
+                    : generating ? <>… {t("Starting your video")}</>
                     : <><Ico n="film" size={17} /> {cost > 0 ? <>{t("Make my video")} · {t("{n} tokens", { n: cost })}</> : t("Make my video")}</>}
                 </button>
-              ) : (
+              )) : (
                 <button type="button" className="mm-go" onClick={makeStoryboard} disabled={writing || seedBusy || chainToScenes || !d.hasPlan}>
                   {writing ? <>… {t("Writing your song")}</>
                     : (seedBusy || chainToScenes) ? <>… {t("Building the scenes")}</>
@@ -7915,7 +8002,7 @@ export default function FilmStudio() {
             {d.hasPlan && !affordable && <p className="fs-err">{t("Not enough tokens for this length — shorten it, or top up on the Plans page.")}</p>}
             {actionData?.error && <p className="fs-err">{actionData.error}</p>}
             {actionData?.ok && <p className="fs-ok"><Ico n="check" size={14} /> {t("You don't have to wait here. It lands in your Archive when it's ready.")}</p>}
-            {makingOpen ? <MakingScreen title={(seeds?.treatment as { title?: string } | undefined)?.title?.trim() || t("Your music video")} eta={filmEta({ lipSyncSinger: true, dialogue: false, scenes: mvSceneCount, sceneSec: mvSceneSec, engine: dialogueEngine })} onBack={() => setMakingOpen(false)} t={t} /> : null}
+            {makingOpen ? <MakingScreen title={(seeds?.treatment as { title?: string } | undefined)?.title?.trim() || t("Your music video")} eta={filmEta({ lipSyncSinger: true, dialogue: false, scenes: mvSceneCount, sceneSec: mvSceneSec, engine: dialogueEngine })} minutes={(() => { const [lo, hi] = sungFilmMinutes(mvSceneCount, { lipSync: true, sceneSec: mvSceneSec }); return (lo + hi) / 2; })()} onBack={() => setMakingOpen(false)} t={t} /> : null}
           </div>
         </div>
       )}
@@ -8640,11 +8727,12 @@ export default function FilmStudio() {
               </div>
               {songSource === "upload" && (
                 <div className="fs-songup">
-                  <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => uploadSong(e.currentTarget.files?.[0])} />
+                  <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void uploadSong(f); }} />
                   <button type="button" className="fs-songup-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>
                     {songBusy ? <>… {t("Uploading")}</> : filmSongUrl ? <><Ico n="check" size={14} /> {songName || t("Song uploaded")}</> : <><Ico n="music" size={14} /> {t("Choose a song file")}</>}
                   </button>
                   {filmSongUrl && <p className="fs-hint">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p>}
+                  {songErrLine}
                 </div>
               )}
               <div className="fs-propsbox" style={MV_PROPS_ON ? undefined : { display: "none" }}>
@@ -8853,6 +8941,7 @@ export default function FilmStudio() {
       </div>
       <SlideConfirm open={!!slideFor} title={t(tmpl?.lipSyncSinger ? "Make this video?" : "Make this film?")} tokens={cost} have={d.tokens}
         rows={[tmpl?.lipSyncSinger ? { label: t("Your song"), value: (songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : ((seeds?.treatment as { title?: string } | undefined)?.title || treatment?.title || "").trim()) || t(heroTitle) } : { label: t("Film"), value: t(heroTitle) }, { label: t("Length"), value: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }) }, ...(tmpl?.lipSyncSinger && d.engineChoice && filmEngineOption(filmEngine) ? [{ label: t("Engine"), value: t(filmEngineOption(filmEngine)!.name) }] : [])]}
+        note={tmpl?.lipSyncSinger && songFirst && songJob.song && !songHeld ? `${t("You changed something, so we sing it again when you make the video.")} ${cost > 0 ? t("Nothing is spent until you slide. Tokens come back if it fails.") : t("Nothing is spent. Slide to start it.")}` : undefined}
         onClose={() => setSlideFor(null)} onConfirm={() => { const f = slideFor; setSlideFor(null); if (f) { slid.current = true; f.requestSubmit(); } }} />
     </div>
   );
@@ -10417,7 +10506,25 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-go::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);animation:mm-sheen 4.5s ease-in-out infinite;}
 .mm-go:disabled::after{display:none;}
 /* sent: the button itself says so — calm, not greyed out like something that cannot be done */
-.mm-go.is-sent:disabled{filter:none;opacity:1;background:#E4F4EA;color:#0A5E37;box-shadow:inset 0 0 0 1.5px #B9E0C8;}
+.mm-go.is-sent{filter:none;opacity:1;background:#E4F4EA;color:#0A5E37;box-shadow:inset 0 0 0 1.5px #B9E0C8;}
+.mm-go.is-sent::after{display:none;}
+.mm-resing{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#FFF7DF;box-shadow:inset 0 0 0 1.5px #E7C879;color:#5C4306;font:600 13.5px/1.4 Inter,system-ui,sans-serif;}
+.mm-resing svg{flex:none;stroke:currentColor;stroke-width:2;fill:none;}
+.mm-resing span{flex:1;min-width:0;}
+.mm-resing button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#14201A;color:#FFFDF7;font:700 13px Poppins,sans-serif;cursor:pointer;}
+.mm-tidy2 button.is-arm{border-color:#B4463A;color:#A33A1E;}
+.mm-sb-busy-tx{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#fff;font:700 12.5px Poppins,sans-serif;}
+.mm-sb-list.is-mv .mm-sb-flag{min-height:32px;}
+.mm-sb-list.is-mv .mm-sb-flag::after{content:"";position:absolute;inset:-6px;}
+.mm-sb-list.is-mv .mm-sc-x{width:32px;height:32px;}
+.mm-sb-list.is-mv .mm-sc .mm-sb-reroll{width:32px;height:32px;}
+.mm-sb-list.is-mv .mm-sc-x::after,.mm-sb-list.is-mv .mm-sc .mm-sb-reroll::after{content:"";position:absolute;inset:-6px;}
+.mm-sb-list.is-mv .mm-sc-x.is-arm{width:auto;height:auto;min-height:32px;max-width:calc(100% - 12px);padding:5px 11px;border-radius:16px;background:#B4463A;font:700 11.5px/1.2 Poppins,sans-serif;text-align:center;}
+@media(max-width:639px){.mm-sb-list.is-mv .mm-sc-act{min-height:44px;}}
+.mm-sc-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;border:0;background:#20302A;color:#FFFDF7;font:700 13px Poppins,sans-serif;cursor:pointer;}
+.mm-sc-empty:disabled{color:#8FA097;cursor:default;}
+.mm-sc-empty svg{stroke:currentColor;stroke-width:2;fill:none;}
+.mm-catwait .wr-time{font:600 13px/1.2 Inter,system-ui,sans-serif;}
 .mm-go.is-sent svg{stroke:#0A5E37;}
 @keyframes mm-sheen{0%,58%{left:-60%}80%,100%{left:130%}}
 .mm-eta{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;font-size:13px;font-weight:700;color:var(--ink2,#4A554E);}

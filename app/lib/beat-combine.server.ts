@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, phrasesOf, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -61,7 +61,11 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   // THE TAKE THAT FITS IS THE ONE USED. Up to three are made: a voice alone beats one that came with a backing (the cleaner of
   // those, by its bass), and of the voices alone the one whose last line ends soonest — the first that is alone AND all in is kept
   // and no more are asked for (beat-combine.ts fitPlan: two takes of one pop lyric ran 20.7 s and 26 s).
-  let voice = "", voiceUrl = "", alone = false, least = Infinity, over = Infinity;
+  // (…and of two that are all in, the one whose rests had to be tightened LESS: on the pop walk a take with a stray sound after its
+  // last line had 6.6 s taken out where about one was needed, and the voice was done five seconds before the song. A take that
+  // needs more than two bars taken out is kept, and one more is asked for.)
+  let voice = "", voiceUrl = "", alone = false, least = Infinity, over = Infinity, taken = Infinity;
+  const twoBars = 2 * 4 * 60 / bt.bpm;
   for (let n = 0; n < 3; n++) {
     try {
       const url = urlOf(await repPoll(await repCreate(model, { prompt: ask }), 6 * 60_000, "combine-voice"));
@@ -69,9 +73,9 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
       const res = await fetch(url); if (!res.ok) throw new Error(`fetch ${res.status}`);
       fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
       const x = await pcmOf(file), a = aloneVoice(x, SR), fit = fitPlan(x, SR, bt, total, loop.loop);
-      console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low}), ${fit.over ? `its last line runs ${fit.over}s past the end` : "every line is in"}`);
-      if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; }
-      if (alone && over <= 0) break;
+      console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low}), ${fit.over ? `its last line runs ${fit.over}s past the end` : "every line is in"}${fit.saved ? `, ${fit.saved}s of rests to take out` : ""} · sung at ${phrasesOf(x, SR).slice(0, 16).map(([p, q]) => `${p.toFixed(1)}-${q.toFixed(1)}`).join(" ")}`);
+      if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 || (fit.over <= 0.05 && over <= 0.05 && fit.saved < taken - 0.05) : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; taken = fit.saved; }
+      if (alone && over <= 0 && taken <= twoBars) break;
     } catch (e) { console.error(`[combine] take ${n + 1} failed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
   if (!voice) throw new Error("[combine] no voice was made");

@@ -80,7 +80,7 @@ export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onW
           </div>}
           <div className="wr-foot">
             <HelpurrBar pct={pct} />
-            <small className="wr-time">{sec < usual ? (usual >= 120 ? t("Usually about {n} min · {s} in", { n: Math.round(usual / 60), s: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` }) : t("Usually about {n} s · {s} s in", { n: usual, s: sec })) : mode ? t("Almost there… {s} s", { s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
+            <small className="wr-time">{usual >= 60 && (sec < usual || usual >= 120) ? t("Usually about {n} min · {s} in", { n: Math.round(usual / 60), s: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` }) : sec < usual ? t("Usually about {n} s · {s} s in", { n: usual, s: sec }) : mode ? t("Almost there… {s} s", { s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
           </div>
         </div>
       ) : (

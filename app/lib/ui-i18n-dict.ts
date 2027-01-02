@@ -9,6 +9,10 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "That starts your song over. Tap it again to go ahead.": "Eso reinicia tu canción. Toca otra vez para continuar.",
+  "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "No pudimos usar ese archivo. Sube un MP3, WAV o M4A de menos de 25 MB.",
+  "Tap again to start over": "Toca otra vez para empezar de nuevo",
+  "We couldn't write your words this time. Try again in a moment.": "No pudimos escribir tu letra esta vez. Inténtalo de nuevo en un momento.",
   "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} líneas. Esta duración admite unas {held}: elige una duración más larga o se cortará el final.",
   "Draw my scenes": "Dibujar mis escenas",
   "Singing": "Canta",
@@ -5727,6 +5731,10 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "That starts your song over. Tap it again to go ahead.": "Cela recommence votre chanson. Touchez encore pour continuer.",
+  "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "Impossible d'utiliser ce fichier. Importez un MP3, WAV ou M4A de moins de 25 Mo.",
+  "Tap again to start over": "Touchez encore pour recommencer",
+  "We couldn't write your words this time. Try again in a moment.": "Nous n'avons pas pu écrire vos paroles cette fois. Réessayez dans un instant.",
   "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} lignes. Cette durée en contient environ {held} : choisissez une durée plus longue ou la fin sera coupée.",
   "Draw my scenes": "Dessiner mes scènes",
   "Singing": "Chante",
@@ -11428,6 +11436,10 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "That starts your song over. Tap it again to go ahead.": "Das startet deinen Song neu. Tippe noch einmal, um fortzufahren.",
+  "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "Diese Datei konnten wir nicht verwenden. Lade eine MP3, WAV oder M4A unter 25 MB hoch.",
+  "Tap again to start over": "Tippe noch einmal, um neu zu beginnen",
+  "We couldn't write your words this time. Try again in a moment.": "Wir konnten deinen Text diesmal nicht schreiben. Versuch es gleich noch einmal.",
   "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} Zeilen. In diese Länge passen etwa {held}. Wähle eine längere Länge, sonst fehlt das Ende.",
   "Draw my scenes": "Meine Szenen zeichnen",
   "Singing": "Singt",
@@ -17141,6 +17153,10 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "That starts your song over. Tap it again to go ahead.": "这会让你的歌曲重新开始。再点一次即可继续。",
+  "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "无法使用该文件。请上传小于 25 MB 的 MP3、WAV 或 M4A。",
+  "Tap again to start over": "再点一次重新开始",
+  "We couldn't write your words this time. Try again in a moment.": "这次没能写出你的歌词。请稍后再试。",
   "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} 行。这个时长约可容纳 {held} 行，请选更长的时长，否则结尾会被截掉。",
   "Draw my scenes": "绘制我的场景",
   "Singing": "演唱",
@@ -22902,6 +22918,10 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "That starts your song over. Tap it again to go ahead.": "اس سے آپ کا گانا نئے سرے سے شروع ہوگا۔ آگے بڑھنے کے لیے دوبارہ ٹیپ کریں۔",
+  "We couldn't use that file. Upload an MP3, WAV or M4A under 25 MB.": "ہم یہ فائل استعمال نہیں کر سکے۔ 25 MB سے کم کی MP3، WAV یا M4A اپ لوڈ کریں۔",
+  "Tap again to start over": "نئے سرے سے شروع کرنے کے لیے دوبارہ ٹیپ کریں",
+  "We couldn't write your words this time. Try again in a moment.": "اس بار ہم آپ کے بول نہیں لکھ سکے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
   "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} سطریں۔ اس دورانیے میں تقریباً {held} آتی ہیں، لمبا دورانیہ چنیں ورنہ آخر کٹ جائے گا۔",
   "Draw my scenes": "میرے مناظر بنائیں",
   "Singing": "گانا ہے",
