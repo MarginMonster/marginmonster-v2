@@ -3695,10 +3695,10 @@ export default function FilmStudio() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (typeof localStorage === "undefined" || !tmpl?.lipSyncSinger || !seeds) return;
-    const text = packDraft({ template, topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, scenes, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick, artistGender, singVoice, customArtists, cast: castExtra, feat: featPick, props: filmProps, customProps, songSource, songUrl: filmSongUrl, seeds, castForScene, sceneOutfits, room: { style: mvStyle, lang: mvLangPick, sound: mvSound, set: mvSet, own: ownOn ? ownText : "" }, song: draftSong.current }, Date.now());
+    const text = packDraft({ engine: filmEngine, template, topic, genre: filmGenre, pace: pacePick, seconds: mvSeconds, scenes, aspect: mvAspect, lyrics: mvLyrics, artist: artistPick, artistGender, singVoice, customArtists, cast: castExtra, feat: featPick, props: filmProps, customProps, songSource, songUrl: filmSongUrl, seeds, castForScene, sceneOutfits, room: { style: mvStyle, lang: mvLangPick, sound: mvSound, set: mvSet, own: ownOn ? ownText : "" }, song: draftSong.current }, Date.now());
     if (!text) return;
     try { localStorage.setItem(MV_DRAFT_KEY, text); } catch { /* quota / private mode */ }
-  }, [template, topic, filmGenre, pacePick, mvSeconds, scenes, mvAspect, mvLyrics, artistPick, artistGender, singVoice, customArtists, castExtra, featPick, filmProps, customProps, songSource, filmSongUrl, seeds, castForScene, sceneOutfits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filmEngine, template, topic, filmGenre, pacePick, mvSeconds, scenes, mvAspect, mvLyrics, artistPick, artistGender, singVoice, customArtists, castExtra, featPick, filmProps, customProps, songSource, filmSongUrl, seeds, castForScene, sceneOutfits]); // eslint-disable-line react-hooks/exhaustive-deps
   const resumeDraft = () => {
     const k = draft;
     if (!k) return;
@@ -3714,6 +3714,7 @@ export default function FilmStudio() {
     setSeeds(k.seeds as unknown as NonNullable<typeof seeds>);
     setCastForScene(k.castForScene); setSceneOutfits(k.sceneOutfits);
     // (…and THE SONG they fell for: without it the video sang a new one — found on the live site, 2027-01-01)
+    if (filmEngineOf(k.engine)) pickEngine(filmEngineOf(k.engine) as FilmEngineKey); // (filmed on the engine they picked, not the page's own)
     if (k.room) { setMvStyle(k.room.style); setMvLangPick(k.room.lang); setMvSound(k.room.sound); setMvSet(mvWhereOf(k.room.set)); setOwnOn(!!k.room.own); setOwnText(k.room.own); }
     if (k.song) { songJob.adopt(k.song.made); setSongOf({ captions: k.song.captions, ask: k.song.ask }); }
     setDraft(null);
@@ -8388,7 +8389,7 @@ export default function FilmStudio() {
           {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
           <input type="hidden" name="template" value={template} />
           {isStoryboard && <input type="hidden" name="dialogueEngine" value={dialogueEngine} />}
-          {isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
+          {(isStoryboard || tmpl?.lipSyncSinger) && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
           {isStoryboard && <input type="hidden" name="filmAspect" value={filmAspect} />}
           {narrated && <input type="hidden" name="filmMode" value="narrated" />}
           {narrated && seeds?.castRef && <input type="hidden" name="filmCastRef" value={seeds.castRef} />}
@@ -8519,7 +8520,7 @@ export default function FilmStudio() {
         )}
       </div>
       <SlideConfirm open={!!slideFor} title={t("Make this film?")} tokens={cost} have={d.tokens}
-        rows={[{ label: t("Film"), value: t(heroTitle) }, { label: t("Length"), value: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }) }]}
+        rows={[{ label: t("Film"), value: t(heroTitle) }, { label: t("Length"), value: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }) }, ...(tmpl?.lipSyncSinger && d.engineChoice && filmEngineOption(filmEngine) ? [{ label: t("Engine"), value: t(filmEngineOption(filmEngine)!.name) }] : [])]}
         onClose={() => setSlideFor(null)} onConfirm={() => { const f = slideFor; setSlideFor(null); if (f) { slid.current = true; f.requestSubmit(); } }} />
     </div>
   );

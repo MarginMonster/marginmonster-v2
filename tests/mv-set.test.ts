@@ -42,7 +42,7 @@ test("a video is a studio session when its own scenes say so — nothing is carr
 
 test("the template reaches the writer, and only changes what it is told about the pictures", () => {
   const eng = read("app/lib/film-engine.server.ts");
-  assert.ok(eng.includes(`(mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : \`• VISUAL — what we SEE in that scene, in at most 40 words: a vivid \${genreLabel} setting`));
+  assert.ok(eng.includes(`(mvSetOf(opts.mvSet) === "studio" ? studioVisualRule() : \`• VISUAL — what we SEE in that scene, in at most 40 words: a REAL place where a \${genreLabel} video is truly shot`));
   assert.ok(eng.includes(`(mvSetOf(opts.mvSet) === "studio" ? studioMicRule(featured.length > 0) + (hasCoStars ? STUDIO_COSTARS : "") : \`MICROPHONES — most music videos have none`));
   const page = read("app/routes/web.film.tsx");
   assert.ok(page.includes(`mvSet: mvWhereOf(form.get("filmMvSet")) } : {})`), "the action hands it to the writer for a sung video only");

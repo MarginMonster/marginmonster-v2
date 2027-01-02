@@ -5,6 +5,7 @@ import { MV_BACKUP_RATE, MV_ENGINES, MV_EXTRA, mvEngineOf, mvEngineRate, mvRefun
 import { FILM_ENGINE_COSTS } from "../app/lib/film-engine-costs.ts";
 import { FILM_ENGINE_OPTIONS } from "../app/lib/film-engine-choice.ts";
 import { falVideoBody } from "../app/lib/fal-video-body.ts";
+import { castStillPrompt, realShot, soloEditPrompt, soloStillPrompt } from "../app/lib/mv-cast.ts";
 import { filmQuote } from "../app/lib/film-length.ts";
 import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
@@ -60,4 +61,18 @@ test("the type first, then its room: one song step, and the other movies' own pi
   const room = route.slice(route.indexOf("  const roomMusic = "), route.indexOf("hv-mv-props"));
   assert.ok(!room.includes("mvSourceNode") && room.includes("<AutoPic />") && room.includes(`t("Describe a setting")`), "the song is not asked twice; Where is the films' own strip");
   assert.ok(route.includes("langs={SONG_LANG_NAMES}"));
+});
+
+test("EVERY PICTURE LOOKS REAL: plain light, nothing branded, and a neon arcade still is one when it is asked for", () => {
+  const eng = read("app/lib/film-engine.server.ts");
+  for (const p of [soloEditPrompt, soloStillPrompt]) assert.match(p({ genre: "Pop", role: "perform", frame: "a medium shot", visual: "A corner store at midnight", micOk: false }), /no colored neon glow.*no words, brand names or logos on anything/);
+  assert.match(castStillPrompt({ genre: "Pop", role: "perform", frame: "a medium shot", visual: "A corner store", costars: 1, micOk: false }), /no colored neon glow/);
+  assert.doesNotMatch(realShot("a neon arcade at night"), /no colored neon/);
+  assert.ok(eng.includes("${MV_PLACE_RULE}") && !/look: "a PREMIUM/.test(eng));
+});
+
+test("THE PICK IS SENT: a music video's own form carries its engine, the kept video keeps it, and the bill names it (found before the first paid test: it set the price and never left the page)", () => {
+  assert.ok(route.includes(`{(isStoryboard || tmpl?.lipSyncSinger) && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}`));
+  assert.ok(route.includes("packDraft({ engine: filmEngine,") && route.includes("if (filmEngineOf(k.engine)) pickEngine("));
+  assert.ok(route.includes(`{ label: t("Engine"), value: t(filmEngineOption(filmEngine)!.name) }`));
 });

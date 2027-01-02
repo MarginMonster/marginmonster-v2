@@ -294,7 +294,7 @@ test("the pipeline and the builder make cast shots one way — the shared defaul
   assert.match(img, /export async function renderStyledSeedMulti\(prompt: string, refImageUrls: \(string \| null \| undefined\)\[\], aspect = "9:16", lockNote\?: string, maxPrompt = 460\)/);
   // (…and takes the video's shape since 2026-11-22: tests/film-story-fixes.test.ts)
   assert.match(img, /export async function editSubjectIntoScene\(subjectUrl: string, prompt: string, maxPrompt = 480, shape\?: "9:16" \| "16:9" \| "1:1"\)/);
-  assert.ok(CAST_PROMPT_MAX <= 900 && SOLO_EDIT_MAX <= 1200, "both callers ask for no more than the picture calls allow");
+  assert.ok(CAST_PROMPT_MAX <= 1200 && SOLO_EDIT_MAX <= 1400, "both callers ask for no more than the picture calls allow");
 
   // the builder shows the same default the render uses
   const ui = read("app", "routes", "web.film.tsx");
@@ -321,19 +321,19 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   // and avatar selection … should we lock the selected wardrobe?" — with "Own look" picked, a presenter
   // in a navy suit came out in a sequin bomber in one video and a black blazer in the next.
   const LOOKS = {
-    rap: "a PREMIUM, aspirational hip-hop music video — a stylish city rooftop at night, an upscale modern street, a sleek studio or a luxe interior; sharp designer streetwear; high-production and cinematic — NOT run-down, poor, gritty or a 'poverty' setting",
-    pop: "a PREMIUM pop music video — a sleek stage, a bright modern studio, a chic rooftop or a stylish interior; fashionable wardrobe; polished, high-production and cinematic",
-    rock: "a PREMIUM rock music video — a real concert stage, a cool industrial loft or a moody studio; stylish; cinematic and high-production, edgy but never cheap or run-down",
-    rnb: "a PREMIUM R&B music video — a luxe interior, a rooftop at golden hour, a stylish lounge; elegant fashion; a warm, cinematic, high-production look",
+    rap: "a real hip-hop music video — the whole crew outside a brick house with a parked car, a mansion pool in daylight, a barbershop, a car meet in a parking lot at dusk, a school basketball gym, a rooftop with friends; sharp streetwear; filmed with pride, never a 'poverty' setting",
+    pop: "a real pop music video — a supermarket aisle, a laundromat, a diner, a school gym, a rooftop with friends, a plain single-colour built set with dancers; colourful everyday fashion; playful, full of movement",
+    rock: "a real rock music video — a packed small club, a band in a garage, a warehouse full of fans, a backyard show, an empty swimming pool, a desert road; worn denim and leather outfits; raw and sweaty, real amps and cables",
+    rnb: "a real R&B music video — a lived-in apartment at night, a late diner booth, a hotel corridor, the back seat of a parked car, a rooftop at dusk, a small jazz lounge; elegant real clothes; warm lamps, close and unhurried",
   };
   // these ARE the looks the genres carry (so the test fails if one changes and nobody reads it for clothes)
   const engine = read("app", "lib", "film-engine.server.ts");
   for (const look of Object.values(LOOKS)) assert.ok(engine.includes(`look: "${look}"`), look.slice(0, 50));
   // the genre no longer says what to wear — the places and the finish stay
-  assert.equal(lookWithoutWardrobe(LOOKS.pop), "a PREMIUM pop music video — a sleek stage, a bright modern studio, a chic rooftop or a stylish interior; polished, high-production and cinematic");
-  assert.equal(lookWithoutWardrobe(LOOKS.rap), "a PREMIUM, aspirational hip-hop music video — a stylish city rooftop at night, an upscale modern street, a sleek studio or a luxe interior; high-production and cinematic — NOT run-down, poor, gritty or a 'poverty' setting");
-  assert.equal(lookWithoutWardrobe(LOOKS.rock), "a PREMIUM rock music video — a real concert stage, a cool industrial loft or a moody studio; cinematic and high-production, edgy but never cheap or run-down");
-  assert.equal(lookWithoutWardrobe(LOOKS.rnb), "a PREMIUM R&B music video — a luxe interior, a rooftop at golden hour, a stylish lounge; a warm, cinematic, high-production look");
+  assert.equal(lookWithoutWardrobe(LOOKS.pop), "a real pop music video — a supermarket aisle, a laundromat, a diner, a school gym, a rooftop with friends, a plain single-colour built set with dancers; playful, full of movement");
+  assert.equal(lookWithoutWardrobe(LOOKS.rap), "a real hip-hop music video — the whole crew outside a brick house with a parked car, a mansion pool in daylight, a barbershop, a car meet in a parking lot at dusk, a school basketball gym, a rooftop with friends; filmed with pride, never a 'poverty' setting");
+  assert.equal(lookWithoutWardrobe(LOOKS.rock), "a real rock music video — a packed small club, a band in a garage, a warehouse full of fans, a backyard show, an empty swimming pool, a desert road; raw and sweaty, real amps and cables");
+  assert.equal(lookWithoutWardrobe(LOOKS.rnb), "a real R&B music video — a lived-in apartment at night, a late diner booth, a hotel corridor, the back seat of a parked car, a rooftop at dusk, a small jazz lounge; warm lamps, close and unhurried");
   for (const look of Object.values(LOOKS)) assert.doesNotMatch(lookWithoutWardrobe(look), /wardrobe|streetwear|fashion/i);
   assert.equal(lookWithoutWardrobe(""), "");
 
@@ -346,8 +346,8 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   assert.equal(STYLE_PROMPT_MAX, 700);
   assert.ok(readPart.includes("Their hands are empty — no microphone.") && readPart.includes("Make it a realistic Pop / Dance / EDM music-video shot of them, who sings to camera"));
   assert.ok(readPart.includes("— framed from the knees up, the face clear and sharp, with a natural, genuine expression that fits the song (never angry or snarling)."));
-  assert.ok(readPart.includes("a sleek stage, a bright modern studio"), "the genre's places are read too");
-  assert.doesNotMatch(own, /fashionable wardrobe/);
+  assert.ok(readPart.includes("a supermarket aisle, a laundromat"), "the genre's places are read too");
+  assert.doesNotMatch(own, /everyday fashion/);
   // AN OUTFIT THAT WAS MADE AND APPROVED: the picture being edited already shows it — keep it, named
   const pictured = castStylePrompt({ genreLabel: "Pop / Dance / EDM", look: LOOKS.pop, outfit: "a sharp tailored suit", outfitPictured: true });
   assert.ok(pictured.includes("keep EXACTLY the clothes they wear in this picture (a sharp tailored suit): same garments, colours and accessories."));

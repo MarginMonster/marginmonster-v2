@@ -196,7 +196,7 @@ test("the video model is told what is happening in the scene, and what real peop
   const pipe = read("app", "lib", "music-video-pipeline.server.ts");
   const gen = pipe.slice(pipe.indexOf("export async function generateMusicVideo"));
   // a cut scene's motion is the scene's own words, the camera and the rule — not the slot's action
-  assert.match(gen, /cinematic B-ROLL: \$\{fr\.ride \? "a close shot from inside the car" : shot\.kind\}\.\$\{momentLine\(_s\.visual\)\} The camera does \$\{fr\.cam\}\.\$\{senseMotion\(_s\.visual\)\}/);
+  assert.match(gen, /music video — B-ROLL: \$\{fr\.ride \? "a close shot from inside the car" : shot\.kind\}\.\$\{momentLine\(_s\.visual\)\} The camera does \$\{fr\.cam\}\.\$\{senseMotion\(_s\.visual\)\}/);
   // …and every mouth stays shut: the first re-made video opened on a co-star turning to the camera and
   // talking, with nothing synced to her
   assert.match(gen, /Nobody sings, talks or mouths words: every mouth stays closed or in a quiet smile\./);

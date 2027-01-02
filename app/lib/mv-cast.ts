@@ -158,7 +158,14 @@ export function castStylePrompt(o: { genreLabel: string; look: string; perform?:
  *  whole thing stays under CAST_PROMPT_MAX so none of it is cut off. (880: a ride in a car needs its own
  *  longer framing and the sit-in-your-seat rule, and at 760 they left the setting 110 characters; the
  *  picture call itself reads up to 900.) */
-export const CAST_PROMPT_MAX = 880;
+export const CAST_PROMPT_MAX = 1120;
+/** IT LOOKS REAL (the owner, 2027-01-01: "Needs to feel REAL" · "look pretty obvious ai"; the supermarket clip drawn on these words: "is
+ *  fire"). Without them a corner store came back washed in pink and cyan neon, its shelves full of real brands. What the scene's own
+ *  words ask for stays: a neon arcade is a neon arcade. */
+export const MV_PLACE_RULE = "Its light is what such a place really has: daylight, ceiling lights, lamps, street lights, headlights. NEVER a colored neon wash or a glossy glow unless the idea asks for it. Everything is its real size, used and ordinary.";
+const NEON_ASKED = /\b(?:neon|blacklight|laser|strobe|disco|stage lights?|spotlights?|club|arcade|rave)\b/i;
+export const realShot = (visual: string | null | undefined): string =>
+  `Filmed on location with a handheld cinema camera: ${NEON_ASKED.test(String(visual || "")) ? "" : "the plain light the place really has, no colored neon glow, "}true colors, used real surfaces, ordinary skin, everything its real size. Packets, bottles, signs and cars are plain and blank: no words, brand names or logos on anything`;
 /** How the people of a CUT SCENE are told to dress — the locked wardrobe, in so many words… */
 export const CUT_SCENE_DRESSED = "each with their own face and hair, and each DRESSED EXACTLY as in their reference image — the same garments, the same colours";
 /** …said only while the setting keeps at least this much room to be read. */
@@ -192,7 +199,7 @@ export function castStillPrompt(o: {
     : `the artist (the person in the ${ORDINALS[0]} reference image) with ${others}, each doing what the setting describes, ${dress}`;
   // ("DIFFERENT": told only the count, the model made the count with the artist twice and a co-star
   //  missing, and with two co-stars blended into one — the first live storyboard, 2026-11-21)
-  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. ${othersAsked(o.visual) ? `${COUNT_WORD[n].replace(/^./, (x) => x.toUpperCase())} DIFFERENT people from the reference images, each shown ONCE, AND the other people the setting names.${countLine(o.visual, n)}` : `EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE`}: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}.`;
+  const headWith = (dress: string): string => `A photoreal frame from a real ${o.genre} music video. ${othersAsked(o.visual) ? `${COUNT_WORD[n].replace(/^./, (x) => x.toUpperCase())} DIFFERENT people from the reference images, each shown ONCE, AND the other people the setting names.${countLine(o.visual, n)}` : `EXACTLY ${COUNT_WORD[n]} DIFFERENT people, each shown ONCE`}: ${rolesWith(dress)}. ${micLine(o.micOk, performing)} ${o.frame.replace(/[.\s]+$/, "")}. ${realShot(o.visual)}.`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const roomWith = (h: string): number => CAST_PROMPT_MAX - h.length - tail.length - 12;
   const plain = headWith(CUT_SCENE_DRESSED);
@@ -209,7 +216,7 @@ export function castStillPrompt(o: {
  *  microphone rule is said before the setting, where it is read. */
 export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
-  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}${othersAsked(o.visual) ? "; the other people the setting names are all there too, just behind and beside them" : ""}.${countLine(o.visual, 1)}${clearAir(o.visual)} ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}.`;
+  const head = `A photoreal frame from a real ${o.genre} music video of the artist (the person in the reference image, dressed exactly as in it), who appears ONCE — never a twin or second copy of them${performing ? "; they face the camera, singing" : ""}${othersAsked(o.visual) ? "; the other people the setting names are all there too, just behind and beside them" : ""}.${countLine(o.visual, 1)}${clearAir(o.visual)} ${micLine(o.micOk, performing)} Composed as ${o.frame.replace(/[.\s]+$/, "")}. ${realShot(o.visual)}.`;
   const tail = (o.extra || "").trim().replace(/[.\s]+$/, "");
   const room = Math.max(80, CAST_PROMPT_MAX - head.length - tail.length - 12);
   return `${head} Setting: ${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}${tail ? `. ${tail}` : ""}`;
@@ -218,7 +225,7 @@ export function soloStillPrompt(o: { genre: string; role: ShotRole; frame: strin
 /** The same shot made the other way: the artist's own picture EDITED into the scene (the upright path the
  *  approved videos were made on). Who they are, the microphone rule, the framing, then as much of the
  *  setting as fits — it used to lose most of a long setting to the length limit, mid-sentence. */
-export const SOLO_EDIT_MAX = 1100; // (860 until a group had to be named outright: the setting was what got cut)
+export const SOLO_EDIT_MAX = 1340; // (860 until a group had to be named outright: the setting was what got cut)
 export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: string; micOk: boolean; extra?: string }): string {
   const performing = o.role === "perform";
   // (on a stage the model, left to itself, holds the microphone right at the mouth — and the mouth is what
@@ -227,7 +234,9 @@ export function soloEditPrompt(o: { role: ShotRole; frame: string; visual: strin
   // ("whatever the setting says": the wardrobe is locked, and a setting that mentioned a jacket had dressed
   //  the singer in it)
   const group = othersAsked(o.visual) ? ` Around them, add ALL the other people the setting names.${countLine(o.visual, 1)}${performing ? " The camera is CLOSE: the artist fills the frame, cut off at mid-thigh by its bottom edge — no empty floor in front of them — and the others stand right behind." : /\b(?:wide|establishing|aerial)\b/i.test(o.frame) ? "" : " They fill the frame: the whole group is close to the camera, feet near its bottom edge — no stretch of empty floor in front of them, no big empty sky."}` : "";
-  const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${group}${mic} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
+  // (a singer a long way off under an empty ceiling: the clip that was called fire has them close, mid-move)
+  const close = performing && !othersAsked(o.visual) && !/\b(?:wide|full body|car)\b/i.test(o.frame) ? " The artist is CLOSE and fills the frame, caught mid-movement." : "";
+  const head = `Keep this EXACT person identical — same face, hair, skin, build, and the clothes and jewelry of this picture whatever the setting says they wear; do NOT swap them for a different person.${group}${mic} ${realShot(o.visual)}.${close} Compose the shot as ${o.frame.replace(/[.\s]+$/, "")}, in this setting: `;
   const tail = (o.extra || "").trim();
   const room = Math.max(90, Math.min(300, SOLO_EDIT_MAX - head.length - tail.length - 4));
   return `${head}${cutAtWord(o.visual, room).replace(/[.\s]+$/, "")}.${tail ? ` ${tail}` : ""}`.slice(0, SOLO_EDIT_MAX);

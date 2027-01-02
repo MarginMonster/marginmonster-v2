@@ -42,6 +42,8 @@ export type MvDraft = {
   seeds: MvDraftSeeds;
   castForScene: Record<number, string[]>;
   sceneOutfits: Record<number, Record<string, string>>;
+  /** the engine picked to film it (film-engine-choice.ts checks it again); absent on a video kept before there was a choice */
+  engine?: string;
   /** how the song was asked for; absent on a video kept before 2027-01-01 */
   room?: { style: string; lang: string; sound: string; set: string; own: string };
   /** THE SONG they heard and said yes to, the words it sings and what was asked of the voices: the video is made of this very one */
@@ -123,7 +125,7 @@ export function readDraft(raw: string | null | undefined, now: number): MvDraft 
       for (const [k, v] of Object.entries(x as Record<string, unknown>).slice(0, 4)) if (typeof v === "string") o[k.slice(0, 2000)] = v.slice(0, 200);
       return o;
     }),
-    ...readRoom(j.room), ...readSong(j.song),
+    ...(typeof j.engine === "string" ? { engine: str(j.engine, 20) } : {}), ...readRoom(j.room), ...readSong(j.song),
   };
 }
 
