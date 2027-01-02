@@ -29,7 +29,7 @@ test("what is broken, old or not ours is not put back", () => {
   assert.equal(back({ state: "ready", treatment: tr, song: { url: "https://x.test/a.mp3" }, captions: [] })?.state, "written");
 });
 test("the room: the song first, the steps after it only once one is picked", () => {
-  assert.ok(page.includes("held={songOpen ? undefined :") && house.includes("if (held) return <>{held}{shelfFilms}</>;"));
+  assert.ok(page.includes("partsBar={mvTabs} held={mvHeld || undefined}") && house.includes("if (held) return <>{held}{shelfFilms}</>;"));
   assert.ok(page.includes("onClick={makeRoomSong}") && page.includes("yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}"));
   assert.ok(page.includes("length={songRoom ? null : mvLength || roomLength}"), "the length is the song's, in its step — once");
 });
@@ -74,9 +74,13 @@ test("a song left while it is being changed comes back with the song it was", as
   const first = readRoomSong(packRoomSong({ ...base, state: "singing" }, 1000), 2000);
   assert.ok(first && first.state === "singing" && !first.song);
 });
-test("the engines are under the length slider, before the song as after it", () => {
-  const ui = read("app/routes/web.film.tsx");
-  assert.ok(ui.includes("<LengthSlider {...mvLength} foot={<LengthFoot shape={mvShape} engines={roomEngines} t={t} />} t={t} />"), "he has asked for this four times: never without them again");
+test("song, then video: one switch, and the video's part is every control it had", () => {
+  const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("const mvTabs = ");
+  assert.ok(at > 0 && ui.slice(at, at + 1200).includes("disabled={!songIn}"), "the video opens once there is a song");
+  assert.ok(ui.includes('const songIn = songSource === "upload" ? !!filmSongUrl : songOpen;'), "theirs or ours");
+  assert.ok(ui.includes('partNow !== "song" ? null'), "nothing of the video is held back in its own part");
+  const video = ui.slice(ui.indexOf("  const roomMusic = "), ui.indexOf("  const songLinesNote"));
+  for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
 });
 test("what is still needed is said before the button, and the button is locked until it is there", () => {
   const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!topic.trim()}");

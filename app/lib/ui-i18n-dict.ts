@@ -9,6 +9,14 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "A night drive after a breakup. One line is enough.": "Un paseo nocturno en auto tras una ruptura. Basta una línea.",
+  "Your song, then your video": "Tu canción y luego tu video",
+  "Next: your video": "Siguiente: tu video",
+  "Outfits, place, shape and engine.": "Ropa, lugar, formato y motor.",
+  "Your video opens when your song is uploaded.": "Tu video se abre cuando subas tu canción.",
+  "Your video opens when you pick your song.": "Tu video se abre cuando elijas tu canción.",
+  "Change song": "Cambiar canción",
+  "Say what happens in the video": "Di qué pasa en el video",
   "Times are {zone}.": "Las horas son de {zone}.",
   "When it goes out": "Cuándo se publica",
   "Pick a day and a time for it.": "Elige un día y una hora.",
@@ -5572,6 +5580,14 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "A night drive after a breakup. One line is enough.": "Une virée de nuit après une rupture. Une ligne suffit.",
+  "Your song, then your video": "Ta chanson, puis ta vidéo",
+  "Next: your video": "Ensuite : ta vidéo",
+  "Outfits, place, shape and engine.": "Tenues, lieu, format et moteur.",
+  "Your video opens when your song is uploaded.": "Ta vidéo s'ouvre quand ta chanson est importée.",
+  "Your video opens when you pick your song.": "Ta vidéo s'ouvre quand tu choisis ta chanson.",
+  "Change song": "Changer de chanson",
+  "Say what happens in the video": "Dis ce qui se passe dans la vidéo",
   "Times are {zone}.": "Heures : {zone}.",
   "When it goes out": "Quand ça part",
   "Pick a day and a time for it.": "Choisissez un jour et une heure.",
@@ -11118,6 +11134,14 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "A night drive after a breakup. One line is enough.": "Eine Nachtfahrt nach einer Trennung. Eine Zeile genügt.",
+  "Your song, then your video": "Dein Song, dann dein Video",
+  "Next: your video": "Weiter: dein Video",
+  "Outfits, place, shape and engine.": "Outfits, Ort, Format und Engine.",
+  "Your video opens when your song is uploaded.": "Dein Video öffnet sich, sobald dein Song hochgeladen ist.",
+  "Your video opens when you pick your song.": "Dein Video öffnet sich, sobald du deinen Song wählst.",
+  "Change song": "Song ändern",
+  "Say what happens in the video": "Sag, was im Video passiert",
   "Times are {zone}.": "Uhrzeiten: {zone}.",
   "When it goes out": "Wann es rausgeht",
   "Pick a day and a time for it.": "Wähle einen Tag und eine Uhrzeit.",
@@ -16675,6 +16699,14 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "A night drive after a breakup. One line is enough.": "分手后的深夜兜风。一句话就够了。",
+  "Your song, then your video": "先是歌曲，再是视频",
+  "Next: your video": "下一步：你的视频",
+  "Outfits, place, shape and engine.": "服装、地点、画面比例和引擎。",
+  "Your video opens when your song is uploaded.": "上传歌曲后即可设置视频。",
+  "Your video opens when you pick your song.": "选好歌曲后即可设置视频。",
+  "Change song": "更换歌曲",
+  "Say what happens in the video": "说说视频里发生什么",
   "Times are {zone}.": "时间按{zone}显示。",
   "When it goes out": "发布时间",
   "Pick a day and a time for it.": "请选择日期和时间。",
@@ -22281,6 +22313,14 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "A night drive after a breakup. One line is enough.": "بریک اپ کے بعد رات کی ڈرائیو۔ ایک لائن کافی ہے۔",
+  "Your song, then your video": "پہلے آپ کا گانا، پھر ویڈیو",
+  "Next: your video": "اگلا: آپ کی ویڈیو",
+  "Outfits, place, shape and engine.": "لباس، جگہ، شکل اور انجن۔",
+  "Your video opens when your song is uploaded.": "گانا اپ لوڈ ہوتے ہی آپ کی ویڈیو کھل جائے گی۔",
+  "Your video opens when you pick your song.": "گانا چنتے ہی آپ کی ویڈیو کھل جائے گی۔",
+  "Change song": "گانا بدلیں",
+  "Say what happens in the video": "بتائیں ویڈیو میں کیا ہوتا ہے",
   "Times are {zone}.": "اوقات {zone} کے مطابق ہیں۔",
   "When it goes out": "یہ کب پوسٹ ہوگا",
   "Pick a day and a time for it.": "اس کے لیے دن اور وقت چنیں۔",

@@ -410,7 +410,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ held, startNote, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -446,6 +446,7 @@ export function FilmHouse({ held, startNote, page, songStep, startLabel, words, 
   /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
   startLabel?: string;
   /** what pressing Start does, where the room says it itself */ startNote?: string;
+  /** (v2) THE ROOM IN TWO PARTS, its switch under the heading (the Music room: Your song | Your video) */ partsBar?: ReactNode;
   /** (v2) WHAT STANDS IN PLACE OF THE STEPS AFTER THE SONG until there is one (the Music room — the owner, 2027-01-01: "get the song you want before progressing further to the rest") */ held?: ReactNode;
   /** A PAGE OF ITS OWN in place of the hall and its studio (the Music Video page — MusicPage.tsx): it is handed the house's own picker,
    *  films and length card, and draws the rest itself. Not given: the house as it was. */
@@ -1021,7 +1022,7 @@ export function FilmHouse({ held, startNote, page, songStep, startLabel, words, 
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); if (item.go.kind === "set") { if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); } };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
-    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} lead={room.kind === "music"} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} lead={room.kind === "music"} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special && !partsBar ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
   ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={hallItems}
@@ -1224,7 +1225,7 @@ export function FilmHouse({ held, startNote, page, songStep, startLabel, words, 
             {offer}
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} room={room.key} t={t} /> : null}</header>
 
-            {songStep ? <div className="fh-sec hv-sec-song"><div className="fh-lab"><i>02</i><span id="fh-h-song">{t("The song")}</span></div>{songStep}</div> : <div className="fh-sec">
+            {songStep ? <>{partsBar}<div className="fh-sec hv-sec-song"><div className="fh-lab"><i>02</i><span id="fh-h-song">{t("The song")}</span></div>{songStep}</div></> : <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(words ? "The words" : room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
@@ -1434,7 +1435,7 @@ export function FilmHouse({ held, startNote, page, songStep, startLabel, words, 
       {/* (…and on a phone the open cast file, a sheet over the page — in the same one place, so nothing before it moves) */}
       {/* (…and the trip down the slide: the ride, then the full-page menu — over the whole page; a card taken is the
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
-      {v2 ? <>{hv ? <hv.TemplateComb shelf={hv.shelf} cams={cams} calm={calm} room={hv.roomStill} t={t} onPrompt={(x) => takeMore(x)} /> : null}{!hv && G?.GenreComb ? <G.GenreComb scene={scene!} title={name} onTake={takeSpecial} onWing={() => openWing("ff")} t={t} /> : null}<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
+      {v2 ? <>{hv ? <hv.TemplateComb shelf={hv.shelf} cams={cams} calm={calm} room={hv.roomStill} t={t} onPrompt={(x) => takeMore(x)} /> : null}{!hv && !partsBar && G?.GenreComb ? <G.GenreComb scene={scene!} title={name} onTake={takeSpecial} onWing={() => openWing("ff")} t={t} /> : null}<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
         onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>

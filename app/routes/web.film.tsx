@@ -4690,6 +4690,15 @@ export default function FilmStudio() {
    * Where it had got to is kept in this browser (mv-room-kept.ts), so leaving the page loses nothing. */
   const songRoom = mvStage && studioV2On && songFirst && !d.musicPage;
   const [songYes, setSongYes] = useState("");
+  /* SONG, THEN VIDEO (the owner, 2027-01-02: "Either upload a song to make a video for, Or… we can help them make one. After they have a song
+   * all the controls should be focused on the video" · "I do genuinely like the 2 toggle for song then video"). The video's part opens once
+   * there is a song; until then this stands at "video" and the song's part is shown, so a song picked on an earlier visit opens on its video. */
+  const [mvPart, setMvPart] = useState<"song" | "video">("video");
+  const goPart = (to: "song" | "video") => {
+    setMvPart(to);
+    const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => document.querySelector(".mvp-tabs")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }), 80);
+  };
   const keptSong = useRef<Omit<RoomSong<SongMade, Treatment>, "at"> | null>(null);
   const keepRoomSong = (r: typeof keptSong.current) => {
     keptSong.current = r;
@@ -4810,8 +4819,7 @@ export default function FilmStudio() {
     if (!songJob.song) return;
     setSongYes(songJob.song.id);
     if (keptSong.current) keepRoomSong({ ...keptSong.current, yes: true });
-    const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    window.setTimeout(() => document.querySelector(".hv-mv-dress")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }), 120);
+    goPart("video");
   };
   /** ANOTHER PLACE, THE SAME SONG: the pictures are written again round the words as they were sung, and only the pictures change */
   const samePics = useRef<Treatment | null>(null);
@@ -6732,7 +6740,7 @@ export default function FilmStudio() {
           <span className="hv-src-ico" aria-hidden="true"><Ico n="article" size={20} /></span>
           <span className="hv-src-tx"><b>{t("I have the lyrics")}</b><small>{t("Paste them in. We sing them word for word.")}</small></span>
         </button>
-        <button type="button" data-src="upload" className={`hv-src${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => { setSongSource("upload"); pickOwn(false); }}>
+        <button type="button" data-src="upload" className={`hv-src${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => { setSongSource("upload"); pickOwn(false); setMvPart("song"); }}>
           <span className="hv-src-ico" aria-hidden="true"><Ico n="music" size={20} /></span>
           <span className="hv-src-tx"><b>{t("I have the song")}</b><small>{t("Bring your track. We build the video around it.")}</small></span>
         </button>
@@ -6932,7 +6940,29 @@ export default function FilmStudio() {
   const roomSongMade = songRoom && !!treatment && (roomSongOn || !!seeds);
   const songOpen = !songRoom || (!songJob.busy && !writing && !!songJob.song && songYes === songJob.song.id);
   const genreSaid = [t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), mvStyle ? t(subgenreOf(filmGenre, mvStyle)?.label || "") : "", lengthLabel(mvSeconds)].filter(Boolean).join(" · ");
-  const roomSong = studioV2On && mvStage ? (roomSongOn || roomSongMade ? (<>
+  const mvParts = studioV2On && mvStage && !d.musicPage;
+  const songIn = songSource === "upload" ? !!filmSongUrl : songOpen;
+  const partNow: "" | "song" | "video" = !mvParts ? "" : mvPart === "video" && songIn ? "video" : "song";
+  const mvTabs = mvParts ? (<>
+    <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
+    <div className="mvp-tabs" role="group" aria-label={t("Your song, then your video")}>
+      <button type="button" className={partNow === "song" ? "on" : ""} aria-pressed={partNow === "song"} onClick={() => goPart("song")}><i className={songIn && partNow === "video" ? "is-in" : undefined}>{songIn && partNow === "video" ? <Ico n="check" size={15} /> : 1}</i><b>{t("Your song")}</b></button>
+      <button type="button" className={partNow === "video" ? "on" : ""} aria-pressed={partNow === "video"} disabled={!songIn} onClick={() => goPart("video")}><i>{songIn ? 2 : <Ico n="lock" size={13} />}</i><b>{t("Your video")}</b></button>
+    </div>
+  </>) : null;
+  // (while the song is being made its own step says what is next; the button to the video stands under a song that is in)
+  const mvHeld = partNow !== "song" ? null : songIn
+    ? <button type="button" className="mk-make" onClick={() => goPart("video")}><Ico n="film" size={20} /><span><b>{t("Next: your video")}</b><small>{t("Outfits, place, shape and engine.")}</small></span></button>
+    : <p className="mk-next"><Ico n="lock" size={15} /><span>{t(songSource === "upload" ? "Your video opens when your song is uploaded." : "Your video opens when you pick your song.")}</span></p>;
+  const mvSongBar = (<div className="mvp-song">
+    <SongPlayer slim url={songSource === "upload" ? filmSongUrl : songJob.song?.url || ""} title={(songSource === "upload" ? songName.replace(/\.[a-z0-9]+$/i, "") : treatment?.title) || t("Your song")} sub={t("Your video uses this exact song.")} seconds={songSource === "upload" ? 0 : songJob.song?.seconds || 0} />
+    <button type="button" className="mvp-change" onClick={() => goPart("song")}>{t("Change song")}</button>
+    {songSource === "upload" ? (<>
+      <label className="mk-sub" htmlFor="fr-idea">{t("What happens in the video?")}</label>
+      <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} placeholder={t("A night drive after a breakup. One line is enough.")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+    </>) : null}
+  </div>);
+  const roomSong = studioV2On && mvStage ? (partNow === "video" ? mvSongBar : roomSongOn || roomSongMade ? (<>
     {/* (the strip that brings this sheet is not up while a song is) */}
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
@@ -6943,7 +6973,7 @@ export default function FilmStudio() {
       {ownOn && songSource === "write" ? (<>
         <textarea id="fr-idea" className="fh-idea hv-words-box" rows={7} value={roomWords.text} maxLength={4000} aria-label={t("Your lyrics")} placeholder={t("Type or paste your lyrics, one line under another…")} onChange={(e) => roomWords.set(e.target.value)} />
         <p className="hv-place-auto" aria-live="polite">{roomWords.note}</p>
-      </>) : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
+      </>) : mvParts && songSource === "upload" ? null : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
       <span className="mk-sub">{t("What kind of song?")}</span>
       <SoundStrip genres={d.genres || []} value={filmGenre} onPick={(k) => { setFilmGenre(k); setTreatment(null); }} go={stripGo} label={t("What kind of song?")} t={t} />
       {songSource === "write" && (ownOn || !songRoom) ? <><span className="mk-sub">{t("Pick a style")}</span>{mvDeckNode}</> : null}
@@ -6951,8 +6981,8 @@ export default function FilmStudio() {
       {mvVerseNode}
       {songRoom && mvLength ? (<>
         <span className="mk-sub">{t("How long?")}</span>
-        {/* (the shape and the three engines stand UNDER THE SLIDER, as in every other movie — the owner, 2027-01-02: "once again missing the engine toggles") */}
-        <div className="mk-len"><LengthSlider {...mvLength} foot={<LengthFoot shape={mvShape} engines={roomEngines} t={t} />} t={t} /></div>
+        {/* (the shape and the three engines are the video's: they stand in its part, "Shape and engine", never left out of it) */}
+        <div className="mk-len"><LengthSlider {...mvLength} t={t} /></div>
         {treatmentFetcher.data?.error && !writing ? <p className="fs-err" role="alert">{treatmentFetcher.data.error}</p> : null}
         {/* WHAT IS PICKED AND WHAT IS STILL NEEDED, before the button, and the button locked until it is there — the other rooms' own line
             (the owner, 2027-01-02: "There needs to be the thing that says whats missing before the CTA also preventing the button") */}
@@ -6962,8 +6992,7 @@ export default function FilmStudio() {
             {!artistPick && !castExtra.length ? <i>?</i> : null}
           </span>
           <span className="hv-picked-tx">{topic.trim() && !ownOn ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
-            t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), ownOn ? (SUBGENRES[filmGenre] || []).find((x) => x.key === mvStyle)?.label || "" : "", lengthLabel(mvSeconds), mvAspect,
-            roomEngines ? roomEngines.options.filter((o) => o.key === filmEngine).map((o) => `${o.maker} ${o.res}`)[0] || "" : "",
+            t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), ownOn ? (SUBGENRES[filmGenre] || []).find((x) => x.key === mvStyle)?.label || "" : "", lengthLabel(mvSeconds),
           ].filter(Boolean).join(" · ")}</span>
           {topic.trim() ? null : <button type="button" className="hv-picked-miss mk-miss" onClick={() => { const e = document.getElementById("fr-idea"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }}>{t("Still needed:")} {t(ownOn ? "Paste your lyrics first" : "Say what the song is about")} <span aria-hidden="true">↑</span></button>}
         </div>
@@ -7035,7 +7064,7 @@ export default function FilmStudio() {
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
       // (the owner, 2026-12-15: "better with a red outline and description for things that are missing preventing video from being generated")
-      const missing = [!topic.trim() ? t(room?.kind === "music" ? "Say what the song is about" : ideaStep === 2 ? "Type what happens (step 02)" : "Type what happens (step 03)") : "", (mvStage ? mvSet === "own:" : placeOwn !== null && !placeOwn.trim()) ? t("Describe your setting, or pick a place") : "", mvStage && songSource === "upload" && !filmSongUrl ? t("Choose a song file") : ""].filter(Boolean);
+      const missing = [!topic.trim() ? t(room?.kind === "music" ? (songSource === "upload" ? "Say what happens in the video" : "Say what the song is about") : ideaStep === 2 ? "Type what happens (step 02)" : "Type what happens (step 03)") : "", (mvStage ? mvSet === "own:" : placeOwn !== null && !placeOwn.trim()) ? t("Describe your setting, or pick a place") : "", mvStage && songSource === "upload" && !filmSongUrl ? t("Choose a song file") : ""].filter(Boolean);
       return (
       <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
@@ -7209,7 +7238,7 @@ export default function FilmStudio() {
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={mvTypes ? askMvType : leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}
             startLabel={mvStage ? (drawnReady || seeds && !roomMoved && (songSource === "upload" || wroteSet.current === mvSet) ? t("Open my video") : t("Make my video")) : undefined} startNote={mvStage ? t("Free. See every scene before you make the video") : undefined}
-            held={songOpen ? undefined : <p className="mk-next"><Ico n="lock" size={15} /><span>{t("Next: outfits, place and lyrics on screen. They open when you pick your song.")}</span></p>}
+            partsBar={mvTabs} held={mvHeld || undefined}
             words={mvStage && songSource === "write" ? roomWords : undefined} page={musicPage} songStep={roomSong}
             extras={roomExtras} engines={roomEngines} recap={roomRecap} lenStep={mvStage ? ideaStep + (studioSession ? 4 : 5) : roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
