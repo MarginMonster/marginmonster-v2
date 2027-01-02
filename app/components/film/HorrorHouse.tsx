@@ -90,7 +90,7 @@ export type HouseTeller = { id: string | null; faces: ReadonlyArray<RoomPickFace
 export type HouseParts = {
   SpecialDoor: ComponentType<{ scene: GenreScene; on: boolean; hot: boolean; calm: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
   /** (v2) Horror's hall over the genre's own photograph, and its templates under it — GenreHall.tsx */
-  GenreHall?: ComponentType<{ scene: GenreScene; title: string; hint?: readonly [string, string]; step?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
+  GenreHall?: ComponentType<{ lead?: boolean; scene: GenreScene; title: string; hint?: readonly [string, string]; step?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T }>;
   GenreComb?: ComponentType<{ scene: GenreScene; title: string; onTake: (item: SpecialItem) => void; onWing: () => void; t: T }>;
   SpecialWing: ComponentType<{ scene: GenreScene; topic: string; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; teller?: HouseTeller | null; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
   SceneLights: ComponentType<{ scene: GenreScene; plane: "set" | "cast"; calm: boolean; seen: boolean; flick: { current: (seq: ReadonlyArray<readonly [number, number]>) => void } }>;
@@ -282,7 +282,7 @@ const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for
 
 /** THE SHAPE AND THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "Shape needs built into the length slider and removed from the
  *  top steps. Also I don't see engine selection options here?"): who films it, then how sharp — two small picks, never six cards. */
-function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; t: T }) {
+export function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; t: T }) {
   const now = engines?.options.find((x) => x.key === engines.value) || null;
   const makers = engines ? [...new Set(engines.options.map((x) => x.maker))] : [];
   const sizes = now ? engines!.options.filter((x) => x.maker === now.maker).sort((a, b) => parseInt(a.res, 10) - parseInt(b.res, 10)) : [];
@@ -348,7 +348,7 @@ const MUSIC_TIPS = [
   "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
   "Say what the song is about in one line.",
   "Music Video is your artist singing. Lyric Video is the words on screen.",
-  "Pick the beat, the length and the shape right here. Start makes the song and its scenes, free.",
+  "Hear your song first, free. Change it until you love it, then set up the video.",
 ];
 /** EVERY ROOM'S OWN TIPS (the owner, 2026-12-29: "Every Helpurr cat help boxes with information should be section specific
  *  with genuinely useful tips"): what makes THIS kind of film come out well, said in the room that makes it. Between the
@@ -410,7 +410,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ held, startNote, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -445,6 +445,8 @@ export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, 
   onStart: () => void;
   /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
   startLabel?: string;
+  /** what pressing Start does, where the room says it itself */ startNote?: string;
+  /** (v2) WHAT STANDS IN PLACE OF THE STEPS AFTER THE SONG until there is one (the Music room — the owner, 2027-01-01: "get the song you want before progressing further to the rest") */ held?: ReactNode;
   /** A PAGE OF ITS OWN in place of the hall and its studio (the Music Video page — MusicPage.tsx): it is handed the house's own picker,
    *  films and length card, and draws the rest itself. Not given: the house as it was. */
   page?: (house: HousePage) => ReactNode;
@@ -1012,12 +1014,14 @@ export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, 
   //  film's — 2026-12-12)
   // (hv: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
-  const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f, j) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: addRole(j) }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
+  // (THE MUSIC ROOM'S THREE PLACES ARE ALWAYS THERE — the star's in the middle, a feature's either side: GenreHall.tsx → LEAD_SPOTS)
+  const mvItems = (): StageItem[] => [0, 1, 2].map((slot) => stageItems.find((it) => it.kind === "star" && it.slot === slot) || { key: `mv-add-${slot}`, kind: "add" as const, slot, face: null, role: slot ? "Add a feature" : "Add your star" });
+  const hallItems: StageItem[] = room.kind === "music" && v2 && casting && stars ? mvItems() : stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f, j) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null, role: addRole(j) }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : [];
   // (a TEMPLATE of the room's own builder — film-houses.ts "set" — is switched on by the page; the house only walks back to the studio)
   const takeSpecial = (item: SpecialItem) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); return; } onSpecial?.(item); if (item.go.kind === "set") { if (wing !== "studio") openWing("studio"); goTo("#fr-idea"); } };
   // (a GENRE's hall is Horror's, reskinned — GenreHall.tsx)
   const slideRoom = v2 && G?.GenreHall ? (
-    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
+    <G.GenreHall scene={scene!} title={name} hint={room.kind === "anime" ? ANIME_HINT : room.kind === "music" ? MUSIC_HINT : PICK_HINT} step={room.kind === "music" ? MUSIC_STEP : undefined} lead={room.kind === "music"} items={hallItems.filter((it) => it.kind !== "monster")} calm={calm} onOpen={openItem} onTemplates={special ? () => openWing(wing === "ff" ? "studio" : "ff") : null} t={t} />
   ) : hv ? (
     <hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={hallItems}
@@ -1315,7 +1319,7 @@ export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, 
               {/* (v2, a phone: THE CAST STAGE — one big turning figure at a time, swiped through, the monster's card after
                   them; its taps are the house's own: a person's file, the monster's tray, a place to add someone) */}
               {v2 && casting && stars ? (
-                <v2.CastStage calm={calm} t={t} active={file} items={stageItems} monsterHint={t(v2.shelf.steps.monster)} onOpen={openItem} />
+                <v2.CastStage calm={calm} t={t} active={file} lead={room.kind === "music"} items={room.kind === "music" ? hallItems : stageItems} monsterHint={t(v2.shelf.steps.monster)} onOpen={openItem} />
               ) : null}
             </div>
 
@@ -1352,7 +1356,7 @@ export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, 
                 <span className="fh-start-go">{PLAY}{startLabel || t("Start")}</span>
                 {total ? <span className="fh-total">{v2 && length?.free ? [t("Free right now"), ...total.split(" · ").slice(1)].join(" · ") : total}</span> : null}
                 {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
-                <small>{startLabel ? t("Free. Hear it before you make the video") : v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
+                <small>{startNote ? startNote : startLabel ? t("Free. Hear it before you make the video") : v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
               </button>
             </div>);
             /* (v2: THEIR HORROR FILMS, at the page's foot — the owner, 2026-12-10: "doesn't need a tab button… potentially at
@@ -1371,6 +1375,7 @@ export function FilmHouse({ page, songStep, startLabel, words, spoken, engines, 
                  {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
                </div>
              ) : null;
+             if (held) return <>{held}{shelfFilms}</>;
              return shelfFilms || opts || lenLast ? <>{opts}{lenLast}{v2 ? recap : null}{bar}{shelfFilms}</> : bar; })()}
           </div>
         ) : wing === "ff" && G && special ? (

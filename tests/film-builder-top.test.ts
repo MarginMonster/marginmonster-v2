@@ -185,7 +185,7 @@ test("an EMPTY box never reaches the writer: Write, Write-and-draw and Generate 
   assert.ok(guard.includes("box.scrollIntoView({ block: \"center\", behavior: reduce ? \"auto\" : \"smooth\" });") && guard.includes("box.focus({ preventScroll: true });"));
   assert.ok(guard.includes("return true;"));
   // "Write the dialogue" (and the board's "Rewrite all", which goes through the same function)
-  const write = between(ui, "const writeTreatment = () => {", "treatmentFetcher.submit(");
+  const write = between(ui, "const writeTreatment = (_e?: unknown, songWords?: string) => {", "treatmentFetcher.submit(");
   assert.ok(write.includes("if (noIdeaYet()) return;\n    sentTopic.current = topic;\n"));
   // "Write it and draw it" (a told story): asked BEFORE the chain starts and before a storyboard is let go
   const make = between(ui, "const makeStoryboard = () => {", "writeTreatment();\n  };");
@@ -242,7 +242,7 @@ test("RUN: when the server wrote from a dealt starter, the box holds it — and 
 });
 
 test("the nudge comes back: the box is filled with it once, while the box is what was sent — and it is not a 'new idea'", () => {
-  assert.ok(ui.includes("type Treatment = { title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number; /** Narrated's own format, and its facts */ tell?: Tell };"));
+  assert.ok(ui.includes("type Treatment = { /** a music video's cast: outfit and manner (mv-looks.ts) */ looks?: import(\"../lib/mv-looks\").MvLook[]; title?: string; scenes: Scene[]; musicMood: string; cast?: string[]; nudge?: string; /** the length an acted (lean) script was written to, in seconds */ targetSeconds?: number; /** Narrated's own format, and its facts */ tell?: Tell };"));
   const fx = between(ui, "// THE NUDGE COMES BACK (nudgeFill)", "}, [treatmentFetcher.data]);");
   assert.ok(fx.includes("if (!tr2?.nudge || !tr2.scenes?.length || topic !== sentTopic.current) return;"), "typed since it was sent: the box is theirs");
   assert.ok(fx.includes("const fill = nudgeFill(t(tr2.nudge), tr2.nudge, sentTopic.current);") && fx.includes("nudgeFilled.current = fill;\n    setTopic(fill);"));

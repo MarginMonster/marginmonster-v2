@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Ico } from "../../lib/icons";
 import { useT } from "../../lib/ui-lang";
 import { beatShown } from "../../lib/mv-own-song";
+import { WritersRoom } from "./WritersRoom";
 
 export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean; kept?: number[] };
 type Treat = { title?: string; musicMood: string; scenes: Array<{ visual: string; caption?: string }> };
@@ -14,7 +15,7 @@ const ROUTE = "/api/mv-song";
 const ASK_MS = 3000;
 
 /** One song being made: asked for, followed by its ticket, and handed back with the words it was sung from. */
-export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: T) => void) {
+export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: T) => void, onTicket?: (job: string) => void) {
   const [song, setSong] = useState<SongMade | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,22 +23,28 @@ export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: 
   // (every ask has a number: an answer to one that was dropped — another idea, another star — changes nothing)
   const turn = useRef(0);
   const made = useRef(onMade); made.current = onMade;
+  const told = useRef(onTicket); told.current = onTicket;
   const stop = () => { turn.current++; setBusy(false); };
   useEffect(() => () => { turn.current++; }, []);
-  const make = async (fields: Record<string, string>) => {
+  /** `ask` is what to sing — or the ticket of a song already being sung (the page was left, and is back) */
+  const run = async (ask: Record<string, string> | string, since0 = Date.now()) => {
     const my = ++turn.current;
     const mine = () => turn.current === my;
-    setBusy(true); setError(""); setSince(Date.now());
+    setBusy(true); setError(""); setSince(since0);
     const fail = (m?: string) => { if (mine()) { setBusy(false); setError(m || "We couldn't sing it this time. Try again in a moment."); } };
     try {
-      const body = new FormData();
-      for (const [k, v] of Object.entries(fields)) body.append(k, v);
-      const first = (await (await fetch(ROUTE, { method: "POST", body, credentials: "include" })).json().catch(() => ({}))) as { job?: string; error?: string };
+      let first: { job?: string; error?: string } = { job: typeof ask === "string" ? ask : undefined };
+      if (typeof ask !== "string") {
+        const body = new FormData();
+        for (const [k, v] of Object.entries(ask)) body.append(k, v);
+        first = (await (await fetch(ROUTE, { method: "POST", body, credentials: "include" })).json().catch(() => ({}))) as { job?: string; error?: string };
+      }
       if (!mine()) return;
       if (!first.job) return fail(first.error);
+      told.current?.(first.job);
       let missed = 0;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, ASK_MS));
+      for (let n = 0; ; n++) {
+        await new Promise((r) => setTimeout(r, n || typeof ask !== "string" ? ASK_MS : 300));
         if (!mine()) return;
         let a: Answer<T>;
         // (a phone that slept or lost its signal asks again: the song is being made on the server either way)
@@ -52,7 +59,7 @@ export function useSongJob<T extends Treat>(onMade: (song: SongMade, treatment: 
       }
     } catch { fail(); }
   };
-  return { song, busy, error, since, make, stop, adopt: (s: SongMade) => { stop(); setError(""); setSong(s); }, clear: () => { stop(); setSong(null); setError(""); } };
+  return { song, busy, error, since, make: (fields: Record<string, string>) => run(fields), follow: (job: string, since0?: number) => run(job, since0), stop, adopt: (s: SongMade) => { stop(); setError(""); setSong(s); }, clear: () => { stop(); setSong(null); setError(""); } };
 }
 
 const clock = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -107,10 +114,12 @@ export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; ti
 
 const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) => (s.caption || "").split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean);
 
-export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using }: {
+export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew }: {
   treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
   /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
   onMake: (change?: { beat?: string; words?: string }) => void; onUse: () => void; using: boolean;
+  /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
+  /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
 }) {
   const t = useT();
   const [edit, setEdit] = useState<"" | "beat" | "words">("");
@@ -125,15 +134,31 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   const shownBeat = beatShown(treatment?.musicMood);
   const secs = job.busy && job.since ? Math.max(0, Math.round((now - job.since) / 1000)) : 0;
   const ready = !!job.song && !job.busy;
-  return (
-    <section className="sgs" aria-live="polite" aria-busy={writing || job.busy}>
+  if (ready && yes && !edit) return (
+    <section className="sgs is-room is-yes">
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
+      <SongPlayer slim url={job.song!.url} title={treatment?.title || t("Your song")} sub={t("Your video uses this exact song.")} seconds={job.song!.seconds} />
+      <div className="sgs-two">
+        <button type="button" onClick={() => setEdit("beat")}>{t("Change the song")}</button>
+        <button type="button" onClick={onNew}>{t("Start a new song")}</button>
+      </div>
+    </section>
+  );
+  // (the cat's loading screens, as the other movies have — the owner, 2027-01-01: "with the badass cat loading screens")
+  const waits = writing || job.busy;
+  return (
+    <section className={`sgs${room ? " is-room" : ""}`} aria-live="polite" aria-busy={writing || job.busy}>
+      <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
+      {waits ? <>
+        <WritersRoom t={t} writing at={writing ? 0 : secs} mode={writing ? "words" : newVoice ? "voice" : "song"} onWrite={() => onMake()} error={null} />
+        <p className="sgs-note">{t("You can leave this page. We keep going, and your song is right here when you come back.")}</p>
+      </> : <>
       <h2>{ready ? t("Here's your song") : writing ? t("Writing your words") : job.busy ? t("Singing your song") : t("Your words are ready")}</h2>
       <p className="sgs-sub">{ready ? t("Love it first. Then we film it.") : writing ? t("This takes about a minute.") : job.busy ? (newVoice ? t("A minute or two. The first song in a new voice takes about 8 more.") : t("A minute or two. Read along while you wait.")) : t("Hear it before we film anything.")}</p>
 
       {ready ? <SongPlayer url={job.song!.url} title={treatment?.title || t("Your song")} sub={genreLabel} seconds={job.song!.seconds} />
         : <div className="sgs-wait"><span className={`sgs-eq${writing || job.busy ? " is-on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></span><b>{treatment?.title || t("Your song")}</b>{job.busy ? <small>{clock(secs)}</small> : null}</div>}
-      {job.busy ? <p className="sgs-note">{t("You can leave this page. Your song lands in your Archive, under Music.")}</p> : null}
+      </>}
       {job.error ? <p className="sgs-err" role="alert">{t(job.error)}</p> : null}
 
       {ready && !edit ? <div className="sgs-two">
@@ -154,61 +179,69 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
 
       {!edit && lines.length ? <div className="sgs-ly" tabIndex={0} role="group" aria-label={t("The words")}>{lines.map((l, i) => <p key={i}>{l}</p>)}</div> : null}
       {ready && !edit ? <>
-        <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{t("Use this song, make the video")}</button>
-        <p className="sgs-note">{t("Your video uses this exact song. Next you see every scene, free.")}</p>
-        <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a></p>
+        <button type="button" className="sgs-go" onClick={onUse} disabled={using}>{room ? <><Ico n="check" size={18} /> {t("Use this song")}</> : t("Use this song, make the video")}</button>
+        <p className="sgs-note">{room ? t("Next you set up the video: outfits, place and engine.") : t("Your video uses this exact song. Next you see every scene, free.")}</p>
+        <p className="sgs-note">{t("Saved in your Archive, under Music.")} <a href="/web/archive?tab=music">{t("Open it")}</a>{onNew ? <> · <button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></> : null}</p>
       </> : !writing && !job.busy && treatment ? <button type="button" className="sgs-go" onClick={() => onMake()}><Ico n="music" size={17} /> {job.error ? t("Try again") : t("Make my song")}</button> : null}
     </section>
   );
 }
 
+// (every rule from :root: inside a room, the room's own `.fh button` and `.fh p` are stronger than one class)
 const SONG_CSS = `
-.sgs{--g:#0C7A46;--ink:#14201A;--ink2:#4A554E;--ln:#DDD5BF;max-width:560px;margin:0 auto 22px;background:#FFFDF7;color:var(--ink);border-radius:24px;padding:22px 20px 24px;box-shadow:0 18px 40px -26px rgba(20,32,26,.45);font-family:inherit;}
-.sgs h2{margin:0;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.4px;color:var(--ink);text-wrap:balance;}
-.sgs-sub{margin:6px 0 16px;font-size:14.5px;line-height:1.45;color:var(--ink2);}
-.sgs-pl{background:#14201A;color:#FFFDF7;border-radius:20px;padding:18px;}
-.sgs-pl-r{display:flex;align-items:center;gap:14px;}
-.sgs-play{flex:none;width:58px;height:58px;border:0;border-radius:50%;background:#F5C518;color:#14201A;display:grid;place-items:center;cursor:pointer;transition:transform .15s ease;}
-.sgs-play{padding:0;}
-.sgs-play svg{display:block;width:30px;height:30px;}
-.sgs-pl.is-slim .sgs-play svg{width:24px;height:24px;}
-.sgs-play:active{transform:scale(.95);}
-.sgs-pl-tx{min-width:0;}
-.sgs-pl-tx b{display:block;font-size:18px;line-height:1.25;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
-.sgs-pl-tx small{font-size:13px;color:#C9D2CB;}
-.sgs-wave{position:relative;height:48px;margin-top:16px;}
-.sgs-bars{position:absolute;inset:0;display:flex;align-items:center;gap:3px;}
-.sgs-bars i{flex:1;border-radius:3px;background:#56645B;}
-.sgs-bars i.on{background:#F5C518;}
-.sgs-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
-.sgs-wave input:focus-visible{opacity:1;background:transparent;accent-color:#F5C518;}
-.sgs-tm{display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
-.sgs-pl.is-slim{max-width:560px;margin:0 auto 16px;padding:12px 14px;border-radius:16px;}
-.sgs-pl.is-slim .sgs-play{width:44px;height:44px;}
-.sgs-pl.is-slim .sgs-wave{height:26px;margin-top:10px;}
-.sgs-pl.is-slim .sgs-pl-tx b{font-size:15.5px;}
-.sgs-wait{display:flex;align-items:center;gap:14px;background:#14201A;color:#FFFDF7;border-radius:20px;padding:20px 18px;}
-.sgs-wait b{flex:1;min-width:0;font-size:17px;line-height:1.3;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
-.sgs-wait small{font-size:13.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
-.sgs-eq{display:flex;align-items:center;gap:4px;height:34px;flex:none;}
-.sgs-eq i{width:5px;height:30%;border-radius:4px;background:#F5C518;}
-.sgs-eq.is-on i{animation:sgsEq 1.1s ease-in-out infinite;}
-.sgs-eq i:nth-child(2){animation-delay:.18s!important;}.sgs-eq i:nth-child(3){animation-delay:.42s!important;}.sgs-eq i:nth-child(4){animation-delay:.1s!important;}.sgs-eq i:nth-child(5){animation-delay:.3s!important;}
+:root .sgs{--g:#0C7A46;--ink:#14201A;--ink2:#4A554E;--ln:#DDD5BF;max-width:560px;margin:0 auto 22px;background:#FFFDF7;color:var(--ink);border-radius:24px;padding:22px 20px 24px;box-shadow:0 18px 40px -26px rgba(20,32,26,.45);font-family:inherit;}
+:root .sgs h2{margin:0;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.4px;color:var(--ink);text-wrap:balance;}
+:root .sgs-sub{margin:6px 0 16px;font-size:14.5px;line-height:1.45;color:var(--ink2);}
+:root .sgs-pl{background:#14201A;color:#FFFDF7;border-radius:20px;padding:18px;}
+:root .sgs-pl-r{display:flex;align-items:center;gap:14px;}
+:root .sgs-play{flex:none;width:58px;height:58px;border:0;border-radius:50%;background:#F5C518;color:#14201A;display:grid;place-items:center;cursor:pointer;transition:transform .15s ease;}
+:root .sgs-play{padding:0;}
+:root .sgs-play svg{display:block;width:30px;height:30px;}
+:root .sgs-pl.is-slim .sgs-play svg{width:24px;height:24px;}
+:root .sgs-play:active{transform:scale(.95);}
+:root .sgs-pl-tx{min-width:0;}
+:root .sgs-pl-tx b{display:block;font-size:18px;line-height:1.25;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
+:root .sgs-pl-tx small{font-size:13px;color:#C9D2CB;}
+:root .sgs-wave{position:relative;height:48px;margin-top:16px;}
+:root .sgs-bars{position:absolute;inset:0;display:flex;align-items:center;gap:3px;}
+:root .sgs-bars i{flex:1;border-radius:3px;background:#56645B;}
+:root .sgs-bars i.on{background:#F5C518;}
+:root .sgs-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+:root .sgs-wave input:focus-visible{opacity:1;background:transparent;accent-color:#F5C518;}
+:root .sgs-tm{display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
+:root .sgs-pl.is-slim{max-width:560px;margin:0 auto 16px;padding:12px 14px;border-radius:16px;}
+:root .sgs-pl.is-slim .sgs-play{width:44px;height:44px;}
+:root .sgs-pl.is-slim .sgs-wave{height:26px;margin-top:10px;}
+:root .sgs-pl.is-slim .sgs-pl-tx b{font-size:15.5px;}
+:root .sgs-wait{display:flex;align-items:center;gap:14px;background:#14201A;color:#FFFDF7;border-radius:20px;padding:20px 18px;}
+:root .sgs-wait b{flex:1;min-width:0;font-size:17px;line-height:1.3;font-weight:700;color:#FFFDF7;overflow-wrap:anywhere;}
+:root .sgs-wait small{font-size:13.5px;color:#C9D2CB;font-variant-numeric:tabular-nums;}
+:root .sgs-eq{display:flex;align-items:center;gap:4px;height:34px;flex:none;}
+:root .sgs-eq i{width:5px;height:30%;border-radius:4px;background:#F5C518;}
+:root .sgs-eq.is-on i{animation:sgsEq 1.1s ease-in-out infinite;}
+:root .sgs-eq i:nth-child(2){animation-delay:.18s!important;}:root .sgs-eq i:nth-child(3){animation-delay:.42s!important;}:root .sgs-eq i:nth-child(4){animation-delay:.1s!important;}:root .sgs-eq i:nth-child(5){animation-delay:.3s!important;}
 @keyframes sgsEq{0%,100%{height:24%}50%{height:96%}}
-.sgs-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
-.sgs-two button{min-height:48px;padding:10px 8px;border:1.5px solid var(--ln);border-radius:14px;background:#fff;color:var(--ink);font-family:inherit;font-size:14.5px;font-weight:600;line-height:1.25;cursor:pointer;}
-.sgs-two button.is-go{background:var(--g);border-color:var(--g);color:#fff;}
-.sgs button:disabled{opacity:.5;cursor:default;}
-.sgs button:focus-visible,.sgs textarea:focus-visible,.sgs-ly:focus-visible{outline:3px solid rgba(12,122,70,.45);outline-offset:2px;}
-.sgs-edit{margin-top:14px;}
-.sgs-edit label{display:block;font-size:15px;font-weight:700;margin-bottom:6px;}
-.sgs-was{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--ink2);}
-.sgs-edit textarea{display:block;width:100%;box-sizing:border-box;border:1.5px solid var(--ln);border-radius:16px;background:#fff;color:var(--ink);padding:13px 14px;font-family:inherit;font-size:16px;line-height:1.55;resize:vertical;}
-.sgs-ly{margin-top:16px;max-height:230px;overflow:auto;font-size:15px;line-height:1.5;color:var(--ink2);border-radius:10px;}
-.sgs-ly p{margin:0 0 5px;}
-.sgs-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:var(--g);color:#fff;font-family:inherit;font-size:16.5px;font-weight:700;cursor:pointer;}
-.sgs-note{margin:10px 0 0;text-align:center;font-size:13px;color:var(--ink2);}
-.sgs-note a{color:var(--g);font-weight:600;}
-.sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
-@media (prefers-reduced-motion:reduce){.sgs-eq.is-on i{animation:none;height:60%;}}
+:root .sgs-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+:root .sgs-two button,:root .sgs .sgs-go{text-align:center;}
+:root .sgs-two button{min-height:48px;padding:10px 8px;border:1.5px solid var(--ln);border-radius:14px;background:#fff;color:var(--ink);font-family:inherit;font-size:14.5px;font-weight:600;line-height:1.25;cursor:pointer;}
+:root .sgs-two button.is-go{background:var(--g);border-color:var(--g);color:#fff;}
+:root .sgs button:disabled{opacity:.5;cursor:default;}
+:root .sgs button:focus-visible,:root .sgs textarea:focus-visible,:root .sgs-ly:focus-visible{outline:3px solid rgba(12,122,70,.45);outline-offset:2px;}
+:root .sgs-edit{margin-top:14px;}
+:root .sgs-edit label{display:block;font-size:15px;font-weight:700;margin-bottom:6px;}
+:root .sgs-was{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--ink2);}
+:root .sgs-edit textarea{display:block;width:100%;box-sizing:border-box;border:1.5px solid var(--ln);border-radius:16px;background:#fff;color:var(--ink);padding:13px 14px;font-family:inherit;font-size:16px;line-height:1.55;resize:vertical;}
+:root .sgs-ly{margin-top:16px;max-height:230px;overflow:auto;font-size:15px;line-height:1.5;color:var(--ink2);border-radius:10px;}
+:root .sgs-ly p{margin:0 0 5px;}
+:root .sgs-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:var(--g);color:#fff;font-family:inherit;font-size:16.5px;font-weight:700;cursor:pointer;}
+:root .sgs-note{margin:10px 0 0;text-align:center;font-size:13px;color:var(--ink2);}
+:root .sgs-note a{color:var(--g);font-weight:600;}
+:root .sgs.is-room{max-width:none;margin:14px 0 0;padding:18px 18px 20px;box-shadow:0 0 0 1.5px #D7DCCB;border-radius:18px;}
+:root .sgs.is-room.is-yes{padding:14px;box-shadow:0 0 0 2px #0C7A46;}
+:root .sgs.is-room .sgs-pl.is-slim{max-width:none;margin:0;}
+:root .sgs .wr+.sgs-note{margin-top:14px;text-wrap:balance;}
+:root .sgs .wr-room{padding:0;border:0;background:transparent;}
+:root .sgs-new{border:0;background:none;padding:12px 2px;margin:-12px 0;color:var(--g);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;}
+:root .sgs-err{margin:12px 0 0;font-size:14px;line-height:1.45;color:#A3261B;}
+@media (prefers-reduced-motion:reduce){:root .sgs-eq.is-on i{animation:none;height:60%;}}
 `;

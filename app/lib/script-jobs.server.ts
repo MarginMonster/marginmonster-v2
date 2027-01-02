@@ -22,7 +22,9 @@ import path from "node:path";
 
 export type ScriptJobState = "waiting" | "writing" | "done" | "failed" | "lost" | "none";
 export type ScriptJobAnswer = { id: string; state: ScriptJobState; payload?: unknown; ahead?: number; secs?: number };
-type Rec = { id: string; shopId: string; kind: string; state: "waiting" | "writing" | "done" | "failed"; at: number; doneAt?: number; payload?: unknown };
+type Rec = { id: string; shopId: string; kind: string; state: "waiting" | "writing" | "done" | "failed"; at: number; doneAt?: number; payload?: unknown; /** a song on its way, as the Archive shows it */ song?: SongShown };
+/** what of a song this job makes, and what it is called so far */
+export type SongShown = { part: "words" | "song"; title: string };
 
 const DIR = () => path.join(process.cwd(), "data", "script-jobs");
 const KEEP_MS = 24 * 60 * 60 * 1000;
@@ -70,11 +72,11 @@ export const scriptJobsBusy = (): { running: number; waiting: number } => ({ run
 
 /** START a script. `run` is the very work the open request did, returning the very Response it returned;
  *  `failed` is what the page is told if it throws. Returns the ticket. */
-export function startScriptJob(shopId: string, kind: string, run: () => Promise<Response>, failed: unknown, lane: ScriptLane = "script"): string {
+export function startScriptJob(shopId: string, kind: string, run: () => Promise<Response>, failed: unknown, lane: ScriptLane = "script", song?: SongShown): string {
   const L = lanes[lane];
   const mine = [...live.values()].filter((r) => r.shopId === shopId && (r.kind === "song") === (lane === "song") && (r.state === "waiting" || r.state === "writing")).sort((a, b) => b.at - a.at);
   if (mine.length >= (lane === "song" ? 1 : SCRIPTS_PER_SHOP)) return mine[0].id;
-  const rec: Rec = { id: crypto.randomBytes(12).toString("hex"), shopId, kind, state: "waiting", at: Date.now() };
+  const rec: Rec = { id: crypto.randomBytes(12).toString("hex"), shopId, kind, state: "waiting", at: Date.now(), ...(song ? { song } : {}) };
   live.set(rec.id, rec);
   save(rec);
   prune();
@@ -101,6 +103,11 @@ export function startScriptJob(shopId: string, kind: string, run: () => Promise<
   };
   if (L.running < (lane === "song" ? SONG_SLOTS : scriptSlots())) go(); else L.line.push({ id: rec.id, go });
   return rec.id;
+}
+
+/** THE SONGS BEING MADE for an account right now (the owner, 2027-01-01: "nothing in archive shows loading"). */
+export function songsBeingMade(shopId: string): Array<{ id: string; part: "words" | "song"; title: string; secs: number; waiting: boolean }> {
+  return [...live.values()].filter((r) => r.shopId === shopId && r.song && (r.state === "waiting" || r.state === "writing")).map((r) => ({ id: r.id, ...r.song!, secs: Math.round((Date.now() - r.at) / 1000), waiting: r.state === "waiting" }));
 }
 
 /** HOW IT IS COMING ON — for the account that asked, and nobody else. */

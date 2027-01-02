@@ -318,7 +318,7 @@ test("the cream cards are kept (\"the Admit one light cream card over the dark i
   const mv = ui.slice(ui.indexOf("{tmpl?.lipSyncSinger && (\n        <div className={`mm${songStage"), ui.indexOf("{/* The classic long-form flow"));
   assert.ok(mv.length > 2000 && mv.includes("<div className=\"mm-preview\">\n              <div className=\"fs-treat\">"));
   assert.ok(mv.includes("          {treatmentFetcher.data?.error && <p className=\"fs-err\">{treatmentFetcher.data.error}</p>}\n\n"));
-  assert.ok(mv.includes("          {storyboard(true, undefined, true)}\n"));
+  assert.ok(mv.includes("          {mvTidy && !seeds ? null : storyboard(true, undefined, true)}\n"));
   assert.ok(ui.includes("<div className=\"fs-card fs-narr\">") && ui.includes("return (\n    <div className=\"mm-storyboard\">"));
   // in the dark a Next-episode card is a cream card too — the lobby ticket's own paper, its own ink
   const lobby = read("app", "components", "AuthLobby.tsx");

@@ -54,12 +54,12 @@ test("a kept song goes to the job of the account that made it, sung as it was he
 test("no picture is drawn before the song is said yes to, and a brought song skips the step", () => {
   const page = read("app/routes/web.film.tsx");
   assert.ok(page.includes('const songFirst = !!tmpl?.lipSyncSinger && songSource === "write";'));
-  assert.ok(page.includes("if (songFirst) askSong(tr2); else firePreviewScenes(tr2);") && page.includes("if (songFirst && !songJob.song) askSong(treatment); else previewScenes();"));
+  assert.ok(page.includes("else if (songFirst) askSong(tr2);") && page.includes("if (songFirst && !songJob.song) askSong(treatment); else if (songFirst && mvTidy && wroteSet.current !== mvSet) rewriteScenes(); else previewScenes();"));
   assert.ok(page.includes("onUse={() => previewScenes()}") && page.includes(".mm.is-song > :not(.sgs){display:none!important;}"));
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes("x.caption = ownCaps[i];") && eng.includes("!fullSong && !ownCaps"), "the writer cannot change a word of theirs");
   const route = read("app/routes/api.mv-song.tsx");
-  assert.ok(route.includes("songOnly: true") && route.includes("mayMakeSong(shop.id)") && route.includes('}, { error: FAILED }, "song");'));
+  assert.ok(route.includes("songOnly: true") && route.includes("mayMakeSong(shop.id)") && route.includes('}, { error: FAILED }, "song", { part: "song", title: str(sent.title, 120) });'));
   assert.ok(!/artistVoiceId:\s*str\(|voiceId.*form\.get/.test(route), "whose voice is never the page's word");
 });
 
@@ -81,7 +81,7 @@ test("a room that was changed makes a new song, never the old video", () => {
   assert.match(ui, /if \(!roomMoved \|\| songSource !== "write"\) return;\s+setSeeds\(null\); setTreatment\(null\); songJob\.clear\(\)/);
   assert.ok(ui.includes('seeds && !roomMoved ? t("Open my video") : t("Make my song")'));
   const sig = ui.slice(ui.indexOf("const roomIs = "), ui.indexOf("const madeFrom"));
-  for (const k of ["topic", "filmGenre", "mvSeconds", "mvSet", "mvStyle", "mvSound", "ownText", "artistPick", "castExtra", "featPick"]) assert.ok(sig.includes(k), k);
+  for (const k of ["topic", "filmGenre", "mvSeconds", "mvStyle", "mvSound", "ownText", "artistPick", "castExtra", "featPick"]) assert.ok(sig.includes(k), k);
 });
 
 test("the small player brings its own look: over the storyboard nothing else does", () => {

@@ -12,19 +12,21 @@ import { HallCast, type StageItem } from "./HorrorHallV2";
 type T = (source: string, params?: Record<string, string | number>) => string;
 /** the cast evenly across the whole room: there is no creature's side to keep clear */
 const SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [35, 65], 3: [20, 50, 80] };
+/** A MUSIC VIDEO'S STAGE: the star in the middle, a feature either side (the owner, 2027-01-01: "Star should be center place features to the side") */
+const LEAD_SPOTS: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [50], 2: [50, 80], 3: [50, 20, 80] };
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
-export function GenreHall({ scene, title, hint, step, items, calm, onOpen, onTemplates, t }: {
-  scene: GenreScene; title: string; /** the step line over the people standing there, where it is not "your cast" (the music room) */ step?: readonly [string, string]; /** what to do first, where nobody stands in the hall to be changed */ hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
+export function GenreHall({ scene, title, hint, step, lead, items, calm, onOpen, onTemplates, t }: {
+  /** the first of them stands in the middle */ lead?: boolean; scene: GenreScene; title: string; /** the step line over the people standing there, where it is not "your cast" (the music room) */ step?: readonly [string, string]; /** what to do first, where nobody stands in the hall to be changed */ hint?: readonly [string, string]; items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; onTemplates: (() => void) | null; t: T;
 }) {
   const first = scene.special?.items.find((i) => i.still);
   return (
-    <div className="hv-sh is-genre" style={{ ["--glow" as string]: scene.glow } as CSSProperties}>
+    <div className={`hv-sh is-genre${lead ? " is-lead" : ""}`} style={{ ["--glow" as string]: scene.glow } as CSSProperties}>
       <style dangerouslySetInnerHTML={{ __html: GENRE_HALL_CSS }} />
       <div className="hv-sh-plate">
         <img className="hv-sh-pic" src={scene.set.still} alt="" draggable={false} decoding="async" />
         <i className="hv-sh-glow" aria-hidden="true" />
-        <HallCast items={items} calm={calm} onOpen={onOpen} xs={SPOTS} words={step} t={t} />
+        <HallCast items={items} calm={calm} onOpen={onOpen} xs={lead ? LEAD_SPOTS : SPOTS} bySlot={lead} words={step} t={t} />
         {!items.length && hint ? <p className="hv-step1"><b>{t(hint[0])}</b><span>{t(hint[1])}</span></p> : null}
       </div>
       {onTemplates && scene.special ? (
@@ -68,6 +70,7 @@ const GENRE_HALL_CSS = `
 .fh.is-v2 .is-genre .hv-hc-refl{display:none !important;}
 /* BIGGER PEOPLE on a computer (the owner, 2027-01-01: "on desktop we can definitely make the avatars bigger to be seen easier here") */
 /* …and the "Step 1" note never stands on a face: an empty stage keeps its people below it, and once somebody is cast it has done its job */
+.fh.is-v2 .is-lead .hv-hallcast:has(.hv-hc[data-slot="0"]:not(.is-add)) .hv-step1{display:none;}
 @media(min-width:1024px){
 .fh.is-v2 .is-genre .hv-hc{height:calc(var(--th)*1.18);}
 .fh.is-v2 .is-genre .hv-hallcast:has(.hv-hc:not(.is-add)) .hv-hc{height:calc(var(--th)*1.38);}

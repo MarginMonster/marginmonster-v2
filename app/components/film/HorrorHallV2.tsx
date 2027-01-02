@@ -136,13 +136,13 @@ export type StageItem = { key: string; kind: "star" | "add" | "monster"; slot: n
  *  kit's frames; anybody else's portrait is a card that turns slowly in depth, with a crisp light rim and a reflection.
  *  More than three: the row scrolls (‹ ›). A place to add someone is a small button under the row. Less motion: all still.
  *  A tap is the house's: a person's file, the monster's tray, the tray for a place to add someone. */
-export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }: { items: ReadonlyArray<StageItem>; calm: boolean; active?: number | null; /** the shelf's monster line */ monsterHint?: string; onOpen: (it: StageItem) => void; t: T }) {
+export function CastStage({ lead, items, calm, active = null, monsterHint, onOpen, t }: { /** the first of three stands in the middle, every empty place shown (the music room's star and features) */ lead?: boolean; items: ReadonlyArray<StageItem>; calm: boolean; active?: number | null; /** the shelf's monster line */ monsterHint?: string; onOpen: (it: StageItem) => void; t: T }) {
   const row = useRef<HTMLDivElement | null>(null);
   // (the row — the owner, 2026-12-10: "we did have three cast slots + monster": up to THREE people — the ones in the
   //  film, and while there is room a "+ Add someone" tile as the next — and the monster, all four side by side)
   const people = items.filter((it) => it.kind === "star");
   const addSlot = items.find((it) => it.kind === "add") || null;
-  const tiles = [...people.slice(0, 3), ...(addSlot && people.length < 3 ? [addSlot] : []), ...items.filter((it) => it.kind === "monster")];
+  const tiles = lead ? [...people, ...items.filter((it) => it.kind === "add")].slice(0, 3).sort((a, b) => Number(a.slot) - Number(b.slot)) : [...people.slice(0, 3), ...(addSlot && people.length < 3 ? [addSlot] : []), ...items.filter((it) => it.kind === "monster")];
   const n = tiles.length;
   // (more than four — more than three people: the row scrolls, a tile at a time, ‹ › for those who do not swipe)
   const many = n > 4;
@@ -166,7 +166,7 @@ export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }
           const sub = it.kind === "add" ? t("Your avatars or ours") : it.kind === "monster" ? (f ? t("Tap to change") : monsterHint || t("Tap to change")) : it.ours ? t("Recommended — tap to change") : t("Tap to change");
           const pic = f?.img || "";
           return (
-            <button type="button" key={it.key} data-slot={it.slot} className={`hv-slide is-${it.kind}${kit ? " is-turn" : pic ? " is-bust" : ""}`} aria-label={`${name} — ${sub}`} onClick={() => onOpen(it)} style={{ ["--i" as string]: i } as CSSProperties}>
+            <button type="button" key={it.key} data-slot={it.slot} className={`hv-slide is-${it.kind}${kit ? " is-turn" : pic ? " is-bust" : ""}`} aria-label={`${name} — ${sub}`} onClick={() => onOpen(it)} style={{ ["--i" as string]: i, ...(lead && tiles.length === 3 ? { order: [2, 1, 3][i] } : {}) } as CSSProperties}>
               <span className="hv-slide-frame" aria-hidden="true">
                 <i className="hv-pad" />
                 {/* anybody with a kit TURNS on its frames, full-body; somebody with none is their portrait as a bust on a base */}
@@ -410,7 +410,7 @@ function inkFade(rp: HTMLElement, tall: boolean, to: 0 | 1): Animation[] {
   return [...rp.querySelectorAll<HTMLElement>(".hv-rb-ink")].flatMap((el) =>
     typeof el.animate === "function" ? [el.animate([{ opacity: 1 - to }, { opacity: to }], { duration: inkMs(tall), easing: "linear", fill: "forwards" })] : []);
 }
-export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: { /** the step line's own two sentences, where the hall is not a film's cast (the music room: an artist) */ words?: readonly [string, string]; /** where the 1, 2 or 3 of them stand across the picture (a genre's hall — GenreHall.tsx); none: Horror's own places */ xs?: Readonly<Record<number, ReadonlyArray<number>>>; items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
+export function HallCast({ bySlot, items, monster = null, calm, onOpen, xs, words, t }: { /** each stands at their OWN place whoever else is there (the music room: place 0 is the star's, in the middle) */ bySlot?: boolean; /** the step line's own two sentences, where the hall is not a film's cast (the music room: an artist) */ words?: readonly [string, string]; /** where the 1, 2 or 3 of them stand across the picture (a genre's hall — GenreHall.tsx); none: Horror's own places */ xs?: Readonly<Record<number, ReadonlyArray<number>>>; items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
   // (UNDER THE POINTER — the owner, 2026-12-12: "on hover they spin fast and center to face camera": the one pointed at
   //  goes quickly round to its front and holds there; it turns on again when the pointer leaves)
   const [hot, setHot] = useState<string | null>(null);
@@ -457,7 +457,7 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: 
         // (anybody with a kit — stock or their own — stands full-body and turns; nobody is a floating frame)
         const kit = f.spin || null;
         const pic = f.img || "";
-        const style = { ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties;
+        const style = { ...at(bySlot && typeof it.slot === "number" && it.slot < n ? it.slot : i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties;
         // (the ride flies PAST them: the cast, all on the left, go off left — and come back in from there)
         const fly = { "data-fly": "l", "data-tfly": "l" };
         const body = (
@@ -479,7 +479,7 @@ export function HallCast({ items, monster = null, calm, onOpen, xs, words, t }: 
       {adds.map((it, j) => {
         const i = people.length + j;
         return (
-          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc is-add${j ? " is-opt" : ""}`} style={{ ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties} data-fly="l" data-tfly="l"
+          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc is-add${j ? " is-opt" : ""}`} style={{ ...at(bySlot && typeof it.slot === "number" && it.slot < n ? it.slot : i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties} data-fly="l" data-tfly="l"
             aria-label={it.role ? t(it.role) : j ? t("Add cast (optional)") : t("Add cast")} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true"><i className="hv-hc-ripple" />{ADD_FIG}</span>
             <i className="hv-hc-hit" aria-hidden="true" />

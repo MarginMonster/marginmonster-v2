@@ -1,0 +1,56 @@
+/* THE SONG IS MADE IN THE ROOM (the owner, 2027-01-01, walking the Music room): heard before the rest is set up, never lost by leaving, the
+ * star in the middle, the other movies' cat while anything is made. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { packRoomSong, readRoomSong, ROOM_SONG_MS } from "../app/lib/mv-room-kept.ts";
+
+const read = (p: string) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const page = read("app/routes/web.film.tsx"), house = read("app/components/film/HorrorHouse.tsx");
+const setup = { topic: "I counted on me", genre: "rap", pace: "", seconds: 30, aspect: "9:16", lyrics: "off", artist: "/avatars/omar_0.jpg", artistGender: "m", singVoice: false, customArtists: [], cast: [], feat: [], style: "trap", lang: "en", sound: "", set: "studio", own: "", ask: "[1]" } as const;
+const tr = { title: "Keys", scenes: [{ visual: "a", caption: "b" }, { visual: "c", caption: "d" }] };
+const where = "/web/film?room=music&way=studio", now = 1_800_000_000_000;
+const back = (o: Record<string, unknown>, at = now) => readRoomSong(packRoomSong({ where, setup, ...o } as never, at), now);
+
+test("a song left at any point is found again where it was", () => {
+  assert.equal(back({ state: "writing" })?.state, "writing");
+  assert.equal(back({ state: "written", treatment: tr })?.state, "written");
+  const s = back({ state: "singing", treatment: tr, job: "a".repeat(24), ask: "[1]" });
+  assert.equal(s?.state, "singing"); assert.equal(s?.job, "a".repeat(24)); assert.equal(s?.setup.style, "trap"); assert.equal(s?.ask, "[1]");
+  const r = back({ state: "ready", treatment: tr, song: { id: "b".repeat(16), url: "/renders/x.mp3", seconds: 30 }, captions: ["b", "d"], yes: true });
+  assert.equal(r?.state, "ready"); assert.equal(r?.yes, true); assert.deepEqual(r?.captions, ["b", "d"]);
+});
+test("what is broken, old or not ours is not put back", () => {
+  assert.equal(back({ state: "writing" }, now - ROOM_SONG_MS - 1), null);
+  assert.equal(readRoomSong("nonsense", now), null); assert.equal(readRoomSong(null, now), null);
+  assert.equal(readRoomSong(packRoomSong({ state: "writing", where: "https://elsewhere.test/", setup } as never, now), now), null);
+  assert.equal(back({ state: "singing", job: "a".repeat(24) }), null, "no words: nothing to sing");
+  assert.equal(back({ state: "singing", treatment: tr, job: "../x" })?.state, "written", "a bad ticket: sung again from its words");
+  assert.equal(back({ state: "ready", treatment: tr, song: { url: "https://x.test/a.mp3" }, captions: [] })?.state, "written");
+});
+test("the room: the song first, the steps after it only once one is picked", () => {
+  assert.ok(page.includes("held={songOpen ? undefined :") && house.includes("if (held) return <>{held}{shelfFilms}</>;"));
+  assert.ok(page.includes("onClick={makeRoomSong}") && page.includes("yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}"));
+  assert.ok(page.includes("length={songRoom ? null : mvLength || roomLength}"), "the length is the song's, in its step — once");
+});
+test("another place keeps the very song: only the pictures are written again", () => {
+  assert.ok(page.includes("scenes: was.scenes.map((x, i) => ({ ...x, visual: tr2.scenes[i]?.visual || x.visual }))"));
+  assert.ok(page.includes("setMvSet(v); if (!songJob.song) setTreatment(null);"));
+});
+test("a ticket that has just landed is not 'done' (the page took the old words for the new)", () => {
+  assert.ok(read("app/components/film/useScriptJob.ts").includes("(!!main.data?.scriptJob && taken.current !== main.data)"));
+});
+test("the star stands in the middle, and the cat is there while things are made", () => {
+  assert.ok(read("app/components/film/GenreHall.tsx").includes("3: [50, 20, 80]"));
+  assert.ok(page.includes('mode="scenes"') && read("app/components/film/SongStep.tsx").includes('mode={writing ? "words" : newVoice ? "voice" : "song"}'));
+});
+test("the Archive shows a song being made, to its own account only", async () => {
+  const j = await import("../app/lib/script-jobs.server.ts");
+  let go: (r: Response) => void = () => {};
+  const id = j.startScriptJob("shop-a", "song", () => new Promise<Response>((r) => { go = r; }), {}, "song", { part: "song", title: "Keys" });
+  assert.deepEqual(j.songsBeingMade("shop-a").map((x) => [x.id, x.part, x.title]), [[id, "song", "Keys"]]);
+  assert.deepEqual(j.songsBeingMade("shop-b"), []);
+  go(new Response("{}")); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(j.songsBeingMade("shop-a"), []);
+  assert.ok(read("app/routes/web.archive.tsx").includes("for (const s of songsBeingMade(shop.id)) cookingCards.push("));
+});

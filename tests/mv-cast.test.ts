@@ -536,7 +536,8 @@ test("the music video's setup ends in ONE button: it makes the scenes, then it r
   assert.ok(card.includes(": <><Ico n=\"wand\" size={17} /> {t(\"Make the scenes — free\")}</>}"));
   // …and once there is one it renders it, with "Start over" as the small button
   assert.ok(card.includes("<button type=\"submit\" className={`mm-go${alreadySent ? \" is-sent\" : \"\"}`} disabled={!canGo || alreadySent}>"));
-  assert.ok(card.includes("{seeds ? makeBtn() : (<>"));
+  // (2027-01-01: after the Music room, two plain choices: the set-up, or the same scenes drawn again)
+  assert.ok(card.includes(") : seeds ? makeBtn() : (<>") && card.includes("{seeds && mvTidy && fromRoom === \"music\" ? ("));
   assert.equal((card.split("className=\"mm-go\"").length - 1) + (card.split("className={`mm-go${").length - 1), 2, "one or the other, never both");
   assert.ok(card.includes("{t(\"Free — you see and edit every scene before anything is rendered.\")}"));
 });

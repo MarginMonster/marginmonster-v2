@@ -9,13 +9,14 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 export type MusicType = { key: string; name: string; line: string; clip: string; poster: string };
 
 /** the first screen: what kind of music video it is — then its room */
-export function MusicTypes({ types, onPick, onBack, t }: { types: ReadonlyArray<MusicType>; onPick: (key: string) => void; onBack: () => void; t: T }) {
+export function MusicTypes({ kept, types, onPick, onBack, t }: { /** the song they left being made, or made and not used: one tap back to it */ kept?: { title: string; line: string; href: string; live: boolean; onOpen?: () => void } | null; types: ReadonlyArray<MusicType>; onPick: (key: string) => void; onBack: () => void; t: T }) {
   const [calm, setCalm] = useState(true); // (a clip only where things may move; its picture first, always)
   useEffect(() => { setCalm(!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }, []);
   return (
     <section className="mk-types" id="fr-room" aria-labelledby="mk-h">
       <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
       <a className="mk-back" href="/web/film" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); onBack(); }}><span aria-hidden="true">‹</span> {t("Movies")}</a>
+      {kept ? <a className={`mk-kept${kept.live ? " is-live" : ""}`} href={kept.href} onClick={(e) => { if (!kept.onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); kept.onOpen(); }}><span className="mk-eq" aria-hidden="true"><i /><i /><i /><i /></span><span><b>{kept.title}</b><small>{kept.line}</small></span><em>{t("Open")}</em></a> : null}
       <h1 id="mk-h">{t("What kind of music video?")}</h1>
       <div className="mk-row" data-n={types.length}>
         {types.map((x) => (
@@ -68,6 +69,16 @@ export const MUSIC_KIT_CSS = `
 .mk-types{--ink:#14201A;position:relative;max-width:1180px;margin:0 auto;padding:18px 24px 40px;border-radius:20px;background:#FAF7F0;color:var(--ink);font-family:Poppins,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(20,32,26,.1);}
 .mk-types .mk-back{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:600;font-size:14.5px;color:#0C7A46;text-decoration:none;}
 .mk-types h1{margin:2px 0 18px;font-weight:700;font-size:clamp(25px,3.2vw,34px);line-height:1.12;letter-spacing:-.03em;text-wrap:balance;color:var(--ink);}
+.mk-kept{display:flex;align-items:center;gap:14px;margin:4px 0 18px;padding:13px 14px 13px 18px;border-radius:16px;background:#14201A;color:#FFFDF7;text-decoration:none;}.mk-kept>span:nth-child(2){flex:1 1 auto;min-width:0;}.mk-kept b{display:block;font-size:16.5px;line-height:1.3;overflow-wrap:anywhere;}.mk-kept small{display:block;margin-top:2px;font:500 13.5px/1.35 Inter,system-ui,sans-serif;color:#C9D2CB;}.mk-kept em{flex:0 0 auto;display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:#F5C518;color:#14201A;font-style:normal;font-weight:700;font-size:14.5px;}.mk-kept:focus-visible{outline:3px solid #C99A2E;outline-offset:3px;}
+.mk-eq{display:flex;align-items:center;gap:3px;height:28px;}.mk-eq i{width:4px;height:45%;border-radius:3px;background:#F5C518;}.mk-eq i:nth-child(2){height:90%;}.mk-eq i:nth-child(3){height:60%;}.mk-kept.is-live .mk-eq i{height:100%;animation:mkEq .9s ease-in-out infinite alternate;}.mk-kept.is-live .mk-eq i:nth-child(2){animation-delay:.25s;}.mk-kept.is-live .mk-eq i:nth-child(3){animation-delay:.5s;}.mk-kept.is-live .mk-eq i:nth-child(4){animation-delay:.12s;}@keyframes mkEq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}@media (prefers-reduced-motion:reduce){.mk-kept.is-live .mk-eq i{animation:none;}}
+.fh.is-v2 .mk-make{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:64px;margin-top:18px;padding:10px 16px;border:0;border-radius:16px;background:linear-gradient(100deg,#12A85E,#0C7A46 60%,#075530);color:#fff;font-family:Poppins,sans-serif;text-align:start;cursor:pointer;box-shadow:0 14px 30px -16px rgba(12,122,70,.8);}
+.fh.is-v2 .mk-make b{display:block;font-size:17.5px;line-height:1.25;font-weight:700;}.fh.is-v2 .mk-make small{display:block;font:500 13px/1.35 Inter,system-ui,sans-serif;color:#E4F5EA;}
+.fh.is-v2 .mk-make[aria-disabled=true]{background:#E3E7DC;color:#4A554E;box-shadow:none;}.fh.is-v2 .mk-make[aria-disabled=true] small{color:#4A554E;}
+.fh.is-v2 .mk-make:focus-visible{outline:3px solid #C99A2E;outline-offset:3px;}
+.fh.is-v2 .mk-len .fk-len-est{display:none;}.fh.is-v2 .mk-len .fk-len .fk-len-time{color:#0C7A46;}
+.fh.is-v2 .mk-foot .fk-len-foot{margin-top:0;}.fh.is-v2 .mk-foot .hv-lx:first-child{margin-top:0;padding-top:0;border-top:0;}
+.fh.is-v2 .mk-cost{margin:14px 0 0;font:500 14px/1.5 Inter,system-ui,sans-serif;color:#4A554E;}.fh.is-v2 .mk-cost b{color:#14201A;}.fh.is-v2 .mk-cost em{display:inline-block;margin-inline-start:8px;padding:3px 10px;border-radius:99px;background:#FBEFD0;color:#6B4B00;font:700 12px/1.4 Inter,sans-serif;}
+.fh.is-v2 .mk-next{display:flex;align-items:flex-start;gap:9px;margin:20px 0 0;padding:14px 16px;border-radius:14px;border:1.5px dashed #C9D3CC;color:#4A554E;font:500 14px/1.45 Inter,system-ui,sans-serif;}.fh.is-v2 .mk-next svg{flex:0 0 auto;margin-top:2px;}
 .mk-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}.mk-row[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr));}
 .mk-types .mk-type{position:relative;display:flex;flex-direction:column;padding:0;border:0;border-radius:18px;overflow:hidden;background:#fff;color:var(--ink);text-align:start;cursor:pointer;box-shadow:0 0 0 1.5px #D7DCCB;transition:transform .16s,box-shadow .16s;font-family:inherit;}
 .mk-types .mk-type:hover{transform:translateY(-2px);box-shadow:0 0 0 2px #0C7A46,0 14px 28px -14px rgba(12,122,70,.5);}

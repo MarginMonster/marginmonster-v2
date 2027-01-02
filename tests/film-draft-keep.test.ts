@@ -298,9 +298,10 @@ test("E4 · the page: OFFERED as one quiet line — never restored silently, nev
   // shown in exactly two places, never both: above the room (not entered), above the board's place (entered)
   // (UPDATED 2026-12-02, the repair of round 11: …and in the Horror house the studio's first thing — FilmHouse's `offer` — never
   //  above the hall, which it pushed 70 px down)
-  assert.equal(count(ui, "draftLine}"), 3);
+  // (2027-01-01: …and in the Music room, over the line that says which type of video it is)
+  assert.equal(count(ui, "draftLine}"), 4);
   assert.ok(ui.includes("      {!entered && !house && draftLine}\n      <div className=\"fs-switch\">"));
-  assert.equal(count(ui, "offer={draftLine}"), 1);
+  assert.equal(count(ui, "offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}"), 1);
   const board = ui.indexOf("      {entered && draftLine}\n");
   assert.ok(board > 0 && board < ui.indexOf("      {isStoryboard && narrated ? (") && ui.indexOf("{isStoryboard && narrated ? (", board) - board < 400, "right above the board's place");
   // the words, in all five languages, once each
@@ -392,5 +393,5 @@ test("E4 repair · the line: two short lines in its 44 px, logical padding — a
   assert.ok(house.includes("<div className=\"fh-pane\" key=\"studio\">\n            {offer}\n            <header className=\"fh-head fh-head-studio\">"));
   assert.ok(house.includes("summary, offer, t }: {") && house.includes("  offer?: ReactNode;\n"));
   const block = between(ui, "<FilmHouse key={room.key} room={room}", "casting={roomCasting || musicCasting} summary={roomSummary} t={t} />");
-  assert.ok(block.includes("offer={draftLine}"));
+  assert.ok(block.includes("offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}"));
 });

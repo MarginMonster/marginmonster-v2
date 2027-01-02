@@ -90,6 +90,6 @@ export async function action({ request }: ActionFunctionArgs) {
     const song = keepSong({ shopId: shop.id, file, captions: treatment.scenes.map((s) => s.caption || ""), sceneSeconds, genre, star, voiced: !!out.voiceMatched, featured: out.featuredNames || [], askedVoice: !!starVoice, askedFeatures: featureVoices.map((v) => v.name), ...(out.kept?.length ? { kept: out.kept } : {}), title: treatment.title, seconds: out.seconds || scenes.length * sceneSeconds, treatment, setup: readSongSetup(String(form.get("setup") || "")) });
     await archiveSong({ shopId: shop.id, file, title: treatment.title, captions: sungCaptions(song.captions, song.kept), mood, genre, seconds: song.seconds || 0, ...(song.setup ? { songId: song.id } : {}) });
     return json({ song: { id: song.id, url: `/renders/${file}`, seconds: out.seconds || scenes.length * sceneSeconds, voiced: song.voiced, ...(song.kept?.length ? { kept: song.kept } : {}) }, treatment });
-  }, { error: FAILED }, "song");
+  }, { error: FAILED }, "song", { part: "song", title: str(sent.title, 120) });
   return json({ job });
 }

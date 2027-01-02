@@ -486,7 +486,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return Math.round(((lo + hi) / 2) * 60);
   };
   const KIND: Record<string, "video" | "image" | "music" | "blog"> = { GENERATE_VIDEO_AD: "video", GENERATE_IMAGE_AD: "image", GENERATE_SONG: "music", GENERATE_BLOG_POST: "blog" };
-  const cookingCards: { jobId: string; /** a lean film's stage (leanStage) */ stage?: string; kind: "video" | "image" | "music" | "blog"; status: "generating" | "failed"; productImage: string | null; productTitle: string; etaSec: number; elapsedSec: number; refunded: boolean; retryCost: number; waiting: boolean; ahead: number | null; /** a rendering STORY's own pictures, passing behind the spinner (story-picture.ts → cookingReel) */ reel: string[]; /** running again after a restart (the queue counts each in `__reclaims`) */ restarted: boolean }[] = [];
+  const cookingCards: { jobId: string; /** a lean film's stage (leanStage) */ stage?: string; kind: "video" | "image" | "music" | "blog"; status: "generating" | "failed"; productImage: string | null; productTitle: string; etaSec: number; elapsedSec: number; refunded: boolean; retryCost: number; waiting: boolean; ahead: number | null; /** a rendering STORY's own pictures, passing behind the spinner (story-picture.ts → cookingReel) */ reel: string[]; /** running again after a restart (the queue counts each in `__reclaims`) */ restarted: boolean; /** a SONG being made in the Music room (script-jobs.server.ts → songsBeingMade): what part of it, and the way back to it */ song?: "words" | "song" }[] = [];
+  {
+    const { songsBeingMade } = await import("../lib/script-jobs.server");
+    for (const s of songsBeingMade(shop.id)) cookingCards.push({ jobId: `song:${s.id}`, kind: "music", status: "generating", productImage: null, productTitle: s.title, etaSec: (s.part === "words" ? 60 : 150) - s.secs, elapsedSec: s.secs, refunded: false, retryCost: 0, waiting: false, ahead: null, reel: [], restarted: false, song: s.part });
+  }
   // A PIECE THAT HAS NOT STARTED SAYS SO. One job of a kind is made at a time (lib/job-lanes.ts), so a
   // piece can be waiting its turn — and it used to be shown as "Rendering · ~3 min left", counting down
   // an estimate for a render nobody had begun, then "still rendering" for as long as somebody else's
@@ -3541,7 +3545,8 @@ export default function WebArchive() {
                 {j.kind === "blog"
                   ? (j.productTitle ? t("Writing about {title}…", { title: j.productTitle }) : t("Writing your article…"))
                   : (j.productTitle ? t("Creating your {kind} — {title}…", { kind: j.kind, title: j.productTitle }) : t("Creating your {kind}…", { kind: j.kind }))}
-                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.stage ? stageSaid(j.stage, t) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
+                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.song ? t(j.song === "words" ? "Writing your words" : "Singing your song") : j.stage ? stageSaid(j.stage, t) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
+                {j.song ? <a className="wa-stop" href="/web/film?room=music">{t("Open it")}</a> : null}
                 {j.kind === "video" && !j.waiting ? <button type="button" className={`wa-stop${stopArm === j.jobId ? " is-arm" : ""}`} disabled={busy} onClick={() => stopJob(j.jobId)}>{stopArm === j.jobId ? t("Tap again to stop. What's filmed is lost, tokens too.") : t("Stop")}</button> : null}
               </div>
             </div>

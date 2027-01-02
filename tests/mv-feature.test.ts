@@ -503,7 +503,7 @@ test("the page: a co-star is given a verse with one tap, and their voice must be
   // (a told story's pictures are flagged the same way since 2026-11-23: tests/story-cast.test.ts)
   assert.match(ui, /const flagged = \(isMv \|\| narrated\) && !!seeds && \(\(seeds\.faults \|\| \[\]\)\[i\] \|\| 0\) > 0 && rerollingScene !== i;/);
   // a writer error no longer leaves the button stuck on "Building the scenes"
-  assert.match(ui, /else if \(treatmentFetcher\.data\?\.error\) setChainToScenes\(false\);/);
+  assert.match(ui, /else if \(treatmentFetcher\.data\?\.error\) \{ setChainToScenes\(false\);/);
   // the slots the page frames a scene with are the pipeline's
   for (let i = 0; i < 12; i++) assert.equal(SHOT_ROLES[shotSlot(P, i)], P);
 });

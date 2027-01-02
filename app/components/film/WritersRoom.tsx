@@ -20,6 +20,17 @@ export type WritersRoomIn = {
   facts?: boolean;
   /** a horror: its fifth step is the scares — a drama was told "Building the scares" too (2026-12-22) */
   scary?: boolean;
+  /** A MUSIC VIDEO'S waits: its words, its song (in a voice the singer has never sung in: longer), its scenes */ mode?: WaitMode;
+  /** the seconds already gone, where the page knows them (a song picked up again after the page was left) */ at?: number;
+};
+export type WaitMode = "words" | "song" | "voice" | "scenes";
+const SONG_STEPS = ["Setting the tempo", "Laying down the drums", "Bringing in the melody", "Recording the vocals", "Mixing it all together", "Playing it back loud"];
+const SONG_SAYS = ["Tapping my paw to find the speed…", "Ooh, feel that kick?", "This is the part you'll hum tomorrow…", "Headphones on. We're recording…", "Turning it up until the windows shake…", "One last listen before you get it…"];
+const WAITS: Record<WaitMode, { steps: string[]; says: string[]; secs: number }> = {
+  words: { steps: ["Reading your idea", "Finding the hook", "Writing the verses", "Counting every beat", "Designing the beat", "Reading it out loud"], says: ["Ooh, I like this idea. Reading it twice…", "The line everybody sings back…", "Saying it the way you'd say it…", "Every line has to land on time…", "Picking the instruments for this one…", "Does it flow? It flows…"], secs: 60 },
+  song: { steps: SONG_STEPS, says: SONG_SAYS, secs: 120 },
+  voice: { steps: ["Learning this voice", ...SONG_STEPS.slice(1)], says: ["First song in this voice, so I'm learning it. About 8 minutes, just this once…", ...SONG_SAYS.slice(1)], secs: 560 },
+  scenes: { steps: ["Listening to your song", "Dressing the cast", "Building the set", "Placing the cameras", "Drawing every scene", "Checking every face"], says: ["Playing it on repeat while I plan…", "Everybody looks sharp today…", "A little to the left. Perfect…", "Low angle here, close on the chorus…", "Your video, shot by shot…", "Making sure it's really them in every shot…"], secs: 75 },
 };
 
 const STEPS = ["Reading your idea", "Casting the parts", "Blocking every scene", "Writing the lines", "Building the scares", "Checking it plays"];
@@ -29,14 +40,17 @@ const FACT_STEPS = ["Reading every fact", "Finding the opening line", "Writing f
 const FACT_SAYS = ["I read every source, twice…", "Which one stops you scrolling…", "Reading it out loud as I write…", "One picture for every thought…", "If a source doesn't say it, it goes…"];
 const WRITE_SECONDS = 50, FACT_SECONDS = 30;
 
-export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts, scary = false }: WritersRoomIn) {
-  const steps = facts ? FACT_STEPS : scary ? STEPS : STEPS.map((x, i) => (i === 4 ? "Building the big moment" : x)), says = facts ? FACT_SAYS : scary ? SAYS : SAYS.map((x, i) => (i === 4 ? "Now the part you'll remember…" : x)), usual = facts ? FACT_SECONDS : WRITE_SECONDS;
-  const [sec, setSec] = useState(0);
+export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts, scary = false, mode, at: gone = 0 }: WritersRoomIn) {
+  const w = mode ? WAITS[mode] : null;
+  const steps = w ? w.steps : facts ? FACT_STEPS : scary ? STEPS : STEPS.map((x, i) => (i === 4 ? "Building the big moment" : x)), says = w ? w.says : facts ? FACT_SAYS : scary ? SAYS : SAYS.map((x, i) => (i === 4 ? "Now the part you'll remember…" : x)), usual = w ? w.secs : facts ? FACT_SECONDS : WRITE_SECONDS;
+  const [ticks, setTicks] = useState(0);
   useEffect(() => {
-    if (!writing) { setSec(0); return; }
-    const id = setInterval(() => setSec((n) => n + 1), 1000);
+    if (!writing) { setTicks(0); return; }
+    setTicks(0);
+    const id = setInterval(() => setTicks((n) => n + 1), 1000);
     return () => clearInterval(id);
-  }, [writing]);
+  }, [writing, mode]);
+  const sec = Math.max(ticks, gone);
   const at = Math.min(steps.length - 1, Math.floor(sec / (usual / steps.length)));
   const pct = Math.min(95, Math.round((sec / usual) * 100));
   return (
@@ -53,13 +67,17 @@ export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onW
               ))}
             </ol>
           </div>
-          <div className="wr-page" aria-hidden="true">
-            <b>{facts ? "NARRATOR:" : "FADE IN:"}</b>
+          {mode && mode !== "words" ? (
+            <div className={`wr-page wr-show is-${mode}`} aria-hidden="true">{mode === "scenes"
+              ? Array.from({ length: 6 }, (_, i) => <i key={i} className={i < (sec / usual) * 6 ? "on" : ""} style={{ animationDelay: `${i * 0.25}s` }} />)
+              : Array.from({ length: 22 }, (_, i) => <i key={i} style={{ animationDelay: `${((i * 37) % 11) * 0.11}s`, animationDuration: `${0.8 + ((i * 17) % 7) * 0.12}s` }} />)}</div>
+          ) : <div className="wr-page" aria-hidden="true">
+            <b>{mode ? "VERSE 1" : facts ? "NARRATOR:" : "FADE IN:"}</b>
             {[92, 70, 84, 58, 76, 66, 88].map((w, i) => <span key={i} className="wr-line" style={{ width: `${w}%`, animationDelay: `${i * 0.45}s` }} />)}
-          </div>
+          </div>}
           <div className="wr-foot">
             <HelpurrBar pct={pct} />
-            <small className="wr-time">{sec < usual ? t("Usually about {n} s · {s} s in", { n: usual, s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
+            <small className="wr-time">{sec < usual ? (usual >= 120 ? t("Usually about {n} min · {s} in", { n: Math.round(usual / 60), s: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` }) : t("Usually about {n} s · {s} s in", { n: usual, s: sec })) : mode ? t("Almost there… {s} s", { s: sec }) : t("Polishing the last lines… {s} s", { s: sec })}</small>
           </div>
         </div>
       ) : (
@@ -122,7 +140,14 @@ const WR_CSS = `
 .wr-line{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,rgba(20,32,26,.16),rgba(20,32,26,.06));transform-origin:left;animation:wr-type 3.2s ease-in-out infinite both}
 .wr-foot{grid-column:1/-1;display:flex;flex-direction:column;gap:4px}
 .wr-time{font:500 11px/1 Poppins,sans-serif;color:rgba(20,32,26,.6);font-variant-numeric:tabular-nums}
+.wr-show{flex-direction:row;align-items:center;justify-content:center;gap:5px;background:#14201A;border-color:#14201A;min-height:150px}
+.wr-show i{flex:1;max-width:9px;height:78%;border-radius:6px;background:linear-gradient(#FFD24A,#12A85E);transform-origin:50% 50%;animation:wr-eq 1s ease-in-out infinite alternate}
+.wr-show.is-scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:14px}
+.wr-show.is-scenes i{max-width:none;height:auto;min-height:58px;border-radius:9px;background:linear-gradient(110deg,#26352c 30%,#3a4d41 48%,#26352c 66%) 0 0/220% 100%;animation:wr-sheen 1.7s linear infinite}
+.wr-show.is-scenes i.on{background:linear-gradient(150deg,#12A85E,#0A6A3D);animation:none}
+@keyframes wr-eq{from{transform:scaleY(.14)}to{transform:scaleY(1)}}
+@keyframes wr-sheen{to{background-position:-220% 0}}
 @keyframes wr-spin{to{transform:rotate(360deg)}}
 @keyframes wr-type{0%{transform:scaleX(0);opacity:.3}40%,80%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:.35}}
-@media (prefers-reduced-motion:reduce){.wr-line,.wr-steps li.now span{animation:none}}
+@media (prefers-reduced-motion:reduce){.wr-line,.wr-steps li.now span,.wr-show i{animation:none}}
 `;

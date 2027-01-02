@@ -39,7 +39,7 @@ export const ticketNote = (id: string, fields: Fields | null, now: number): stri
   return full.length <= 60_000 ? full : JSON.stringify({ id, at: now });
 };
 
-export function useScriptJob<T extends { error?: string }>(name: string, lostMessage: string): { data: T | undefined; state: "idle" | "submitting"; submit: (fields: Fields, opts?: Opts) => void; ahead: number; resumed: boolean; asked: Fields | null; sent: Fields | null } {
+export function useScriptJob<T extends { error?: string }>(name: string, lostMessage: string): { data: T | undefined; state: "idle" | "submitting"; submit: (fields: Fields, opts?: Opts) => void; pickUp: (where: string) => boolean; ahead: number; resumed: boolean; asked: Fields | null; sent: Fields | null } {
   const main = useFetcher<T & { scriptJob?: string }>();
   const poll = useFetcher<{ script?: Answer }>();
   const revalidator = useRevalidator();
@@ -51,6 +51,9 @@ export function useScriptJob<T extends { error?: string }>(name: string, lostMes
   /** a ticket found kept when the page opened, until the server has said it knows it */
   const fromKept = useRef(false);
   const again = useRef(false);
+  /** the last answer this hook has dealt with. Between a ticket landing and being taken up there is one render where the fetcher is
+   *  idle and nothing is asked after yet: it is NOT "done" — read as such, a page took the script before it for the new one (2027-01-01) */
+  const taken = useRef<unknown>(undefined);
   const mainRef = useRef(main); mainRef.current = main;
   const pollRef = useRef(poll); pollRef.current = poll;
   const revalRef = useRef(revalidator); revalRef.current = revalidator;
@@ -74,9 +77,20 @@ export function useScriptJob<T extends { error?: string }>(name: string, lostMes
     } catch { /* private mode */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** pick up the script asked for at another address of this page (the Music room: left, and walked back into) */
+  const pickUp = (where: string): boolean => {
+    try {
+      const k = ticketKey(name, where), kept = keptTicket(window.localStorage.getItem(k), Date.now());
+      if (!kept.id) return false;
+      keptAt.current = k; last.current = kept.fields; fromKept.current = true; setJob(kept.id);
+      return true;
+    } catch { return false; }
+  };
+
   // the server's first answer: a ticket — or the answer itself (a refusal said before any writing)
   useEffect(() => {
     const d = main.data;
+    taken.current = d;
     if (!d) return;
     if (typeof d.scriptJob === "string" && d.scriptJob) { setJob(d.scriptJob); keep(d.scriptJob); }
     else setData(d as T);
@@ -127,7 +141,7 @@ export function useScriptJob<T extends { error?: string }>(name: string, lostMes
     done();
     main.submit({ ...fields, bg: "1" }, { method: "post" });
   };
-  const busy = main.state !== "idle" || !!job;
+  const busy = main.state !== "idle" || !!job || (!!main.data?.scriptJob && taken.current !== main.data);
   // (`sent`: what is being written right now — a fetcher's `formData`, for a page that reads what it asked)
-  return { data, state: busy ? "submitting" : "idle", submit, ahead, resumed, asked: resumed ? last.current : null, sent: busy ? last.current : null };
+  return { data, state: busy ? "submitting" : "idle", submit, pickUp, ahead, resumed, asked: resumed ? last.current : null, sent: busy ? last.current : null };
 }

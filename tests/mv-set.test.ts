@@ -49,7 +49,7 @@ test("the template reaches the writer, and only changes what it is told about th
   assert.equal(page.split("...(tmpl?.lipSyncSinger && mvSet ? { filmMvSet: mvSet } : {}),").length - 1, 2);
   assert.ok(page.includes(`if (g.kind === "set") { setMvSet(mvSetOf(g.set)); setTreatment(null); return; }`), "the card switches it on; a script in hand is for another video");
   // (2027-01-01: the studio is a TYPE of music video, picked on the room's first screen — and "Change" goes back to it)
-  assert.ok(page.includes(`if ((key === "studio") !== was) { setMvSet(key === "studio" ? "studio" : ""); setTreatment(null); }`), "picked, and switched off again, on the first screen");
+  assert.ok(page.includes(`if ((key === "studio") !== was) { setMvSet(key === "studio" ? "studio" : ""); if (!songJob.song) setTreatment(null); }`), "picked, and switched off again, on the first screen");
   assert.ok(page.includes(`<button type="button" onClick={askMvType}>{t("Change")}</button>`));
 });
 

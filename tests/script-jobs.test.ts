@@ -108,7 +108,7 @@ test("the Movie Maker's Start is written in the background, and a deploy waits f
   // a page that was closed while its script was written comes back the way Start left it
   assert.ok(ui.includes("if (!treatmentFetcher.resumed || resumedOnce.current || entered) return;"));
   assert.ok(ui.includes("const id = window.setTimeout(() => startRoomNow.current(), 350);"));
-  assert.ok(hook.includes('const busy = main.state !== "idle" || !!job;') && hook.includes('state: busy ? "submitting" : "idle"'), "the page waits until the answer is in");
+  assert.ok(hook.includes('const busy = main.state !== "idle" || !!job || (!!main.data?.scriptJob && taken.current !== main.data);') && hook.includes('state: busy ? "submitting" : "idle"'), "the page waits until the answer is in");
   const status = read("app/routes/art-status.tsx");
   assert.ok(status.includes("busy: { running: running + kits + scripts.running, waiting: waiting + scripts.waiting }"));
 });

@@ -397,7 +397,7 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
   // (the hall's people stand in the slide room — v2's own SlideHall draws them, in the picture's own measure)
   assert.ok(v2src.includes("<HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />"));
-  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("const hallItems: StageItem[] = stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
+  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("const hallItems: StageItem[] = room.kind === \"music\" && v2 && casting && stars ? mvItems() : stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
 });
 
 test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and the helper cat step away — nothing floats over a control", () => {
@@ -410,7 +410,7 @@ test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and 
   for (const rule of [".fh.is-v2 .fh-start{height:56px;min-height:56px;", ".fh.is-v2 .fh-start small{flex-basis:100%;", "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
     ".fh.is-v2 .fh-startbar{display:flex;flex-direction:column;bottom:calc(81px + env(safe-area-inset-bottom,0px));", ".fh.is-v2[data-v2dock] .fh-startbar{bottom:calc(81px + env(safe-area-inset-bottom,0px));padding-bottom:8px;}"]) assert.ok(phoneCss.includes(rule), rule);
   // START says what pressing it does
-  assert.ok(view.includes('<small>{startLabel ? t("Free. Hear it before you make the video") : v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>'));
+  assert.ok(view.includes('<small>{startNote ? startNote : startLabel ? t("Free. Hear it before you make the video") : v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>'));
   assert.ok(draw({ v2: v2Mod.HALL_V2 }).includes("<small>Free script first — review before you spend</small>") && draw({}).includes("<small>nothing is spent yet</small>"));
   // THE TAB BAR STAYS (the owner, 2026-12-10: "The phone task bar at bottom disappears in horror now also"): nothing in v2
   // hides it; only the helper cat steps away while the studio is on the screen (it would float over START)
