@@ -164,3 +164,37 @@ test("A SHORT VIDEO PROMISES THE WAIT IT TAKES (measured 2027-01-02: 10 and 20 s
   assert.deepEqual(sungFilmMinutes(4, { lipSync: true, sceneSec: 5 }), [3, 7]);
   assert.deepEqual(sungFilmMinutes(6, { lipSync: true, sceneSec: 5 }), [10, 15], "longer ones keep their measure until they are timed again");
 });
+
+test("THE REVIEW'S FINAL SPEC (three plans, two judges): the stragglers join the room's one system, and the storyboard's editor has room to type", () => {
+  const kit = fs.readFileSync("app/components/film/MusicKit.tsx", "utf8");
+  const step = fs.readFileSync("app/components/film/SongStep.tsx", "utf8");
+  // the first screen on a short laptop: two slim rows and the Where strip's own tile size
+  assert.ok(kit.includes("@media(min-width:701px){\n:root .fh.is-v2[data-room=\"music\"] .fh-room .hv-sec-song .hv-src{flex-direction:row;"));
+  assert.ok(kit.includes("@media(min-width:1024px) and (max-height:760px){\n:root .fh.is-v2[data-room=\"music\"] .fh-room .hv-sec-where .hv-place.mk-sound{width:132px;}"));
+  // one look for picked, one line round a white control; "Describe a setting" is a thing you add
+  assert.ok(kit.includes(".hv-src.on:hover{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;}"));
+  assert.ok(kit.includes(".hv-place-own .hv-place-pic{background:#FFFDF7;color:#0C7A46;outline:2px dashed #BFB69B;"));
+  // under the lyrics box: his hint, then only what is missing
+  assert.ok(kit.includes(".mk-need:not(.is-missing){display:none;}"));
+  // the last button is the room's own green button — in the Music room only (the other houses keep their trim)
+  assert.ok(kit.includes(":root .fh.is-v2[data-room=\"music\"] .fh-start::before,:root .fh.is-v2[data-room=\"music\"] .fh-start::after{display:none;}"));
+  for (const line of kit.split("\n")) if (line.includes(".fh-start")) assert.ok(line.includes('[data-room="music"]') || line.includes(".mk-") || !line.includes(".fh-start{"), `a Start rule outside the Music room: ${line.slice(0, 80)}`);
+  // one focus ring, one red
+  assert.ok(step.includes(":root .sgs-pl button:focus-visible{outline:3px solid #E7C879;outline-offset:2px;}") && step.includes(":root .sgs-err{color:#A33A1E;}"));
+  // THE STORYBOARD: a sent button that can be read (it was dark green on solid green), a shortcut to the make box, and the editor as a drawer
+  assert.ok(ui.includes(".mm.is-tidy .mm-makegen .mm-go.is-sent{background:#EAF6EF;color:#0A5F37;box-shadow:none;}"));
+  assert.ok(ui.includes("<button type=\"button\" className=\"mm-sb-jump\" onClick={() => document.querySelector(\".mm-makegen .mm-go\")?.scrollIntoView("));
+  assert.ok(ui.includes("{isMv && seeds && sceneFixPick === i ? (\n                  <div className=\"mm-sc-drawer is-fix\" role=\"group\" aria-label={t(\"Edit scene {n}\", { n: i + 1 })}>"));
+  const acts = ui.slice(ui.indexOf("<div className=\"mm-sc-acts\">"), ui.indexOf("{isMv && seeds && sceneFixPick === i ? ("));
+  assert.ok(!acts.includes("<div className=\"mm-sc-fix\">"), "the box is no longer squeezed inside the card");
+  assert.equal(ui.split("<div className=\"mm-sc-fix\">").length - 1, 1);
+  // one editor at a time
+  assert.ok(ui.includes("setSceneFixErr(\"\"); setSceneFixDraft(\"\"); setSceneCastPick(null); setScenePropPick(null); setSceneFixPick(sceneFixPick === i ? null : i);"));
+  assert.ok(ui.includes("setSceneCastPick(null); setSceneFixPick(null);\n"));
+  assert.ok(ui.includes("${editing || sceneFixPick === i ? \" is-editing\" : \"\"}"));
+  // less motion where the device asks for it
+  assert.ok(ui.includes("behavior: window.matchMedia?.(\"(prefers-reduced-motion: reduce)\").matches ? \"auto\" : \"smooth\" }); };"));
+  assert.ok(ui.includes("@media(prefers-reduced-motion:reduce){.mm.is-tidy .mm-sb-list.is-mv .mm-sc{animation:none;}}"));
+  // the storyboard's plan sentence has its way forward
+  assert.ok(ui.includes("{t(\"Pick a plan on the Dashboard first — film runs on tokens.\")} <a href=\"/web#plans\">{t(\"See plans\")}</a></p>}"));
+});

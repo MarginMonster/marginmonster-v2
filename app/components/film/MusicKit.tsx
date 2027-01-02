@@ -309,4 +309,51 @@ export const MUSIC_KIT_CSS = `
 /* (an uploaded song: the length it reads out is dark on the cream card — it was cream on cream, the film kit's colour for its dark strip) */
 :root .fh.is-v2[data-room="music"] .fh-room .hv-mv-foot #fh-len .fk-len-time{color:#14201A;font-size:30px;}
 @media(prefers-reduced-motion:reduce){.fh.is-v2 .mk-card{animation:none;}.fh.is-v2 .mk-make:active{transform:none;}}
+/* THE REVIEW'S FINAL SPEC (eight angles, three plans, two judges — 2027-01-02): the stragglers join the room's one system */
+/* the first screen on a short laptop: the two ways in are rows at every width; a short window gets the Where strip's own tile size */
+@media(min-width:701px){
+:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-song .hv-src{flex-direction:row;align-items:center;gap:12px;min-height:72px;padding:12px 14px;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-song .hv-src-ico{width:44px;height:44px;border-radius:14px;}
+}
+@media(min-width:1024px) and (max-height:760px){
+:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-where .hv-place.mk-sound{width:132px;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-sound .hv-place-pic{aspect-ratio:4/3;}
+}
+/* one line round a white control, one look for picked */
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src{box-shadow:inset 0 0 0 1.5px #DDD5BF;transition:background-color .15s ease,box-shadow .15s ease;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src:hover{transform:none;box-shadow:inset 0 0 0 1.5px #BFB69B;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src.on,:root .fh.is-v2[data-room="music"] .fh-room .hv-src.on:hover{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src-ico{background:#EAF6EF;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src.on .hv-src-ico{background:#0C7A46;color:#fff;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src:focus-visible,:root .fh.is-v2[data-room="music"] .fh-room .hv-verse-row:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-verse-row{box-shadow:inset 0 0 0 1.5px #DDD5BF;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-verse-row.on{box-shadow:inset 0 0 0 2px #0C7A46;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-vsw{background:#DDD5BF;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-verse-row.on .hv-vsw{background:#0C7A46;}
+/* "Describe a setting" is a thing you add: cream with a dashed edge, like the upload box */
+:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-where .hv-place-pic{border-radius:12px;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-place-own .hv-place-pic{background:#FFFDF7;color:#0C7A46;outline:2px dashed #BFB69B;outline-offset:-2px;}
+/* the small label over the video style, in the room's own voice */
+:root .fh.is-v2[data-room="music"] .mk-typeline em{font:500 12.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;}
+/* the plan notice joins the one notice style */
+:root .fh.is-v2[data-room="music"] .mk-plan{box-shadow:inset 0 0 0 1.5px #D9B45A;}
+/* under the lyrics box: the hint, then only what is missing (kind and length stand one card above and are said again before "Draw my scenes") */
+:root .fh.is-v2[data-room="music"] .fh-room .mk-need:not(.is-missing){display:none;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-need .hv-picked-faces,:root .fh.is-v2[data-room="music"] .fh-room .mk-need .hv-picked-tx{display:none;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-need.is-missing{margin:12px 0 0;padding:2px 6px;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-need:not(.is-missing)+.mk-make{margin-top:16px;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-card>.fs-err{margin:12px 0 0;font:600 13.5px/1.45 Inter,system-ui,sans-serif;color:#A33A1E;}
+/* the last button is the room's green button: flat, 14 round, no gold edge, no rosette */
+:root .fh.is-v2[data-room="music"] .fh-start{min-height:56px;border-radius:14px;background:#0C7A46;box-shadow:0 10px 22px -14px rgba(12,122,70,.75);transition:background-color .15s ease,scale .16s ease;}
+:root .fh.is-v2[data-room="music"] .fh-start::before,:root .fh.is-v2[data-room="music"] .fh-start::after{display:none;}
+@media(hover:hover){:root .fh.is-v2[data-room="music"] .fh-start:hover{filter:none;background:#0A6A3C;box-shadow:0 10px 22px -14px rgba(12,122,70,.75);}}
+:root .fh.is-v2[data-room="music"] .fh-start:focus-visible{outline:3px solid #C99A2E;outline-offset:3px;}
+:root .fh.is-v2[data-room="music"] .fh-start-go{font-size:16.5px;font-weight:700;}
+/* one focus ring on the lyric sheet */
+.fh.is-v2 .mk-sheet textarea:focus-visible{outline-color:#C99A2E;}
+/* less motion where the device asks for it */
+@media(prefers-reduced-motion:reduce){
+:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-where .hv-place.on::after{animation:none;}
+:root .fh.is-v2[data-room="music"] .fh-room .hv-src,:root .fh.is-v2[data-room="music"] .fh-room .hv-vsw,:root .fh.is-v2[data-room="music"] .fh-room .hv-vsw::after,:root .fh.is-v2[data-room="music"] .fh-start{transition:none;}
+}
 `;

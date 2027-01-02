@@ -5401,13 +5401,13 @@ export default function FilmStudio() {
   // (one that stopped can be made again: the make button comes back, and the next press is a film of its own — a new filmNonce)
   const madeFailed = !!madeNow && !madeNow.url;
   useEffect(() => {
-    if (sceneCastPick === null && scenePropPick === null) return;
+    if (sceneCastPick === null && scenePropPick === null && sceneFixPick === null) return;
     const el = typeof document !== "undefined" ? document.querySelector(".mm-sc-drawer") : null;
-    if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [sceneCastPick, scenePropPick]);
+    if (el) el.scrollIntoView({ block: "nearest", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [sceneCastPick, scenePropPick, sceneFixPick]);
   const openScenePropPick = (i: number) => {
     if (scenePropPick === i) { setScenePropPick(null); return; }
-    setSceneCastPick(null);
+    setSceneCastPick(null); setSceneFixPick(null);
     setScenePropDraft(seeds?.propForScene[i] || "");
     setScenePropPick(i);
   };
@@ -5884,7 +5884,7 @@ export default function FilmStudio() {
         return (
         <>
           <div className={`mm-sb-head${isMv ? " is-mv" : ""}`}><Ico n="check" size={13} /> {isMv
-            ? t("Every scene of your video. Tap anything to change it.")
+            ? <><span>{t("Every scene of your video. Tap anything to change it.")}</span>{seeds ? <button type="button" className="mm-sb-jump" onClick={() => document.querySelector(".mm-makegen .mm-go")?.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>{t("Make my video")}<Ico n="arrow" size={14} style={{ transform: "rotate(90deg)" }} /></button> : null}</>
             : (hasStills
               ? t("Swipe through your story — this is exactly what renders. Re-roll any scene that's off, then Generate.")
               : t("Here's your story, scene by scene — tap any line to polish it. Add the visuals to see each scene come to life."))}{narrated && seeds ? <> {t("The narrator reads each scene's words over its picture.")}{d.storyMotion && pictures !== "still" ? <> {t("In the finished story every picture moves.")}</> : null}</> : null}</div>
@@ -5966,7 +5966,7 @@ export default function FilmStudio() {
               const editing = isMv && !!seeds && (sceneCastPick === i || scenePropPick === i);
               return (
                 <Fragment key={i}>
-                <div className={`mm-sc${isMv ? (perform ? " is-perform" : " is-broll") : ""}${editing ? " is-editing" : ""}`} data-check={isMv && seeds && (seeds.checks || [])[i] != null ? JSON.stringify((seeds.checks || [])[i]) : undefined}>
+                <div className={`mm-sc${isMv ? (perform ? " is-perform" : " is-broll") : ""}${editing || sceneFixPick === i ? " is-editing" : ""}`} data-check={isMv && seeds && (seeds.checks || [])[i] != null ? JSON.stringify((seeds.checks || [])[i]) : undefined}>
                   <div className="mm-sc-frame" style={(isMv ? mvAspect : narrated ? filmAspect : "9:16") !== "9:16" ? { aspectRatio: (isMv ? mvAspect : filmAspect) === "16:9" ? "16 / 9" : "1 / 1" } : undefined}>
                     {u ? <img src={u} alt={t("Scene {n}", { n: i + 1 })} loading="lazy" className="mm-sc-zoomable" onClick={() => setZoomImg(u)} /> : isMv && seeds && (seeds.artistRef || seeds.castRef) && rerollingScene !== i ? <button type="button" className="mm-sc-empty" onClick={() => rerollScene(i)} disabled={!(sc?.visual || "").trim() || rerollingScene !== null}><Ico n="wand" size={18} />{t("Draw")}</button> : <span className="mm-sc-load wb-cookimg" aria-hidden="true"><span className="wb-bufwrap"><span className="wb-spin" /></span></span>}
                     {(rerollingScene === i || !!recasting?.scenes.includes(i)) && <span className="mm-sb-busy mm-sb-busy-rose"><span className="wb-bufwrap"><span className="wb-spin" /></span>{isMv ? <b className="mm-sb-busy-tx">{t("Drawing…")}</b> : null}</span>}
@@ -6018,25 +6018,32 @@ export default function FilmStudio() {
                         {seeds && (
                           <><div className="mm-sc-acts">
                             <button type="button" className={`mm-sc-act is-cast${sceneCastPick === i ? " open" : ""}`} onClick={() => openSceneCastPick(i)} disabled={rerollingScene === i} aria-expanded={sceneCastPick === i} aria-label={t("Edit who's in this scene and what they wear")}><Ico n="star" size={12} /> {t("Cast")}{sceneWearChanged(i) ? <span className="mm-sc-act-tag" title={t("Outfit changed")}><Ico n="shirt" size={10} /></span> : null}</button>
-                            <button type="button" data-scenefix="" className={`mm-sc-act is-fix${sceneFixPick === i ? " open" : ""}`} onClick={() => { setSceneFixErr(""); setSceneFixDraft(""); setSceneFixPick(sceneFixPick === i ? null : i); }} disabled={rerollingScene === i} aria-expanded={sceneFixPick === i}><Ico n="wand" size={12} /> {t("Edit this scene")}</button>
+                            <button type="button" data-scenefix="" className={`mm-sc-act is-fix${sceneFixPick === i ? " open" : ""}`} onClick={() => { setSceneFixErr(""); setSceneFixDraft(""); setSceneCastPick(null); setScenePropPick(null); setSceneFixPick(sceneFixPick === i ? null : i); }} disabled={rerollingScene === i} aria-expanded={sceneFixPick === i}><Ico n="wand" size={12} /> {t("Edit this scene")}</button>
                           </div>
-                          {sceneFixPick === i ? (
-                            <div className="mm-sc-fix">
-                              <textarea rows={3} autoFocus value={sceneFixDraft} maxLength={200} placeholder={t("Say the change: make it night, add rain, he's laughing")} aria-label={t("Edit this scene")} onChange={(e) => setSceneFixDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applySceneFix(i); } }} />
-                              <button type="button" onClick={() => applySceneFix(i)} disabled={!sceneFixDraft.trim() || rerollingScene !== null}>{rerollingScene === i ? t("Changing…") : rerollingScene !== null ? `${t("Scene {n}", { n: rerollingScene + 1 })}: ${t("Drawing…")}` : t("Change it")}</button>
-                              {sceneFixErr ? <p className="fs-err" role="alert">{t(sceneFixErr)}</p> : <small>{t("Only that changes in this picture. Free.")}</small>}
-                            </div>
-                          ) : null}</>
+                          </>
                         )}
                       </>
                     ) : (pl && <div className="mm-sc-chips"><span className="mm-sc-chip mm-chip-pr">{t(pl)}</span></div>)}
                   </div>
                 </div>
+                {isMv && seeds && sceneFixPick === i ? (
+                  <div className="mm-sc-drawer is-fix" role="group" aria-label={t("Edit scene {n}", { n: i + 1 })}>
+                    <div className="mm-sd-head">
+                      <span className="mm-sd-title"><span className="mm-sd-num">{i + 1}</span>{t("Edit this scene")}</span>
+                      <button type="button" className="mm-sd-x" onClick={() => setSceneFixPick(null)} aria-label={t("Close")}><Ico n="x" size={14} /></button>
+                    </div>
+                    <div className="mm-sc-fix">
+                      <textarea rows={3} autoFocus value={sceneFixDraft} maxLength={200} placeholder={t("Say the change: make it night, add rain, he's laughing")} aria-label={t("Edit this scene")} onChange={(e) => setSceneFixDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applySceneFix(i); } }} />
+                      <button type="button" onClick={() => applySceneFix(i)} disabled={!sceneFixDraft.trim() || rerollingScene !== null}>{rerollingScene === i ? t("Changing…") : rerollingScene !== null ? `${t("Scene {n}", { n: rerollingScene + 1 })}: ${t("Drawing…")}` : t("Change it")}</button>
+                      {sceneFixErr ? <p className="fs-err" role="alert">{t(sceneFixErr)}</p> : <small>{t("Only that changes in this picture. Free.")}</small>}
+                    </div>
+                  </div>
+                ) : null}
                 {editing && (
                   <div className="mm-sc-drawer" role="group" aria-label={t("Edit scene {n}", { n: i + 1 })}>
                     <div className="mm-sd-head">
                       <span className="mm-sd-title"><span className="mm-sd-num">{i + 1}</span>{sceneCastPick === i ? t("Who's in this scene") : t("Props in this scene")}</span>
-                      <button type="button" className="mm-sd-x" onClick={() => { setSceneCastPick(null); setScenePropPick(null); }} aria-label={t("Close")}>✕</button>
+                      <button type="button" className="mm-sd-x" onClick={() => { setSceneCastPick(null); setScenePropPick(null); }} aria-label={t("Close")}><Ico n="x" size={14} /></button>
                     </div>
                         {seeds && sceneCastPick === i && (
                           <div className="mm-sc-castedit">
@@ -6912,7 +6919,7 @@ export default function FilmStudio() {
    * controls"). The room had the artist, the idea and Start; the genre, the song, the length, the pace, the shape, the lyrics
    * on screen, two voices and the props were a page later. They are the builder's OWN state, shown here too: nothing is kept
    * twice, and the builder's cards open on what was picked here. */
-  const stripGo = (e: { currentTarget: HTMLElement }, dir: -1 | 1) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: dir * r.clientWidth * 0.8, behavior: "smooth" }); };
+  const stripGo = (e: { currentTarget: HTMLElement }, dir: -1 | 1) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: dir * r.clientWidth * 0.8, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   // (each of the song's controls, once: the room draws them where they always stood, the Music page where it wants them)
   const mvStylesNode = songSource === "write" && (SUBGENRES[filmGenre] || []).length > 0 ? (
         <div className="hv-spots mk-styles hv-mv-style" role="group" aria-label={t("Style")}>
@@ -8087,7 +8094,7 @@ export default function FilmStudio() {
             {!seeds && <p className="mm-note mm-note-req"><Ico n="check" size={12} /> {t("Free. See every scene before you make the video")}</p>}
             <div className="mm-eta"><Ico n="hourglass" size={13} /> <b>{filmEta({ lipSyncSinger: true, dialogue: false, scenes: mvSceneCount, sceneSec: mvSceneSec, engine: dialogueEngine })}</b></div>
             <p className="mm-note">{cost > 0 ? <>{costLine} · <span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></> : t("Free right now")}</p>
-            {!d.hasPlan && <p className="fs-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")}</p>}
+            {!d.hasPlan && <p className="fs-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")} <a href="/web#plans">{t("See plans")}</a></p>}
             {d.hasPlan && !affordable && <p className="fs-err">{t("Not enough tokens for this length — shorten it, or top up on the Plans page.")}</p>}
             {actionData?.error && <p className="fs-err">{actionData.error}</p>}
             {/* THE WAYS BACK STAND UNDER THE BUTTON, as quiet links (review 2027-01-02: two buttons as big as it stood right above it) */}
@@ -10642,6 +10649,32 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-sb-list.is-mv .mm-sb-flag{min-height:32px;font-size:12.5px;}
 .mm-sb-list.is-mv + .mm-sc-add{min-height:48px;border:2px dashed #BFB69B;border-radius:14px;background:none;color:#14201A;font:700 14.5px Poppins,system-ui,sans-serif;}
 .mm-sb-head.is-mv{font:500 13.5px/1.45 Inter,system-ui,sans-serif;color:#4A554E;}.mm-sb-head.is-mv svg{display:none;}
+/* THE STORYBOARD, FINISHED (the eight-angle review's final spec, 2027-01-02) */
+.mm.is-tidy .mm-makegen .mm-go.is-sent{background:#EAF6EF;color:#0A5F37;box-shadow:none;}
+.mm.is-tidy .mm-resing{border-radius:16px;background:#FFF6DC;box-shadow:inset 0 0 0 1.5px #D9B45A;color:#5E450D;font:500 13.5px/1.45 Inter,system-ui,sans-serif;}
+.mm.is-tidy .mm-resing button{border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px #D9B45A;color:#5E450D;font:700 13px/1 Poppins,system-ui,sans-serif;}
+.mm.is-tidy .mm-sc-act:focus-visible,.mm.is-tidy .mm-sc-fix textarea:focus-visible,.mm.is-tidy .mm-sc-fix button:focus-visible,.mm.is-tidy .mm-sd-x:focus-visible,.mm.is-tidy .mm-sc-add:focus-visible,.mm.is-tidy .mm-go:focus-visible,.mm.is-tidy .mm-resing button:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+@keyframes mmScIn{from{opacity:0;transform:translateY(10px);}}
+.mm.is-tidy .mm-sb-list.is-mv .mm-sc{animation:mmScIn .42s cubic-bezier(.2,.8,.2,1) backwards;}
+@media(prefers-reduced-motion:reduce){.mm.is-tidy .mm-sb-list.is-mv .mm-sc{animation:none;}}
+.mm-sb-head.is-mv{justify-content:space-between;flex-wrap:wrap;gap:8px 12px;}
+.mm-sb-head.is-mv>span{flex:1 1 220px;min-width:0;}
+.mm-sb-jump{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:#EAF6EF;color:#0A5F37;font:700 13px/1 Poppins,system-ui,sans-serif;cursor:pointer;}
+.mm-sb-jump::after{content:"";position:absolute;inset:-4px;}
+.mm-sb-head.is-mv .mm-sb-jump svg{display:block;}
+.mm-sb-jump:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+.mm-sb-list.is-mv .mm-sc-drawer{border:0;border-radius:16px;box-shadow:0 0 0 2px #0C7A46;}
+.mm-sb-list.is-mv .mm-sc-drawer.is-fix{padding:14px;}
+.mm-sb-list.is-mv .mm-sc-drawer.is-fix .mm-sc-fix{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;max-width:680px;margin:0;}
+.mm-sb-list.is-mv .mm-sc-drawer.is-fix textarea{min-height:76px;}
+.mm-sb-list.is-mv .mm-sc-drawer.is-fix .mm-sc-fix button{min-height:48px;padding:0 20px;}
+.mm-sb-list.is-mv .mm-sc-fix small{font:500 13.5px/1.45 Inter,system-ui,sans-serif;}
+.mm-sb-list.is-mv .mm-sc-fix .fs-err{font:600 13.5px/1.45 Inter,system-ui,sans-serif;color:#A33A1E;}
+.mm-sb-list.is-mv .mm-sd-title{font:700 14.5px/1.3 Poppins,system-ui,sans-serif;}
+.mm-sb-list.is-mv .mm-sd-x{position:relative;display:grid;place-items:center;padding:0;}
+.mm-sb-list.is-mv .mm-sd-x::after{content:"";position:absolute;inset:-6px;}
+@media(max-width:639px){.mm-sb-list.is-mv .mm-sc-drawer.is-fix .mm-sc-fix{grid-template-columns:minmax(0,1fr);}.mm-sb-list.is-mv .mm-sc-drawer.is-fix .mm-sc-fix button{min-height:52px;font-size:15.5px;}}
+.mm-makegen .fs-err a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;}
 .mm.is-tidy .mm-gen.mm-makegen{border:0;border-radius:20px;background:#FFFDF7;padding:20px;box-shadow:0 0 0 1px rgba(20,32,26,.05),0 16px 30px -26px rgba(20,32,26,.6);}
 .mm.is-tidy .mm-makegen .mm-go{background:#0C7A46;border-radius:14px;min-height:56px;box-shadow:0 10px 22px -14px rgba(12,122,70,.75);}
 .mm.is-tidy .mm-makegen .mm-go::after{display:none;}

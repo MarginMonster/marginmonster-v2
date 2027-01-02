@@ -288,4 +288,8 @@ const SONG_CSS = `
 :root .sgs.is-room .sgs-go{margin-top:12px;}
 :root .sgs .sgs-nx{margin-top:8px;text-align:center;}
 @media (prefers-reduced-motion:reduce){:root .sgs-eq.is-on i{animation:none;height:60%;}}
+/* ONE FOCUS RING: gold on cream, pale gold on the ink player; one red */
+:root .sgs button:focus-visible,:root .sgs textarea:focus-visible,:root .sgs-ly:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+:root .sgs-pl button:focus-visible{outline:3px solid #E7C879;outline-offset:2px;}
+:root .sgs-err{color:#A33A1E;}
 `;
