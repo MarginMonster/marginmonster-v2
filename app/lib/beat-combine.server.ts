@@ -57,7 +57,8 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   const ask = voiceAsk({ genreLabel: o.genreLabel, rap, singer: aloneSinger(o.genre, o.sex), bpm: bt.bpm, key: !rap && key.sure >= 0.5 ? key.key : "", seconds: o.seconds, lyrics: o.lyrics });
   // (Google's engine: the short one holds thirty seconds, the long one the length it is told)
   const model = o.seconds <= 32 ? "google/lyria-3" : "google/lyria-3-pro";
-  let voice = "", voiceUrl = "", alone = false;
+  // (the take kept is the one with the least under it: a later take with more backing never replaces a cleaner earlier one)
+  let voice = "", voiceUrl = "", alone = false, least = Infinity;
   for (let n = 0; n < 3 && !alone; n++) {
     try {
       const url = urlOf(await repPoll(await repCreate(model, { prompt: ask }), 6 * 60_000, "combine-voice"));
@@ -66,7 +67,8 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
       fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
       const a = aloneVoice(await pcmOf(file), SR);
       console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low})`);
-      voice = file; voiceUrl = url; alone = a.alone;
+      if (a.alone || a.low < least) { voice = file; voiceUrl = url; least = a.low; }
+      alone = a.alone;
     } catch (e) { console.error(`[combine] take ${n + 1} failed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
   if (!voice) throw new Error("[combine] no voice was made");

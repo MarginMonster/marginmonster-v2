@@ -316,7 +316,9 @@ test("the song is written to the length its engine will sing it at", async () =>
   assert.match(fn, /EVERY scene has one — a cut scene too: the song does not stop for it/);
   assert.doesNotMatch(fn, /The music engine expands these lyrics into a full-length track/, "it does not — it stops, plays on without words, or makes words up");
   // (on a beat they made, the count is the beat's — beat-combine.ts beatLines; else the engine's own pace)
-  assert.match(fn, /const sceneWords = onBeat \? Math\.max\(3, Math\.round\(\(onBeat \* 6\) \/ Math\.max\(1, scenes\)\)\) : sceneWordsFor\(rateKey, sceneSec, videoSecs\);/);
+  assert.match(fn, /const sceneWords = onBeat \? Math\.max\(3, Math\.round\(\(onBeat \* beatWords\) \/ Math\.max\(1, scenes\)\)\) : sceneWordsFor\(rateKey, sceneSec, videoSecs\);/);
+  assert.match(fn, /NEVER MORE THAN \$\{beatSyl\} SYLLABLES in a line/);
+  assert.match(fn, /const beatSyl = onBeat \? beatPlan\(videoSecs, opts\.songBeatBpm!\)\.syllables : 0/);
 
   // THE OPENING: a song whose first word comes late is started a few seconds before it
   assert.equal(introCut(0.6), 0, "a song that starts singing at once is left alone");

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneSinger, aloneVoice, beatLineSeconds, beatLines, chromaOf, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -59,9 +59,20 @@ test("WHAT IS ASKED: the voice alone, at the beat's tempo, in its key, the words
 });
 
 test("THE WORDS ARE WRITTEN TO THE BEAT: the first live one had eight lines on a 140 bpm beat that holds five in 20 s — it was sped 7% and cut", () => {
-  // (measured: two bars a line at 140, one bar at 75 — whole bars of about three seconds)
-  assert.ok(Math.abs(beatLineSeconds(140) - 3.43) < 0.01 && Math.abs(beatLineSeconds(75) - 3.2) < 0.01 && Math.abs(beatLineSeconds(100) - 2.4) < 0.01);
-  assert.deepEqual([beatLines(10, 140), beatLines(20, 140), beatLines(30, 140), beatLines(20, 75), beatLines(20, 100)], [2, 5, 8, 6, 8]);
+  // (measured: two bars a line at 140, one bar at 75 — whole bars of three to six seconds)
+  assert.ok(Math.abs(beatLineSeconds(140) - 3.43) < 0.01 && Math.abs(beatLineSeconds(75) - 3.2) < 0.01 && Math.abs(beatLineSeconds(100) - 4.8) < 0.01 && Math.abs(beatLineSeconds(118) - 4.07) < 0.01);
+  // …and never more syllables than the singer has breath for: 1.7 a second, measured over whole takes
+  assert.deepEqual([beatLineSyllables(140), beatLineSyllables(118), beatLineSyllables(100), beatLineSyllables(75), beatLineSyllables(93)], [6, 7, 8, 6, 9]);
+  assert.deepEqual([beatLines(10, 140), beatLines(20, 140), beatLines(30, 140), beatLines(20, 75), beatLines(20, 100), beatLines(20, 118), beatLines(60, 93)], [2, 5, 8, 5, 4, 4, 11]);
+  for (const bpm of [60, 75, 88, 93, 100, 118, 128, 140, 150, 170, 178]) for (const s of [10, 20, 30, 60, 120, 180]) {
+    const p = beatPlan(s, bpm);
+    assert.ok(p.lines >= 2 && p.syllables >= 4 && p.syllables <= beatLineSyllables(bpm));
+    assert.ok(p.lines * p.syllables <= 1.7 * s, `${s}s at ${bpm} bpm: ${p.lines} lines of ${p.syllables} syllables is more than a voice alone gets through`);
+    if (p.lines > 2) assert.ok(p.lines * beatLineSeconds(bpm) <= s, `${s}s at ${bpm} bpm: ${p.lines} lines do not fit the beat`);
+  }
+  // (two lines is the least a song has: in a ten-second cut on a slow beat they are shorter ones)
+  assert.deepEqual(beatPlan(10, 88), { lines: 2, syllables: 7 });
+  assert.deepEqual(beatPlan(20, 140), { lines: 5, syllables: 6 });
   const eng = fs.readFileSync("app/lib/film-engine.server.ts", "utf8"), page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(eng.includes("const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm) : 0;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
   assert.ok(page.includes('beatTempo(form.get("filmBeatFile"))') && page.includes("{ filmBeatFile: beatToSing }"), "the page sends the beat with the words' request");
@@ -107,6 +118,18 @@ test("INTO THE BEAT'S KEY: a tune sung in another key is moved the few semitones
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(srv.includes("const tune = !rap && key.key && key.sure >= 0.5 ? keyShift(chromaOf(vx, SR), key.key) : { by: 0, gain: 0 };"));
   assert.ok(srv.includes("const semis = tune.by !== 0 && tune.gain >= KEY_GAIN ? tune.by : 0"));
+});
+
+test("THE BASS TELLS A LONE VOICE FROM A BACKED ONE: two clean live takes read -37.3 dB quiet and were thrown away for a take with a backing", () => {
+  const SRL = 11025, voice = new Float32Array(SRL * 6), backed = new Float32Array(SRL * 6);
+  // a voice: a 220 Hz tone with words' worth of gaps, and a little room noise in the gaps (about -37 dB)
+  for (let i = 0; i < voice.length; i++) { const on = (i / SRL) % 1 < 0.7; voice[i] = (on ? Math.sin(2 * Math.PI * 440 * i / SRL) * 0.4 : 0) + Math.sin(i * 12.9898) * 0.02; backed[i] = voice[i] + Math.sin(2 * Math.PI * 55 * i / SRL) * 0.5; }
+  const a = aloneVoice(voice, SRL), b = aloneVoice(backed, SRL);
+  assert.ok(a.alone, `a voice with a little room in it is a voice alone (quiet ${a.quiet}, low ${a.low})`);
+  assert.ok(a.quiet > -40 && a.quiet < -30, "…at the loudness the live ones read");
+  assert.ok(!b.alone && b.low > 0.3, "a bass under it is a backing");
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("if (a.alone || a.low < least) { voice = file; voiceUrl = url; least = a.low; }"), "the cleanest take is the one kept");
 });
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {

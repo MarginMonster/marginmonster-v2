@@ -53,8 +53,11 @@ export function aloneVoice(x: Float32Array, sr: number): { alone: boolean; quiet
   for (let f = 0; f < frames; f++) { let s = 0; for (let i = f * HOP; i < (f + 1) * HOP; i++) { const v = x[i]; s += v * v; y = (1 - a) * v + a * y; lowE += y * y; allE += v * v; } e.push(10 * Math.log10(1e-9 + s / HOP)); }
   e.sort((p, q) => p - q);
   const quiet = e[Math.floor(frames * 0.1)] ?? 0, low = allE ? lowE / allE : 1;
-  // (measured on eight takes, 2027-01-02: voices alone sat at low .04-.06 and quiet -41 to -53 dB; takes with a backing at low .19-.55)
-  return { alone: quiet <= -38 && low < 0.14, quiet: Math.round(quiet * 10) / 10, low: Math.round(low * 1000) / 1000 };
+  // THE BASS TELLS THEM APART, the silence does not (fourteen takes, 2027-01-02): voices alone sat at low .02-.06 and takes with a
+  // backing at .19-.55, with nothing between — but a backing with rests in it read as quiet as -44 dB, and two clean voices with a
+  // little room in them read -37.3 and -37.4, half a decibel short of the old line. Those two were thrown away and a take WITH a
+  // backing was used in their place. The quiet floor now only rules out a bed of pads under the voice.
+  return { alone: low < 0.12 && quiet <= -30, quiet: Math.round(quiet * 10) / 10, low: Math.round(low * 1000) / 1000 };
 }
 
 const NOTES = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"];
@@ -118,9 +121,23 @@ export function layPlan(beat: Tempo, voice: Tempo): { ratio: number; shift: numb
 /** SECONDS ONE LINE TAKES, sung alone to a beat (measured 2027-01-02: at 140 bpm two bars a line, 3.4 s, whatever length was asked
  *  for — "all done by 14 seconds", "one bar a line" and "about 20 seconds" all came back 27 s for eight lines; at 75 bpm one bar, 3.2 s).
  *  The singer settles on whole bars of about three seconds: the bar, doubled or halved into 2.3–4.6 s. */
-export const beatLineSeconds = (bpm: number): number => { let bar = 240 / Math.min(220, Math.max(44, bpm)); while (bar < 2.3) bar *= 2; while (bar >= 4.6) bar /= 2; return bar; };
-/** HOW MANY LINES A SONG OF THIS LENGTH HOLDS ON THAT BEAT — the words are written to the beat, so every one of them is sung. */
-export const beatLines = (seconds: number, bpm: number): number => Math.max(2, Math.floor((Math.max(6, seconds) - 0.4) / beatLineSeconds(bpm)));
+export const beatLineSeconds = (bpm: number): number => { let bar = 240 / Math.min(220, Math.max(44, bpm)); while (bar < 3.2) bar *= 2; while (bar >= 6.4) bar /= 2; return bar; };
+/** HOW FAST A VOICE ALONE GETS THROUGH WORDS, measured over whole takes (five of them, rap at 140 bpm and pop at 118, 2027-01-02):
+ *  1.6 to 1.8 syllables a second, breaths and all, whatever the tempo and whatever pace it is asked for. A real rapper does three
+ *  times that; this singer does not, and a line it has no time for is a line nobody hears. */
+export const ALONE_SYLLABLES_A_SECOND = 1.7;
+/** …so a line may be this long and no longer: what the singer gets through in one line's time on that beat. The second live song
+ *  showed what happens otherwise — a thirteen-syllable line took two lines' time, and the hook at the end was never sung. */
+export const beatLineSyllables = (bpm: number): number => Math.max(5, Math.min(10, Math.round(1.75 * beatLineSeconds(bpm))));
+/** HOW MANY LINES A SONG OF THIS LENGTH HOLDS ON THAT BEAT — the words are written to the beat, so every one of them is sung:
+ *  as many lines as the beat has room for, and never more syllables than the singer has breath for. */
+export const beatPlan = (seconds: number, bpm: number): { lines: number; /** the longest a line may be */ syllables: number } => {
+  const s = Math.max(6, seconds), cap = beatLineSyllables(bpm), breath = ALONE_SYLLABLES_A_SECOND * (s - 0.8);
+  const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / beatLineSeconds(bpm)), Math.floor(breath / cap)));
+  // (a song never has fewer than two lines; on a slow beat in a ten-second cut those two are then shorter ones)
+  return { lines, syllables: Math.max(4, Math.min(cap, Math.floor(breath / lines))) };
+};
+export const beatLines = (seconds: number, bpm: number): number => beatPlan(seconds, bpm).lines;
 
 /** WHERE THE VOICE STOPS WHEN IT WOULD RUN PAST THE END: after its last finished line before `by` seconds — the last breath (a
  *  quiet tenth of a second) before it. null: the voice is already over by then, nothing is cut. */
