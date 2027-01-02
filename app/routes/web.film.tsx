@@ -1212,9 +1212,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!frameUrl || !edit) return json({ error: tr(lang, "Pick a frame and describe the change first."), sceneIndex });
     const absUrl = /^https?:\/\//i.test(frameUrl) ? frameUrl : `${externalOrigin(request)}${frameUrl.startsWith("/") ? "" : "/"}${frameUrl}`;
     try {
-      const { editImage } = await import("../lib/image-generation.server");
-      const edited = await editImage({ shopId: shop.id, sourceImageUrl: absUrl, editOp: "describe", prompt: edit });
-      return json({ frameUrl: edited, sceneIndex });
+      // (the PICTURE's address comes back: editImage answers with an Archive asset's id, and the card then showed a dead picture)
+      const { editStillInWords } = await import("../lib/image-generation.server");
+      return json({ frameUrl: await editStillInWords(absUrl, edit), sceneIndex });
     } catch (e) {
       return json({ error: tr(lang, "Couldn't apply that edit — try rewording it."), sceneIndex, detail: e instanceof Error ? e.message.slice(0, 160) : String(e) });
     }

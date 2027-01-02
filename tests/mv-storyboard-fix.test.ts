@@ -17,6 +17,10 @@ test("EDIT THIS SCENE: the card's props button is gone; a change said in words i
   // (what comes back is the scene's picture: the one that is filmed)
   assert.ok(page.includes("imgs: prev.imgs.map((u, j) => (j === idx ? nimg : u))"));
   assert.ok(page.includes('t("Only that changes in this picture. Free.")'));
+  // (and it is a picture's address that comes back, never an Archive asset's id: found live, the card showed a dead picture)
+  assert.ok(page.includes("return json({ frameUrl: await editStillInWords(absUrl, edit), sceneIndex });"));
+  const gen = fs.readFileSync("app/lib/image-generation.server.ts", "utf8"), fn = gen.slice(gen.indexOf("export async function editStillInWords"));
+  assert.ok(fn.includes("return persistRemote(r.url, \"jpg\");") && !fn.includes("db.asset"), "kept as a file, no Archive entry");
   // (the action it uses spends nothing)
   const at = page.indexOf('if (intent === "editFilmFrame") {'), body = page.slice(at, page.indexOf("// FREE — PRE-SEED the Music Video", at));
   assert.ok(at > 0 && !/spend|charge|debit/i.test(body), "free, like a re-roll");

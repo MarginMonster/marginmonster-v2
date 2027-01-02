@@ -5959,3 +5959,11 @@ export async function generateImageAd(
 
   return asset.id;
 }
+
+/** A STILL CHANGED IN WORDS, kept as a file and nothing else: no Archive entry, no tokens. For a film's storyboard ("Edit this scene").
+ *  editImage answers with the id of an Archive asset it made, which is no picture's address: a scene edited through it showed a dead
+ *  picture (found on the live site, 2027-01-02, the day the storyboard's own edit box went out). Returns the new picture's address. */
+export async function editStillInWords(imageUrl: string, say: string): Promise<string> {
+  const r = await editImg2Img(imageUrl, `${say.trim().slice(0, 300)} Do not add any text or a watermark.`, "google/nano-banana-pro");
+  return persistRemote(r.url, "jpg");
+}
