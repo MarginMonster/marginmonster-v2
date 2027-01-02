@@ -1431,7 +1431,7 @@ export async function previewFilmTreatment(opts: {
     : tmpl.brief;
   // (the idea, as its writer is handed it — a whole film's below, and a long film's PLAN; a dealt starter with it)
   const ideaLine = topic
-      ? `${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it's about"}: "${topic.slice(0, ideaMax)}". Tell EXACTLY this — stay faithful to what is described and build the story around it; do NOT swap in a different premise or pad it with extra characters, settings or events the user did not ask for.\n${nudged ? startLine(nudged, castChosen.some((c) => !threatNames.includes(c.name)), threatNames.length > 0) : ""}${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\n` : ""}`
+      ? `${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it's about"}: "${topic.slice(0, ideaMax)}". Tell EXACTLY this — stay faithful to what is described${tmpl.lipSyncSinger ? " (what it says about the SOUND is the beat's, what it says HAPPENS is the story's — see below)" : ""} and build the story around it; do NOT swap in a different premise or pad it with extra characters, settings or events the user did not ask for.\n${nudged ? startLine(nudged, castChosen.some((c) => !threatNames.includes(c.name)), threatNames.length > 0) : ""}${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\n` : ""}`
       : series ? `Decide what happens next in this episode.\n` : `Pick a fun, broadly-appealing theme.\n`;
   const prompt =
     // (WHO THE WRITER IS — natural-lines.ts → DIRECTOR_GENIUS: "writer needs to believe its an artistic director genius", the

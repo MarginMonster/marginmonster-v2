@@ -480,3 +480,15 @@ test("the engine he picked for them is asked its own way and never left alone", 
   for (const s of ["夜の街", "ایک رات"]) assert.ok(!other.test(s), s);
   for (const s of ["Ночь", "Νύχτα"]) assert.ok(other.test(s), s);
 });
+
+test("a sound in the idea is the beat's, never what the song is about", async () => {
+  // "A hard ass Chinese restaurant vibe but with rap lyrics and bass" came back rapping about woks (2027-01-01)
+  const m = await import("../app/lib/mv-songcraft.ts");
+  for (const g of ["Rap / Hip-Hop", "Country"]) {
+    const b = m.songCraft({ genreLabel: g, seconds: 20 });
+    assert.ok(b.startsWith("WHAT IS THE SOUND AND WHAT IS THE STORY")); assert.match(b, /the LYRICS NEVER MENTION THEM/); assert.ok(b.includes(`that a ${g} listener would feel`)); assert.doesNotMatch(b, /\$\{/);
+  }
+  // an instrument from anywhere survives the clean-up that takes the singer out of a brief
+  assert.match(m.hardBrief({ genre: "rap", mood: "142 bpm half-time, heavy 808s, a dark guzheng plucks a pentatonic riff, rapped in a low voice." }), /guzheng plucks/);
+  assert.match(m.bandOnly("erhu lead line over 808s, deep vocal, sitar drone"), /erhu.*sitar/);
+});

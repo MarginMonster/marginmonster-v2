@@ -96,7 +96,8 @@ test("the writer is given all of it — the idea's rules right after the idea, a
   assert.ok(page.includes("const topicSaid = ((form.get(\"filmTopic\") as string) || \"\").trim().slice(0, IDEA_MAX);"));
   assert.ok(page.includes("const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);"));
   // (…and the guide box at the top of the Movie Maker, since 2026-11-26: the same idea, the same `topic`)
-  assert.equal(page.split("maxLength={IDEA_MAX}").length - 1, 3, "both idea boxes, and the guide box");
+  // (…and the Music room's song step, since 2027-01-01: the same `topic` again)
+  assert.equal(page.split("maxLength={IDEA_MAX}").length - 1, 4, "both idea boxes, the guide box, and the Music room's song step");
 });
 
 test("a told story's detail shot shows ONE person's hands — two people's hands on one thing melt together", () => {

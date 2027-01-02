@@ -149,10 +149,19 @@ export function songForm(videoSecs: number): string {
 }
 
 /** THE CRAFT — what the song writer is told before the form of its answer. `genreLabel` is the beat's name. */
+/** THE SOUND IS NOT THE SUBJECT (the owner, 2027-01-01, of "A hard ass Chinese restaurant vibe but with rap lyrics and bass": "that song is
+ *  fire, but the song is singing about chinese stuff. i ment the beat behind the lyrics"). The idea box holds both, and the writer was
+ *  told to build the story on all of it. Said for every genre and every kind of music, by what the WORDS are doing. */
+export const SOUND_NOT_SUBJECT =
+  `WHAT IS THE SOUND AND WHAT IS THE STORY — read the request twice before you write. Words that say how it should FEEL or SOUND ("a … vibe", "a … type beat", "… style", "with a … sound", "but with … lyrics and bass", an instrument, a country's or a tradition's music) are about THE BEAT. They go into "musicMood" and the LYRICS NEVER MENTION THEM: a song over a Chinese melody does not rap about woks, lanterns or Chinatown, a song over a church organ is not about church. Only words that say what HAPPENS, who it is about or what to say are the story.\n` +
+  `When the request names a sound and no story, the story is yours: something real from THIS artist's life that a genre listener would feel (money, loyalty, a grudge, a family, a close call, a win that cost something), told in the particulars asked for below — and nothing in it explains the beat.\n` +
+  `When the sound is a country's or a tradition's, its OWN instrument plays the lead melody, by name and in its own scale, up front from the first bar to the last (Chinese: guzheng, erhu or pipa; Indian: sitar, tabla or bansuri; Arabic: oud, qanun or ney; Spanish: nylon guitar and palmas; any other, its own) with this genre's drums and bass underneath, and "musicMood" says so first. The pictures may show that place or not, as the request reads; the words still do not.\n`;
+
 export function songCraft(o: { genreLabel: string; style?: Subgenre | null; note?: string; recent?: ReadonlyArray<PastSong> | null; featured?: number; seconds?: number; /** hitsHard() */ hard?: boolean }): string {
   const style = o.style ? `THE STYLE ASKED FOR — ${o.style.label} (${o.style.sound}). The flow, the phrasing, the slang and the production are THAT style's, not a general ${o.genreLabel} song's.\n` : "";
   const note = o.note ? `THE MAKER'S OWN WORDS ABOUT THE SOUND — "${o.note}". Build the song and its sound on them.\n` : "";
   return (
+    SOUND_NOT_SUBJECT.replace("genre listener", `${o.genreLabel} listener`) +
     `THIS SONG IS WRITTEN FOR THIS REQUEST AND COULD BELONG TO NO OTHER. Before you write a word, decide:\n` +
     `  1. THE ANGLE — the one specific story or point of view inside the request (who exactly, where, what just happened, what they want). A thin request is not a licence for a general song: invent the particulars — a named street, a time of night, one object, one thing somebody said.\n` +
     `  2. THE DETAILS — at least four concrete things you can see, hold or hear that only THIS story has. They are what the lines are made of; a line that could sit in any ${o.genreLabel} song is rewritten until it could not.\n` +
@@ -254,7 +263,7 @@ export function bandOnly(mood: string): string {
   return mood.split(/(?<=[.;])\s+/).map((part) => {
     if (!ABOUT_THE_VOICE.test(part)) return part;
     // a sentence that names both keeps its instruments: only the comma clauses about the voice go
-    const keep = part.split(/,\s*/).filter((c) => !ABOUT_THE_VOICE.test(c) && /\b(?:bpm|guitars?|steel|fiddle|banjo|mandolin|bass|drums?|snare|kick|piano|organ|dobro|harmonica|acoustic|telecaster|brush\w*|shuffle|two-step|waltz|808s?|hi-?hats?|claps?|synths?|cymbals?|riffs?|strings?|bells?)\b/i.test(c));
+    const keep = part.split(/,\s*/).filter((c) => !ABOUT_THE_VOICE.test(c) && /\b(?:bpm|guitars?|steel|fiddle|banjo|mandolin|bass|drums?|snare|kick|piano|organ|dobro|harmonica|acoustic|telecaster|brush\w*|shuffle|two-step|waltz|808s?|hi-?hats?|claps?|synths?|cymbals?|riffs?|strings?|bells?|flutes?|erhu|guzheng|pipa|koto|shamisen|sitar|tabla|bansuri|dhol|oud|qanun|ney|darbuka|kalimba|kora|accordion|trumpets?|horns?|brass|violins?|cellos?|harps?|marimba|log drum|palmas)\b/i.test(c));
     return keep.join(", ");
   }).map((p) => p.replace(/[.;,\s]+$/, "")).filter(Boolean).join(". ");
 }
