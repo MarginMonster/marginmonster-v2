@@ -22,7 +22,7 @@ test("what the writer answers is held to real words, our own times, room between
   assert.deepEqual(Object.keys(hits), ["1"]);
   assert.deepEqual(hits[1].map((h) => [h.at, h.word]), [[0.3, "Starter"], [2.4, "Stacked"], [3.8, "signed"]]);
   for (const bad of [null, {}, { shots: "x" }, { shots: [null] }, { shots: [{ n: 1, hits: "x" }] }]) assert.deepEqual(readHits(bad, shots, 5), {});
-  assert.ok(mostHits(5) === 6 && mostHits(7) === 8 && mostHits(10) === 9);
+  assert.ok(mostHits(5) === 3 && mostHits(7) === 4 && mostHits(10) === 6);
 });
 test("the engine is told the shot he liked: the word, the second, the gesture, and rest between", () => {
   const hits = [{ at: 0.3, word: "Starter", move: "one hand chops down" }, { at: 2.4, word: "Stacked", move: "One flat palm lands on top of the other" }];

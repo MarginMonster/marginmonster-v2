@@ -13,9 +13,10 @@ export function shotWords(words: ReadonlyArray<SungWord>, scene: number, D: numb
   const from = scene * D;
   return words.filter((w) => w.start >= from - 0.05 && w.start < from + D - 0.3).map((w) => ({ word: w.word, start: Math.max(0, w.start - from), end: Math.min(D, w.end - from) }));
 }
-/** About one a phrase: the shot he liked had eight in seven seconds. */
-export const mostHits = (D: number): number => Math.min(9, Math.max(3, Math.round(D * 1.1)));
-const HIT_GAP = 0.45;
+/** FEW (the owner, 2027-01-02, of "Proof at Four": "he doesnt always have to move his hands, but when he does its gotta look right"):
+ *  three in a five-second shot at the very most. */
+export const mostHits = (D: number): number => Math.min(6, Math.max(2, Math.round(D * 0.6)));
+const HIT_GAP = 0.9;
 
 /** How each music carries its hands. */
 const HANDS: Record<string, string> = {
@@ -37,7 +38,7 @@ const handsOf = (genre: string): string => HANDS[genre] || "natural to this musi
 /** What the writer is asked: for each shot, the words that matter and what the hands do on them. */
 export function handsAsk(o: { genre: string; genreLabel: string; shots: ReadonlyArray<HandShot>; D: number }): string {
   return `You direct how a ${o.genreLabel} artist performs to camera. Real artists use their hands to make a word matter: the gesture lands exactly ON the word and shows what it means, or punches it. Theirs is ${handsOf(o.genre)}.\n\n` +
-    `For every shot below, pick the words that carry the line — about one a phrase, at most ${mostHits(o.D)} a shot, never two closer than half a second — and give each its gesture.\n` +
+    `For every shot below, pick only the one or two words that truly earn a gesture, at most ${mostHits(o.D)} a shot, never two closer than a second, and give each its gesture. Hands at rest look right: a whole line may pass without one. One that fits beats three that fill.\n` +
     `• "word" is the NUMBER of that word in the shot's list. Only words that mean something: never "the", "and", "I", "to" or their like.\n` +
     `• "move" is what the hands do on it, in 5 to 14 plain words a camera can see: which hand, what it does, where (chest height, inside the picture). Good ones: "one flat palm lands on top of the other" on "stacked"; "two fingers flick a signature in the air" on "signed"; "the palm hits their own chest and stays there" on "mine". An idea with no picture gets a punch: "one hand chops down in front of the chest".\n` +
     `• Never the same move twice in a shot. The shot's last one may be held.\n` +

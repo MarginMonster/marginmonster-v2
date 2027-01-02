@@ -24,6 +24,7 @@ import crypto from "node:crypto";
 import { db } from "../db.server";
 import { renderCreativeSeed, editSubjectIntoScene, renderStyledSeedMulti } from "./image-generation.server";
 import { anthropicVision } from "./anthropic.server";
+import { grainArgs, grainFits, grainOn } from "./mv-grain";
 import { checkpointJob, download, ffprobeDuration, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falVideoSubmit, falVideoPoll, falLipSync, falEnabled } from "./fal-video.server";
@@ -38,7 +39,7 @@ import { MV_ENGINES, mvEngineOf } from "./mv-engine";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, endFade, fadedGraph, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, SOLO_EDIT_MAX, handsLine,
-  MOUTH_CHECK_PROMPT, LOGO_OFF_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, logoCheckPrompt, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
+  MOUTH_CHECK_PROMPT, LOGO_OFF_PROMPT, OTHERS_MOTION_LINE, QUIET_HANDS, STYLE_PROMPT_MAX, logoCheckPrompt, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
 import { gritFilter, gritLayer } from "./mv-feature";
@@ -576,8 +577,15 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
     // THE LEVEL: one plain gain to where the platforms play (mv-song.ts levelGain) — the song engine's
     // own level swings ten decibels from song to song, and a hot one peaked over full scale.
     const gain = await songLevelGain(songPath);
+    const under = gain ? `volume=${gain.toFixed(1)}dB,apad` : "apad";
+    // FILM GRAIN over the whole cut (mv-grain.ts). A pass that fails leaves the video as it was: the picture copied, below.
+    if (grainOn() && grainFits(W, H, total)) {
+      const t0 = Date.now(), rg = await runFfmpeg(grainArgs({ video: silent, song: songPath, audio: under, seconds: total, W, H, output: outPath }));
+      if (rg.status === 0 && fs.existsSync(outPath) && Math.abs(ffprobeDuration(outPath) - total) < 0.5) { console.log(`[musicvideo] film grain over ${total.toFixed(0)}s in ${Math.round((Date.now() - t0) / 1000)}s`); return; }
+      console.error(`[musicvideo] the grain could not be put on, the video goes out without it: ${(rg.stderr || "").slice(-200)}`);
+    }
     const ra = await runFfmpeg(["-y", "-i", silent, "-i", songPath,
-      "-map", "0:v", "-map", "1:a", "-af", gain ? `volume=${gain.toFixed(1)}dB,apad` : "apad", "-t", total.toFixed(2),
+      "-map", "0:v", "-map", "1:a", "-af", under, "-t", total.toFixed(2),
       "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", outPath]);
     if (ra.status === 0 && fs.existsSync(outPath) && ffprobeDuration(outPath) > 1) return;
   } catch { /* fall through to the per-clip concat */ }
@@ -1790,13 +1798,13 @@ export async function generateMusicVideo(opts: {
       ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. ${handsPerform({ genre, genreLabel: g.label, perform: g.perform, hits, bpm })}, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
       : shot.role === "perform"
       ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
-      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
+      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${QUIET_HANDS}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to
     // camera and talked through the opening shot, and the artist's mouth worked away on a parked car while
     // the co-star's verse was playing (the owner: "the male singing some of the female lines"). Saying so
     // in the prompt was not enough; the model's NEGATIVE prompt is where it listens — the cartoon ads keep
     // their presenters quiet the same way. A performance is left alone: its mouth is re-driven to the song.
-    const quietFaces = shot.role === "perform" ? "" : "talking, speaking, singing, lip sync, lips moving, mouth opening, open mouth, object disappearing, flickering, morphing, distortion, extra fingers, deformed hands, text, watermark";
+    const quietFaces = shot.role === "perform" ? "" : "talking, speaking, singing, lip sync, lips moving, mouth opening, open mouth, rapping to the camera, gesturing at the camera, talking with the hands, object disappearing, flickering, morphing, distortion, extra fingers, deformed hands, text, watermark";
     // (the picked engine first, and asked twice; then the two these videos were always made on)
     for (const i2vModel of [...(picked ? [picked.model, picked.model] : []), I2V_MODEL, I2V_FALLBACK, I2V_MODEL, I2V_FALLBACK]) { // TWO passes — a transient i2v/mux blip shouldn't drop a whole scene to a static still (owner: "first cutscene is a still not video")
       try {

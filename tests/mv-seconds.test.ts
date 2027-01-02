@@ -475,6 +475,6 @@ test("the finished video plays at one level, with its peaks under full scale", a
   assert.match(pipe, /"-af", "ebur128=peak=true", "-f", "null", "-"\]/);
   assert.match(pipe, /const at = err\.lastIndexOf\("Summary:"\);\s+if \(at < 0\) return 0;/);
   assert.match(pipe, /const gain = await songLevelGain\(songPath\);/);
-  assert.match(pipe, /"-af", gain \? `volume=\$\{gain\.toFixed\(1\)\}dB,apad` : "apad", "-t", total\.toFixed\(2\),/);
+  assert.match(pipe, /"-af", under, "-t", total\.toFixed\(2\),/);
   assert.doesNotMatch(pipe.slice(pipe.indexOf("async function songLevelGain"), pipe.indexOf("async function assembleMusicVideo")), /compand|acompressor|loudnorm/, "a gain, never a compressor: the song's own dynamics are untouched");
 });
