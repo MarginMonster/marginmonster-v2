@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { GENRE_PACE, PACES, PACE_KEYS, beatTimes, cutCount, editPlan, isPace, paceFor, planFilter, snapToBeats, type Cut, type Pace, type ShotRole } from "../app/lib/mv-pace.ts";
+import { GENRE_PACE, PACES, PACE_KEYS, beatTimes, cutCount, defaultRole, editPlan, isPace, paceFor, planFilter, snapToBeats, type Cut, type Pace, type ShotRole } from "../app/lib/mv-pace.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const D = 10;
@@ -256,4 +256,18 @@ test("ffmpeg cuts an on-the-beat plan to exactly the right number of frames", { 
     const frames = Number(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out], { encoding: "utf8" }).stdout.trim());
     assert.equal(frames, n * D * 30);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the last scene has the last shot — a fast video never closes on an earlier scene", () => {
+  // "Wok Stay Hot" ended on a man by a car (scene 2), not on its dance (scene 4): 2027-01-01
+  const four = editPlan(["perform", "broll", "perform", "broll"], 5, "fast");
+  assert.deepEqual(four.slice(-2).map((c) => c.src), [1, 3]);
+  for (const D of [5, 10]) for (let n = 2; n <= 18; n++) {
+    const roles = Array.from({ length: n }, (_, i) => defaultRole(i, n, D));
+    for (const pace of PACE_KEYS) {
+      const cuts = editPlan(roles, D, pace);
+      assert.equal(cuts[cuts.length - 1].src, n - 1, `${n} scenes, ${D}s, ${pace}`);
+      assert.ok(Math.abs(cuts.reduce((s, c) => s + c.dur, 0) - n * D) < 1e-6);
+    }
+  }
 });

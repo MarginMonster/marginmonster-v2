@@ -440,6 +440,10 @@ export function castMotionLine(costars: number, performing: boolean, others = fa
  *  one that the still already shows. */
 export const MIC_MOTION_LINE = " Do NOT add a microphone: if none is visible in the first frame, there is none in the whole shot. If the singer already holds one, they keep holding it the same way, low and clear of the mouth.";
 /** The same rule for a cut scene, where nobody sings. */
+/** …and where NO microphone belongs the word is never said: told "do NOT add a microphone", the video model drew one into an empty hand
+ *  (Wan, "Wok Stay Hot", 2027-01-01 — it takes no negative prompt). The hands are told what they DO, as the still's are (micLine). */
+export const HANDS_LINE = " What is in their hands in the first frame is all they ever hold: an empty hand stays empty and open, and moves with the rhythm.";
+export const handsLine = (visual: string, performing: boolean): string => (micFits(visual) ? (performing ? MIC_MOTION_LINE : NO_NEW_MIC_LINE) : HANDS_LINE);
 export const NO_NEW_MIC_LINE = " Do NOT add a microphone that is not already in the first frame.";
 
 /* ── WHOSE MOUTH THE LIP-SYNC MODEL MAY DRIVE ──────────────────────────────────────────────────────────

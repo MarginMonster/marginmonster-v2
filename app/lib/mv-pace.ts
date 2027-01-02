@@ -165,6 +165,7 @@ export function editPlan(roles: ShotRole[], D: number, pace: Pace, songBeats?: n
   const plan: Cut[] = [];
   let lent = 0; // cutaways so far — walks the borrowed windows so the same one is not shown twice running
   roles.forEach((role, i) => {
+    const from0 = plan.length;
     for (let j = 0; j < beats; j++) {
       const own: Cut = { src: i, start: j * c, dur: c };
       if (role === "perform") {
@@ -181,6 +182,10 @@ export function editPlan(roles: ShotRole[], D: number, pace: Pace, songBeats?: n
         plan.push(from === i ? own : { src: from, start: j * c, dur: c });
       }
     }
+    // THE LAST SCENE HAS THE LAST SHOT. Its last beat was lent like any other cut scene's, so every fast video closed on an EARLIER scene:
+    // "Wok Stay Hot" (2027-01-01) ended on a man by a car, not on the dance it was written to end with. The borrowed piece goes first.
+    const ending = plan[plan.length - 1];
+    if (role === "broll" && i === n - 1 && ending.src !== i && plan[from0 - 1]?.src !== ending.src) plan.splice(from0, 0, plan.pop()!);
   });
 
   // pieces of one clip that simply continue are one shot, not two cuts

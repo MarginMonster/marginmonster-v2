@@ -36,7 +36,7 @@ import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } 
 import { MV_ENGINES, mvEngineOf } from "./mv-engine";
 import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
-  CAST_PROMPT_MAX, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX,
+  CAST_PROMPT_MAX, MAX_COSTARS, SOLO_EDIT_MAX, handsLine,
   MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
   type CastCheck,
 } from "./mv-cast";
@@ -55,7 +55,7 @@ import { castRecordOf } from "./archive-stars";
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
 // Real, PREMIUM look — cinematic high-end music video, but real photography (not CGI/AI-looking).
-const REALISM = "Photorealistic, like the finished frame of a real music video shot on location — no film crew or cameras in view, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no real brands or logos; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
+const REALISM = "Photorealistic, like the finished frame of a real music video shot on location — no film crew or cameras in view, the plain light the place really has, true colors, ordinary skin and used real surfaces; no colored neon glow, no brands or logos unless the scene names one; NOT plastic, waxy, cartoonish, CGI or obviously AI-generated. Keep it tasteful and genuinely cool — NOT cheesy, corny or over-the-top; NO fireworks, confetti, lasers, sparks, glitter or gimmicky effects.";
 // There is exactly ONE artist. Wide / full-body shots otherwise sometimes composed or animated a
 // SECOND copy of the same person standing beside them (the "two artists in the barn" glitch).
 const ONE_PERSON = "There is exactly ONE artist in the shot — a single person; never a duplicate, twin, clone or second copy of them.";
@@ -1765,8 +1765,8 @@ export async function generateMusicVideo(opts: {
     const sungBy = shot.role === "perform" ? singerOf(_s, extraNames) : -1;
     const manner = mannerOf(treatment.looks, sungBy >= 0 ? extraNames[sungBy] : opts.artistName || "");
     const motionPrompt = shot.role === "perform"
-      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${MIC_MOTION_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
-      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${NO_NEW_MIC_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
+      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
+      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to
     // camera and talked through the opening shot, and the artist's mouth worked away on a parked car while
     // the co-star's verse was playing (the owner: "the male singing some of the female lines"). Saying so

@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CAST_PROMPT_MAX, DANCE_SLOT, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX,
+  CAST_PROMPT_MAX, DANCE_SLOT, MAX_COSTARS, MIC_MOTION_LINE, NO_NEW_MIC_LINE, SOLO_EDIT_MAX, handsLine,
   castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, cutAtWord, defaultCostars, micFits, micLine, parseCastCheck,
   soloEditPrompt, soloStillPrompt,
 } from "../app/lib/mv-cast.ts";
@@ -254,7 +254,9 @@ test("the video model is told who is in the shot, that only the artist sings, an
   // it used to say, of every performance, "There is NO microphone" — and, over a picture of three people,
   // "exactly ONE artist … a single person"
   assert.doesNotMatch(pipe, /There is NO microphone/);
-  assert.match(pipe, /\$\{MIC_MOTION_LINE\}/);
+  assert.ok(pipe.includes("${handsLine(_s.visual, true)}") && pipe.includes("${handsLine(_s.visual, false)}"));
+  // …and where none belongs the word itself is not said ("do NOT add a microphone" put one in an empty hand, 2027-01-01)
+  for (const p of [true, false]) { assert.doesNotMatch(handsLine("JAMAL raps in a red vinyl booth", p), /\bmic/i); assert.match(handsLine("JAMAL raps in a red vinyl booth", p), /empty hand stays empty/); assert.match(handsLine("he raps in a recording booth", p), /Do NOT add a microphone/); }
   assert.match(pipe, /const who = k \? castMotionLine\(k, shot\.role === "perform", others\) : others \? OTHERS_MOTION_LINE : ` \$\{ONE_PERSON\}`/);
 });
 
