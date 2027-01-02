@@ -460,7 +460,7 @@ export const HANDS_LINE_QUIET = " What is in their hands in the first frame is a
 /** A SHOT THAT IS NOT SUNG DOES NOT LOOK SUNG (the owner, 2027-01-02, of "Proof at Four": "there is some missing lip syncs (hands moving mouth
  *  not) … it looks like he was supposed to in a few of those"): with the mouth told to stay shut, the artist still turned to camera and talked
  *  with their hands through the crew scene and the bread line. */
-export const QUIET_HANDS = " This shot is NOT a performance: the artist never raps, sings or talks with their hands to the camera. Their hands rest (loose at their sides, in pockets, arms folded) or do exactly what the moment says; they may walk, nod or dance with the others.";
+export const QUIET_HANDS = " This shot is NOT a performance: the artist never raps, sings or talks with their hands to the camera. Their hands rest (loose at their sides, in pockets, arms folded) or do exactly what the moment says; they may walk, or nod and rock to the beat. Nobody new comes into the shot: only the people already in the first frame are in it.";
 export const NO_NEW_MIC_LINE = " Do NOT add a microphone that is not already in the first frame.";
 
 /* ── WHOSE MOUTH THE LIP-SYNC MODEL MAY DRIVE ──────────────────────────────────────────────────────────

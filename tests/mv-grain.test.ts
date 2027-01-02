@@ -22,6 +22,8 @@ test("one pass, and a failed one never costs the video", () => {
 });
 test("a cut scene is told the hands are quiet too; a performance is not", () => {
   assert.match(QUIET_HANDS, /NOT a performance/);
+  // ("dance with the others" put two strangers dancing behind him in an empty bakery: the re-film of 2027-01-02)
+  assert.doesNotMatch(QUIET_HANDS, /with the others/); assert.match(QUIET_HANDS, /Nobody new comes into the shot/);
   assert.equal(pipe.split("${QUIET_HANDS}").length, 2);
   const broll = pipe.indexOf("music video — B-ROLL:");
   assert.ok(pipe.indexOf("${QUIET_HANDS}") > broll);
