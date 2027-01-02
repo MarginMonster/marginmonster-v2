@@ -4739,6 +4739,14 @@ export default function FilmStudio() {
   const roomWhere = `/web/film?room=music&way=${mvSet === "studio" ? "studio" : "musicvideo"}`;
   // THE BEAT THEY MADE, to be sung over: the recording on the beat creator's card (the operator's until the creator is everyone's)
   const beatToSing = d.leanAdmin && beatMade?.genre === filmGenre && beatMade.takes?.length ? (beatMade.takes[beatMade.takes.length - 1].url.split("?")[0].split("/").pop() || "") : "";
+  // (its tempo, as the server measures the recording: how many lines of theirs fit is counted from it — mv-own-song.ts linesHeld)
+  const [beatBpm, setBeatBpm] = useState(0);
+  useEffect(() => {
+    if (!beatToSing) { setBeatBpm(0); return; }
+    let on = true;
+    fetch(`/api/mv-beat?tempo=${encodeURIComponent(beatToSing)}`).then((r) => r.json()).then((j: { bpm?: number }) => { if (on) setBeatBpm(Number(j?.bpm) || 0); }).catch(() => {});
+    return () => { on = false; };
+  }, [beatToSing]);
   const askSong = (tr2: Treatment, change?: { beat?: string; words?: string; patch?: boolean }) => {
     songAsked.current = songAsk;
     if (!(change && keptSong.current?.song) && (songRoom || keptSong.current)) keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment: tr2 });
@@ -6987,9 +6995,11 @@ export default function FilmStudio() {
     ) : null}
   </>) : null;
   const songLinesNote = (text: string): string => {
-              const n = lyricLinesOf(text).length, held = linesHeld(filmGenre, mvSeconds), fit = wordsFit(filmGenre, mvSeconds, n);
+              // (over a beat of theirs the voice is sung alone, at the beat's own count: 120 stands in until the tempo is back)
+              const over = beatToSing ? beatBpm || 120 : 0;
+              const n = lyricLinesOf(text).length, held = linesHeld(filmGenre, mvSeconds, over), fit = wordsFit(filmGenre, mvSeconds, n, over);
               return fit === "none" ? t("One line of the song on each line. Only use words you wrote or have the right to use.")
-                : fit === "long" ? t("{n} lines. This length holds about {held}, so pick a longer one below or the end gets cut.", { n, held })
+                : fit === "long" ? t("{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.", { n, held })
                 : fit === "short" ? t("{n} lines. This length holds about {held}, so some of it comes round again.", { n, held }) : t("{n} lines. That fits this length.", { n });
             };
   // (what the one box shows: their own words as typed; else the idea — with its line breaks while it is what they typed last)

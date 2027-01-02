@@ -6,6 +6,7 @@
  *         → { job }: THE SAME BEAT, changed ("I edited it to be 'harder' … and it made a totally different beat")
  *   POST  intent=save, from, name, note, genre → { saved: true } — its spot in the Archive, under its name
  *   GET   ?id=<ticket> → { state, payload?: { beat: { url } } | { error } }
+ *   GET   ?tempo=<beat file> → { bpm } — the recording's measured tempo
  *
  * What is heard is a thirty-second beat. The song is then written and sung to the same description (mv-songcraft.ts takes it as the
  * sound note): a fresh take of that beat, not this recording — the singing engines take no audio in. */
@@ -20,6 +21,13 @@ const CHANGE_FAILED = "We couldn't change that beat. Try again in a moment.";
 export async function loader({ request }: LoaderFunctionArgs) {
   const who = await getWebIdentity(request);
   if (!who) return json({ error: "Sign in first." }, { status: 401 });
+  // (?tempo=<a beat file of ours>: its measured tempo, for the page's count of how many lines fit over it)
+  const tempo = new URL(request.url).searchParams.get("tempo");
+  if (tempo) {
+    if (!isAdminEmail(who.account.email)) return json({ bpm: 0 });
+    const { beatTempo } = await import("../lib/beat-combine.server");
+    return json({ bpm: Math.round(await beatTempo(tempo)) }, { headers: { "Cache-Control": "private, max-age=600" } });
+  }
   const { scriptJobState } = await import("../lib/script-jobs.server");
   return json(scriptJobState(who.shop.id, new URL(request.url).searchParams.get("id")), { headers: { "Cache-Control": "no-store" } });
 }

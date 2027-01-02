@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} líneas. Esta duración admite unas {held}: elige una duración más larga o se cortará el final.",
   "Draw my scenes": "Dibujar mis escenas",
   "Singing": "Canta",
   "No singing": "Sin cantar",
@@ -5726,6 +5727,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} lignes. Cette durée en contient environ {held} : choisissez une durée plus longue ou la fin sera coupée.",
   "Draw my scenes": "Dessiner mes scènes",
   "Singing": "Chante",
   "No singing": "Sans chant",
@@ -11426,6 +11428,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} Zeilen. In diese Länge passen etwa {held}. Wähle eine längere Länge, sonst fehlt das Ende.",
   "Draw my scenes": "Meine Szenen zeichnen",
   "Singing": "Singt",
   "No singing": "Kein Gesang",
@@ -17138,6 +17141,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} 行。这个时长约可容纳 {held} 行，请选更长的时长，否则结尾会被截掉。",
   "Draw my scenes": "绘制我的场景",
   "Singing": "演唱",
   "No singing": "不演唱",
@@ -22898,6 +22902,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "{n} lines. This length holds about {held}, so pick a longer length or the end gets cut.": "{n} سطریں۔ اس دورانیے میں تقریباً {held} آتی ہیں، لمبا دورانیہ چنیں ورنہ آخر کٹ جائے گا۔",
   "Draw my scenes": "میرے مناظر بنائیں",
   "Singing": "گانا ہے",
   "No singing": "گانا نہیں",

@@ -131,13 +131,17 @@ export const ALONE_SYLLABLES_A_SECOND = 1.7;
 export const beatLineSyllables = (bpm: number): number => Math.max(5, Math.min(10, Math.round(1.75 * beatLineSeconds(bpm))));
 /** HOW MANY LINES A SONG OF THIS LENGTH HOLDS ON THAT BEAT — the words are written to the beat, so every one of them is sung:
  *  as many lines as the beat has room for, and never more syllables than the singer has breath for. */
-export const beatPlan = (seconds: number, bpm: number): { lines: number; /** the longest a line may be */ syllables: number } => {
-  const s = Math.max(6, seconds), cap = beatLineSyllables(bpm), breath = ALONE_SYLLABLES_A_SECOND * (s - 0.8);
-  const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / beatLineSeconds(bpm)), Math.floor(breath / cap)));
+/** …AND A SUNG LINE TAKES LONGER THAN A RAPPED ONE (the pop walk, 128 bpm: lines of seven or eight syllables took 4 to 5.4 s each,
+ *  held notes and all, with a breath after — 5.2 and 6.3 s a line over two takes, against 3.4 for rap). Five seconds a line, eight
+ *  syllables at most, 1.35 syllables a second: a 20-second sung song is three lines, and all three are heard. */
+export const SUNG_LINE_SECONDS = 5, SUNG_LINE_SYLLABLES = 8, SUNG_SYLLABLES_A_SECOND = 1.35;
+export const beatPlan = (seconds: number, bpm: number, rap = true): { lines: number; /** the longest a line may be */ syllables: number } => {
+  const s = Math.max(6, seconds), cap = rap ? beatLineSyllables(bpm) : SUNG_LINE_SYLLABLES, breath = (rap ? ALONE_SYLLABLES_A_SECOND : SUNG_SYLLABLES_A_SECOND) * (s - 0.8);
+  const lines = Math.max(2, Math.min(Math.floor((s - 0.4) / (rap ? beatLineSeconds(bpm) : Math.max(SUNG_LINE_SECONDS, beatLineSeconds(bpm)))), Math.floor(breath / cap)));
   // (a song never has fewer than two lines; on a slow beat in a ten-second cut those two are then shorter ones)
   return { lines, syllables: Math.max(4, Math.min(cap, Math.floor(breath / lines))) };
 };
-export const beatLines = (seconds: number, bpm: number): number => beatPlan(seconds, bpm).lines;
+export const beatLines = (seconds: number, bpm: number, rap = true): number => beatPlan(seconds, bpm, rap).lines;
 
 /** WHEN A TAKE FIRST MAKES A SOUND, in seconds: the first sixty-thousandths within 30 dB of its loudest. 0 when it never does. */
 export function firstSound(x: Float32Array, sr: number): number {
@@ -201,6 +205,19 @@ export function tightenRests(phrases: Array<[number, number]>, bar: number, endB
   }
   keep.push([Math.round(from * 1000) / 1000, Math.round(length * 1000) / 1000]);
   return { keep, saved: Math.round(saved * 1000) / 1000 };
+}
+
+/** HOW A TAKE IS LAID ON THE BEAT, all of it read off the two recordings: its tempo, how far it is slid to sit on the beat, the
+ *  bars of opening silence taken off, the rests tightened — and `over`: how many seconds past the end of the song its last line
+ *  would still run (0 = every word is in). The takes of one lyric differ by seconds (the pop walk: four lines in 20.7 s, then the
+ *  same four in 26), so the takes are compared by it and the one that fits is the one used. */
+export function fitPlan(vx: Float32Array, sr: number, beat: Tempo, total: number, loops: boolean): { vt: Tempo; ratio: number; slid: number; lead: number; shift: number; keep: Array<[number, number]>; saved: number; over: number } {
+  const vt = tempoOf(vx, sr, beat.bpm), lay = layPlan(beat, vt), slid = loops ? layPlan({ bpm: beat.bpm, phase: 0 }, vt).shift : lay.shift;
+  const lead = leadTrim(firstSound(vx, sr) / lay.ratio + slid, beat.bpm), shift = Math.round((slid - lead) * 1000) / 1000;
+  const unit = (120 / beat.bpm) * lay.ratio, endBy = (total - 0.45 - shift) * lay.ratio, ph = phrasesOf(vx, sr);
+  const tight = tightenRests(ph, unit, endBy, vx.length / sr);
+  const inside = ph.filter(([a]) => a < endBy + unit * 8), last = inside.length ? inside[inside.length - 1][1] : 0;
+  return { vt, ratio: lay.ratio, slid, lead, shift, keep: tight.keep, saved: tight.saved, over: Math.max(0, Math.round(((last - tight.saved - endBy) / lay.ratio) * 100) / 100) };
 }
 
 /** WHERE THE VOICE STOPS WHEN IT WOULD RUN PAST THE END: after its last finished line before `by` seconds — the last breath (a

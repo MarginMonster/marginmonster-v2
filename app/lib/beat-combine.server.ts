@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, firstSound, KEY_GAIN, keyOf, keyShift, lastBreak, leadTrim, phrasesOf, tightenRests, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, fitPlan, KEY_GAIN, keyOf, keyShift, lastBreak, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -57,18 +57,21 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   const ask = voiceAsk({ genreLabel: o.genreLabel, rap, singer: aloneSinger(o.genre, o.sex), bpm: bt.bpm, key: !rap && key.sure >= 0.5 ? key.key : "", seconds: o.seconds, lyrics: o.lyrics });
   // (Google's engine: the short one holds thirty seconds, the long one the length it is told)
   const model = o.seconds <= 32 ? "google/lyria-3" : "google/lyria-3-pro";
-  // (the take kept is the one with the least under it: a later take with more backing never replaces a cleaner earlier one)
-  let voice = "", voiceUrl = "", alone = false, least = Infinity;
-  for (let n = 0; n < 3 && !alone; n++) {
+  const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);
+  // THE TAKE THAT FITS IS THE ONE USED. Up to three are made: a voice alone beats one that came with a backing (the cleaner of
+  // those, by its bass), and of the voices alone the one whose last line ends soonest — the first that is alone AND all in is kept
+  // and no more are asked for (beat-combine.ts fitPlan: two takes of one pop lyric ran 20.7 s and 26 s).
+  let voice = "", voiceUrl = "", alone = false, least = Infinity, over = Infinity;
+  for (let n = 0; n < 3; n++) {
     try {
       const url = urlOf(await repPoll(await repCreate(model, { prompt: ask }), 6 * 60_000, "combine-voice"));
       const file = path.join(RENDERS(), `vox-${rid()}.mp3`);
       const res = await fetch(url); if (!res.ok) throw new Error(`fetch ${res.status}`);
       fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-      const a = aloneVoice(await pcmOf(file), SR);
-      console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low})`);
-      if (a.alone || a.low < least) { voice = file; voiceUrl = url; least = a.low; }
-      alone = a.alone;
+      const x = await pcmOf(file), a = aloneVoice(x, SR), fit = fitPlan(x, SR, bt, total, loop.loop);
+      console.log(`[combine] take ${n + 1}: ${a.alone ? "a voice alone" : "came with a backing"} (quiet ${a.quiet} dB, low ${a.low}), ${fit.over ? `its last line runs ${fit.over}s past the end` : "every line is in"}`);
+      if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; }
+      if (alone && over <= 0) break;
     } catch (e) { console.error(`[combine] take ${n + 1} failed: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
   if (!voice) throw new Error("[combine] no voice was made");
@@ -79,23 +82,17 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
     console.log("[combine] the voice was lifted off its backing");
   }
   // THE SONG IS THE LENGTH THAT WAS PICKED, and the beat is never sped up or slowed to get there (the first live one was: the
-  // usual fitting sped the whole mix 7% and cut it). The words were written to the beat, so they fit; a voice that still runs
-  // past the end stops after its last finished line, and the beat plays the song out.
-  const vx = await pcmOf(voice), vt = tempoOf(vx, SR, bt.bpm), lay = layPlan(bt, vt);
+  // usual fitting sped the whole mix 7% and cut it). The words were written to the beat, so they fit; the first word comes in
+  // within the first bar, the rests are tightened when the last line would not fit, and a voice that still runs past the end
+  // stops after its last finished line while the beat plays the song out (beat-combine.ts fitPlan, leadTrim, tightenRests).
+  const vx = await pcmOf(voice), fit = fitPlan(vx, SR, bt, total, loop.loop), vt = fit.vt, lay = { ratio: fit.ratio }, slid = fit.slid, lead = fit.lead, shift = fit.shift, tight = { keep: fit.keep, saved: fit.saved };
   // INTO THE BEAT'S KEY (beat-combine.ts keyShift): a sung voice is moved the few semitones that sit it on the beat; a rap is not a tune
   const tune = !rap && key.key && key.sure >= 0.5 ? keyShift(chromaOf(vx, SR), key.key) : { by: 0, gain: 0 };
   const semis = tune.by !== 0 && tune.gain >= KEY_GAIN ? tune.by : 0, pitch = Math.pow(2, semis / 12), speed = lay.ratio / pitch;
-  const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);
-  // (the voice's beats are laid on the beat's; when the beat is played round from its first beat, that first beat is the start)
-  const slid = loop.loop ? layPlan({ bpm: bt.bpm, phase: 0 }, vt).shift : lay.shift;
-  // THE FIRST WORD COMES IN WITHIN THE FIRST BAR (beat-combine.ts leadTrim): whole bars of a take's opening silence are taken off
-  const lead = leadTrim(firstSound(vx, SR) / lay.ratio + slid, bt.bpm), shift = Math.round((slid - lead) * 1000) / 1000;
   const bed = loop.loop
     ? `[0]aresample=44100,atrim=start=${loop.from}:end=${(loop.from + loop.length).toFixed(3)},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${Math.round(loop.length * 44100)},atrim=0:${total.toFixed(2)},volume=0.9[b]`
     : `[0]aresample=44100,atrim=0:${total.toFixed(2)},volume=0.9[b]`;
-  // THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT (beat-combine.ts tightenRests): two beats at a time out of the longest rests
-  const tight = tightenRests(phrasesOf(vx, SR), (120 / bt.bpm) * lay.ratio, (total - 0.45 - shift) * lay.ratio, vx.length / SR);
-  // (…and what is measured from here on is the take as it will be heard)
+  // (what is measured from here on is the take as it will be heard: the stretches kept, end to end)
   const heard = tight.keep.length ? (() => { const parts = tight.keep.map(([a, b]) => vx.subarray(Math.round(a * SR), Math.round(b * SR))); const y = new Float32Array(parts.reduce((p, q) => p + q.length, 0)); let at = 0; for (const p of parts) { y.set(p, at); at += p.length; } return y; })() : vx;
   const src = tight.keep.length ? `[1]aresample=44100,asplit=${tight.keep.length}${tight.keep.map((_, i) => `[k${i}]`).join("")};${tight.keep.map(([a, b], i) => `[k${i}]atrim=start=${a.toFixed(3)}:end=${b.toFixed(3)},asetpts=PTS-STARTPTS[s${i}]`).join(";")};${tight.keep.map((_, i) => `[s${i}]`).join("")}concat=n=${tight.keep.length}:v=0:a=1[vt];[vt]` : "[1]";
   // (where the voice is cut, in the song's own seconds: the take's time, stretched and slid)

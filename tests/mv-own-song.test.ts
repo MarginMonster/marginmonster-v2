@@ -24,6 +24,15 @@ test("their words are sung word for word: nothing added, nothing lost, in order"
 test("the box says how their words sit in the length", () => {
   assert.equal(wordsFit("rap", 60, 0), "none"); assert.equal(wordsFit("rap", 60, 6), "short"); assert.equal(wordsFit("rap", 60, 13), "fits"); assert.equal(wordsFit("rap", 60, 24), "long");
   for (const g of ["rap", "rock", "pop", "rnb", "country"]) for (const s of [10, 20, 30, 60, 90, 120, 180]) assert.ok(linesHeld(g, s) >= 2 && linesHeld(g, s) <= s / 2, `${g} ${s}`);
+  // OVER A BEAT OF THEIR OWN the voice is sung alone, and alone it takes its time (the pop walk: four lines ran 20.7 s and 26 s over
+  // a 128 bpm beat). The count follows the beat, and one line more than it holds is already "the end gets cut".
+  assert.equal(linesHeld("pop", 20), 4); assert.equal(linesHeld("pop", 20, 128), 3);
+  assert.equal(wordsFit("pop", 20, 4), "fits"); assert.equal(wordsFit("pop", 20, 4, 128), "long"); assert.equal(wordsFit("pop", 20, 3, 128), "fits");
+  assert.equal(linesHeld("rap", 20, 140), 5); assert.equal(linesHeld("rap", 20, 88), 3);
+  const page = fs.readFileSync("app/routes/web.film.tsx", "utf8");
+  assert.ok(page.includes("const over = beatToSing ? beatBpm || 120 : 0;") && page.includes("held = linesHeld(filmGenre, mvSeconds, over), fit = wordsFit(filmGenre, mvSeconds, n, over);"));
+  assert.ok(page.includes("fetch(`/api/mv-beat?tempo=${encodeURIComponent(beatToSing)}`)"), "the tempo is the server's measure of the recording");
+  assert.ok(!page.includes("so pick a longer one below"), "the length is picked above the words now");
 });
 
 test("the song they heard is the video's only while it is still that song", async () => {

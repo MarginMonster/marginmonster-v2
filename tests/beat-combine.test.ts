@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, leadTrim, phrasesOf, tightenRests, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, fitPlan, leadTrim, phrasesOf, tightenRests, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -74,7 +74,13 @@ test("THE WORDS ARE WRITTEN TO THE BEAT: the first live one had eight lines on a
   assert.deepEqual(beatPlan(10, 88), { lines: 2, syllables: 7 });
   assert.deepEqual(beatPlan(20, 140), { lines: 5, syllables: 6 });
   const eng = fs.readFileSync("app/lib/film-engine.server.ts", "utf8"), page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8"), srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(eng.includes("const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm) : 0;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
+  assert.ok(eng.includes("const onBeat = tmpl.lipSyncSinger && opts.songBeatBpm && opts.songBeatBpm > 40 ? beatLines(videoSecs, opts.songBeatBpm, beatRap) : 0;") && eng.includes("THE BEAT IS ALREADY MADE"), "the writer is told the beat's count");
+  // A SUNG LINE TAKES LONGER THAN A RAPPED ONE (the pop walk: 5.2 and 6.3 s a line over two takes): three lines in 20 s, and never a
+  // count the singer cannot get through
+  assert.deepEqual([beatLines(10, 128, false), beatLines(20, 128, false), beatLines(30, 128, false), beatLines(60, 93, false)], [2, 3, 4, 9]);
+  assert.deepEqual(beatPlan(20, 128, false), { lines: 3, syllables: 8 });
+  assert.deepEqual(beatPlan(10, 128, false), { lines: 2, syllables: 6 });
+  for (const bpm of [60, 88, 100, 128, 150, 178]) for (const s of [10, 20, 30, 60, 120, 180]) { const p = beatPlan(s, bpm, false); assert.ok(p.lines >= 2 && p.lines * p.syllables <= 1.36 * s && (p.lines === 2 || p.lines * 5 <= s), `${s}s at ${bpm} bpm sung: ${p.lines} × ${p.syllables}`); }
   assert.ok(page.includes('beatTempo(form.get("filmBeatFile"))') && page.includes("{ filmBeatFile: beatToSing }"), "the page sends the beat with the words' request");
   // the song is the length that was picked and the beat is never re-timed: none of the usual fitting touches it
   assert.ok(pipe.includes("if (overBeat) { await ckpt({ ckSong: songPath }); break fit; }"));
@@ -95,7 +101,7 @@ test("WHO IS HEARD, AND NOTHING ELSE: the voice alone is never described with it
   }
   assert.match(aloneSinger("rap", "f"), /^A female rapper/); assert.match(aloneSinger("pop", null), /^A pop singer/);
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8"), pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
-  assert.ok(srv.includes("singer: aloneSinger(o.genre, o.sex)") && srv.includes("for (let n = 0; n < 3 && !alone; n++)"));
+  assert.ok(srv.includes("singer: aloneSinger(o.genre, o.sex)") && srv.includes("for (let n = 0; n < 3; n++) {"));
   assert.ok(pipe.includes("genreLabel: g.label, sex: opts.artistGender, seconds: N * D });"), "the song's own brief, with its 808s, is not what the lone voice is asked with");
 });
 
@@ -129,7 +135,7 @@ test("THE BASS TELLS A LONE VOICE FROM A BACKED ONE: two clean live takes read -
   assert.ok(a.quiet > -40 && a.quiet < -30, "…at the loudness the live ones read");
   assert.ok(!b.alone && b.low > 0.3, "a bass under it is a backing");
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("if (a.alone || a.low < least) { voice = file; voiceUrl = url; least = a.low; }"), "the cleanest take is the one kept");
+  assert.ok(srv.includes("(a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))"), "of the takes that came with a backing, the cleanest is the one kept");
 });
 
 test("THE FIRST WORD COMES IN WITHIN THE FIRST BAR: the fourth live song opened with 3.7 s of beat before a word", () => {
@@ -150,7 +156,9 @@ test("THE FIRST WORD COMES IN WITHIN THE FIRST BAR: the fourth live song opened 
     const beat = 60 / bpm; assert.ok(Math.abs(t / beat - Math.round(t / beat)) < 0.01, "whole beats: every word stays on the beat");
   }
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("const lead = leadTrim(firstSound(vx, SR) / lay.ratio + slid, bt.bpm), shift = Math.round((slid - lead) * 1000) / 1000;"));
+  const lib = fs.readFileSync("app/lib/beat-combine.ts", "utf8");
+  assert.ok(lib.includes("const lead = leadTrim(firstSound(vx, sr) / lay.ratio + slid, beat.bpm), shift = Math.round((slid - lead) * 1000) / 1000;"));
+  assert.ok(srv.includes("const vx = await pcmOf(voice), fit = fitPlan(vx, SR, bt, total, loop.loop),"), "the song is laid by the same plan the takes were compared by");
 });
 
 test("THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT: on the pop walk four lines took 19.4 s and the last three words were never heard", () => {
@@ -175,11 +183,30 @@ test("THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT: on the pop walk 
   const ph = phrasesOf(x, SRL);
   assert.equal(ph.length, 3); assert.ok(Math.abs(ph[0][0] - 0.5) < 0.05 && Math.abs(ph[2][1] - 8.5) < 0.05);
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
-  assert.ok(srv.includes("const tight = tightenRests(phrasesOf(vx, SR), (120 / bt.bpm) * lay.ratio, (total - 0.45 - shift) * lay.ratio, vx.length / SR);"), "two beats at a time: the real rests were shorter than a bar");
+  assert.ok(fs.readFileSync("app/lib/beat-combine.ts", "utf8").includes("const unit = (120 / beat.bpm) * lay.ratio, endBy = (total - 0.45 - shift) * lay.ratio, ph = phrasesOf(vx, sr);"), "two beats at a time: the real rests were shorter than a bar");
   // the real take (lifted from the live song): rests of 1.58, 1.52 and 1.56 s at 128 bpm — two half-bars bring the last line in
   const real: Array<[number, number]> = [[0.12, 4.169], [5.753, 9.802], [11.326, 15.435], [16.998, 20.72]], two = 120 / 128.02, r = tightenRests(real, two, 19.55, 30);
   assert.ok(Math.abs(r.saved - 2 * two) < 0.002 && real[3][1] - r.saved <= 19.55, "the last three words are heard");
   assert.ok(srv.includes("const stop = lastBreak(heard, SR,"), "what is cut at the end is measured on the take as it will be heard");
+});
+
+test("THE TAKE THAT FITS IS THE ONE USED: two takes of one pop lyric ran 20.7 s and 26 s", () => {
+  const SRL = 11025, take = (lines: Array<[number, number]>) => { const x = new Float32Array(SRL * 30); for (const [a, b] of lines) for (let i = Math.round(a * SRL); i < Math.round(b * SRL); i++) { const beat = (i / SRL) % (60 / 128) < 0.06 ? 1 : 0.55; x[i] = Math.sin(2 * Math.PI * 330 * i / SRL) * 0.3 * beat; } return x; };
+  const beat = { bpm: 128, phase: 0.1 };
+  const fits = fitPlan(take([[0.5, 3.6], [5.0, 8.2], [9.6, 12.8], [14.2, 17.4]]), SRL, beat, 20, false);
+  assert.equal(fits.over, 0, "every line ends inside the song");
+  assert.deepEqual(fits.keep, [], "…so nothing is tightened");
+  const slow = fitPlan(take([[0.5, 5.6], [6.3, 11.9], [12.6, 18.4], [19.1, 25.0]]), SRL, beat, 20, false);
+  assert.ok(slow.over > 3, `a take whose last line ends five seconds late says so (${slow.over})`);
+  const rests = fitPlan(take([[0.5, 4.0], [6.1, 9.6], [11.8, 15.1], [17.4, 20.7]]), SRL, beat, 20, false);
+  assert.ok(rests.saved > 0 && rests.over === 0, "long rests are tightened until the last line is in");
+  // a take that opens with silence is brought in, and that is part of the same plan
+  const late = fitPlan(take([[3.9, 6.9], [8.3, 11.4], [12.8, 15.9], [17.3, 20.4]]), SRL, beat, 20, false);
+  assert.ok(late.lead > 1.8 && late.over === 0, `its first word comes in on the first bar (${late.lead}s sooner), and then it fits`);
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("if (!voice || (a.alone && !alone) || (a.alone === alone && (a.alone ? fit.over < over - 0.05 : a.low < least))) { voice = file; voiceUrl = url; alone = a.alone; least = a.low; over = fit.over; }"));
+  assert.ok(srv.includes("if (alone && over <= 0) break;"), "the first take that is alone and all in is kept, and no more are asked for");
+  assert.ok(srv.includes("for (let n = 0; n < 3; n++) {"));
 });
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {
@@ -194,6 +221,6 @@ test("THE WIRING: the page sends the beat it is playing, the song is sung over t
   assert.ok(route.includes("...(beatFile && !beat ? { beatFile } : {}),"));
   assert.ok(pipe.includes("if (!overBeat) songPath = await singToDisk("), "sung the usual way when it cannot be laid on their beat");
   assert.ok(srv.includes("return beatFileOk(name) && fs.existsSync(path.join(RENDERS(), name)) ? name : \"\";"), "only a beat file of ours");
-  assert.ok(srv.includes("for (let n = 0; n < 3 && !alone; n++)") && srv.includes("vocalTrack(voiceUrl)"), "asked three times for a voice alone, then lifted off its backing");
+  assert.ok(srv.includes("for (let n = 0; n < 3; n++) {") && srv.includes("vocalTrack(voiceUrl)"), "asked up to three times for a voice alone, then lifted off its backing");
   assert.ok(srv.includes('"-i", beat, "-i", voice,'), "laid on the recording itself");
 });

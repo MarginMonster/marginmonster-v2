@@ -5,6 +5,7 @@
  * The plain rules of that flow, with nothing in them that needs a server: how words the maker brought are laid over a video's
  * scenes, what the beat reads like on the page, and whether a song that was heard is still the song of this video. */
 import { googleLines, googleSings } from "./mv-song.ts";
+import { beatPlan } from "./beat-combine.ts";
 
 /** The most of their own words that are taken: three minutes of a fast rap is about 90 short lines. */
 export const OWN_WORDS_MAX = 4000;
@@ -46,16 +47,19 @@ export function spreadLines(lines: ReadonlyArray<string>, scenes: number): strin
 }
 
 /** About how many short lines a song of this length holds — for the line under the box. */
-export function linesHeld(genre: string, seconds: number): number {
+export function linesHeld(genre: string, seconds: number, /** the tempo of a beat of their own it is sung over (0 = none) */ beatBpm = 0): number {
+  // (over their own beat the voice is sung ALONE, and alone it takes its time: the pop walk's four lines ran 20.7 s and 26 s)
+  if (beatBpm > 40) return beatPlan(seconds, beatBpm, genre === "rap").lines;
   if (seconds >= 60) return googleSings(genre) ? googleLines(seconds) : Math.max(4, Math.round(seconds / 4.2));
   // (the 30-second engine, measured on its own takes: rap 2.7 s a line, rock and R&B about 5)
   return Math.max(2, Math.round(seconds / (genre === "rap" ? 3.6 : 5)));
 }
 /** …and how theirs sit in it. "long" is the one that costs them words: the end of the song would not fit the video. */
-export function wordsFit(genre: string, seconds: number, lines: number): "none" | "short" | "fits" | "long" {
+export function wordsFit(genre: string, seconds: number, lines: number, beatBpm = 0): "none" | "short" | "fits" | "long" {
   if (!lines) return "none";
-  const held = linesHeld(genre, seconds);
-  return lines > held * 1.3 + 1 ? "long" : lines < held * 0.6 ? "short" : "fits";
+  const held = linesHeld(genre, seconds, beatBpm);
+  // (a voice alone cannot be hurried: over a beat, one line more than it holds is already the end being cut)
+  return lines > (beatBpm > 40 ? held : held * 1.3 + 1) ? "long" : lines < held * 0.6 ? "short" : "fits";
 }
 
 /** What the song is "about", for everything that asks, when all we have is their words: the first line. */
