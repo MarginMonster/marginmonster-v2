@@ -159,3 +159,15 @@ test("a song that runs long ends on a finished line, and is not sung again from 
   const a = pipe.indexOf("const ended = !fullLength && (await endAt(sheetCaps));"), b = pipe.indexOf("if (refit && pace) {"), c = pipe.indexOf("if (!ended) await endAt(caps);"), d = pipe.indexOf("await repeatToFill(opened, N * D);");
   assert.ok(a > 0 && a < b && b < c && c < d, "before anything is sung again, and again as the last net");
 });
+
+test("a song that had only just started over is caught too — an ad-lib or the hook again is an ending", async () => {
+  const { startedOver } = await import("../app/lib/mv-song.ts");
+  const sheet = ["Three a.m., Halsted, proof box humming", "Twelve years baking for another man's sign", "Flour on the knuckles, key mine now", "My oven, my door, my dough", "Left at sunrise, dead on my feet", "Flour on the knuckles, key mine now", "My oven, my door, my dough"].join("\n");
+  let t = 1;
+  const say = (x: string) => x.split(/\s+/).map((word) => { const w = { word, start: t, end: t + 0.25 }; t += 0.3; return w; });
+  const sung = sheet.split("\n").flatMap(say), end = sung.at(-1)!.end, here = t;
+  const after = (x: string) => { t = here; return startedOver([...sung, ...say(x)], sheet); };
+  assert.deepEqual(after("3 a.m. Housted."), { end, next: here });
+  for (const ok of ["yeah yeah", "Uh, yeah.", "my dough", "key mine now", "hey"]) assert.equal(after(ok), null, ok);
+  assert.equal(startedOver(sung, sheet), null);
+});

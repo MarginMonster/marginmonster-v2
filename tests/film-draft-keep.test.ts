@@ -302,7 +302,7 @@ test("E4 · the page: OFFERED as one quiet line — never restored silently, nev
   assert.equal(count(ui, "draftLine}"), 4);
   assert.ok(ui.includes("      {!entered && !house && draftLine}\n      <div className=\"fs-switch\">"));
   assert.equal(count(ui, "offer={mvTypeLine ? <>{draftLine}{mvTypeLine}</> : draftLine}"), 1);
-  const board = ui.indexOf("      {entered && draftLine}\n");
+  const board = ui.indexOf("      {entered && !mvTidy && draftLine}");
   assert.ok(board > 0 && board < ui.indexOf("      {isStoryboard && narrated ? (") && ui.indexOf("{isStoryboard && narrated ? (", board) - board < 400, "right above the board's place");
   // the words, in all five languages, once each
   // (UPDATED 2026-12-02, the repair of round 11: the words alone — the title is its own line)

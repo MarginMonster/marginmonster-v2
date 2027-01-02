@@ -592,6 +592,8 @@ export function lyricBounds(o: {
   }
   return { first, end, adlib: first - voiceStart, tail: voiceEnd - end };
 }
+/** what singers let go at the end of a song: never a sign that it began again */
+const AD_LIB = /^(?:y+e+a+h*|ya+|uh+|huh|oh+|ooh+|o+|a+h+|ay+|ayy*e*|hey+|woo+|whoa+|mm+|hm+|la+|na+|let'?s|go|come|on|what|no+|right|baby|skrt|brr+)$/i;
 /** THE SONG STARTED OVER (2027-01-01: a 30-second rap had sung its whole sheet by 0:26, went back into its second verse and
  *  was cut off in the middle of a line). The sheet is matched, in order, to the words heard; when it has been sung to its
  *  last words and what follows is an EARLIER line — one the sheet sings only once: a hook sung again is a song ending the
@@ -614,8 +616,14 @@ export function startedOver(words: ReadonlyArray<{ word: string; start: number; 
   // …and the sheet's own last words were among it
   if (done < 1 || d[done][want.length] === d[done][Math.max(0, want.length - 2)]) return null;
   const rest = got.slice(done);
-  if (rest.length < 4) return null;
   const key = (l: string[]) => l.join(" ");
+  // …AND IT HAD ONLY JUST STARTED OVER (2027-01-01, "Key Mine Now": "Three a.m., Halsted—" in the last second, heard as "3 a.m. Housted").
+  // Two or three words are too few to match, so they are known by what they are not: the hook or the last line sung again, or an ad-lib.
+  if (rest.length < 4) {
+    const ending = new Set([...lines.filter((l) => lines.filter((o) => key(o) === key(l)).length > 1).flat(), ...lines[lines.length - 1]]);
+    const loose = rest.filter((w) => !ending.has(w.t) && !AD_LIB.test(w.t));
+    return rest.length >= 2 && loose.length === rest.length && rest[0].start >= got[done - 1].end - 0.05 ? { end: got[done - 1].end, next: rest[0].start } : null;
+  }
   const once = lines.filter((l) => lines.filter((o) => key(o) === key(l)).length === 1).flat();
   if (grid(rest.map((w) => w.t), once)[rest.length][once.length] < rest.length * 0.5) return null;
   return { end: got[done - 1].end, next: rest[0].start };

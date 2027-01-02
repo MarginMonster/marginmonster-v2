@@ -8346,7 +8346,7 @@ export default function FilmStudio() {
       })()}
 
       {/* A STORY ROOM'S DRAFT, OFFERED (FILM_DRAFT_KEEP): one quiet line above the board's place while no script is there */}
-      {entered && draftLine}
+      {entered && !mvTidy && draftLine}{/* (an older video is offered where one is chosen, not on top of the one being made) */}
       {/* Step 2 — write + edit the scene FREE. Dialogue (Test Movie) gets the COMBINED
           conversation flow (one place, chat-style); other templates keep the classic
           treatment preview. */}
