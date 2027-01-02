@@ -40,7 +40,7 @@ const SEP = "\n\n";
 /** The block that is purely the shop link — the exact shape buildPostTitle
  *  emits. Matched precisely so a URL the copywriter wrote INSIDE the caption
  *  is never mistaken for it. */
-const LINK_BLOCK = /^(?:\uD83D\uDED2\s*)?https?:\/\/\S+$/;
+const LINK_BLOCK = /^(?:(?:\uD83D\uDED2|\uD83D\uDD17)\s*)?https?:\/\/\S+$/; // 🛒 a product, 🔗 a film
 
 export function trimKeepingDisclosure(raw: string): string {
   const title = (raw || "").trim();

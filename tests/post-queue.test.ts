@@ -145,10 +145,12 @@ test("a row stuck in POSTING for 15 minutes becomes FAILED 'interrupted' — nev
   assert.ok(q.includes("export const POSTING_STUCK_MS = 15 * 60_000;"));
   assert.ok(q.includes('where: { status: "POSTING", updatedAt: { lt: new Date(now - POSTING_STUCK_MS) } }'));
   assert.ok(q.includes(': { status: "FAILED", error: "interrupted" }'));
-  // The ONLY write that makes a row PENDING again is the member's own "Try again", on a FAILED row.
-  assert.equal(q.split('status: "PENDING", dueAt: new Date(), error: null').length - 1, 1);
+  // The only writes that make a row PENDING again are the member's own: "Try again" on a FAILED row, and "Try the missed
+  // ones" on one that reached some networks — sent to those it missed, and no other.
+  assert.equal(q.split('status: "PENDING", dueAt: new Date(), error: null').length - 1, 2);
+  assert.ok(q.includes('where: { id, shopId, status: "POSTED", error: row!.error },') && q.includes('platformsJson: JSON.stringify(missed) }'));
   assert.ok(q.includes('where: { id, shopId, status: "FAILED" },\n    data: { status: "PENDING", dueAt: new Date(), error: null }'));
-  assert.ok(!/data:\s*\{\s*status:\s*"PENDING"/.test(q.replace('data: { status: "PENDING", dueAt: new Date(), error: null }', "")));
+  assert.ok(!/data:\s*\{\s*status:\s*"PENDING"/.test(q.replace('data: { status: "PENDING", dueAt: new Date(), error: null }', "").replace('data: { status: "PENDING", dueAt: new Date(), error: null, platformsJson: JSON.stringify(missed) }', "")));
 });
 
 test("every member action is scoped to the shop", () => {
@@ -176,7 +178,7 @@ test("a piece already waiting is skipped, and the queue holds 60 at most", () =>
 
 test("the worker sends the queue right after the channels, non-fatally", () => {
   const series = worker.indexOf('await tickDueSeries().catch((e) => console.error("[worker] series tick (non-fatal):", e));');
-  const queue = worker.indexOf('await tickPostQueue().catch((e) => console.error("[worker] post queue (non-fatal):", e));');
+  const queue = worker.indexOf('void tickPostQueue().catch((e) => console.error("[worker] post queue (non-fatal):", e));');
   assert.ok(series > 0 && queue > series);
   assert.ok(worker.includes('import { tickPostQueue } from "./lib/post-queue.server";'));
 });

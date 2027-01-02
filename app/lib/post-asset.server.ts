@@ -14,6 +14,7 @@
  */
 
 import { db } from "../db.server";
+import { publicWebUrl } from "./public-url";
 import { ensureProfile, publishPost, refreshLinkedPlatforms, socialProviderEnabled } from "./social-provider.server";
 import { AI_DISCLOSURE_TAG, buildPostTitle, fallbackCaption, getOrMakeCaptions, trialCredit } from "./social-caption.server";
 import { productLinkFor } from "./catalog-import.server";
@@ -109,7 +110,7 @@ export async function postAssetToSocials(opts: {
   const mediaUrl = media;
   // The go-link goes out IN THE CAPTION, publicly, so it must be https: from the env, with the caller's
   // forwarded origin as a fallback.
-  const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "") || (opts.origin || "").replace(/\/$/, "");
+  const base = publicWebUrl();
 
   const shop = await db.shop.findUnique({ where: { id: shopId }, select: { activePlan: { select: { trialEndsAt: true } } } });
   const credit = trialCredit(shop?.activePlan);

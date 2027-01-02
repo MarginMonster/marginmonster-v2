@@ -11,7 +11,7 @@ import { linkedFromCache, socialProviderEnabled } from "../lib/social-provider.s
 import { isValidTimeZone } from "../lib/timezone";
 import { dayBucket, normalizePerDay, queueRunsOut, weekAhead } from "../lib/post-queue";
 import {
-  loadComingUp, queueAdd, queueDraft, queueEdit, queuePostNow, queueRemove, queueRetry, setQueuePerDay, skipChannelDrop, type ComingUpRow,
+  loadComingUp, queueAdd, queueDraft, queueEdit, queuePostNow, queueRemove, queueRetry, queueRetryMissed, setQueuePerDay, skipChannelDrop, type ComingUpRow,
 } from "../lib/post-queue.server";
 import { networkName } from "../lib/social-networks";
 
@@ -121,6 +121,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     else if (intent === "queueRemove") r = await queueRemove(shop.id, field("id"));
     else if (intent === "queuePostNow") r = await queuePostNow(shop.id, field("id"));
     else if (intent === "queueRetry") r = await queueRetry(shop.id, field("id"));
+    else if (intent === "queueRetryMissed") r = await queueRetryMissed(shop.id, field("id"));
     else if (intent === "queuePerDay") r = await setQueuePerDay(shop.id, field("n"));
     else if (intent === "skipDrop") r = await skipChannelDrop(shop.id, field("seriesId"));
     else r = { error: "unknown" };
@@ -406,6 +407,7 @@ function QueueRow({ r }: { r: Row }) {
         {r.kind === "drop" && button("skipDrop", t("Skip"), { field: "seriesId" })}
         {r.kind === "piece" && r.status === "PENDING" && !r.dueNow && button("queuePostNow", t("Post now"), { primary: true })}
         {r.kind === "piece" && r.status === "FAILED" && button("queueRetry", t("Try again"), { primary: true })}
+        {r.kind === "piece" && r.status === "POSTED" && missed.length > 0 && button("queueRetryMissed", t("Try the missed ones"), { primary: true })}
         {canEdit && (
           <span className="ap-q-act">
             <button type="button" className={`ap-q-btn${open ? " on" : ""}`} onClick={toggleEdit} aria-expanded={open} aria-controls={`ap-q-edit-${r.id}`} disabled={busy}>
@@ -523,7 +525,7 @@ function failReason(code: string | null, t: (s: string, p?: Record<string, strin
   if (c === "gone") return t("This piece is no longer in your Archive.");
   if (c === "provider-off") return t("Posting is switched off for the moment. Try again shortly.");
   if (c === "no-profile") return t("We couldn't reach the posting service. Try again in a minute.");
-  if (c.startsWith("failed:")) return t("Your accounts turned it down ({err}). Check your linked accounts, then try again.", { err: c.slice(7) });
+  if (c.startsWith("failed:")) return t("It didn't go through. What the network said: {err}", { err: c.slice(7) });
   return t("Something went wrong before it was sent, so nothing was posted. Try again.");
 }
 

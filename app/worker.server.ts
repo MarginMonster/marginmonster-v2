@@ -133,12 +133,13 @@ const chores = guarded("chores", async () => {
     import("./lib/stripe.server").then((m) => m.ensureStripeWebhook()).catch(() => { /* non-fatal */ });
   }
   // Publish READY slots whose post time arrived (self-throttled to ~5 min).
-  await postDueSlots();
+  // (never waited for: a slow upload is followed for minutes, and a film in the queue must not wait behind it)
+  void postDueSlots().catch((e) => console.error("[worker] campaign posts (non-fatal):", e));
   // Advance Creator "Channels" — render + post the next drop for any channel
   // whose cadence is due (self-throttled to ~2 min; caps drops per scan).
   await tickDueSeries().catch((e) => console.error("[worker] series tick (non-fatal):", e));
   // Send queued pieces ("Coming up" on Auto-post) whose time has come — claimed one by one, never twice.
-  await tickPostQueue().catch((e) => console.error("[worker] post queue (non-fatal):", e));
+  void tickPostQueue().catch((e) => console.error("[worker] post queue (non-fatal):", e));
   // Pull organic follower/engagement analytics into the cache (self-throttled to ~1h).
   await refreshSocialStats().catch((e) => console.error("[worker] social insights (non-fatal):", e));
   // Clear un-kept videos/photos older than 30 days (self-throttled to ~6h).

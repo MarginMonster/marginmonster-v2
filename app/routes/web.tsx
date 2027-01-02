@@ -3,6 +3,7 @@
 
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
 import { Link, Outlet, useLoaderData, useLocation, useNavigate, useSubmit, type ShouldRevalidateFunction } from "@remix-run/react";
+import { isValidTimeZone } from "../lib/timezone";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { getWebIdentity } from "../lib/web-auth.server";
 import { isAdminEmail } from "../lib/admin.server";
@@ -83,6 +84,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const unlockedRows = await db.shopAchievement.findMany({ where: { shopId: shop.id }, select: { key: true } });
   return json({
     authed: true,
+    needsTz: !shop.timezone,
     savedMode,
     theme,
     // how many pieces are rendering right now — while it is above zero the shell keeps looking for the
@@ -127,6 +129,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const lang = normalizeContentLang((form.get("contentLang") as string) || "");
     await db.shop.update({ where: { id: id.shop.id }, data: { contentLang: lang } });
     return json({ ok: true, lang });
+  }
+  // Posts go out on the member's own clock. Anyone with no zone saved was on UTC ("6:00 PM" went out at 1 in the afternoon
+  // in New York) until they happened to log in again. Written once, never changed by travelling (web.login.tsx).
+  if (form.get("intent") === "setTz") {
+    const tz = String(form.get("tz") || "").trim();
+    if (!isValidTimeZone(tz)) return json({ ok: false });
+    await db.shop.updateMany({ where: { id: id.shop.id, timezone: null }, data: { timezone: tz } });
+    return json({ ok: true });
   }
   return json({ ok: false });
 };
@@ -215,7 +225,15 @@ function ReadyNotice({ cooking, stamp }: { cooking: number; stamp: number }) {
 }
 
 export default function WebLayout() {
-  const { authed, hud, isAdmin, savedMode, cooking, cookingAt } = useLoaderData<typeof loader>();
+  const { authed, hud, isAdmin, savedMode, cooking, cookingAt, ...shell } = useLoaderData<typeof loader>();
+  const needsTz = authed && "needsTz" in shell && shell.needsTz === true;
+  useEffect(() => {
+    if (!needsTz) return;
+    try {
+      const body = new FormData(); body.set("intent", "setTz"); body.set("tz", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+      void fetch("/web?_data=routes%2Fweb", { method: "POST", body, credentials: "same-origin" }).catch(() => { /* asked again on the next visit */ });
+    } catch { /* an older browser: login still asks */ }
+  }, [needsTz]);
   const loc = useLocation();
   const tab = (p: string) => (loc.pathname === p || (p === "/web/film" && (loc.pathname === "/web/narrated" || loc.pathname === "/web/meme" || loc.pathname === "/web/texts" || loc.pathname === "/web/stick" || loc.pathname === "/web/soaps")) ? "wb-tab on" : "wb-tab");
   // UI display language — the header pill. t() translates chrome; the pill

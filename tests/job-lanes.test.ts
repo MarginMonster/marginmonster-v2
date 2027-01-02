@@ -516,7 +516,8 @@ test("each lane drains in its own loop, and the chores never wait for a job", ()
   // (a process told to stop — SIGTERM, 2026-11-25 — starts neither: tests/job-beat.test.ts)
   assert.ok(worker.includes("  if (stopSwitch.stopped()) return;\n  void chores();\n  for (const drain of drains) void drain();\n}"));
   const chores = worker.slice(worker.indexOf('const chores = guarded("chores"'), worker.indexOf("const drains = "));
-  assert.ok(chores.includes("await postDueSlots();"), "a scheduled post goes out while a film renders");
+  // (2027-01-01: started and not waited for — a slow upload is followed for minutes: tests/post-outcome.test.ts)
+  assert.ok(chores.includes("void postDueSlots()"), "a scheduled post goes out while a film renders");
   assert.ok(chores.includes("await tickDueSeries()"));
   assert.ok(!chores.includes("processNextJob"), "no job is awaited among the chores");
   assert.ok(!chores.includes("backfillDeadImages"), "re-making pictures draws pictures: it takes its turn in the picture lane");

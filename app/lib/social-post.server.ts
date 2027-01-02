@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { db } from "../db.server";
+import { publicWebUrl } from "./public-url";
 import { zonedInstant } from "./timezone";
 import { parseSchedule, type QuestSlot } from "./questlines";
 import { takes } from "./social-networks";
@@ -55,7 +57,7 @@ async function publishContent(
   // ATTRIBUTION: the caption links through OUR /go turnstile, which counts
   // the click on this exact slot and forwards to the product with UTM tags —
   // the "which post made money" loop starts at this line.
-  const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
+  const base = publicWebUrl();
   const goUrl = base ? `${base}/go/${item.questlineId}/${item.slotIdx}` : "";
 
   // AI caption + per-platform hashtags (cached on the asset after the first
@@ -85,7 +87,9 @@ async function publishContent(
   let lastErr: string | undefined;
   for (const p of platforms) {
     const title = buildPostTitle(captions[p], goUrl, fbText, item.credit, p);
-    const res = await publishPost(profileKey, { title, mediaUrl, isVideo, platforms: [p] });
+    // the same drop to the same account, in the same hour, is one post: a restart between two accounts sent the first one twice
+    const key = `em-${createHash("sha256").update([item.questlineId, item.slotIdx, item.assetId, p, Math.floor(Date.now() / 3_600_000)].join("|")).digest("hex").slice(0, 32)}`;
+    const res = await publishPost(profileKey, { title, mediaUrl, isVideo, platforms: [p], key });
     if (res.ok) {
       posted.push(p);
       if (res.urls) Object.assign(urls, res.urls);
@@ -100,11 +104,17 @@ async function publishContent(
 let lastScan = 0;
 const SCAN_EVERY_MS = 5 * 60_000;
 
-/** Called from the worker tick. Cheap, throttled, and never lies. */
+let scanning = false;
+/** Called from the worker tick, which does not wait for it. One scan at a time: a slow upload can outlast the throttle. */
 export async function postDueSlots(): Promise<void> {
   const now = Date.now();
-  if (now - lastScan < SCAN_EVERY_MS) return;
+  if (scanning || now - lastScan < SCAN_EVERY_MS) return;
   lastScan = now;
+  scanning = true;
+  try { await scanDueSlots(now); } finally { scanning = false; }
+}
+
+async function scanDueSlots(now: number): Promise<void> {
 
   try {
     const active = await db.questline.findMany({

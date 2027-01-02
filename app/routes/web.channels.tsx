@@ -720,7 +720,7 @@ function ChannelCard({ s, tokens, facelessCost }: { s: Series; tokens: number; f
   const freshDrop = s.status === "ACTIVE" && s.dropsMade === 0;
   const reasonText: Record<string, string> = {
     "out-of-tokens": t("Out of tokens"),
-    "no-accounts": t("No socials linked"),
+    "no-accounts": t("No socials linked"), "post-failed": t("The last post didn't go through"),
     "needs-plan": t("Plan changed"),
     user: t("Paused by you"),
   };
@@ -765,7 +765,7 @@ function ChannelCard({ s, tokens, facelessCost }: { s: Series; tokens: number; f
         <div className="ch-paused-note">
           {reasonText[s.pauseReason] || t("Paused")}
           {s.pauseReason === "out-of-tokens" && <> — <Link to="/web#plans" className="ch-link">{t("top up")}</Link></>}
-          {s.pauseReason === "no-accounts" && <> — <Link to="/web/connect" className="ch-link">{t("connect")}</Link></>}
+          {(s.pauseReason === "no-accounts" || s.pauseReason === "post-failed") && <> — <Link to="/web/connect" className="ch-link">{t("connect")}</Link></>}
         </div>
       )}
       {/* Resume (below) is off whenever the wallet cannot pay for one video — but the reason was said only

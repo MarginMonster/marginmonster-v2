@@ -88,3 +88,10 @@ test("the small player brings its own look: over the storyboard nothing else doe
   const s = read("app/components/film/SongStep.tsx"), p = s.slice(s.indexOf("export function SongPlayer"), s.indexOf("export function SongStep"));
   assert.ok(p.includes("{slim ? <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />"));
 });
+
+test("repairing a song is on the operator's bench only, until it has been heard", () => {
+  const lab = read("app/routes/api.lab-song-repair.tsx"), lib = read("app/lib/song-repair.server.ts");
+  assert.equal(lab.split("if (no) return no;").length - 1, 2, "both ways in are the admin's");
+  assert.ok(lib.includes("export const MIN_REPAIR_MS = 3000;") && lib.includes('"mureka/api/song/edit"'));
+  for (const f of ["app/routes/web.film.tsx", "app/components/film/SongStep.tsx", "app/routes/api.mv-song.tsx"]) assert.ok(!read(f).includes("song-repair"), f);
+});

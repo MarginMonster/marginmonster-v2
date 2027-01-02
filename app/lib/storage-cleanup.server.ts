@@ -139,6 +139,10 @@ export async function purgeStaleUnkept(): Promise<void> {
       }
     }
 
+    // …and anything waiting its turn in the posting queue: at one a day the queue is two months long, and
+    // the sweep took the piece (and its place in the queue) at thirty days without a word.
+    for (const q of await db.scheduledPost.findMany({ where: { shopId: { in: shopIds }, status: { in: ["PENDING", "POSTING"] } }, select: { assetId: true } })) referenced.add(q.assetId);
+
     const doomed = stale.filter((a) => !referenced.has(a.id));
     if (!doomed.length) return;
 

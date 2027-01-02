@@ -112,13 +112,14 @@ test("YouTube gets a real title of at most 100 characters, and a description", (
   }
 });
 
-test("a request for TikTok / Instagram / Facebook alone is exactly what it always was", () => {
+test("a request for TikTok / Instagram / Facebook alone is what it always was, plus each one's own words (2027-01-01: no longer cut at 150)", () => {
   // the fields publishPost sent before this change, in order (media attached after them)
   const legacy = (user: string, title: string, isVideo: boolean, platforms: string[]) => {
     const f: Array<[string, string]> = [["user", user], ["title", trimKeepingDisclosure(title)]];
     for (const p of platforms) f.push(["platform[]", p]);
     f.push(["is_ai_generated", "true"]);
     if (isVideo && platforms.includes("facebook")) f.push(["facebook_is_ai_generated", "true"]);
+    for (const p of platforms) f.push(...networkFields(p, title, isVideo));
     return f;
   };
   const subsets = [["tiktok"], ["instagram"], ["facebook"], ["tiktok", "instagram"], ["instagram", "facebook"], ["tiktok", "instagram", "facebook"], ["facebook", "tiktok"]];
@@ -135,8 +136,8 @@ test("a request for TikTok / Instagram / Facebook alone is exactly what it alway
   // and the provider file sends the plan, the media after it, nothing else
   const src = read("app", "lib", "social-provider.server.ts");
   const fn = src.slice(src.indexOf("export async function publishPost"));
-  assert.ok(fn.includes("const form = new FormData();\n    for (const [k, v] of plan.fields) form.append(k, v);\n\n    if (params.isVideo) {"));
-  assert.equal((fn.match(/form\.append\(/g) || []).length, 3, "the plan's fields, then video or photos[]");
+  assert.ok(fn.includes("const form = new FormData();\n    for (const [k, v] of plan.fields) form.append(k, v);\n"));
+  assert.equal((fn.match(/form\.append\(/g) || []).length, 4, "the plan's fields, our own id for the post, then video or photos[]");
 });
 
 test("a photo never goes to YouTube; the rest still post and the skip is named", () => {

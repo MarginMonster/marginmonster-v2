@@ -47,9 +47,11 @@ export type Network = {
 };
 
 export const NETWORKS: readonly Network[] = [
-  { key: "tiktok", name: "TikTok", video: true, photo: true, captionMax: 150, captionUnit: "chars", titleRule: "shared", hostedConnect: true, hashtags: 5 },
-  { key: "instagram", name: "Instagram", video: true, photo: true, captionMax: 150, captionUnit: "chars", titleRule: "shared", hostedConnect: true, hashtags: 6 },
-  { key: "facebook", name: "Facebook", video: true, photo: true, captionMax: 150, captionUnit: "chars", titleRule: "shared", hostedConnect: true, hashtags: 3 },
+  // (2027-01-01: these three were all cut at the shared title's 150. Each has its own field and 2,200 characters: upload-video / upload-photo docs.
+  //  A TikTok photo has a 90-character title and the words as its description.)
+  { key: "tiktok", name: "TikTok", video: true, photo: true, captionMax: 2200, captionUnit: "chars", titleRule: "own", headlineMax: 90, hostedConnect: true, hashtags: 5 },
+  { key: "instagram", name: "Instagram", video: true, photo: true, captionMax: 2200, captionUnit: "chars", titleRule: "own", hostedConnect: true, hashtags: 6 },
+  { key: "facebook", name: "Facebook", video: true, photo: true, captionMax: 2200, captionUnit: "chars", titleRule: "own", hostedConnect: true, hashtags: 3 },
   // Shorts: video only (YouTube is not a platform[] value on upload_photos). Title ≤100 and is required;
   // the description is checked as 5,000 characters AND 5,000 UTF-8 bytes — bytes is the stricter one.
   { key: "youtube", name: "YouTube", video: true, photo: false, captionMax: 5000, captionUnit: "bytes", titleRule: "headline+own", headlineMax: 100, hostedConnect: true, hashtags: 3 },
@@ -104,7 +106,7 @@ const DISCLOSURE = "#EasyModeAi";
 /** Must equal TRIAL_CREDIT in social-caption.server.ts (a test holds them together). */
 export const TRIAL_CREDIT_TEXT = "✨ Made with EasyMode";
 const SEP = "\n\n";
-const LINK_BLOCK = /^(?:🛒\s*)?https?:\/\/\S+$/;
+const LINK_BLOCK = /^(?:(?:🛒|🔗)\s*)?https?:\/\/\S+$/;
 const TAGS_ONLY = /^(?:#[0-9A-Za-z_]+\s*)+$/;
 
 const encoder = new TextEncoder();
@@ -209,6 +211,12 @@ export function networkFields(key: string, raw: string, isVideo: boolean): Array
         ["linkedin_title", headlineOf(raw, n.headlineMax!)],
         ["linkedin_description", text],
       ];
+    case "tiktok":
+      return isVideo ? [["tiktok_title", text]] : [["tiktok_title", headlineOf(raw, n.headlineMax!)], ["tiktok_description", text]];
+    case "instagram":
+      return [["instagram_title", text]];
+    case "facebook":
+      return [["facebook_title", text]];
     case "x":
       return [["x_title", text]];
     case "threads":

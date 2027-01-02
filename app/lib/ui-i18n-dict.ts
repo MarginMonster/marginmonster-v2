@@ -9,6 +9,10 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Try the missed ones": "Probar los que faltaron",
+  "It didn't go through. What the network said: {err}": "No se publicó. Lo que dijo la red: {err}",
+  "The last post didn't go through": "La última publicación no salió",
+  "Sent. {slow} is still working on it, so give it a few minutes to show up there.": "Enviado. {slow} aún lo está procesando; dale unos minutos para que aparezca.",
   "Change the song": "Cambiar la canción",
   "Start a new song": "Empezar otra canción",
   "Use this song": "Usar esta canción",
@@ -5484,6 +5488,10 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Try the missed ones": "Réessayer ceux qui manquent",
+  "It didn't go through. What the network said: {err}": "La publication n'est pas passée. Réponse du réseau : {err}",
+  "The last post didn't go through": "La dernière publication n'est pas passée",
+  "Sent. {slow} is still working on it, so give it a few minutes to show up there.": "Envoyé. {slow} le traite encore, comptez quelques minutes avant qu'il apparaisse.",
   "Change the song": "Changer la chanson",
   "Start a new song": "Nouvelle chanson",
   "Use this song": "Utiliser cette chanson",
@@ -10942,6 +10950,10 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Try the missed ones": "Die verpassten erneut versuchen",
+  "It didn't go through. What the network said: {err}": "Es hat nicht geklappt. Das Netzwerk meldet: {err}",
+  "The last post didn't go through": "Der letzte Beitrag ging nicht durch",
+  "Sent. {slow} is still working on it, so give it a few minutes to show up there.": "Gesendet. {slow} arbeitet noch daran, in ein paar Minuten ist es dort zu sehen.",
   "Change the song": "Song ändern",
   "Start a new song": "Neuen Song starten",
   "Use this song": "Diesen Song nehmen",
@@ -16411,6 +16423,10 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Try the missed ones": "重试没成功的",
+  "It didn't go through. What the network said: {err}": "没有发布成功。平台的说明：{err}",
+  "The last post didn't go through": "上一次发布没有成功",
+  "Sent. {slow} is still working on it, so give it a few minutes to show up there.": "已发送。{slow} 还在处理，几分钟后就会显示。",
   "Change the song": "改这首歌",
   "Start a new song": "做一首新歌",
   "Use this song": "就用这首歌",
@@ -21929,6 +21945,10 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Try the missed ones": "جو رہ گئے انہیں دوبارہ آزمائیں",
+  "It didn't go through. What the network said: {err}": "پوسٹ نہیں ہوئی۔ نیٹ ورک نے کہا: {err}",
+  "The last post didn't go through": "آخری پوسٹ نہیں ہو سکی",
+  "Sent. {slow} is still working on it, so give it a few minutes to show up there.": "بھیج دیا۔ {slow} ابھی اس پر کام کر رہا ہے، چند منٹ میں وہاں نظر آئے گا۔",
   "Change the song": "گانا بدلیں",
   "Start a new song": "نیا گانا شروع کریں",
   "Use this song": "یہی گانا استعمال کریں",

@@ -348,7 +348,7 @@ function ChannelCard({ s, tokens, facelessCost }: { s: Series; tokens: number; f
   const shell = useOutletContext<{ setMode: (m: "marketing" | "casual") => void } | null>();
   const paused = s.status === "PAUSED";
   const angleLabel = ANGLES.find(([k]) => k === s.format)?.[1] || s.format;
-  const reasonText: Record<string, string> = { "out-of-tokens": t("Out of tokens"), "no-accounts": t("No socials linked"), "no-products": t("No products imported"), "needs-plan": t("Plan changed"), user: t("Paused by you") };
+  const reasonText: Record<string, string> = { "out-of-tokens": t("Out of tokens"), "no-accounts": t("No socials linked"), "post-failed": t("The last post didn't go through"), "no-products": t("No products imported"), "needs-plan": t("Plan changed"), user: t("Paused by you") };
   // Brand-new channel that hasn't produced anything yet — reassure that the
   // first video is on its way instead of showing an empty "0 made" card.
   const firstVideo = s.status === "ACTIVE" && s.dropsMade === 0;
@@ -380,7 +380,7 @@ function ChannelCard({ s, tokens, facelessCost }: { s: Series; tokens: number; f
       {paused && s.pauseReason && (
         <div className="pc-paused-note">{reasonText[s.pauseReason] || t("Paused")}
           {s.pauseReason === "out-of-tokens" && <> — <Link to="/web#plans" className="pc-link">{t("top up")}</Link></>}
-          {s.pauseReason === "no-accounts" && <> — <Link to="/web/connect" className="pc-link">{t("connect")}</Link></>}
+          {(s.pauseReason === "no-accounts" || s.pauseReason === "post-failed") && <> — <Link to="/web/connect" className="pc-link">{t("connect")}</Link></>}
           {s.pauseReason === "no-products" && <> — <Link to="/web/ads?tab=import" className="pc-link" onClick={() => shell?.setMode("marketing")}>{t("import store")}</Link></>}
         </div>
       )}

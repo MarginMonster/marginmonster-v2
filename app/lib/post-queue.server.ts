@@ -259,6 +259,18 @@ export async function queueRetry(shopId: string, id: string): Promise<Done> {
   return r.count === 1 ? { ok: true } : { error: "not-found" };
 }
 
+/** It went out, but not everywhere: send the same piece to the networks it missed, and only those. */
+export async function queueRetryMissed(shopId: string, id: string): Promise<Done> {
+  const row = await db.scheduledPost.findFirst({ where: { id, shopId, status: "POSTED" }, select: { error: true } });
+  const missed = row?.error?.startsWith("missed:") ? row.error.slice(7).split(",").filter((p) => POSTABLE_PLATFORMS.includes(p)) : [];
+  if (!missed.length) return { error: "not-found" };
+  const r = await db.scheduledPost.updateMany({
+    where: { id, shopId, status: "POSTED", error: row!.error },
+    data: { status: "PENDING", dueAt: new Date(), error: null, platformsJson: JSON.stringify(missed) },
+  });
+  return r.count === 1 ? { ok: true } : { error: "not-found" };
+}
+
 /** Posts per day, then every waiting piece re-slotted in the same order. */
 export async function setQueuePerDay(shopId: string, n: unknown): Promise<Done> {
   const perDay = normalizePerDay(n);

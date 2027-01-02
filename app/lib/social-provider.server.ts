@@ -1,4 +1,6 @@
 import { db } from "../db.server";
+import { randomUUID } from "node:crypto";
+import { linkedOf, readStatus, readUpload, type Outcome } from "./post-outcome";
 import { ANALYTICS_PLATFORMS, CONNECT_PLATFORMS, networkName, planPublish, type PublishPlan } from "./social-networks";
 
 // The ONE list of networks (keys, names, what each takes, limits) lives in the pure social-networks.ts
@@ -109,9 +111,8 @@ export async function refreshLinkedPlatforms(shopId: string): Promise<string[]> 
     if (!r.ok) return cached;
     const j = (await r.json()) as { profile?: { social_accounts?: Record<string, unknown> }; social_accounts?: Record<string, unknown> };
     const accounts = j.profile?.social_accounts || j.social_accounts || {};
-    const platforms = Object.entries(accounts)
-      .filter(([, v]) => v && (typeof v !== "object" || Object.values(v as object).some(Boolean)))
-      .map(([k]) => k.toLowerCase());
+    // a login that has run out cannot post: it is not "linked" until it is connected again (post-outcome.ts)
+    const platforms = linkedOf(accounts);
     await db.shop.update({ where: { id: shopId }, data: { socialsJson: JSON.stringify(platforms) } });
     return platforms;
   } catch (e) {
@@ -181,6 +182,10 @@ export async function fetchAnalytics(
   }
 }
 
+/** A slow upload is waited for this long (the worker has the time; a page passes less). Several networks go one
+ *  after another inside the queue's 15 minutes (post-queue → POSTING_STUCK_MS), so not longer. */
+const SLOW_UPLOAD_MS = 3 * 60_000;
+
 /** Publish one piece of media. Returns ok ONLY on confirmed provider success.
  *  Video: pass the media URL directly (upload-post's /api/upload `video` field
  *  accepts a URL) — no re-upload through our server. Photos: /api/upload_photos
@@ -192,8 +197,8 @@ export async function fetchAnalytics(
  *  piece (a photo to YouTube) is left out of the request and named in `skipped`, never failing the rest. */
 export async function publishPost(
   username: string,
-  params: { title: string; mediaUrl: string; isVideo: boolean; platforms: string[] }
-): Promise<{ ok: boolean; error?: string; urls?: Record<string, string>; skipped?: PublishPlan["skipped"] }> {
+  params: { title: string; mediaUrl: string; isVideo: boolean; platforms: string[]; /** the same key never posts twice (a restart in the middle of a campaign drop) */ key?: string; /** how long to wait for a slow upload's answer */ waitMs?: number }
+): Promise<{ ok: boolean; /** taken by the service, its final answer not in yet: never send it again */ pending?: boolean; error?: string; urls?: Record<string, string>; skipped?: PublishPlan["skipped"] }> {
   if (!socialProviderEnabled()) return { ok: false, error: "no-api-key" };
   try {
     const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -211,6 +216,9 @@ export async function publishPost(
 
     const form = new FormData();
     for (const [k, v] of plan.fields) form.append(k, v);
+    // OUR OWN ID for this post: its status can be asked for even when the answer is lost on the way
+    const requestId = params.key || `em-${randomUUID()}`;
+    form.append("request_id", requestId);
 
     if (params.isVideo) {
       // video accepts a URL string — provider fetches it directly
@@ -221,25 +229,47 @@ export async function publishPost(
       form.append("photos[]", await mediaRes.blob(), "easymode.jpg");
     }
 
-    const r = await fetch(`${API}/${params.isVideo ? "upload" : "upload_photos"}`, {
-      method: "POST",
-      headers: authHeader(),
-      body: form,
-    });
-    const j = (await r.json().catch(() => ({}))) as { success?: boolean; results?: Record<string, { success?: boolean; url?: string }> };
-    const anySuccess =
-      j.success === true ||
-      (j.results ? Object.values(j.results).some((v) => v && v.success) : false);
-    if (r.ok && anySuccess) {
-      // live post URLs per platform — the map's "view the post" links
-      const urls: Record<string, string> = {};
-      for (const [p, res] of Object.entries(j.results || {})) {
-        if (res?.url) urls[p] = res.url;
-      }
-      return { ok: true, urls, skipped };
+    let status = 0;
+    let j: unknown = null;
+    try {
+      const r = await fetch(`${API}/${params.isVideo ? "upload" : "upload_photos"}`, {
+        method: "POST",
+        headers: { ...authHeader(), "Idempotency-Key": requestId },
+        body: form,
+      });
+      status = r.status;
+      j = await r.json().catch(() => null);
+    } catch (e) {
+      // the line went dead after the piece was sent: not a failure yet — its status says
+      console.error("[social] upload answer lost:", e instanceof Error ? e.message : e);
     }
-    console.error("[social] post failed:", r.status, JSON.stringify(j).slice(0, 300));
-    return { ok: false, error: `post-${r.status}`, skipped };
+    // (every caller sends one network at a time; a request for several is read network by network)
+    const urls: Record<string, string> = {};
+    const errors: string[] = [];
+    let posted = 0;
+    let waiting: string[] = [];
+    const take = (p: string, o: Outcome) => {
+      if (o.state === "posted") { posted++; if (o.url) urls[p] = o.url; }
+      else if (o.state === "failed") errors.push(o.error);
+      else waiting.push(p);
+    };
+    for (const p of plan.sent) take(p, readUpload(status, j, p));
+    // A SLOW UPLOAD (over 59 seconds) goes on in the background. Ask until it is final; never send it again.
+    const until = Date.now() + (params.waitMs ?? SLOW_UPLOAD_MS);
+    let unknown = 0;
+    while (waiting.length && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 6000));
+      const now = await fetch(`${API}/uploadposts/status?request_id=${encodeURIComponent(requestId)}`, { headers: authHeader() })
+        .then(async (r) => ({ code: r.status, body: (await r.json().catch(() => null)) as unknown })).catch(() => null);
+      // the service never got it (the upload itself was lost): a real failure, safe to try again
+      if (now?.code === 404) { if (++unknown >= 8) { errors.push(status ? `post-${status}` : "network"); waiting = []; } continue; }
+      if (!now || now.code !== 200) continue;
+      const still = waiting; waiting = [];
+      for (const p of still) take(p, readStatus(now.body, p));
+    }
+    if (posted || waiting.length) return { ok: true, ...(waiting.length && !posted ? { pending: true } : {}), urls, skipped };
+    console.error("[social] post failed:", status, JSON.stringify(j).slice(0, 300), errors.join(" | ").slice(0, 200));
+    return { ok: false, error: errors[0] || `post-${status}`, skipped };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "network" };
   }

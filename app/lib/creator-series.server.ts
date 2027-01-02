@@ -287,9 +287,14 @@ export async function postCreatorDrop(opts: {
   const profileKey = await ensureProfile(opts.shopId);
   if (!profileKey) return;
 
+  // A CHANNEL THAT CANNOT POST STOPS AND SAYS SO: it went on making (and charging for) a video a day that nobody saw
+  const stop = async (why: string) => {
+    if (!opts.seriesId) return;
+    try { await db.creatorSeries.updateMany({ where: { id: opts.seriesId, status: "ACTIVE" }, data: { status: "PAUSED", pauseReason: why } }); } catch (e) { console.error("[series] could not pause a channel that cannot post:", e); }
+  };
   let linked = (await refreshLinkedPlatforms(opts.shopId)).filter((p) => (SOCIAL as readonly string[]).includes(p));
   if (opts.platforms && opts.platforms.length) linked = linked.filter((p) => opts.platforms!.includes(p));
-  if (linked.length === 0) return;
+  if (linked.length === 0) { await stop("no-accounts"); return; }
 
   const asset = await db.asset.findUnique({ where: { id: opts.assetId }, select: { bodyJson: true, metaJson: true } });
   if (!asset) return;
@@ -318,7 +323,7 @@ export async function postCreatorDrop(opts: {
       if (res.urls) Object.assign(urls, res.urls);
     }
   }
-  if (!posted.length) return;
+  if (!posted.length) { await stop("post-failed"); return; }
 
   // Record what we just posted with a COMPARE-AND-SWAP, not a blind write.
   // Two Channel drops for the same asset can race here (worker reaper + drain,

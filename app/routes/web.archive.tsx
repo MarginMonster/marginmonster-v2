@@ -77,6 +77,7 @@ import { assertCapability, videoCapabilityFor, videoCapabilityForSection } from 
 import { enqueueJob, placesInLine } from "../lib/job-queue.server";
 import { AI_DISCLOSURE_TAG, buildPostTitle, fallbackCaption, getOrMakeCaptions, trialCredit } from "../lib/social-caption.server";
 import { catalogImageFor, productLinkFor } from "../lib/catalog-import.server";
+import { publicWebUrl } from "../lib/public-url";
 import { externalOrigin } from "../lib/origin.server";
 // (2026-11-22) the "Today" of the When filter starts at midnight where the shop is
 import { isValidTimeZone, zonedDateString, zonedInstant } from "../lib/timezone";
@@ -1323,8 +1324,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // the same reason: request.url reads http:// behind the edge. Resolved the
     // way the scheduled poster resolves it, from the env, with the forwarded
     // origin as a fallback.
-    const base =
-      (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "") || externalOrigin(request);
+    const base = publicWebUrl(); // the address people know us by, never the server's own
 
     // If the merchant edited a caption in the draft box, post THAT verbatim to
     // every platform (their words win, no tokens spent). Otherwise fall back to
@@ -1359,10 +1359,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const postedUrls: Record<string, string> = {};
     const landed: string[] = [];
     const missed: string[] = [];
+    const slow: string[] = [];
     for (const p of platforms) {
-      const r = await publishPost(profileKey, { title: titleFor(p), mediaUrl, isVideo, platforms: [p] });
+      // (a page waits a little; what the service has taken and not finished is said as it is, and never sent again)
+      const r = await publishPost(profileKey, { title: titleFor(p), mediaUrl, isVideo, platforms: [p], waitMs: 20_000 });
       if (r.ok) {
         landed.push(p);
+        if (r.pending) slow.push(p);
         if (r.urls) Object.assign(postedUrls, r.urls);
       } else {
         missed.push(p);
@@ -1412,7 +1415,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       posted: landed.join(" · "),
       ok: missed.length
         ? tr(lang, "Posted to {landed}. {missed} didn't go through ({err}) — check that account and try again.", { landed: landed.join(" · "), missed: missed.join(" · "), err: lastErr || "unknown" })
-        : tr(lang, "Posted to {landed}", { landed: landed.join(" · ") }),
+        : slow.length
+          ? tr(lang, "Sent. {slow} is still working on it, so give it a few minutes to show up there.", { slow: slow.join(" · ") })
+          : tr(lang, "Posted to {landed}", { landed: landed.join(" · ") }),
       postedUrls,
     });
   }
