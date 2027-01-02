@@ -199,7 +199,7 @@ test("the video model is told what is happening in the scene, and what real peop
   assert.match(gen, /music video — B-ROLL: \$\{fr\.ride \? "a close shot from inside the car" : shot\.kind\}\.\$\{momentLine\(_s\.visual\)\} The camera does \$\{fr\.cam\}\.\$\{senseMotion\(_s\.visual\)\}/);
   // …and every mouth stays shut: the first re-made video opened on a co-star turning to the camera and
   // talking, with nothing synced to her
-  assert.match(gen, /Nobody sings, talks or mouths words: every mouth stays closed or in a quiet smile\./);
+  assert.match(gen, /Nobody sings, talks or mouths words: every mouth stays closed\$\{manner/);
   assert.doesNotMatch(gen, /cinematic B-ROLL\. \$\{framing\}/, "the slot's framing — and the action it carried — is no longer what the video model is told");
   // a performance in a car is told to stay seated too
   assert.match(gen, /\$\{fr\.ride \? senseMotion\(_s\.visual\) : ""\}/);
@@ -241,7 +241,7 @@ test("the writer is told the same rules before a scene is written", () => {
   assert.ok(SENSE_RULES.endsWith("\n"));
   const engine = read("app", "lib", "film-engine.server.ts");
   const fn = engine.slice(engine.indexOf("export async function previewFilmTreatment"), engine.indexOf("// ---- Assembly"));
-  assert.match(fn, /SENSE_RULES \+\s+`RENDER-SAFE/);
+  assert.match(fn, /SENSE_RULES \+\s+looksAsk\([^\n]+\s+`RENDER-SAFE/);
   // the dance scene is somewhere people can dance, and no scene is written as "riding"
   assert.match(SHOT_NOTES[2], /on foot, somewhere with room to dance \(never in a vehicle, never sitting\)/);
   assert.doesNotMatch(SHOT_NOTES[5], /riding/);

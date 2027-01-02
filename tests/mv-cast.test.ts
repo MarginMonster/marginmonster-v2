@@ -343,7 +343,7 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   const own = castStylePrompt({ genreLabel: "Pop / Dance / EDM", look: LOOKS.pop, perform: "sings to camera with bright, upbeat, joyful charisma — lively and fun, warm and smiling, light rhythmic movement", realism: "Photorealistic." });
   assert.ok(own.startsWith("Keep this EXACT person identical — same face, hair, skin and build — and keep EXACTLY the clothes they wear in this picture: same garments, colours and accessories. Do NOT restyle or re-dress them, and do NOT swap them for anyone else."));
   const readPart = own.slice(0, STYLE_PROMPT_MAX);
-  assert.equal(STYLE_PROMPT_MAX, 700);
+  assert.equal(STYLE_PROMPT_MAX, 860);
   assert.ok(readPart.includes("Their hands are empty — no microphone.") && readPart.includes("Make it a realistic Pop / Dance / EDM music-video shot of them, who sings to camera"));
   assert.ok(readPart.includes("— framed from the knees up, the face clear and sharp, with a natural, genuine expression that fits the song (never angry or snarling)."));
   assert.ok(readPart.includes("a supermarket aisle, a laundromat"), "the genre's places are read too");
@@ -371,11 +371,11 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   // the pipeline styles each cast member FROM the picture that shows what they wear…
   const pipe = read("app", "lib", "music-video-pipeline.server.ts");
   assert.ok(pipe.includes("const pic = outfit && img && p.outfitImgs ? abs((p.outfitImgs[img] || \"\").trim() || null) : null;"));
-  assert.ok(pipe.includes("let styled = await editSubjectIntoScene(w.src || own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: w.pictured, realism: REALISM }), STYLE_PROMPT_MAX);"));
+  assert.ok(pipe.includes("let styled = await editSubjectIntoScene(w.src || own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: w.pictured, manner, realism: REALISM }), STYLE_PROMPT_MAX);"));
   // …and an approved picture that can no longer be read is never kept as their reference
-  assert.ok(pipe.includes("if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, realism: REALISM }), STYLE_PROMPT_MAX);"));
-  assert.ok(pipe.includes("const { styled } = await styleMember(p.heroUrl, g.perform);") && pipe.includes("ref = styled || picked;"));
-  assert.ok(pipe.includes("const { styled, own: src } = await styleMember(m.img);"));
+  assert.ok(pipe.includes("if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, manner, realism: REALISM }), STYLE_PROMPT_MAX);"));
+  assert.ok(pipe.includes("const { styled } = await styleMember(p.heroUrl, g.perform, mannerOf(") && pipe.includes("ref = styled || picked;"));
+  assert.ok(pipe.includes("const { styled, own: src } = await styleMember(m.img, undefined, mannerOf("));
   // (the render hands on the picks as they stand after a featured scene has moved to its line — featureMoves, 2026-12-31)
   assert.equal(pipe.split("castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs,").length - 1, 1, "the storyboard hands the pictures on…");
   assert.equal(pipe.split("castExtra: opts.castExtra, castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs,").length - 1, 1, "…and so does the render");
@@ -448,7 +448,7 @@ test("one scene can break from the locked wardrobe — inside the scene's Cast e
   assert.ok(!make.includes("setOutfits("));
   assert.ok(ui.includes("if (r.img && sceneCastPick !== null) setSceneWearDraft((dd) => ({ ...dd, [img]: desc }));"), "…and is picked for that scene once it exists");
   // changing a look for the VIDEO redraws the storyboard: stills drawn in the old look would be rendered in it
-  assert.ok(ui.includes("mvAspect, featKey, JSON.stringify(outfits)]);"));
+  assert.ok(ui.includes("mvAspect, featKey, JSON.stringify(outfits), tmpl?.lipSyncSinger ? mvDress : \"\"]);"));
   // removing a scene keeps the other scenes' outfits on the right scenes
   assert.ok(ui.includes("setSceneOutfits((prev) => reindexWear(prev, i));"));
   // the faces on a scene's card show that scene's look
@@ -601,7 +601,7 @@ test("once the scenes are drawn, another shape is asked for twice — it draws t
   // on another shape wiped the storyboard and every edit made on it (words, cast, outfits, props,
   // re-rolls) without a word — the pictures are drawn IN a shape.
   const ui = read("app", "routes", "web.film.tsx");
-  assert.ok(ui.includes("artistPick, mvAspect, featKey, JSON.stringify(outfits)]"), "a new shape does start the storyboard over");
+  assert.ok(ui.includes("artistPick, mvAspect, featKey, JSON.stringify(outfits), "), "a new shape does start the storyboard over");
   const pick = ui.slice(ui.indexOf("const pickMvAspect"), ui.indexOf("const pickMvAspect") + 260);
   assert.ok(pick.includes("if (a === mvAspect) { setShapeArm(\"\"); return; }"));
   assert.ok(pick.includes("if (seedsDrawn && shapeArm !== a) { setShapeArm(a); return; }"), "with scenes drawn the first tap only asks");

@@ -79,7 +79,7 @@ test("the idea box does not wipe what is made: it stays until the maker starts i
   // the storyboard's reset no longer listens to the idea
   const reset = ui.slice(ui.indexOf("setSeeds(null); setCastForScene({}); setSceneCastPick(null); setSceneOutfits({}); }, ["), ui.indexOf("setSeeds(null); setCastForScene({}); setSceneCastPick(null); setSceneOutfits({}); }, [") + 260);
   assert.ok(!/[\[ ]topic[,\]]/.test(reset), "typing must not clear the drawn scenes");
-  assert.ok(reset.includes("[filmGenre, JSON.stringify(filmProps), scenes, songSource, filmSongUrl, artistPick, mvAspect, featKey, JSON.stringify(outfits)]"));
+  assert.ok(reset.includes("[filmGenre, JSON.stringify(filmProps), scenes, songSource, filmSongUrl, artistPick, mvAspect, featKey, JSON.stringify(outfits), "));
   // typed with work on the page → only a flag; a music video's song with NO pictures yet is still rewritten for the new idea
   assert.ok(ui.includes("if (seeds || (treatment && !tmpl?.lipSyncSinger)) setIdeaChanged(true);"));
   assert.ok(ui.includes("else if (tmpl?.lipSyncSinger) setTreatment(null);"));

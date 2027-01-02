@@ -47,6 +47,7 @@ import { medianHz, trackF0 } from "./pitch";
 import { STUDIO_LOOK, isStudioSession } from "./mv-set";
 import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { REPEAT_MAX_DRIFT, joinDrift, phraseRuns, repeatBlock, repeatFilter } from "./mv-song";
+import { faceLine, mannerOf } from "./mv-looks";
 import { TEMPO_FIT_MAX, finishedAt, fitLyricLines, fitRatio, introCut, levelGain, resingAt, slowToEnd, songEngineFor, startedOver, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
@@ -778,6 +779,9 @@ async function buildMusicVideoSeeds(p: {
    *  picture of them wearing it). When it is there, they are styled FROM it, so what was approved is
    *  what is worn. */
   outfitImgs?: Record<string, string>;
+  /** how the artist ("" = not named) and each co-star carry themselves in this song (mv-looks.ts) */
+  looks?: unknown;
+  artistName?: string;
   /** Output shape — "9:16" (default), "16:9" or "1:1". Drives the seed render aspect (clips follow). */
   aspect?: string;
   /** How long each scene is (5 or 10) — a short video leads with the performance (mv-pace.ts defaultRole). */
@@ -816,12 +820,12 @@ async function buildMusicVideoSeeds(p: {
   /** One cast member styled into the genre, wearing what was picked. `own` is their own picture. An
    *  approved outfit picture that can no longer be read is not kept as their reference: they are then
    *  dressed from the outfit's words, from their own picture, as before the lock. */
-  const styleMember = async (ownImg: string | null | undefined, perform?: string): Promise<{ styled: string | null; own: string | null }> => {
+  const styleMember = async (ownImg: string | null | undefined, perform?: string, manner = ""): Promise<{ styled: string | null; own: string | null }> => {
     const own = abs(ownImg);
     if (!own) return { styled: null, own: null };
     const w = wardrobeOf(ownImg);
-    let styled = await editSubjectIntoScene(w.src || own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: w.pictured, realism: REALISM }), STYLE_PROMPT_MAX);
-    if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, realism: REALISM }), STYLE_PROMPT_MAX);
+    let styled = await editSubjectIntoScene(w.src || own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: w.pictured, manner, realism: REALISM }), STYLE_PROMPT_MAX);
+    if (!styled && w.pictured) styled = await editSubjectIntoScene(own, castStylePrompt({ genreLabel: g.label, look: g.look, perform, outfit: w.outfit, outfitPictured: false, manner, realism: REALISM }), STYLE_PROMPT_MAX);
     return { styled, own };
   };
 
@@ -835,7 +839,7 @@ async function buildMusicVideoSeeds(p: {
     const picked = abs(p.heroUrl);
     let ref: string | null = null;
     if (picked) {
-      const { styled } = await styleMember(p.heroUrl, g.perform);
+      const { styled } = await styleMember(p.heroUrl, g.perform, mannerOf(p.looks, p.artistName || ""));
       ref = styled || picked;
     } else {
       ref = await renderCreativeSeed(`A realistic ${g.label} music-video shot of the artist, who ${g.perform}, to camera: ${p.artistBible}. ${g.look}. Clear sharp face with a natural, genuine expression that fits the song's emotion — NOT angry, snarling or aggressive. ${REALISM}`, "9:16");
@@ -850,7 +854,7 @@ async function buildMusicVideoSeeds(p: {
   const styleCostar = async (m: { img: string; name: string }, ci: number): Promise<string | null> => {
     const cached = abs(resume[`ckCast_${ci}`]);
     if (cached) return cached;
-    const { styled, own: src } = await styleMember(m.img);
+    const { styled, own: src } = await styleMember(m.img, undefined, mannerOf(p.looks, (m.name || "").trim()));
     if (!src) return null;
     const cref = abs(styled) || src;
     await ckpt({ [`ckCast_${ci}`]: cref });
@@ -916,7 +920,8 @@ async function buildMusicVideoSeeds(p: {
     const srcRef = featLead ? leadRef : ((propKey && propAnchors[propKey]) || artistRef);
     const micOk = micFits(s.visual);
     const propClause = propKey ? ` Keep the SAME single ${noun} from the reference in the shot — exactly one ${noun}, no duplicates.${animalGuard(propKey, noun)}` : "";
-    const performNote = shot.role === "perform" ? ` The artist ${g.perform}, with a natural, genuine expression — NOT angry, snarling or aggressive.` : "";
+    const manner = mannerOf(p.looks, featLead ? castNameList[cast.lead] || "" : p.artistName || "");
+    const performNote = shot.role === "perform" ? ` The artist ${g.perform}, ${faceLine(manner)}.` : manner ? ` The artist's manner: ${manner}.` : "";
     // Compose the scene still, three ways (the prompts are built in mv-cast.ts — who is in the shot and
     // the microphone rule come FIRST there, because each picture call reads a limited length):
     //   · the lead WITH others  → composed from everyone's reference, then checked by eye (castStill);
@@ -1011,7 +1016,7 @@ export async function previewMusicVideoScenes(opts: {
   const propForScene = placeProps(scenes, propList, D, (opts.castExtra || []).map((m) => (m?.name || "").trim()));
   const artistBible = (treatment.cast && treatment.cast[0]) || `a charismatic ${g.label} artist`;
 
-  const { sceneImgs, sceneFaults, sceneChecks, artistRef, castRefs } = await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, aspect: opts.aspect, sceneSeconds: D, resume: {}, base });
+  const { sceneImgs, sceneFaults, sceneChecks, artistRef, castRefs } = await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene: opts.castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, looks: treatment.looks, artistName: opts.artistName, aspect: opts.aspect, sceneSeconds: D, resume: {}, base });
   // Archive every scene still the owner generates here, so their scene generations are saved (not just
   // ephemeral preview frames). Best-effort + parallel — never block or fail the preview on it.
   try {
@@ -1050,6 +1055,8 @@ export async function rerollMusicVideoScene(opts: {
    *  own verse, sung in their voice (mv-feature.ts). Then `castRefs` is whoever is beside THEM (it may
    *  hold the artist). Unset = the artist leads, as in every scene before. */
   leadRef?: string;
+  /** how whoever leads the scene carries themselves in this song (mv-looks.ts) */
+  manner?: string;
 }): Promise<CheckedStill> {
   const g = GENRES[genreOrDefault(opts.genre)];
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -1087,7 +1094,7 @@ export async function rerollMusicVideoScene(opts: {
   }
   const animalNote = custom || !propKey ? "" : ` The ONLY animal in frame is this one ${noun}; do NOT add a dog or any other animal.`;
   const propClause = propKey ? ` Keep the SAME single ${noun} from the reference in the shot — exactly one ${noun}, no duplicates.${animalNote}` : "";
-  const performNote = shot.role === "perform" ? ` The artist ${g.perform}, with a natural, genuine expression — NOT angry, snarling or aggressive.` : "";
+  const performNote = shot.role === "perform" ? ` The artist ${g.perform}, ${faceLine(opts.manner || "")}.` : opts.manner ? ` The artist's manner: ${opts.manner}.` : "";
   // The same three ways a scene still is made in buildMusicVideoSeeds — and the same prompts (mv-cast.ts),
   // framed the same way (framingOf: a ride in a car is filmed from inside it).
   const fr = framingOf(shot, opts.sceneVisual, 0);
@@ -1663,7 +1670,7 @@ export async function generateMusicVideo(opts: {
   //      SHARED seed path the preview uses (hero + prop anchors + vision-gated per-scene edits).
   const sceneImgs = approvedImgs
     ? approvedImgs.map((u) => abs(u))
-    : (await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, aspect: opts.aspect, sceneSeconds: D, jobId, resume, base })).sceneImgs;
+    : (await buildMusicVideoSeeds({ genre, props: opts.props, customProps: opts.customProps, scenes, propForScene, artistBible, heroUrl: opts.heroUrl, castExtra: opts.castExtra, castForScene, outfits: opts.outfits, outfitImgs: opts.outfitImgs, looks: treatment.looks, artistName: opts.artistName, aspect: opts.aspect, sceneSeconds: D, jobId, resume, base })).sceneImgs;
 
   // WHO is in each scene's picture beside whoever leads it (mv-cast.ts sceneCast — the same answer the
   // storyboard was drawn from): the video model is told how many people there are and that only the one
@@ -1755,9 +1762,11 @@ export async function generateMusicVideo(opts: {
     // MICROPHONES: the still decides (a mic is in it only where one belongs — mv-cast.ts micFits); the
     // video model must neither hand the singer one nor take theirs away. (It used to be told flatly
     // "there is NO microphone", which fought a stage scene whose still showed one.)
+    const sungBy = shot.role === "perform" ? singerOf(_s, extraNames) : -1;
+    const manner = mannerOf(treatment.looks, sungBy >= 0 ? extraNames[sungBy] : opts.artistName || "");
     const motionPrompt = shot.role === "perform"
-      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, and no angry or snarling faces. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${MIC_MOTION_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
-      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed or in a quiet smile.${keepProp}${NO_NEW_MIC_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
+      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${MIC_MOTION_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
+      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${NO_NEW_MIC_LINE} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to
     // camera and talked through the opening shot, and the artist's mouth worked away on a parked car while
     // the co-star's verse was playing (the owner: "the male singing some of the female lines"). Saying so

@@ -61,6 +61,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesPageBrief, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
+import { LOOKS_SCHEMA, looksAsk, readLooks, type MvLook } from "./mv-looks";
 import { LEAN_TREATMENT_SCHEMA, ALSO_PEOPLE, OWN_PEOPLE, leanBriefFrom, leanCaption, leanRulesNow, leanShotsKept } from "./lean-brief";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
@@ -500,6 +501,8 @@ export interface FilmTreatment {
   /** what the writer saw could go wrong in this film */
   risks?: string[];
   title?: string; scenes: FilmScene[]; musicMood: string; cast?: string[];
+  /** A MUSIC VIDEO's cast: what each wears and how they carry themselves, from the song (mv-looks.ts) */
+  looks?: MvLook[];
   /** NARRATED's own format (narrated-formats.ts, 2026-12-22), and the looked-up facts a true one was written from */
   tell?: import("./narrated-formats").Tell;
   /** THE STARTER this story was written from, when the maker's own idea was under three words (film-genres.ts
@@ -616,6 +619,7 @@ const TREATMENT_SCHEMA_STAGED = {
  * 2026-11-24) — and the well was a ring of rubble, then a well with a pulley, then a square one under
  * trees. The two stories before it had listed theirs. Asked for outright, it is always answered. */
 // (keyObject REQUIRED of a told story — an empty string when no one thing comes back: optional, it was never given, live 2026-12-14)
+const MUSIC_SCHEMA = { ...TREATMENT_SCHEMA, properties: { ...TREATMENT_SCHEMA.properties, looks: LOOKS_SCHEMA }, required: [...TREATMENT_SCHEMA.required, "looks"] } as const;
 const NARRATED_SCHEMA = { ...TREATMENT_SCHEMA, required: [...TREATMENT_SCHEMA.required, "places", "keyObject"] } as const;
 
 /* NARRATED stories — one storyteller, illustrated scenes. Each scene is 2-3 spoken sentences (about ten
@@ -1295,6 +1299,7 @@ export async function previewFilmTreatment(opts: {
       // (a song about a night drive had its dance scene written in a moving convertible, and the cast
       //  was drawn — and animated — on their feet in it: the owner's "walking in place in car", 2026-11-22)
       SENSE_RULES +
+      looksAsk([(opts.artistName || "").trim(), ...castList]) +
       `RENDER-SAFE — these scenes become AI video and some things glitch badly when animated. UNLESS the theme above explicitly calls for it, AVOID: fire, flames, bonfires, sparks or embers; riding in the BED of a moving truck or any fast open-air wind (the wind + flames warp into a mess); extreme tight face-filling close-ups; and exaggerated or extreme facial emotions (screaming, sobbing, snarling). Prefer steady medium and wide shots, grounded settings, gentle believable motion, and natural, genuine expressions.\n`
     : narrated
     ? `\nWrite it as a NARRATED STORY: a storyteller's voice tells it over illustrated scenes — nobody speaks on camera. Return EXACTLY ${scenes} scenes. Each scene has TWO fields:\n` +
@@ -1709,7 +1714,7 @@ export async function previewFilmTreatment(opts: {
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
       maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? (scenes > 8 ? 9000 : 3200) : 1500,
       // (a lean-page script's answer has only the fields the page asks for and the engine reads — lean-brief.ts)
-      jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
+      jsonSchema: { name: "film_treatment", schema: (tmpl.lipSyncSinger ? MUSIC_SCHEMA : narrated ? NARRATED_SCHEMA : asWritten ? LEAN_TREATMENT_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
       ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (/^(?:low|medium|high)$/.test(process.env.WRITER_EFFORT || "") ? process.env.WRITER_EFFORT : leanPage ? "high" : "low") as "low" | "medium" | "high" /* (12-23: it ran on LOW all along, and saw no trouble coming) */, ...(leanPage ? { thinkModel: (process.env.FILM_WRITER_MODEL || "").trim() || "claude-fable-5-2" } : {}) } : {}),
@@ -2985,7 +2990,7 @@ export async function previewFilmTreatment(opts: {
   const toldFilm = asWritten ? (await import("./lean-scenes")).filmIn((parsed as { film?: unknown }).film, list as Array<{ visual?: string; caption?: string }>) : null;
   if (asWritten) console.log(`[film] the writer's plan: ${String((parsed as { plan?: unknown }).plan || "").replace(/\s+/g, " ").slice(0, 900)}`);
   if (asWritten) console.log(`[film] the writer saw coming: ${saidRisks.join(" | ").slice(0, 700) || "nothing"}; its own prompt ${toldFilm ? `kept (${toldFilm.text.length} characters)` : "NOT kept: it left out a line, or is the wrong length"}`);
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(toldFilm ? { film: toldFilm } : {}), ...(saidRisks.length ? { risks: saidRisks } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(toldFilm ? { film: toldFilm } : {}), ...(saidRisks.length ? { risks: saidRisks } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(tmpl.lipSyncSinger ? { looks: readLooks((parsed as { looks?: unknown }).looks, [(opts.artistName || "").trim(), ...(opts.castNames || []).slice(0, MAX_COSTARS)]) } : {}), ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------

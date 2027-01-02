@@ -16,6 +16,7 @@
 
 import type { ShotRole } from "./mv-pace";
 // (an explicit .ts: node --test loads this file directly and resolves like a browser — see tsconfig.json)
+import { faceLine } from "./mv-looks.ts";
 import { RIDE_MAX_COSTARS, rideScene } from "./mv-sense.ts";
 
 /** The most co-stars one shot holds beside the artist (three faces is what the picture model keeps apart). */
@@ -138,8 +139,8 @@ export function lookWithoutWardrobe(look: string): string {
  *  comes FIRST, then how they are framed (their face has to be big enough to draw every scene from),
  *  then the genre's places: the picture call reads STYLE_PROMPT_MAX characters, and the end of this
  *  prompt is what it loses. */
-export const STYLE_PROMPT_MAX = 700;
-export function castStylePrompt(o: { genreLabel: string; look: string; perform?: string; outfit?: string; outfitPictured?: boolean; realism?: string }): string {
+export const STYLE_PROMPT_MAX = 860; // (700 until the song's own manner was said in it)
+export function castStylePrompt(o: { genreLabel: string; look: string; perform?: string; outfit?: string; outfitPictured?: boolean; /** how they carry themselves in this song (mv-looks.ts) */ manner?: string; realism?: string }): string {
   const outfit = (o.outfit || "").replace(/\s+/g, " ").trim().slice(0, 160);
   const dressed = outfit && !o.outfitPictured
     // an outfit that was described but never drawn: the words are all there is to go on
@@ -149,7 +150,7 @@ export function castStylePrompt(o: { genreLabel: string; look: string; perform?:
   //  of theirs is drawn from this picture; 2026-11-22)
   // (framed from the knees up: left to itself one styling came back a small figure on a huge stage,
   //  and a face that small cannot carry a likeness into the scenes)
-  const shot = `Their hands are empty — no microphone. Make it a realistic ${o.genreLabel} music-video shot of them${o.perform ? `, who ${o.perform}, to camera` : ""} — framed from the knees up, the face clear and sharp, with a natural, genuine expression${o.perform ? " that fits the song (never angry or snarling)" : ""}.`;
+  const shot = `Their hands are empty — no microphone. Make it a realistic ${o.genreLabel} music-video shot of them${o.perform ? `, who ${o.perform}, to camera` : ""} — framed from the knees up, the face clear and sharp, ${o.manner ? `${faceLine(o.manner)} (not the expression of this picture)` : `with a natural, genuine expression${o.perform ? " that fits the song (never angry or snarling)" : ""}`}.`;
   return `${dressed} ${shot} ${lookWithoutWardrobe(o.look)}. ${o.realism || ""}`.replace(/\s+/g, " ").trim();
 }
 

@@ -648,6 +648,8 @@ export function finishedAt(o: { words: ReadonlyArray<{ word: string; start: numb
   // a line is known to be over when half of it was heard and the next one is heard to start: it ends with the last word before that
   const ends = lines.map((l, k) => {
     const after = hit.slice(k + 1).find((h) => h.length);
+    // (the song's own last line: nothing of the sheet follows it, so it is over with its last word — the whole song, hook and all)
+    if (k === lines.length - 1) { const z = hit[k][hit[k].length - 1]; return hit[k].length >= Math.max(2, l.t.length * 0.6) ? { end: got[z].end, next: got[z + 1]?.start ?? got[z].end + 1, k, closes: true } : null; }
     if (hit[k].length < Math.max(1, l.t.length * 0.5) || !after || !hit[k + 1]?.length || got[after[0]].start < got[hit[k][hit[k].length - 1]].end - 0.05) return null;
     return { end: got[after[0] - 1].end, next: got[after[0]].start, k, closes: l.closes };
   }).filter((e): e is { end: number; next: number; k: number; closes: boolean } => !!e && slowToEnd(e.end, o.target) != null);

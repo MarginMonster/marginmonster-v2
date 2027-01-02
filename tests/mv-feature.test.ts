@@ -456,7 +456,7 @@ test("the page: a co-star is given a verse with one tap, and their voice must be
   // a different singer is a different song: the words and the pictures start over
   assert.match(ui, /\[artistPick, castExtra\.map\(\(m\) => m\.img\)\.join\(","\), featKey\]/);
   // (…and so is a different LOOK for anyone, now the wardrobe is locked — tests/mv-cast.test.ts)
-  assert.ok(ui.includes("songSource, filmSongUrl, artistPick, mvAspect, featKey, JSON.stringify(outfits)]"));
+  assert.ok(ui.includes("songSource, filmSongUrl, artistPick, mvAspect, featKey, JSON.stringify(outfits), "));
   // it rides with the song request, the storyboard request and the render
   for (const intent of ["previewFilmTreatment", "previewFilmScenes"]) {
     const at = ui.indexOf(`{ intent: "${intent}"`);

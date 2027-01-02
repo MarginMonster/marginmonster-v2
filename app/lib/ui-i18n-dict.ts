@@ -9,6 +9,8 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Fit the song": "A juego con la canción",
+  "We dress them to match your song: one outfit each, the same in every shot.": "Los vestimos a juego con tu canción: un atuendo para cada uno, el mismo en todas las tomas.",
   "What kind of music video?": "¿Qué tipo de videoclip?",
   "The best value.": "La mejor relación calidad-precio.",
   "The same look, a sharper picture.": "El mismo estilo, con más nitidez.",
@@ -5432,6 +5434,8 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Fit the song": "Accorder à la chanson",
+  "We dress them to match your song: one outfit each, the same in every shot.": "Nous les habillons selon ta chanson : une tenue chacun, la même dans chaque plan.",
   "What kind of music video?": "Quel genre de clip ?",
   "The best value.": "Le meilleur rapport qualité-prix.",
   "The same look, a sharper picture.": "Le même rendu, une image plus nette.",
@@ -10838,6 +10842,8 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Fit the song": "Passend zum Song",
+  "We dress them to match your song: one outfit each, the same in every shot.": "Wir kleiden sie passend zu deinem Song: jeder ein Outfit, das in jeder Einstellung gleich bleibt.",
   "What kind of music video?": "Was für ein Musikvideo?",
   "The best value.": "Das beste Preis-Leistungs-Verhältnis.",
   "The same look, a sharper picture.": "Derselbe Look, ein schärferes Bild.",
@@ -16255,6 +16261,8 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Fit the song": "贴合歌曲",
+  "We dress them to match your song: one outfit each, the same in every shot.": "我们按你的歌曲为他们搭配服装：每人一套，每个镜头都一样。",
   "What kind of music video?": "想做哪种音乐视频？",
   "The best value.": "性价比最高。",
   "The same look, a sharper picture.": "同样的风格，画面更清晰。",
@@ -21721,6 +21729,8 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Fit the song": "گانے کے مطابق",
+  "We dress them to match your song: one outfit each, the same in every shot.": "ہم انہیں آپ کے گانے کے مطابق لباس پہناتے ہیں: ہر ایک کا ایک لباس، ہر شاٹ میں وہی۔",
   "What kind of music video?": "کس قسم کی میوزک ویڈیو؟",
   "The best value.": "قیمت کے لحاظ سے سب سے بہتر۔",
   "The same look, a sharper picture.": "وہی انداز، زیادہ صاف تصویر۔",
