@@ -628,6 +628,34 @@ export function slowToEnd(end: number, targetSecs: number): number | null {
   return by >= 0.9 && by <= TEMPO_FIT_MAX ? Math.round(by * 1000) / 1000 : null;
 }
 
+/* A SONG THAT RUNS LONG ENDS ON A FINISHED LINE (2027-01-01, "Bass on the Lazy Susan": a 20-second rap). The short engine
+ * plays about thirty seconds whatever it is given: eight lines ran to 27.8 s, the same song sung again from FOUR of them ran
+ * to 27.3 s — half the words, no shorter — and the video cut its last line in the middle. So the take that sings at its own
+ * pace is kept, and the song ends where a line does: the end of a scene's words where one lands near the video's end, else
+ * the end of any line. `scenes` = the scenes heard by then; null = nothing ends near enough (slowToEnd: a tenth either way). */
+export function finishedAt(o: { words: ReadonlyArray<{ word: string; start: number; end: number }>; captions: ReadonlyArray<string>; target: number }): { end: number; next: number; scenes: number[]; lines: number } | null {
+  const toks = (x: string): string[] => x.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+  const lines = o.captions.flatMap((c, scene) => { const l = sheetLines(c); return l.map((x, k) => ({ t: toks(x), scene, closes: k === l.length - 1 })); }).filter((l) => l.t.length);
+  const got = o.words.filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end)).map((w) => ({ t: toks(w.word).join(""), start: w.start, end: w.end })).filter((w) => w.t).sort((a, b) => a.start - b.start);
+  const want = lines.flatMap((l, line) => l.t.map((t) => ({ t, line })));
+  if (lines.length < 2 || got.length < 6) return null;
+  // the sheet laid along what was heard, in order
+  const d = Array.from({ length: got.length + 1 }, () => new Array<number>(want.length + 1).fill(0));
+  for (let i = got.length - 1; i >= 0; i--) for (let j = want.length - 1; j >= 0; j--) d[i][j] = got[i].t === want[j].t ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  if (d[0][0] < want.length * 0.5) return null;
+  const hit = lines.map(() => [] as number[]);
+  for (let i = 0, j = 0; i < got.length && j < want.length;) { if (got[i].t === want[j].t) { hit[want[j].line].push(i); i++; j++; } else if (d[i + 1][j] >= d[i][j + 1]) i++; else j++; }
+  // a line is known to be over when half of it was heard and the next one is heard to start: it ends with the last word before that
+  const ends = lines.map((l, k) => {
+    const after = hit.slice(k + 1).find((h) => h.length);
+    if (hit[k].length < Math.max(1, l.t.length * 0.5) || !after || !hit[k + 1]?.length || got[after[0]].start < got[hit[k][hit[k].length - 1]].end - 0.05) return null;
+    return { end: got[after[0] - 1].end, next: got[after[0]].start, k, closes: l.closes };
+  }).filter((e): e is { end: number; next: number; k: number; closes: boolean } => !!e && slowToEnd(e.end, o.target) != null);
+  const near = (a: { end: number }, b: { end: number }) => Math.abs(a.end - o.target) - Math.abs(b.end - o.target);
+  const best = ends.filter((e) => e.closes).sort(near)[0] || ends.sort(near)[0];
+  return best ? { end: best.end, next: best.next, scenes: [...new Set(lines.slice(0, best.k + 1).map((l) => l.scene))], lines: best.k + 1 } : null;
+}
+
 /** The opening and closing LINES of a song sheet as it is sent to the singer (section tags are not lines): the first
  *  two lines together — one line with a street name in it is too easily misheard — and the last line (with its
  *  neighbour when it is too short to be told from any other: "I lied"). */

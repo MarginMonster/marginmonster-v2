@@ -47,7 +47,7 @@ import { medianHz, trackF0 } from "./pitch";
 import { STUDIO_LOOK, isStudioSession } from "./mv-set";
 import { afterCuts, breakCutFilter, breakCuts, edgeLines, linesAtMidPace, linesThatFit, lyricBounds, paceOf, refitSheet, sheetLineCount } from "./mv-song";
 import { REPEAT_MAX_DRIFT, joinDrift, phraseRuns, repeatBlock, repeatFilter } from "./mv-song";
-import { fitLyricLines, fitRatio, introCut, levelGain, resingAt, slowToEnd, songEngineFor, startedOver, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
+import { TEMPO_FIT_MAX, finishedAt, fitLyricLines, fitRatio, introCut, levelGain, resingAt, slowToEnd, songEngineFor, startedOver, sungEndOf, takeScore, tempoBy, tempoFit } from "./mv-song";
 import { AVATAR_BY_ID } from "./avatars";
 import { castRecordOf } from "./archive-stars";
 
@@ -219,21 +219,25 @@ const takeWords = new Map<string, Array<{ start: number; end: number }>>();
 const takeBreaths = new Map<string, number[]>();
 /** …and where a take had sung its whole sheet and started over (mv-song.ts startedOver) */
 const takeOver = new Map<string, { end: number; next: number }>();
+/** …and the words themselves, where its vocal track could be read — for an ending on a finished line (mv-song.ts finishedAt) */
+const takeLyric = new Map<string, Array<{ word: string; start: number; end: number }>>();
 /** A take that started over ends on its own last line instead: cut there, and played a touch slower so the line lands with the video. */
-async function endOnLastLine(take: { path: string; sungEnd: number | null }, targetSec: number): Promise<void> {
-  const over = takeOver.get(take.path);
+async function endOnLastLine(take: { path: string; sungEnd: number | null }, targetSec: number, at?: { end: number; next: number }): Promise<boolean> {
+  const over = at || takeOver.get(take.path);
   const by = over ? slowToEnd(over.end, targetSec) : null;
-  if (!over || by == null) return;
+  if (!over || by == null) return false;
   try {
     const cut = Math.max(over.end, Math.min(over.end + 0.4, over.next - 0.03)), fade = 0.25;
     const out = path.join(RENDERS(), `mvlast-${Date.now()}-${rid()}.mp3`);
     const r = await runFfmpeg(["-y", "-i", take.path, "-af", `atrim=0:${cut.toFixed(3)},afade=t=out:st=${Math.max(0, cut - fade).toFixed(3)}:d=${fade},atempo=${by.toFixed(3)},apad`, "-t", targetSec.toFixed(2), "-c:a", "libmp3lame", "-b:a", "320k", out]);
-    if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return;
-    console.log(`[musicvideo] the song had sung everything by ${over.end.toFixed(1)}s and started over — it ends on its own last line, at ${(over.end / by).toFixed(1)}s of ${targetSec}s`);
+    if (r.status !== 0 || !fs.existsSync(out) || !(ffprobeDuration(out) > 5)) return false;
+    console.log(at ? `[musicvideo] the song ran on to ${take.sungEnd == null ? "?" : take.sungEnd.toFixed(1)}s — it ends on the line finished at ${over.end.toFixed(1)}s, now ${(over.end / by).toFixed(1)}s of ${targetSec}s` : `[musicvideo] the song had sung everything by ${over.end.toFixed(1)}s and started over — it ends on its own last line, at ${(over.end / by).toFixed(1)}s of ${targetSec}s`);
     takeWords.set(out, (takeWords.get(take.path) || []).filter((w) => w.start < over.end).map((w) => ({ start: w.start / by, end: Math.min(w.end, over.end) / by })));
     takeBreaths.set(out, (takeBreaths.get(take.path) || []).filter((t) => t < over.end).map((t) => t / by));
     take.path = out; take.sungEnd = over.end / by;
+    return true;
   } catch (e) { console.error(`[musicvideo] could not end the song on its last line — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  return false;
 }
 async function trimSongIntro(songPath: string, base: string, sheet?: string): Promise<{ path: string; sungEnd: number | null }> {
   let sungEnd: number | null = null;
@@ -248,6 +252,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     // heard on the vocal track — a voice is not a line (a rap opened on ten seconds of "um, yeah").
     let bounds: ReturnType<typeof lyricBounds> | null = null;
     let over: ReturnType<typeof startedOver> = null;
+    let lyric: Array<{ word: string; start: number; end: number }> = [];
     try {
       const vt = await (await import("./vocal-track.server")).vocalTrack(songUrl);
       try {
@@ -260,6 +265,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
             const voiceStart = Math.min(...heard.map((p) => p.start)), voiceEnd = sungEndOf(heard) ?? 0;
             bounds = lyricBounds({ phrases: heard, words, firstLine: lineSpan(words, edge.first, voiceStart), lastLine: lineSpan(words, edge.last, voiceEnd) });
             over = startedOver(words, sheet || "");
+            lyric = words.map((w) => ({ word: w.word, start: w.start, end: w.end }));
             if (bounds.adlib > 0 || bounds.tail > 0) console.log(`[musicvideo] the song's lines: the first is sung at ${bounds.first!.toFixed(1)}s (a voice from ${voiceStart.toFixed(1)}s), the last ends at ${bounds.end!.toFixed(1)}s (a voice until ${voiceEnd.toFixed(1)}s)`);
           } catch (e) { console.error(`[musicvideo] the song's lines could not be heard on its vocal track — the voice is measured instead: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
         }
@@ -270,6 +276,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
     takeWords.set(songPath, heard.map((w) => ({ start: w.start, end: w.end })));
     takeBreaths.set(songPath, breaths);
     if (over) takeOver.set(songPath, over);
+    takeLyric.set(songPath, lyric);
     const cut = introCut(first);
     sungEnd = bounds?.end ?? sungEndOf(heard);
     if (!(cut > 0.3)) return { path: songPath, sungEnd };
@@ -280,6 +287,7 @@ async function trimSongIntro(songPath: string, base: string, sheet?: string): Pr
       takeWords.set(out, heard.filter((w) => w.end - cut > 0.2).map((w) => ({ start: Math.max(0, w.start - cut), end: w.end - cut })));
       takeBreaths.set(out, breaths.filter((t) => t - cut > 0.2).map((t) => t - cut));
       if (over) takeOver.set(out, { end: over.end - cut, next: over.next - cut });
+      takeLyric.set(out, lyric.filter((w) => w.end - cut > 0.05).map((w) => ({ word: w.word, start: Math.max(0, w.start - cut), end: w.end - cut })));
       return { path: out, sungEnd: sungEnd == null ? null : Math.max(0, sungEnd - cut) };
     }
   } catch (e) { console.error(`[musicvideo] could not check the song's opening — it is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -302,6 +310,7 @@ async function tightenBreaks(take: { path: string; sungEnd: number | null }): Pr
     console.log(`[musicvideo] ${cuts.length === 1 ? "a long break" : `${cuts.length} long breaks`} with nobody singing taken in on the beat: ${cuts.map((c) => `${c.from.toFixed(1)}–${c.to.toFixed(1)}s`).join(", ")} (${gone.toFixed(1)}s of music out)`);
     takeWords.set(out, words.map((w) => ({ start: afterCuts(w.start, cuts), end: afterCuts(w.end, cuts) })));
     takeBreaths.set(out, (takeBreaths.get(take.path) || []).map((t) => afterCuts(t, cuts)));
+    takeLyric.set(out, (takeLyric.get(take.path) || []).map((w) => ({ word: w.word, start: afterCuts(w.start, cuts), end: afterCuts(w.end, cuts) })));
     take.sungEnd = take.sungEnd == null ? null : afterCuts(take.sungEnd, cuts);
     take.path = out;
   } catch (e) { console.error(`[musicvideo] could not take a long break in — the song is used as it came: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -1446,7 +1455,27 @@ export async function generateMusicVideo(opts: {
     // past the video, or be over long before it, is sung ONCE more at a corrected tempo, and the take
     // that ends nearer the video's end is kept; then the last second or two is nudged, never cut.
     const off = fitRatio(opened.sungEnd, N * D);
-    const by = resingAt(off);
+    // ENDED ON A FINISHED LINE (mv-song.ts finishedAt): a song the short engine ran long is the right song at the right pace —
+    // it ends where a scene's words do, and is not sung again from half of them. (Every featured singer must have been heard.)
+    const sheetCaps = scenes.map((s) => s.caption || "");
+    const endAt = async (caps: string[]): Promise<boolean> => {
+      const r = fitRatio(opened.sungEnd, N * D);
+      if (r == null || r <= TEMPO_FIT_MAX || takeOver.get(opened.path)) return false;
+      const fin = finishedAt({ words: takeLyric.get(opened.path) || [], captions: caps, target: N * D });
+      if (!fin) return false;
+      // (a scene is known by its words: a refitted sheet may leave scenes out, or sing the hook twice)
+      const words = new Set(fin.scenes.map((k) => caps[k]));
+      const inSong = scenes.filter((s) => (s.caption || "").trim() && (!sungOnly || sungOnly.has(s)));
+      const left = inSong.filter((s) => words.has(s.caption || ""));
+      if (inSong.some((s) => singerOf(s, extraNames) >= 0 && !left.some((x) => singerOf(x, extraNames) === singerOf(s, extraNames)))) return false;
+      if (!(await endOnLastLine(opened, N * D, fin))) return false;
+      songRefit = `${songRefit ? `${songRefit}, ` : ""}ended on line ${fin.lines}`;
+      if (left.length < inSong.length) { sungOnly = new Set(left); await ckpt({ ckSongKept: left.map((s) => scenes.indexOf(s)).join(",") }); }
+      return true;
+    };
+    const ended = !fullLength && (await endAt(sheetCaps));
+    const by = ended ? null : resingAt(off);
+    let caps = sheetCaps; // (the words of the take that is kept)
     // PART FOUR — a bad miss is first REFITTED to the pace just measured (this singer's seconds a line): fewer lines
     // when there is no time for them all, the hook again when the song would be over long before the video.
     const sungLines = scenes.reduce((n, s) => n + (s.caption || "").split(/\s*\/\s*/).filter((l) => l.trim()).length, 0);
@@ -1464,6 +1493,7 @@ export async function generateMusicVideo(opts: {
         if (keep) {
           opened = again;
           songRefit = refit.kept ? `kept ${refit.kept.length} scenes' lines` : `hook again, ${refit.added} more lines`;
+          caps = refit.captions;
           if (refit.kept) { sungOnly = new Set(refit.kept.map((i) => scenes[i])); await ckpt({ ckSongKept: refit.kept.join(",") }); }
         }
         // PART SIX — the second take is still a bad miss (the singer's pace changed between the two): the sheet is
@@ -1472,8 +1502,7 @@ export async function generateMusicVideo(opts: {
         const per2 = paceOf(again.sungEnd, lines2);
         const offNow = keep ? off2 : off;
         if (per2 != null && resingAt(offNow) != null) {
-          const caps = scenes.map((s) => s.caption || "");
-          const refit3 = refitSheet({ captions: caps, singers: scenes.map((s) => singerOf(s, extraNames)), fit: linesAtMidPace(pace.per, per2, N * D) });
+          const refit3 = refitSheet({ captions: sheetCaps, singers: scenes.map((s) => singerOf(s, extraNames)), fit: linesAtMidPace(pace.per, per2, N * D) });
           const lines3 = refit3 ? sheetLineCount(refit3.captions) : sungLines;
           if (lines3 !== lines2) {
             const sheet3 = !refit3 ? sheet : fullLength ? fullSongSheet(refit3.captions.map((caption) => ({ caption }))) : fitLyricLines(refit3.captions.map((c) => c.replace(/\s*\/\s*/g, "\n")).join("\n"), 585);
@@ -1484,6 +1513,7 @@ export async function generateMusicVideo(opts: {
             console.log(`[musicvideo] the second take sang about ${per2.toFixed(1)}s a line (the first ${pace.per.toFixed(1)}s) — sung a third time from ${lines3} of ${sungLines} lines: last word at ${third.sungEnd == null ? "?" : third.sungEnd.toFixed(1)}s — ${keep3 ? "the third take is kept" : "the earlier take is kept"}`);
             if (keep3) {
               opened = third;
+              caps = refit3 ? refit3.captions : sheetCaps;
               songRefit = !refit3 ? "third take, every line" : refit3.kept ? `third take, kept ${refit3.kept.length} scenes' lines` : `third take, hook again, ${refit3.added} more lines`;
               sungOnly = refit3?.kept ? new Set(refit3.kept.map((i) => scenes[i])) : null;
               await ckpt({ ckSongKept: refit3?.kept ? refit3.kept.join(",") : "" });
@@ -1503,6 +1533,8 @@ export async function generateMusicVideo(opts: {
     }
     // (part seven: a take that is over early sings its last block again — never a loop from the top)
     await endOnLastLine(opened, N * D);
+    // …and whatever take was kept, a song still too long is never cut off inside a line
+    if (!ended) await endAt(caps);
     await repeatToFill(opened, N * D);
     songPath = await speedSongToFit(opened.path, opened.sungEnd, N * D);
     await ckpt({ ckSong: songPath });

@@ -138,3 +138,24 @@ test("shouts before the first line are not the song's opening", async () => {
   // a first line that is nowhere near the first run of words proves nothing: the voice is the answer
   assert.ok(Math.abs(lyricBounds({ phrases, words, firstLine: { start: 20, end: 24, score: 0.8 }, lastLine: null }).first! - 4.4) < 0.05);
 });
+
+test("a song that runs long ends on a finished line, and is not sung again from half its words", async () => {
+  const { finishedAt, slowToEnd } = await import("../app/lib/mv-song.ts");
+  // "Bass on the Lazy Susan", 2027-01-01: eight lines at about three seconds each, for a 20-second video
+  const captions = ["Bass on the lazy Susan, spin it / whole red booth eat, no waiting", "Wok hit the flame like a snare drum / Auntie Mei yell order forty-seven", "Cleaver on the board, that's my hi-hat / Mott Street don't cook soft", "Fortune cookie paper say: stay loud / bass on the lazy Susan, spin"];
+  const heardAt = (from: number, per: number, caps = captions) => caps.flatMap((c) => c.split(" / ")).flatMap((l, k) => { const w = l.replace("Susan", "seuss").split(" "); return w.map((word, i) => ({ word, start: from + k * per + (i * (per - 0.4)) / w.length, end: from + k * per + ((i + 1) * (per - 0.4)) / w.length })); });
+  const six = finishedAt({ words: heardAt(3.5, 3), captions, target: 20 })!;
+  assert.deepEqual([six.lines, six.scenes], [6, [0, 1, 2]], "six of the eight lines are over at 21.1 s, where the third scene's words end"); assert.ok(slowToEnd(six.end, 20));
+  // no scene ends near enough (22.6 s is too late to be pulled in): the line before it does
+  const line = finishedAt({ words: heardAt(5, 3), captions, target: 20 })!;
+  assert.equal(line.lines, 5); assert.ok(Math.abs(line.end - 19.6) < 0.1 && line.next > line.end);
+  // where a scene's words end near the video's end, the song ends there
+  const scene = finishedAt({ words: heardAt(1.5, 3), captions, target: 20 })!;
+  assert.deepEqual([scene.lines, scene.scenes], [6, [0, 1, 2]]); assert.ok(Math.abs(scene.end - 19.1) < 0.1 && scene.next > scene.end);
+  // nothing near the end, or words that are not this song's: left alone
+  assert.equal(finishedAt({ words: heardAt(1, 1), captions, target: 20 }), null);
+  assert.equal(finishedAt({ words: heardAt(3.5, 3).map((w) => ({ ...w, word: "la" })), captions, target: 20 }), null);
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  const a = pipe.indexOf("const ended = !fullLength && (await endAt(sheetCaps));"), b = pipe.indexOf("if (refit && pace) {"), c = pipe.indexOf("if (!ended) await endAt(caps);"), d = pipe.indexOf("await repeatToFill(opened, N * D);");
+  assert.ok(a > 0 && a < b && b < c && c < d, "before anything is sung again, and again as the last net");
+});
