@@ -271,3 +271,15 @@ test("the last scene has the last shot — a fast video never closes on an earli
     }
   }
 });
+
+test("a music video fades to black at its end, whichever way it is joined", async () => {
+  const { endFade, endFadeSeconds, fadedGraph, mvEditParts } = await import("../app/lib/mv-pace.ts");
+  assert.equal(endFade(20), "fade=t=out:st=19.000:d=1.000"); assert.equal(endFade(10), "fade=t=out:st=9.400:d=0.600"); assert.equal(endFadeSeconds(180), 1.2);
+  // the last part of a long edit starts well into the video: its fade is timed on its own clock
+  assert.equal(endFade(60, 45), "fade=t=out:st=13.800:d=1.200"); assert.equal(endFade(20, 19.5), "fade=t=out:st=0.000:d=1.000");
+  const plan = mvEditParts(editPlan(Array.from({ length: 12 }, (_, i) => defaultRole(i, 12, 5)), 5, "fast"), 30);
+  const g = fadedGraph(plan.parts[plan.parts.length - 1].graph, endFade(60));
+  assert.ok(g.endsWith("a=0[e];[e]" + endFade(60) + "[v]")); assert.equal(g.split("[v]").length, 2);
+  const pipe = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "lib", "music-video-pipeline.server.ts"), "utf8");
+  assert.ok(pipe.includes('"-vf", endFade(total), "-c:v", "libx264"') && pipe.includes("p === plan.parts.length - 1 ? fadedGraph("));
+});

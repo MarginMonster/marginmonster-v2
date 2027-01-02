@@ -34,7 +34,7 @@ import { singToDisk } from "./music-generation.server";
 import { fullSongEngine, hardLine, shortSongEngine, singerLine, SOUND_MAX_FULL, soundLine } from "./mv-songcraft";
 import { ensureVoiceModel, coverSongInVoice, matchLoudness, revoiceSongVocals } from "./singing-voice.server";
 import { MV_ENGINES, mvEngineOf } from "./mv-engine";
-import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
+import { MV_MAX_SECONDS, beatTimes, defaultRole, editPlan, mvEditJoinArgs, mvEditList, mvEditPartArgs, endFade, fadedGraph, mvEditParts, mvFallbackJoinArgs, mvFallbackPartArgs, mvFallbackParts, paceFor, sceneSecondsOf, shotSlot, shotTimes, type Cut, type Pace } from "./mv-pace";
 import {
   CAST_PROMPT_MAX, MAX_COSTARS, SOLO_EDIT_MAX, handsLine,
   MOUTH_CHECK_PROMPT, OTHERS_MOTION_LINE, STYLE_PROMPT_MAX, addOthersPrompt, clearAir, othersAsked, othersCheckPrompt, othersCount, othersPhrase, othersWrong, parseOthersCheck, castCheckPrompt, castFaults, castFix, castMotionLine, castStillPrompt, castStylePrompt, micFits, parseCastCheck, parseMouthCheck, pictureFile, sceneCast, singerOf, soloEditPrompt, soloStillPrompt,
@@ -529,6 +529,10 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
     //    song (see mv-pace.ts). If that edit cannot be made the plain join below still makes the video.
     const silent = path.join(RENDERS(), `mvcat-${Date.now()}-${rid()}.mp4`);
     let joined = false;
+    // (how long the finished video is — the fade to black ends where it does: mv-pace.ts endFade)
+    const songLen = ffprobeDuration(songPath);
+    const grid = N * D;
+    const total = songLen > 1 ? (songLen >= grid - 0.5 ? grid : Math.min(grid, songLen)) : grid;
     if (edit) {
       // THE PACED EDIT IN PARTS OF SIX CUTS (mv-pace.ts → mvEditParts): in one ffmpeg, a fast edit of two minutes of
       // ten-second scenes climbed to 1,610 MB (measured 2026-11-25, one decoding thread a clip) — the frames of a clip
@@ -541,7 +545,8 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
       try {
         for (let p = 0; p < plan.parts.length && !why; p++) {
           const part = plan.parts[p];
-          const re = await runFfmpeg(mvEditPartArgs(part.files.map((i) => norm[i]), part.graph, plan.parts.length === 1 ? silent : partFiles[p]));
+          const graph = p === plan.parts.length - 1 ? fadedGraph(part.graph, endFade(total, (plan.frames - part.frames) / 30)) : part.graph;
+          const re = await runFfmpeg(mvEditPartArgs(part.files.map((i) => norm[i]), graph, plan.parts.length === 1 ? silent : partFiles[p]));
           if (re.status !== 0) why = `part ${p + 1} of ${plan.parts.length}: ${(re.stderr || "").slice(-200)}`;
         }
         if (!why && plan.parts.length > 1) {
@@ -559,7 +564,7 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
       const listPath = path.join(RENDERS(), `mvlist-${Date.now()}-${rid()}.txt`);
       fs.writeFileSync(listPath, norm.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
       const rc = await runFfmpeg(["-y", "-f", "concat", "-safe", "0", "-i", listPath,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-an", silent]);
+        "-vf", endFade(total), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-an", silent]);
       if (rc.status !== 0 || !fs.existsSync(silent)) throw new Error("[musicvideo] concat failed");
     }
     // 3) lay the ORIGINAL continuous song over the whole cut (no seam, no per-slice crossfade). End on
@@ -567,9 +572,6 @@ async function assembleMusicVideo(clips: string[], songPath: string, D: number, 
     //    The song was FIT to the grid upstream; a re-encoded or re-voiced track can land a few ms short of
     //    it, so pad those with silence (apad) and cut on the grid — the file is EXACTLY the picked length.
     //    Only a genuinely short song (a fit that failed open) still ends the video early.
-    const songLen = ffprobeDuration(songPath);
-    const grid = N * D;
-    const total = songLen > 1 ? (songLen >= grid - 0.5 ? grid : Math.min(grid, songLen)) : grid;
     // THE LEVEL: one plain gain to where the platforms play (mv-song.ts levelGain) — the song engine's
     // own level swings ten decibels from song to song, and a hot one peaked over full scale.
     const gain = await songLevelGain(songPath);

@@ -191,7 +191,7 @@ test("THE PACED EDIT IN PARTS: six cuts at most, one input a cut, nothing split 
   const step = mv.slice(mv.indexOf("    if (edit) {\n      // THE PACED EDIT IN PARTS OF SIX CUTS"), mv.indexOf("    if (!joined) {\n      const listPath"));
   assert.ok(step.length > 200, "the paced edit's step is where it was");
   assert.ok(step.includes("const plan = mvEditParts(edit, 30, W * H > 1_500_000 ? 3 : undefined);"), "six cuts a part, three at 1080p");
-  assert.ok(step.includes("const re = await runFfmpeg(mvEditPartArgs(part.files.map((i) => norm[i]), part.graph, plan.parts.length === 1 ? silent : partFiles[p]));"));
+  assert.ok(step.includes("const re = await runFfmpeg(mvEditPartArgs(part.files.map((i) => norm[i]), graph, plan.parts.length === 1 ? silent : partFiles[p]));"));
   assert.ok(step.includes("fs.writeFileSync(partList, mvEditList(partFiles, plan.parts.map((x) => x.frames), 30), \"utf8\");"));
   assert.ok(step.includes("const re = await runFfmpeg(mvEditJoinArgs(partList, silent));"));
   assert.ok(step.includes("for (const f of [...partFiles, partList]) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } }"));

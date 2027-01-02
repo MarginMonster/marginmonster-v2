@@ -466,6 +466,17 @@ export function mvEditPartArgs(files: ReadonlyArray<string>, graph: string, out:
   return ["-y", ...files.flatMap((f) => ["-threads", "1", "-i", f]), "-filter_complex", graph, "-map", "[v]", "-an", ...picture, out];
 }
 
+/** THE ENDING FADES TO BLACK (the owner, 2027-01-01, of a video that stopped dead on a dance: "we almost need like a fade out to avoid some bs").
+ *  Over the last second of the picture, as the song's own fade runs: shorter on a ten-second one. */
+export const endFadeSeconds = (total: number): number => Math.min(1.2, Math.max(0.6, total * 0.05));
+/** …as an ffmpeg filter: `total` = when the video ends, `from` = where on its clock this picture starts (the edit's last part). */
+export function endFade(total: number, from = 0): string {
+  const d = endFadeSeconds(total);
+  return `fade=t=out:st=${Math.max(0, total - d - from).toFixed(3)}:d=${d.toFixed(3)}`;
+}
+/** …put on the end of a part's graph ([v] out, as before). */
+export const fadedGraph = (graph: string, fade: string): string => graph.replace(/\[v\]$/, `[e];[e]${fade}[v]`);
+
 /** The list the edit's last pass reads: every part and its exact length (so each starts on the frame the one before
  *  it ended). */
 export function mvEditList(files: ReadonlyArray<string>, frames: ReadonlyArray<number>, fps: number): string {
