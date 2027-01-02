@@ -72,7 +72,9 @@ test("EVERY PICTURE LOOKS REAL: plain light, nothing branded, and a neon arcade 
 });
 
 test("THE PICK IS SENT: a music video's own form carries its engine, the kept video keeps it, and the bill names it (found before the first paid test: it set the price and never left the page)", () => {
-  assert.ok(route.includes(`{(isStoryboard || tmpl?.lipSyncSinger) && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}`));
+  // (the music builder posts its OWN form — the one with its song and its pace; the line first went into the stories' form, and did nothing)
+  const pace = route.indexOf(`name="filmPace" value={mvPace}`), form = route.slice(route.lastIndexOf("<Form method", pace), route.indexOf("</Form>", pace));
+  assert.ok(form.includes(`name="filmSongId"`) && form.includes(`{tmpl?.lipSyncSinger && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}`));
   assert.ok(route.includes("packDraft({ engine: filmEngine,") && route.includes("if (filmEngineOf(k.engine)) pickEngine("));
   assert.ok(route.includes(`{ label: t("Engine"), value: t(filmEngineOption(filmEngine)!.name) }`));
 });

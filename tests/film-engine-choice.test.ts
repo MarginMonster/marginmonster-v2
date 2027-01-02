@@ -81,8 +81,8 @@ test("the page: the loader says whom it is offered to; the Engine step lists eve
   assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.leanAdmin)).map((o) => ("));
   assert.ok(ui.includes('<b>{t(o.name)} · {t("≈ {n} tokens / second", { n: String(engineRate(o.key)) })}'));
   assert.ok(ui.split("perSecondLabel(").length - 1 === 2 && ui.split("{d.leanAdmin ? <> · {perSecondLabel(").length - 1 === 2, "what an engine costs us is an operator's to see");
-  assert.equal(count(ui, '<input type="hidden" name="filmEngine" value={filmEngine} />'), 1);
-  assert.ok(ui.includes('{(isStoryboard || tmpl?.lipSyncSinger) && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}'));
+  assert.equal(count(ui, '<input type="hidden" name="filmEngine" value={filmEngine} />'), 2, "the stories' form and the music builder's own");
+  assert.ok(ui.includes('{isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}'));
   // the action: read only for an account it is offered to, an acted film only; spread AFTER today's engine fields
   assert.ok(ui.includes("const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get(\"filmEngine\"))"));
   // (2026-12-14: the three are ONE object now — built once, priced from, and put on the job as it is; the pick still last)

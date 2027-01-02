@@ -7537,6 +7537,7 @@ export default function FilmStudio() {
               <input type="hidden" name="template" value={template} />
               <input type="hidden" name="filmGenre" value={filmGenre} />
               <input type="hidden" name="filmPace" value={mvPace} />
+              {tmpl?.lipSyncSinger && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
               <input type="hidden" name="filmSceneSeconds" value={String(mvSceneSec)} />
               <input type="hidden" name="filmCaptions" value={mvLyrics} />
               {songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
@@ -8389,7 +8390,7 @@ export default function FilmStudio() {
           {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
           <input type="hidden" name="template" value={template} />
           {isStoryboard && <input type="hidden" name="dialogueEngine" value={dialogueEngine} />}
-          {(isStoryboard || tmpl?.lipSyncSinger) && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
+          {isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
           {isStoryboard && <input type="hidden" name="filmAspect" value={filmAspect} />}
           {narrated && <input type="hidden" name="filmMode" value="narrated" />}
           {narrated && seeds?.castRef && <input type="hidden" name="filmCastRef" value={seeds.castRef} />}
