@@ -1217,13 +1217,12 @@ export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabe
         {hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}
         {hv && !phone ? fileNode : null}
       </section>
-
       {/* ───────── THE STUDIO (and, through a door, a wing) ───────── */}
       <section className="fh-room" aria-label={t("The studio")}>
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={room.kind === "music"} room={room.key} t={t} /> : null}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 && room.kind !== "music" ? <StudioTip calm={calm} scary={room.key === "horror"} casts={hallItems.length > 0} music={false} room={room.key} t={t} /> : null}</header>
 
             {songStep ? <>{partsBar}<div className="fh-sec hv-sec-song"><div className="fh-lab"><i>02</i><span id="fh-h-song">{t("The song")}</span></div>{songStep}</div></> : <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? (lockWay && shape ? "02" : "03") : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t(words ? "The words" : room.kind === "music" ? "What's the song about?" : "What happens?")}</label>
@@ -1437,7 +1436,11 @@ export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabe
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
       {v2 ? <>{hv ? <hv.TemplateComb shelf={hv.shelf} cams={cams} calm={calm} room={hv.roomStill} t={t} onPrompt={(x) => takeMore(x)} /> : null}{!hv && !partsBar && G?.GenreComb ? <G.GenreComb scene={scene!} title={name} onTake={takeSpecial} onWing={() => openWing("ff")} t={t} /> : null}<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
-        onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}</> : null}
+        onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}
+        {/* THE MUSIC ROOM'S TIPS STAND UNDER THE STAGE (the owner, 2027-01-02, of the cat above the song and video switch: "Helpurr cat
+            looks broken here. Put him under the cast selector"). Drawn here, in v2's one place, and put under the stage by the sheet
+            (MusicKit.tsx): a new child of the house itself would move every id React counts. */}
+        {room.kind === "music" && wing === "studio" ? <div className="fh-undertip"><StudioTip calm={calm} scary={false} casts={hallItems.length > 0} music room={room.key} t={t} /></div> : null}</> : null}
     </div>
   );
 }

@@ -158,6 +158,46 @@ export const MUSIC_KIT_CSS = `
   :root .fh.is-v2[data-room="music"] .fh-room .hv-caps{gap:8px;}:root .fh.is-v2[data-room="music"] .fh-room .hv-mv-cut .hv-spots{grid-auto-flow:row;}
 }
 @media(prefers-reduced-motion:reduce){.fh.is-v2 .mvp-tabs::before{transition:none;}:root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.fh-sec,:root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.hv-sec-extras,:root .fh.is-v2[data-room="music"] .fh-room .hv-cap.on::after,:root .fh.is-v2[data-room="music"] .fh-room .hv-place.on::after,:root .fh.is-v2[data-room="music"] .fh-room .mk-sound.on::after{animation:none;}}
+/* THE SET-UP, SAID PLAINLY (the owner, 2027-01-02): two choices, a real upload box, what a length is for, whose words */
+@media(min-width:561px){:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-song .hv-songsrc.is-two{grid-template-columns:repeat(2,minmax(0,1fr));}}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop{display:grid;justify-items:center;gap:6px;margin-top:12px;padding:24px 16px;border:2px dashed #BFB69B;border-radius:18px;background:#FFFDF7;text-align:center;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop.is-in{border-style:solid;border-color:#0C7A46;background:#EAF6EF;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop-ico{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#EAF6EF;color:#0A6A3C;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop.is-in .mk-drop-ico{background:#0C7A46;color:#fff;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop b{font:800 17px/1.25 Poppins,system-ui,sans-serif;color:#14201A;overflow-wrap:anywhere;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop small{font:500 13.5px/1.4 Inter,system-ui,sans-serif;color:#4A554E;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop-btn{margin-top:8px;min-height:46px;padding:0 24px;border:0;border-radius:13px;background:#14201A;color:#FFFDF7;font:700 14.5px Poppins,system-ui,sans-serif;cursor:pointer;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-drop-btn:disabled{opacity:.6;cursor:default;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-len-use{margin:8px 2px 0;font:600 13.5px/1.4 Inter,system-ui,sans-serif;color:#0A5F37;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-words button{display:block;min-height:66px;padding:10px 13px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;text-align:start;cursor:pointer;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-words button b{display:block;font:700 15px/1.25 Poppins,system-ui,sans-serif;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-words button small{display:block;margin-top:3px;font:500 12.5px/1.35 Inter,system-ui,sans-serif;color:#4A554E;}
+:root .fh.is-v2[data-room="music"] .fh-room .mk-words button[aria-pressed=true]{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46;}
+@media(max-width:480px){:root .fh.is-v2[data-room="music"] .fh-room .mk-words{grid-template-columns:1fr;}}
+/* the tips, under the stage: a strip of the page's cream with the cat whole and his words beside him. (It is drawn last in the house;
+   below the desktop layout the house is one column in this order: the stage, the tips, the controls.) */
+@media(max-width:1023.98px){
+  .fh.is-v2[data-room="music"]{display:grid;grid-template-columns:minmax(0,1fr);}
+  .fh.is-v2[data-room="music"]>.fh-hall{grid-row:1;}
+  .fh.is-v2[data-room="music"]>.fh-undertip{grid-row:2;}
+  .fh.is-v2[data-room="music"]>.fh-room{grid-row:3;}
+}
+.fh.is-v2>.fh-undertip{background:#F6F2E6;padding:10px 16px;border-bottom:1px solid #E6DFCB;}
+.fh.is-v2>.fh-undertip .fh-tip{display:flex;align-items:center;gap:10px;margin:0;max-width:640px;margin-inline:auto;}
+.fh.is-v2>.fh-undertip .fh-tip-pet{width:64px;height:64px;}
+.fh.is-v2>.fh-undertip .fh-tip-bub{max-width:none;background:#fff;}
+.fh.is-v2>.fh-undertip .fh-tip-bub::after{border-right-color:#fff;}
+@media(min-width:1024px){
+  /* (the stage gives up the strip's height and both stay in view together while the controls scroll) */
+  /* (the stage is drawn to its width: the column narrows with the height it gave up, so the name plates at its foot stay in view — measured 2027-01-02: at 1.05 wide for its height they were cut off, at .94 they were in) */
+  .fh.is-v2[data-room="music"]{--fh-tiph:92px;grid-template-columns:minmax(0,calc(max(468px,100vh - var(--fh-top) - var(--fh-tiph)) * .92)) minmax(clamp(520px,42vw,640px),1fr);}
+  @supports (height:100dvh){.fh.is-v2[data-room="music"]{grid-template-columns:minmax(0,calc(max(468px,100dvh - var(--fh-top) - var(--fh-tiph)) * .92)) minmax(clamp(520px,42vw,640px),1fr);}}
+  .fh.is-v2[data-room="music"]>.fh-hall{grid-column:1;grid-row:1;height:calc(100vh - var(--fh-top) - var(--fh-tiph));height:calc(100dvh - var(--fh-top) - var(--fh-tiph));min-height:468px;}
+  .fh.is-v2[data-room="music"]>.fh-room{grid-column:2;grid-row:1;}
+  .fh.is-v2>.fh-undertip{grid-column:1;grid-row:1;align-self:start;position:sticky;top:max(468px,calc(100vh - var(--fh-top) - var(--fh-tiph)));top:max(468px,calc(100dvh - var(--fh-top) - var(--fh-tiph)));margin-top:max(468px,calc(100vh - var(--fh-top) - var(--fh-tiph)));margin-top:max(468px,calc(100dvh - var(--fh-top) - var(--fh-tiph)));height:var(--fh-tiph);box-sizing:border-box;display:flex;align-items:center;border-bottom:0;border-top:1px solid #E6DFCB;}
+  .fh.is-v2>.fh-undertip .fh-tip{flex:1;}
+}
 .fh.is-v2 .mvp-song{position:relative;}.fh.is-v2 .mvp-song .sgs-pl.is-slim{max-width:none;margin:0;}:root .fh.is-v2 .mvp-song .sgs-pl-tx{padding-inline-end:122px;}
 @media(max-width:480px){:root .fh.is-v2 .mvp-song .sgs-pl-tx{padding-inline-end:120px;}:root .fh.is-v2 .mvp-song .sgs-pl-tx small{display:none;}:root .fh.is-v2 .mvp-song .sgs-pl-tx b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;line-height:1.25;}.fh.is-v2 .mvp-change{padding:0 11px;font-size:13px;}}
 .fh.is-v2 .mvp-change{position:absolute;top:12px;inset-inline-end:12px;min-height:44px;padding:0 14px;border:0;border-radius:99px;background:rgba(255,253,247,.14);color:#FFFDF7;font:700 13.5px Poppins,sans-serif;cursor:pointer;}

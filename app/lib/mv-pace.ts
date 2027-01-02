@@ -50,6 +50,18 @@ export const sceneSecondsOf = (v: unknown): SceneSeconds => (v === 5 || v === "5
 // (up to THREE minutes — the owner, 2026-12-31: "Music videos can be up to 3 minutes"; it was two)
 export const MV_SECONDS = [10, 20, 30, 60, 90, 120, 150, 180];
 export const MV_MAX_SECONDS = 180;
+/** WHAT A SONG THAT LONG IS FOR (the owner, 2027-01-02: "For each time section hit on the slider should give a hint on what a song that
+ *  long is normally used for"): said under the slider, so the length is chosen knowing what it makes. */
+export const MV_LENGTH_USE: Record<number, string> = {
+  10: "A hook. Good for a teaser or a sound for a post.",
+  20: "A hook and a few bars. Good for a Story or an ad.",
+  30: "One verse and a hook. The usual length for TikTok, Reels and Shorts.",
+  60: "A verse and a chorus. A full short, or a preview of a single.",
+  90: "Two verses and a chorus. A long short.",
+  120: "A short single: two verses and two choruses.",
+  150: "A full single, the length of most radio songs today.",
+  180: "A full song with a bridge. The classic three minutes.",
+};
 export const MV_DEFAULT_SECONDS = 30;
 
 /** How many scenes make a video of `seconds` out of scenes `sceneSec` long (never fewer than one, never

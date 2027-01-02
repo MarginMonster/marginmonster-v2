@@ -84,6 +84,48 @@ export function beatNote(p: BeatPick): string {
 export function beatPrompt(o: { genreLabel: string; style?: string; pick: BeatPick }): string {
   const p = o.pick, things = p.has.map((k) => has(BEAT_THINGS, k)?.sound).filter(Boolean);
   const style = (o.style || "").split(",").map((x) => x.trim()).filter((x) => x && !/vocal|sing|sung|voice|lead$|lead and|\brap\b|rapped|flow|hook|chorus|shout|chant|harmon|bars|coro|call-and|storytell|unison|ad-lib/i.test(x)).join(", ");
-  return [`An original ${o.genreLabel} instrumental beat${style ? ` in this style: ${style}` : ""}.`, `The feeling: ${has(BEAT_FEELS, p.feel)?.sound}.`, things.length ? `The instruments you hear clearly in front: ${things.join("; ")}.` : "", `Speed: ${has(BEAT_SPEEDS, p.speed)?.sound}.`, p.own ? `Also: ${p.own}.` : "",
-    "The full groove plays from the first second, no slow intro. Modern, punchy studio production, a strong memorable loop. Instrumental only: no vocals, no singing, no rapping, no voices, no spoken words, no humming, no choir."].filter(Boolean).join(" ");
+  // (what they typed themselves comes FIRST and is to be heard all the way through: said last, after the instruments, it was lost)
+  return [`An original ${o.genreLabel} instrumental beat${style ? ` in this style: ${style}` : ""}.`, p.own ? `Most important, heard clearly all the way through it: ${p.own}.` : "", `The feeling: ${has(BEAT_FEELS, p.feel)?.sound}.`, things.length ? `The instruments you hear clearly in front: ${things.join("; ")}.` : "", `Speed: ${has(BEAT_SPEEDS, p.speed)?.sound}.`,
+    `The full groove plays from the first second, no slow intro. Modern, punchy studio production, a strong memorable loop. ${voicesAsked(p.own) ? VOICES_IN : NO_VOICE}`].filter(Boolean).join(" ");
 }
+/** VOICES IN A BEAT (the owner, 2027-01-02: "I tried to add demonic voices and it sent back the same sounding clip" · "Some people use
+ *  whispers or voices in a beat"): the ask used to end "no vocals, no voices, no choir" whatever they had typed — our own example was "a
+ *  church choir". Asked for, they are in: as a sound, never a singer with words. */
+const VOICES = /\b(?:voices?|choirs?|chants?|chanting|vocals?|hum(?:s|ming)?|whispers?|whispering|screams?|screaming|growls?|growling|laugh(?:s|ter|ing)?|moans?|wails?|wailing|cries|crying|shouts?|shouting|opera|monks?|crowd)\b/i;
+export const voicesAsked = (own: string): boolean => VOICES.test(own || "");
+const NO_VOICE = "Instrumental only: no vocals, no singing, no rapping, no voices, no spoken words, no humming, no choir.";
+const VOICES_IN = "The voices asked for above are part of the beat, used as a sound: wordless, in the background and the gaps. No lead singer, no rapping, no sung or spoken lyrics.";
+
+/* THE SAME BEAT, CHANGED (the owner, 2027-01-02: "I edited it to be 'harder' like the options suggest and it made a totally different
+ * beat" · "does editing the beat you create edit the one your on or does it fall back the the original beat"). A change is made to the
+ * RECORDING being heard, never asked for afresh: the five plain ones are done to its sound (its notes and rhythm cannot change), and a
+ * change in their own words re-draws that recording (beat-maker.server.ts). Changes stack. */
+export const BEAT_OPS = ["harder", "softer", "bass", "faster", "slower"] as const;
+export type BeatOp = (typeof BEAT_OPS)[number];
+/** as the song's sound note says it, so what is sung follows what was changed */
+export const OP_SAID: Record<BeatOp, string> = { harder: "hits harder", softer: "softer and gentler", bass: "more bass", faster: "a little faster", slower: "a little slower" };
+const OP_FILTER: Record<BeatOp, string> = {
+  harder: "acompressor=threshold=-20dB:ratio=4:attack=4:release=70:makeup=2.5,bass=g=4.5:f=75:w=0.6,treble=g=3:f=3200:w=0.5,asoftclip=type=tanh:threshold=0.85",
+  softer: "lowpass=f=5500,treble=g=-3:f=3500:w=0.5,bass=g=-2:f=90:w=0.7,volume=-3dB",
+  bass: "bass=g=8:f=80:w=0.7",
+  faster: "atempo=1.08",
+  slower: "atempo=0.92",
+};
+const AGAINST: Partial<Record<BeatOp, BeatOp>> = { harder: "softer", softer: "harder", faster: "slower", slower: "faster" };
+/** real ones, each once, in the order asked; one that undoes another takes its place */
+export function cleanOps(v: unknown): BeatOp[] {
+  const out: BeatOp[] = [];
+  for (const x of Array.isArray(v) ? v : []) { const o = String(x).trim() as BeatOp; if (!BEAT_OPS.includes(o) || out.includes(o)) continue; const a = AGAINST[o]; if (a && out.includes(a)) out.splice(out.indexOf(a), 1); out.push(o); }
+  return out;
+}
+/** what is done to the recording's sound (ffmpeg): the changes, then a ceiling so nothing clips */
+export const opsFilter = (ops: ReadonlyArray<BeatOp>): string => [...ops.map((o) => OP_FILTER[o]), "alimiter=limit=0.95"].join(",");
+export const BEAT_SAY_MAX = 160;
+export const cleanSay = (v: unknown): string => String(v == null ? "" : v).replace(/[\r\n\t"{}<>`]+/g, " ").replace(/\s+/g, " ").trim().slice(0, BEAT_SAY_MAX);
+/** What the engine that re-draws a recording is told: the beat as it was asked for, and the one thing to change. */
+export function editPrompt(o: { genreLabel: string; style?: string; pick: BeatPick; say: string }): string {
+  return `The same beat as this recording, the same groove, tempo and melody, changed in one way that is heard clearly: ${o.say}. ${beatPrompt({ genreLabel: o.genreLabel, style: o.style, pick: { ...o.pick, own: [o.pick.own, o.say].filter(Boolean).join("; ").slice(0, 280) } })}`;
+}
+/** a beat of ours, by its file's name */
+export const beatFileOk = (name: string): boolean => /^beat-\d{10,16}-[a-f0-9]{8,16}\.mp3$/.test(name);
+export const BEAT_NAME_MAX = 60;

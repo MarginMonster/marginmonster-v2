@@ -53,7 +53,7 @@ import { MUSIC_KIT_CSS, MusicTypes, SoundStrip, type MusicType } from "../compon
 import { StyleDeck } from "../components/film/StyleDeck";
 import { MV_ENGINES, mvEngineOf, mvEngineRate } from "../lib/mv-engine";
 import { mannerOf, stockPortrait, wornOutfits } from "../lib/mv-looks";
-import { GENRE_PACE, MV_DEFAULT_SECONDS, MV_MAX_SECONDS, MV_SECONDS, PACES, PACE_KEYS, cutCount, defaultRole, isPace, lengthLabel, mvBillScenes, paceFor, sceneCountFor, sceneSecondsFor, sceneSecondsOf, shotSlot, type Pace } from "../lib/mv-pace";
+import { GENRE_PACE, MV_DEFAULT_SECONDS, MV_LENGTH_USE, MV_MAX_SECONDS, MV_SECONDS, PACES, PACE_KEYS, cutCount, defaultRole, isPace, lengthLabel, mvBillScenes, paceFor, sceneCountFor, sceneSecondsFor, sceneSecondsOf, shotSlot, type Pace } from "../lib/mv-pace";
 import { MAX_COSTARS, sceneCast, singerOf } from "../lib/mv-cast";
 import { FEATURE_MIN_SECONDS } from "../lib/mv-feature";
 import type { Recast } from "../lib/mv-recast";
@@ -2955,6 +2955,12 @@ export default function FilmStudio() {
   const [mvSound, setMvSound] = useState("");
   /** (the operator's beat creator — BeatMaker.tsx — and what was tapped in it, kept between the room's screens) */
   const [beatMade, setBeatMade] = useState<BeatMade | null>(null);
+  // (A MADE BEAT OUTLIVES A REFRESH: the owner made one he called fire and it lived only in the open page. Kept on this device, for a
+  //  week; read after the first draw so the server's page and the browser's are the same.)
+  useEffect(() => {
+    try { const k = JSON.parse(window.localStorage.getItem("mm-beat-v1") || "null") as { at?: number; made?: BeatMade; note?: string } | null; if (k?.made?.takes?.length && Date.now() - (k.at || 0) < 7 * 86_400_000) { setBeatMade(k.made); if (k.note) setMvSound(k.note); if (k.made.genre) setFilmGenre(k.made.genre); } } catch { /* nothing kept */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // THE WORDS FIRST (the owner, 2027-01-01): we write them, or they are the maker's own — then the topic is their first line
   const [ownOn, setOwnOn] = useState(false);
   const [ownText, setOwnText] = useState("");
@@ -6727,7 +6733,7 @@ export default function FilmStudio() {
       ) : null;
   /* THE PLAYER (components/film/StyleDeck.tsx — the owner's pick, 2027-01-02: "Do B"): every style a track with its own beat, and a beat of their own at its foot */
   const mvDeckNode = d.leanAdmin ? (
-        <BeatMaker genre={filmGenre} genreLabel={t((d.genres || []).find((g) => g.key === filmGenre)?.label || "")} style={mvStyle} value={beatMade} note={mvSound} onChange={(m, n) => { setBeatMade(m); setMvSound(n); }} t={t} />
+        <BeatMaker genre={filmGenre} genreLabel={t((d.genres || []).find((g) => g.key === filmGenre)?.label || "")} style={mvStyle} value={beatMade} note={mvSound} onChange={(m, n) => { setBeatMade(m); setMvSound(n); try { if (m?.takes?.length) window.localStorage.setItem("mm-beat-v1", JSON.stringify({ at: Date.now(), made: m, note: n })); else window.localStorage.removeItem("mm-beat-v1"); } catch { /* private mode: it lives in the page */ } }} t={t} />
       ) : (
         <StyleDeck genre={filmGenre} label={(d.genres || []).find((g) => g.key === filmGenre)?.label || ""} styles={SUBGENRES[filmGenre] || []} value={mvStyle} onPick={setMvStyle} t={t}>
           <input className="hv-mv-beatbox" aria-label={t("Describe your beat")} value={mvSound} maxLength={300} onChange={(e) => setMvSound(e.target.value.replace(/[\r\n]+/g, " "))} placeholder={t("Or describe your beat: slow piano, heavy drums, a choir")} />
@@ -6737,29 +6743,25 @@ export default function FilmStudio() {
         <LangChips value={mvLang} onPick={(k) => { setMvLangPick(k); setTreatment(null); }} label={t("What language is it sung in?")} langs={SONG_LANG_NAMES} />
       ) : null;
   const mvSourceNode = (<>
-      <div className="hv-songsrc" role="group" aria-labelledby="fh-h-song">
-        <button type="button" data-src="write" className={`hv-src${songSource === "write" && !ownOn ? " on" : ""}`} aria-pressed={songSource === "write" && !ownOn} onClick={() => { setSongSource("write"); pickOwn(false); }}>
+      <div className="hv-songsrc is-two" role="group" aria-labelledby="fh-h-song">
+        <button type="button" data-src="write" className={`hv-src${songSource === "write" ? " on" : ""}`} aria-pressed={songSource === "write"} onClick={() => setSongSource("write")}>
           <span className="hv-src-ico" aria-hidden="true"><Ico n="wand" size={20} /></span>
-          <span className="hv-src-tx"><b>{t("Write me a song")}</b><small>{t("Tell us what it's about. We write it and sing it.")}</small></span>
-        </button>
-        <button type="button" data-src="lyrics" className={`hv-src${songSource === "write" && ownOn ? " on" : ""}`} aria-pressed={songSource === "write" && ownOn} onClick={() => { setSongSource("write"); pickOwn(true); }}>
-          <span className="hv-src-ico" aria-hidden="true"><Ico n="article" size={20} /></span>
-          <span className="hv-src-tx"><b>{t("I have the lyrics")}</b><small>{t("Paste them in. We sing them word for word.")}</small></span>
+          <span className="hv-src-tx"><b>{t("Make me a song")}</b><small>{t("Your beat, your words, your singer. We make it with you.")}</small></span>
         </button>
         <button type="button" data-src="upload" className={`hv-src${songSource === "upload" ? " on" : ""}`} aria-pressed={songSource === "upload"} onClick={() => { setSongSource("upload"); pickOwn(false); setMvPart("song"); }}>
           <span className="hv-src-ico" aria-hidden="true"><Ico n="music" size={20} /></span>
-          <span className="hv-src-tx"><b>{t("I have the song")}</b><small>{t("Bring your track. We build the video around it.")}</small></span>
+          <span className="hv-src-tx"><b>{t("I have a song")}</b><small>{t("Upload your track. We build the video around it.")}</small></span>
         </button>
       </div>
       {songSource === "upload" ? (
-        <div className="fs-songup" style={{ marginTop: 12 }}>
+        <div className={`mk-drop${filmSongUrl ? " is-in" : ""}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!songBusy) uploadSong(e.dataTransfer.files?.[0]); }}>
           <input ref={songInputRef} type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,.mp3,.wav,.m4a,.aac" hidden onChange={(e) => uploadSong(e.currentTarget.files?.[0])} />
-          <button type="button" className="fs-songup-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>
-            {songBusy ? <>… {t("Uploading")}</> : filmSongUrl ? <><Ico n="check" size={14} /> {songName || t("Song uploaded")}</> : <><Ico n="music" size={14} /> {t("Choose a song file")}</>}
-          </button>
-          {filmSongUrl ? <p className="hv-place-auto">{t("We'll build the whole video around your track — artist, director's shots and lip-sync.")}</p> : null}
+          <span className="mk-drop-ico" aria-hidden="true"><Ico n={filmSongUrl ? "check" : "upload"} size={26} /></span>
+          <b>{songBusy ? t("Uploading…") : filmSongUrl ? songName || t("Song uploaded") : t("Upload your song")}</b>
+          <small>{filmSongUrl ? t("We build the whole video around this track: your artist, the shots and the lip-sync.") : t("MP3, WAV or M4A. Drop it here or choose the file.")}</small>
+          <button type="button" className="mk-drop-btn" onClick={() => songInputRef.current?.click()} disabled={songBusy}>{filmSongUrl ? t("Choose another file") : t("Choose file")}</button>
         </div>
-      ) : <p className="hv-place-auto">{t("You hear the song before we film anything.")}</p>}
+      ) : null}
   </>);
   const mvVerseNode = (
       // (nobody is on the stage yet: there is nothing to choose, so nothing is asked)
@@ -6767,14 +6769,14 @@ export default function FilmStudio() {
         <span className="hv-spots-h">{t("Who sings?")}</span>
         {/* (A SONG OF THEIR OWN already has its voices: the owner, 2026-12-31 — "it would need to judge voices for the parts to make
             sure they are sang properly". We listen to it; a second voice heard is the feature's, and nothing of it is re-voiced.) */}
-        <p className="hv-place-auto">{songSource === "upload" ? t("{star} sings your whole song. If a second voice is on it, pick who plays it here. Your track is never changed.", { star: artistName || t("The star") }) : t("{star} sings the whole song unless you hand someone a verse.", { star: artistName || t("The star") })}</p>
+        <p className="hv-place-auto">{songSource === "upload" ? t("{star} is on camera for your whole track. Your track itself is never changed.", { star: artistName || t("The star") }) : t("{star} is the one singing on camera. Choose the voice you hear:", { star: artistName || t("The star") })}</p>
         {/* THE STAR'S OWN VOICE (the owner, 2026-12-31: "incorporate the byo voice" · "or use actors saved voices"): off, the
             song's own singer sings it; on, the song is sung in the voice the star speaks in — the one they were cast with, or
             the one given to them on their page (a recorded voice included). The builder's own switch (singVoice). */}
         {artistPick && songSource !== "upload" && canSingImg(artistPick) ? (
           <button type="button" role="switch" aria-checked={singVoice} data-starvoice="" className={`hv-verse-row${singVoice ? " on" : ""}`} onClick={() => setSingVoice((v) => !v)}>
             <img className="hv-verse-face" src={artistPick} alt="" loading="lazy" />
-            <span className="hv-verse-tx"><b>{singVoice ? t("{name} sings in their own voice", { name: artistName || t("The star") }) : t("Use {name}'s own voice", { name: artistName || t("The star") })}</b><small>{t("Off, a studio singer sings it. On, it is sung in the voice they speak in. The first video in a new voice takes about 8 minutes longer.")}</small></span>
+            <span className="hv-verse-tx"><b>{t("Sing it in {name}'s own voice", { name: artistName || t("The star") })}</b><small>{singVoice ? t("On. It sounds like {name}. The first song in a new voice takes about 8 minutes longer.", { name: artistName || t("The star") }) : t("Off. A studio singer picked to fit the song sings it.")}</small></span>
             <span className="hv-vsw" aria-hidden="true" />
           </button>
         ) : artistPick && songSource !== "upload" && (d.roster.find((r) => r.img === artistPick) as { custom?: boolean; kind?: string } | undefined)?.custom && ((d.roster.find((r) => r.img === artistPick) as { kind?: string } | undefined)?.kind || "person") === "person" ? (
@@ -6783,7 +6785,7 @@ export default function FilmStudio() {
              switch above was simply not there). Say so, and send them to the card. */
           <p className="hv-place-auto" data-novoice="">{t("{name} has no voice on their card yet, so a studio singer sings this.", { name: artistName || t("The star") })} <a href={`/web/presenters?who=${encodeURIComponent(String((d.roster.find((r) => r.img === artistPick) as { id?: string } | undefined)?.id || ""))}`}>{t("Give them a voice")}</a></p>
         ) : null}
-        {singable.length === 0 ? <p className="hv-place-auto">{songSource === "upload" ? t("Add a feature on the stage to give the second voice a face.") : t("Add a feature on the stage and you can hand them a verse here.")}</p> : null}
+        {singable.length === 0 ? <p className="hv-place-auto">{songSource === "upload" ? t("Is there a second voice on it? Add a feature on the stage to be its face.") : t("Want a second singer? Add a feature on the stage, then give them a verse here.")}</p> : null}
         {singable.map((m) => { const on = featPick.includes(m.img); const short = mvSeconds < FEATURE_MIN_SECONDS && !on; const name = m.name.trim(); return (
           <button type="button" key={m.img} role="switch" aria-checked={on} data-verse="" className={`hv-verse-row${on ? " on" : ""}`} disabled={short} onClick={() => toggleFeat(m.img)}>
             <img className="hv-verse-face" src={m.img} alt="" loading="lazy" />
@@ -6976,19 +6978,35 @@ export default function FilmStudio() {
       sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "" }} />
   </>) : <>
       {mvSourceNode}
-      {ownOn && songSource === "write" ? (<>
-        <textarea id="fr-idea" className="fh-idea hv-words-box" rows={7} value={roomWords.text} maxLength={4000} aria-label={t("Your lyrics")} placeholder={t("Type or paste your lyrics, one line under another…")} onChange={(e) => roomWords.set(e.target.value)} />
-        <p className="hv-place-auto" aria-live="polite">{roomWords.note}</p>
-      </>) : mvParts && songSource === "upload" ? null : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
       <span className="mk-sub">{t("What kind of song?")}</span>
       <SoundStrip genres={d.genres || []} value={filmGenre} onPick={(k) => { setFilmGenre(k); setTreatment(null); }} go={stripGo} label={t("What kind of song?")} t={t} />
-      {songSource === "write" && (ownOn || !songRoom) ? <><span className="mk-sub">{d.leanAdmin ? t("Make your beat") : t("Pick a style")}</span>{mvDeckNode}</> : null}
       {mvLangsNode}
-      {mvVerseNode}
+      {/* HOW LONG, NEAR THE TOP (the owner, 2027-01-02: "Slider for the time should be near the top … that way expectations are set before
+          digging deep"), with what a song that long is for ("should give a hint on what a song that long is normally used for") */}
       {songRoom && mvLength ? (<>
         <span className="mk-sub">{t("How long?")}</span>
         {/* (the shape and the three engines are the video's: they stand in its part, "Shape and engine", never left out of it) */}
         <div className="mk-len"><LengthSlider {...mvLength} t={t} /></div>
+        <p className="mk-len-use" aria-live="polite">{t(MV_LENGTH_USE[mvSeconds] || "")}</p>
+      </>) : null}
+      {/* THE BEAT BEFORE THE WORDS ("beat maker should come before the vocals I would assume"): the operator's creator stands here for a
+          song we write too; the style picker everyone else has stays where it was. */}
+      {songSource === "write" && (ownOn || !songRoom || d.leanAdmin) ? <><span className="mk-sub">{d.leanAdmin ? t("Your beat") : t("Pick a style")}</span>{mvDeckNode}</> : null}
+      {/* THE LYRICS: ours or theirs — two plain choices where there were three cards ("The three options for music is confusing" ·
+          "I'm not sure about what to do on lyrics") */}
+      {songSource === "write" ? (<>
+        <span className="mk-sub">{t("Your lyrics")}</span>
+        <div className="mk-words" role="group" aria-label={t("Your lyrics")}>
+          <button type="button" data-words="ours" aria-pressed={!ownOn} onClick={() => pickOwn(false)}><b>{t("Write them for me")}</b><small>{t("Say what it's about. You read them before we sing.")}</small></button>
+          <button type="button" data-words="own" aria-pressed={ownOn} onClick={() => pickOwn(true)}><b>{t("I'll write my own")}</b><small>{t("Type or paste them. We sing them word for word.")}</small></button>
+        </div>
+      </>) : null}
+      {ownOn && songSource === "write" ? (<>
+        <textarea id="fr-idea" className="fh-idea hv-words-box" rows={7} value={roomWords.text} maxLength={4000} aria-label={t("Your lyrics")} placeholder={t("Type or paste your lyrics, one line under another…")} onChange={(e) => roomWords.set(e.target.value)} />
+        <p className="hv-place-auto" aria-live="polite">{roomWords.note}</p>
+      </>) : mvParts && songSource === "upload" ? null : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
+      {mvVerseNode}
+      {songRoom && mvLength ? (<>
         {treatmentFetcher.data?.error && !writing ? <p className="fs-err" role="alert">{treatmentFetcher.data.error}</p> : null}
         {/* WHAT IS PICKED AND WHAT IS STILL NEEDED, before the button, and the button locked until it is there — the other rooms' own line
             (the owner, 2027-01-02: "There needs to be the thing that says whats missing before the CTA also preventing the button") */}
