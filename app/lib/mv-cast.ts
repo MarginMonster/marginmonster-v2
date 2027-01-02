@@ -139,18 +139,22 @@ export function lookWithoutWardrobe(look: string): string {
  *  comes FIRST, then how they are framed (their face has to be big enough to draw every scene from),
  *  then the genre's places: the picture call reads STYLE_PROMPT_MAX characters, and the end of this
  *  prompt is what it loses. */
-export const STYLE_PROMPT_MAX = 860; // (700 until the song's own manner was said in it)
+export const STYLE_PROMPT_MAX = 1100; // (700 until the song's own manner was said in it; 860 until the clothes were asked for blank)
+/** MADE BY NOBODY (2027-01-02: "work apron" came back with a real maker's patch on the chest, and every scene is drawn from this picture.
+ *  "No logos" had been asked for; said of the cloth itself, three of three came back bare.) */
+export const BLANK_CLOTHES = "Every garment is made by nobody: plain blank cloth, the chest, pockets, sleeves, hat and shoes bare, nothing sewn, printed, stitched or stamped on them.";
 export function castStylePrompt(o: { genreLabel: string; look: string; perform?: string; outfit?: string; outfitPictured?: boolean; /** how they carry themselves in this song (mv-looks.ts) */ manner?: string; realism?: string }): string {
   const outfit = (o.outfit || "").replace(/\s+/g, " ").trim().slice(0, 160);
   const dressed = outfit && !o.outfitPictured
     // an outfit that was described but never drawn: the words are all there is to go on
-    ? `Keep this EXACT person's face and identity identical — same face, hair, skin and build; do NOT swap them for anyone else. Dress them in ${outfit} — that outfit and no other.`
+    ? `Keep this EXACT person's face and identity identical — same face, hair, skin and build; do NOT swap them for anyone else. Dress them in ${outfit} — that outfit and no other. ${BLANK_CLOTHES}`
     : `Keep this EXACT person identical — same face, hair, skin and build — and keep EXACTLY the clothes they wear in this picture${outfit ? ` (${outfit})` : ""}: same garments, colours and accessories. Do NOT restyle or re-dress them, and do NOT swap them for anyone else.`;
   // (hands empty: styled onto "a sleek stage", a co-star came back holding a microphone — and every scene
   //  of theirs is drawn from this picture; 2026-11-22)
   // (framed from the knees up: left to itself one styling came back a small figure on a huge stage,
   //  and a face that small cannot carry a likeness into the scenes)
-  const shot = `Their hands are empty — no microphone. They are ALONE in the picture: nobody behind them, no film crew or cameras. Make it a realistic ${o.genreLabel} music-video shot of them${o.perform ? `, who ${o.perform}, to camera` : ""} — framed from the knees up, the face clear and sharp, ${o.manner ? `${faceLine(o.manner)} (not the expression of this picture)` : `with a natural, genuine expression${o.perform ? " that fits the song (never angry or snarling)" : ""}`}.`;
+  // (the hands hang: drawn performing, the same rap hand signs turned up in every scene, standing in a bread line too; 2027-01-02)
+  const shot = `They stand easy, both arms hanging loose at their sides, hands open and relaxed. Their hands are empty — no microphone. They are ALONE in the picture: nobody behind them, no film crew or cameras. Make it a realistic ${o.genreLabel} music-video shot of them — framed from the knees up, the face clear and sharp, ${o.manner ? `${faceLine(o.manner)} (not the expression of this picture)` : `with a natural, genuine expression${o.perform ? " that fits the song (never angry or snarling)" : ""}`}.`;
   return `${dressed} ${shot} ${lookWithoutWardrobe(o.look)}. ${o.realism || ""}`.replace(/\s+/g, " ").trim();
 }
 

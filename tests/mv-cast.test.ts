@@ -345,8 +345,11 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   const own = castStylePrompt({ genreLabel: "Pop / Dance / EDM", look: LOOKS.pop, perform: "sings to camera with bright, upbeat, joyful charisma — lively and fun, warm and smiling, light rhythmic movement", realism: "Photorealistic." });
   assert.ok(own.startsWith("Keep this EXACT person identical — same face, hair, skin and build — and keep EXACTLY the clothes they wear in this picture: same garments, colours and accessories. Do NOT restyle or re-dress them, and do NOT swap them for anyone else."));
   const readPart = own.slice(0, STYLE_PROMPT_MAX);
-  assert.equal(STYLE_PROMPT_MAX, 860);
-  assert.ok(readPart.includes("Their hands are empty — no microphone.") && readPart.includes("Make it a realistic Pop / Dance / EDM music-video shot of them, who sings to camera"));
+  assert.equal(STYLE_PROMPT_MAX, 1100);
+  assert.ok(readPart.includes("Their hands are empty — no microphone.") && readPart.includes("Make it a realistic Pop / Dance / EDM music-video shot of them — framed"));
+  // the picture every scene is drawn from does not perform: its hand signs were copied into every scene (2027-01-02)
+  assert.ok(readPart.includes("both arms hanging loose at their sides"));
+  assert.doesNotMatch(own, /made by nobody/, "their own clothes are kept as they are");
   assert.ok(readPart.includes("— framed from the knees up, the face clear and sharp, with a natural, genuine expression that fits the song (never angry or snarling)."));
   assert.ok(readPart.includes("a supermarket aisle, a laundromat"), "the genre's places are read too");
   assert.doesNotMatch(own, /everyday fashion/);
@@ -356,7 +359,7 @@ test("the wardrobe is locked: what is picked is what is worn, in every scene", (
   assert.doesNotMatch(pictured, /Dress them in/);
   // an outfit in words only (its picture is gone, or was never made): dress them from the words
   const worded = castStylePrompt({ genreLabel: "Rock / Punk / Alt", look: LOOKS.rock, outfit: "an edgy black leather jacket look" });
-  assert.ok(worded.includes("Dress them in an edgy black leather jacket look — that outfit and no other."));
+  assert.ok(worded.includes("Dress them in an edgy black leather jacket look — that outfit and no other. Every garment is made by nobody: plain blank cloth"));
   assert.doesNotMatch(worded, /keep EXACTLY the clothes/);
   // a co-star (no performance line) reads the same rule
   assert.ok(castStylePrompt({ genreLabel: "Country", look: "a PREMIUM country music video — a real honky-tonk stage" }).includes("Make it a realistic Country music-video shot of them — framed from the knees up, the face clear and sharp, with a natural, genuine expression. a PREMIUM country music video"));
