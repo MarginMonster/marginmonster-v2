@@ -30,7 +30,8 @@ test("what we write is read and changed before a note is sung; their own lyrics 
   const at = ui.indexOf("else if (songRoom && !ownOn) { setTreatment(tr2); keepRoomSong({ state: \"written\"");
   assert.ok(at > 0 && at < ui.indexOf("else if (songFirst) askSong(tr2);"), "the written words wait for a yes");
   assert.ok(step.includes("if (sheet && treatment && !job.song && !job.busy && !writing) return (") && deck.includes("disabled={none} onClick={onSing}"));
-  assert.ok(ui.includes("sheet={{ deck: mvDeckNode, onSing: singWords, onRewrite: wordsAgain"));
+  // (the operator's beat creator — BeatMaker.tsx — sits in the same place, with its own line on what to do in it)
+  assert.ok(ui.includes("sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t(\"Tap what you want to hear\") } : {}), onSing: singWords, onRewrite: wordsAgain"));
 });
 test("a beat picked after the words were written is the beat that is sung", () => {
   const sing = ui.slice(ui.indexOf("const singWords = "), ui.indexOf("const wordsAgain = "));

@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { SlideConfirm } from "../components/SlideConfirm";
 import { Ico } from "../lib/icons";
 import { SongPlayer, SongStep, useSongJob, type SongMade } from "../components/film/SongStep";
+import { BeatMaker, type BeatMade } from "../components/film/BeatMaker";
 import { captionsOfScript, linesHeld, lyricLinesOf, songStillFits, topicOfWords, wordsFit } from "../lib/mv-own-song";
 import { useT } from "../lib/ui-lang";
 import { estimateSpeakSeconds, CLIP_MAX_SECONDS } from "../lib/speech-meter";
@@ -2952,6 +2953,8 @@ export default function FilmStudio() {
    * (Latin in Spanish, K-Pop in Korean…), else the account's (mv-song.ts → songLangFor) */
   const [mvLangPick, setMvLangPick] = useState("");
   const [mvSound, setMvSound] = useState("");
+  /** (the operator's beat creator — BeatMaker.tsx — and what was tapped in it, kept between the room's screens) */
+  const [beatMade, setBeatMade] = useState<BeatMade | null>(null);
   // THE WORDS FIRST (the owner, 2027-01-01): we write them, or they are the maker's own — then the topic is their first line
   const [ownOn, setOwnOn] = useState(false);
   const [ownText, setOwnText] = useState("");
@@ -6723,7 +6726,9 @@ export default function FilmStudio() {
         </div>
       ) : null;
   /* THE PLAYER (components/film/StyleDeck.tsx — the owner's pick, 2027-01-02: "Do B"): every style a track with its own beat, and a beat of their own at its foot */
-  const mvDeckNode = (
+  const mvDeckNode = d.leanAdmin ? (
+        <BeatMaker genre={filmGenre} genreLabel={t((d.genres || []).find((g) => g.key === filmGenre)?.label || "")} style={mvStyle} value={beatMade} note={mvSound} onChange={(m, n) => { setBeatMade(m); setMvSound(n); }} t={t} />
+      ) : (
         <StyleDeck genre={filmGenre} label={(d.genres || []).find((g) => g.key === filmGenre)?.label || ""} styles={SUBGENRES[filmGenre] || []} value={mvStyle} onPick={setMvStyle} t={t}>
           <input className="hv-mv-beatbox" aria-label={t("Describe your beat")} value={mvSound} maxLength={300} onChange={(e) => setMvSound(e.target.value.replace(/[\r\n]+/g, " "))} placeholder={t("Or describe your beat: slow piano, heavy drums, a choir")} />
         </StyleDeck>
@@ -6968,7 +6973,7 @@ export default function FilmStudio() {
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
       onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
-      sheet={{ deck: mvDeckNode, onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "" }} />
+      sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "" }} />
   </>) : <>
       {mvSourceNode}
       {ownOn && songSource === "write" ? (<>
@@ -6977,7 +6982,7 @@ export default function FilmStudio() {
       </>) : mvParts && songSource === "upload" ? null : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
       <span className="mk-sub">{t("What kind of song?")}</span>
       <SoundStrip genres={d.genres || []} value={filmGenre} onPick={(k) => { setFilmGenre(k); setTreatment(null); }} go={stripGo} label={t("What kind of song?")} t={t} />
-      {songSource === "write" && (ownOn || !songRoom) ? <><span className="mk-sub">{t("Pick a style")}</span>{mvDeckNode}</> : null}
+      {songSource === "write" && (ownOn || !songRoom) ? <><span className="mk-sub">{d.leanAdmin ? t("Make your beat") : t("Pick a style")}</span>{mvDeckNode}</> : null}
       {mvLangsNode}
       {mvVerseNode}
       {songRoom && mvLength ? (<>

@@ -58,7 +58,7 @@ export function StyleDeck({ genre, label, styles, value, onPick, t, children }: 
 
 /** READ THEM FIRST — the owner, 2027-01-02: "Most people will want to secure the lyrics before putting it to a beat also right?" The words,
  *  theirs to change; written again with what they say; then the beat; and only then is a note sung. */
-export function LyricSheet({ title, words, onWords, note, onRewrite, deck, onSing, error, t }: { title: string; words: string; onWords: (w: string) => void; note: string; onRewrite: (say: string) => void; deck: ReactNode; onSing: () => void; error?: string; t: T }) {
+export function LyricSheet({ title, words, onWords, note, onRewrite, deck, deckHint, onSing, error, t }: { title: string; words: string; onWords: (w: string) => void; note: string; onRewrite: (say: string) => void; deck: ReactNode; deckHint?: string; onSing: () => void; error?: string; t: T }) {
   const [asking, setAsking] = useState(false);
   const [say, setSay] = useState("");
   const none = !words.trim();
@@ -74,7 +74,7 @@ export function LyricSheet({ title, words, onWords, note, onRewrite, deck, onSin
         <button type="button" onClick={() => onRewrite(say.trim())}>{t("Write")}</button>
       </div> : null}
     </div>
-    {deck ? <><h3 className="mk-h3">{t("Now pick the beat")} <small>{t("Tap one to hear it")}</small></h3>{deck}</> : null}
+    {deck ? <><h3 className="mk-h3">{deckHint ? t("Now make your beat") : t("Now pick the beat")} <small>{deckHint || t("Tap one to hear it")}</small></h3>{deck}</> : null}
     {error ? <p className="sgs-err" role="alert">{t(error)}</p> : null}
     {none ? <p className="sgs-err" role="status">{t("Still needed:")} {t("Your lyrics")}</p> : null}
     <button type="button" className="mk-make" disabled={none} onClick={onSing}><Ico n={none ? "lock" : "music"} size={20} /><span><b>{t("Sing it")}</b>{none ? null : <small>{t("Free. Hear it right here in a couple of minutes.")}</small>}</span></button>
