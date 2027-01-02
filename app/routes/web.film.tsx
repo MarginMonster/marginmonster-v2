@@ -1770,6 +1770,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           captions: captionsOfScript(approvedTreatment), sceneSeconds: filmSceneSeconds, genre: filmGenre, star: filmHeroUrl,
           voice: genSingVoice && !!genArtistVoiceId, features: filmFeatureVoices.map((v) => v.name),
         }) : {}),
+        // THE BEAT THEY MADE, when the job sings the song itself (no take was kept, or it no longer fits what is on the page): the
+        // song is sung over that recording there too, and never over another beat (beat-combine.server.ts takes only a beat of ours)
+        ...(tmpl.lipSyncSinger && !filmSongUrl && form.get("filmBeatFile") ? { filmBeatFile: (await import("../lib/beat-combine.server")).beatToSingOver(form.get("filmBeatFile")) } : {}),
         ...(filmProps?.length ? { filmProps } : {}),
         ...(filmCustomProps.length ? { filmCustomProps } : {}),
         ...(approvedSceneImgs?.length ? { approvedSceneImgs } : {}),
@@ -4840,6 +4843,8 @@ export default function FilmStudio() {
     setArtistPick(k.artist); wroteStar.current = k.artist || ""; setArtistGender(k.artistGender); setSingVoice(k.singVoice); setCastExtra(k.cast); setFeatPick(k.feat);
     setMvStyle(k.style); setMvLangPick(k.lang); setMvSound(k.sound); setMvSet(mvWhereOf(k.set)); setOwnOn(!!k.own); setOwnText(k.own); setSongSource("write");
     wroteSet.current = mvWhereOf(k.set);
+    // (…and the beat its words were written for: after a reload the first render's empty pick read as "the beat was changed")
+    wroteBeat.current = JSON.stringify([k.style, (k.sound || "").trim()]);
   }
   // BACK IN THE ROOM with a song left in the making, or made and not filmed yet: it opens there again, once a visit
   const roomBack = useRef(false);
@@ -4917,7 +4922,9 @@ export default function FilmStudio() {
   const singWords = (words?: string) => {
     if (!treatment || writing || songJob.busy || beatBusy) return;
     // (the words were written for the beat as it was then: one picked since is told to the producer)
-    const beat = wroteBeat.current === beatPicked ? "" : [mvStyle ? `Make it ${subgenreOf(filmGenre, mvStyle)?.sound || ""}` : "", mvSound.trim()].filter(Boolean).join(". ") || "Choose the beat that fits these words best";
+    // (A BEAT THEY MADE IS THE BEAT: with its recording in hand nothing is told to the producer — told, the recording was dropped and
+    //  the song came back over another beat under a button that said "Combine vocals and beat": the country walk, 2027-01-02)
+    const beat = beatToSing || wroteBeat.current === beatPicked ? "" : [mvStyle ? `Make it ${subgenreOf(filmGenre, mvStyle)?.sound || ""}` : "", mvSound.trim()].filter(Boolean).join(". ") || "Choose the beat that fits these words best";
     setSongYes(""); madeFrom.current = roomIs; wroteBeat.current = beatPicked;
     askSong(treatment, { ...(beat ? { beat } : {}), ...(words ? { words } : {}) });
   };
@@ -8051,6 +8058,8 @@ export default function FilmStudio() {
               <input type="hidden" name="filmCaptions" value={mvLyrics} />
               {songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
               {songFirst && songHeld && songJob.song ? <input type="hidden" name="filmSongId" value={songJob.song.id} /> : null}
+              {/* (no take of theirs to film, so the job sings it: over the beat they made, when there is one) */}
+              {beatToSing && !(songFirst && songHeld && songJob.song) ? <input type="hidden" name="filmBeatFile" value={beatToSing} /> : null}
               {MV_PROPS_ON && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
               {customProps.length > 0 && <input type="hidden" name="filmCustomProps" value={JSON.stringify(customProps)} />}
               {artistPick && <input type="hidden" name="filmHeroUrl" value={artistPick} />}

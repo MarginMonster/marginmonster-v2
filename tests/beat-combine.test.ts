@@ -303,3 +303,13 @@ test("THE SONG GOES OUT FROM WHERE THE VOICE STOPS (every walk: 'abrupt end' —
   const server = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(server.includes("fade = rides ? 1.6 : stopAt != null ? outroFade(total, stopAt) : cut != null ? 2.4 : 1.2;"));
 });
+
+test("A BEAT THEY MADE IS NEVER SWAPPED FOR ANOTHER (the country walk: after a reload the song came back over a different beat)", () => {
+  const page = fs.readFileSync("app/routes/web.film.tsx", "utf8");
+  assert.ok(page.includes('const beat = beatToSing || wroteBeat.current === beatPicked ? "" : [mvStyle ?'), "with a recording in hand nothing is told to the producer");
+  assert.ok(page.includes('wroteBeat.current = JSON.stringify([k.style, (k.sound || "").trim()]);'), "a reload remembers the beat the words were written for");
+  assert.ok(page.includes('{beatToSing && !(songFirst && songHeld && songJob.song) ? <input type="hidden" name="filmBeatFile" value={beatToSing} /> : null}'), "the make carries the recording when the job sings");
+  assert.ok(page.includes('{ filmBeatFile: (await import("../lib/beat-combine.server")).beatToSingOver(form.get("filmBeatFile")) }'), "only a beat of ours is taken");
+  const jobs = fs.readFileSync("app/lib/job-queue.server.ts", "utf8");
+  assert.ok(jobs.includes('beatFile: typeof payload.filmBeatFile === "string" && payload.filmBeatFile ? payload.filmBeatFile : undefined,'), "the job hands it to the song");
+});
