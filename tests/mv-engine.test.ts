@@ -54,7 +54,7 @@ test("the pick reaches the filming; a scene it did not make is made on the old e
 test("the type first, then its room: one song step, and the other movies' own pieces", () => {
   assert.ok(route.includes(`{!entered && hubs && (room ? (house && mvTypes && mvAsk ? (`));
   for (const n of ["Cinematic Director", `name: "Studio"`, "Lyric Video"]) assert.ok(route.includes(n), n);
-  for (const m of route.matchAll(/(?:clip|poster): "(\/landing\/[^"?]+)/g)) assert.ok(existsSync(new URL(`../public${m[1]}`, import.meta.url)), m[1]);
+  for (const m of route.matchAll(/(?:clip|poster): "(\/(?:landing|music-page)\/[^"?]+)/g)) assert.ok(existsSync(new URL(`../public${m[1]}`, import.meta.url)), m[1]);
   const song = route.slice(route.indexOf("  const roomSong = "), route.indexOf("  const mvTypes"));
   for (const n of ["{mvSourceNode}", "<SoundStrip", "{mvStylesNode}", "{mvLangsNode}", "{mvVerseNode}"]) assert.ok(song.includes(n), n);
   const room = route.slice(route.indexOf("  const roomMusic = "), route.indexOf("hv-mv-props"));

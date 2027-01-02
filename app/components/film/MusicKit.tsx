@@ -73,8 +73,7 @@ export const MUSIC_KIT_CSS = `
 .mk-types .mk-type:hover{transform:translateY(-2px);box-shadow:0 0 0 2px #0C7A46,0 14px 28px -14px rgba(12,122,70,.5);}
 .mk-types .mk-type:focus-visible{outline:3px solid #C99A2E;outline-offset:3px;}
 .mk-pic{position:relative;display:block;aspect-ratio:16/10;background:#1b2520;overflow:hidden;}
-.mk-pic img,.mk-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 26%;}
-.mk-type[data-type=studio] .mk-pic img,.mk-type[data-type=studio] .mk-pic video{object-position:50% 6%;}
+.mk-pic img,.mk-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 34%;}
 .mk-tx{display:block;padding:14px 52px 16px 16px;}[dir=rtl] .mk-tx{padding:14px 16px 16px 52px;}
 .mk-tx b{display:block;font-weight:700;font-size:19px;line-height:1.2;letter-spacing:-.02em;}
 .mk-tx small{display:block;margin-top:4px;font:500 14px/1.4 Inter,system-ui,sans-serif;color:#4A554E;}
