@@ -282,7 +282,7 @@ const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for
 
 /** THE SHAPE AND THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "Shape needs built into the length slider and removed from the
  *  top steps. Also I don't see engine selection options here?"): who films it, then how sharp — two small picks, never six cards. */
-export function LengthFoot({ shape, engines, engineNote, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; /** what an engine is, in a sentence, where the room says it (a reviewer, 2027-01-02: three names nobody has heard and two numbers, with nothing saying what they are) */ engineNote?: string; t: T }) {
+export function LengthFoot({ shape, engines, engineNote, pickTag, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; /** what an engine is, in a sentence, where the room says it (a reviewer, 2027-01-02: three names nobody has heard and two numbers, with nothing saying what they are) */ engineNote?: string; /** the word on the engine the room recommends; absent: no tag */ pickTag?: string; t: T }) {
   const now = engines?.options.find((x) => x.key === engines.value) || null;
   const makers = engines ? [...new Set(engines.options.map((x) => x.maker))] : [];
   const sizes = now ? engines!.options.filter((x) => x.maker === now.maker).sort((a, b) => parseInt(a.res, 10) - parseInt(b.res, 10)) : [];
@@ -315,7 +315,7 @@ export function LengthFoot({ shape, engines, engineNote, t }: { shape?: RoomShap
           <div className="hv-lx-eng" role="group" aria-labelledby="fh-h-engine">
             {makers.map((m) => { const x = of(m), on = m === now.maker; return (
               <button type="button" key={m} data-engine={x.key} className={`fh-shape${on ? " on" : ""}`} aria-pressed={on} onClick={() => engines.onPick(x.key)}>
-                <b>{m}</b><small>{t("≈ {n} tokens", { n: x.tokens.toLocaleString("en-US") })}</small>
+                <b>{m}</b><small>{t("≈ {n} tokens", { n: x.tokens.toLocaleString("en-US") })}</small>{pickTag && engines.options.some((o) => o.maker === m && o.best) ? <em className="hv-lx-best">{pickTag}</em> : null}
               </button>
             ); })}
           </div>
@@ -423,7 +423,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, startLabel, backLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -458,6 +458,8 @@ export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, s
   onStart: () => void;
   /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
   startLabel?: string;
+  /** what the way back is called where it does not lead to Movies (Music, back to its kinds of video); absent: "Movies" */
+  backLabel?: string;
   /** what pressing Start does, where the room says it itself */ startNote?: string;
   /** where in the Music room they are, for the cat's tips: start, upload, song, video */ tipsAt?: string;
   /** (v2) THE ROOM IN TWO PARTS, its switch under the heading (the Music room: Your song | Your video) */ partsBar?: ReactNode;
@@ -1087,7 +1089,7 @@ export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, s
       {/* ───────── THE HALL ───────── */}
       <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
         {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
-        <a className="fh-back" href="/web/film" onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onBack(); }}><span aria-hidden="true">‹</span> {t("Movies")}</a>
+        <a className="fh-back" href="/web/film" onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onBack(); }}><span aria-hidden="true">‹</span> {backLabel || t("Movies")}</a>
         <h1 className="fh-sr">{name}</h1>
         <p className="fh-sr">{t(room.line)}</p>
         {/* (hv: THE HALL IS THE SLIDE ROOM — its own picture; the cast stand in its water, the monster in its far doorway,

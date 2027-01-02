@@ -204,7 +204,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, onB
         {BEAT_SPEEDS.map((s) => <button type="button" key={s.key} data-speed={s.key} aria-pressed={pick.speed === s.key} onClick={() => put({ speed: s.key })}>{t(s.label)}</button>)}
       </div>
       <label className="bm-h" htmlFor="bm-own">{t("Add a sound")} <small>{t("Optional")}</small></label>
-      <input id="bm-own" className="bm-own" value={pick.own} maxLength={BEAT_OWN_MAX} placeholder={t("Rain, a crowd, a church choir, demonic voices")} onChange={(e) => put({ own: e.target.value.replace(/[\r\n]+/g, " ") })} />
+      <input id="bm-own" className="bm-own" value={pick.own} maxLength={BEAT_OWN_MAX} placeholder={t("Rain, a choir, demonic voices")} onChange={(e) => put({ own: e.target.value.replace(/[\r\n]+/g, " ") })} />
       </div>
       {(!take || stale) && !busy ? <>
         <button type="button" className="bm-go" onClick={() => void make("top")}><Ico n="headphones" size={20} />{t("Hear my beat")}</button>
@@ -288,7 +288,7 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 :root .bm .bm-hear[aria-pressed=true]{background:#F5C518;color:#14201A;}
 :root .bm .bm-own,:root .bm .bm-say{display:block;width:100%;box-sizing:border-box;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:500 15.5px Inter,system-ui,sans-serif;}
 :root .bm textarea.bm-say{min-height:0;padding:12px 14px;line-height:1.4;resize:none;font-family:Inter,system-ui,sans-serif;}
-:root .bm .bm-own::placeholder,:root .bm .bm-say::placeholder{color:#5B675F;opacity:1;}
+:root .bm .bm-own::placeholder,:root .bm .bm-say::placeholder{color:#5B675F;opacity:1;}:root .bm .bm-own:placeholder-shown{text-overflow:ellipsis;}
 @media(max-width:600px){:root .bm .bm-save{flex-wrap:wrap;}:root .bm .bm-save input,:root .bm .bm-save button{flex:1 1 100%;justify-content:center;}}
 :root .bm .bm-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:14px;padding:8px 14px;border-radius:16px;background:#14201A;color:#FFFDF7;font:700 16px/1.25 Poppins,system-ui,sans-serif;text-align:center;box-shadow:0 12px 24px -16px rgba(20,32,26,.9);}
 :root .bm .bm-wait{margin-top:14px;padding:10px 16px 14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;text-align:center;}

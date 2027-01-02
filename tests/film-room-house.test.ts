@@ -215,7 +215,7 @@ test("the page: the house is the WHOLE page, dark by the page's one switch — a
   assert.equal(count(sw, "onBack={mvTypes ? askMvType : leaveRoom} onStart={startRoom} onCamera={handOffIdea}"), 1);
   // (12-31: a music video's length and shape are the builder's own — mvSeconds, mvAspect — on the same slider card: the house is handed those in the Music room, the room's everywhere else)
   assert.equal(count(sw, "samples={roomSamples(room)} length={roomLength}"), 1);
-  assert.equal(count(sw, "samples={roomSamples(room)} length={songRoom ? null : mvLength || roomLength}"), 1);
+  assert.equal(count(sw, "samples={roomSamples(room)} length={mvParts ? null : mvLength || roomLength}"), 1);
   assert.equal(count(sw, "shape={roomShape}"), 1);
   assert.equal(count(sw, "shape={mvShape || roomShape}"), 1);
   // the entrance plays when a house is walked into, not when its room is come back to from its builder

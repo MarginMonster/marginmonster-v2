@@ -299,6 +299,14 @@ export const MUSIC_KIT_CSS = `
 @media(max-width:600px) and (pointer:coarse){
   :root .fh.is-v2[data-room="music"] .fh-room .hv-sec-song .hv-where,:root .fh.is-v2[data-room="music"] .fh-room .hv-sec-song .lgc-r,:root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.hv-sec-where .hv-where{margin-inline:-14px;padding-inline:14px;scroll-padding-inline:14px;}
 }
-.fh.is-v2 .mk-sheet textarea{resize:none;}
+@supports (field-sizing:content){.fh.is-v2 .mk-sheet textarea{resize:none;}}
+/* A ROOM READ BY A NEWCOMER (the eight-angle review, checked fixes, 2027-01-02) */
+.fh.is-v2 .mk-plan{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:8px;padding-inline-start:14px;border-radius:16px;background:#FFF6DC;color:#14201A;font:600 14.5px/1.4 Inter,system-ui,sans-serif;}.fh.is-v2 .mk-plan svg{flex:none;color:#8A6A12;}.fh.is-v2 .mk-plan span{flex:1 1 auto;min-width:0;}.fh.is-v2 .mk-plan a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:#0C7A46;color:#fff;font:700 14px Poppins,system-ui,sans-serif;text-decoration:none;}.fh.is-v2 .fs-err .mk-plan-go{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:3px;}.fh.is-v2 .mk-plan a:focus-visible,.fh.is-v2 .fs-err .mk-plan-go:focus-visible{outline:3px solid #C99A2E;outline-offset:2px;}
+.fh.is-v2 .mk-cost s{color:#6B756E;text-decoration-thickness:1.5px;}
+.fh.is-v2[data-room="music"]>.fh-undertip{scroll-margin-top:84px;}
+.fh.is-v2[data-room="music"] .hv-lx-best{position:absolute;top:-10px;left:50%;transform:translateX(-50%);box-sizing:border-box;max-width:calc(100% + 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 8px;border-radius:999px;background:#0C7A46;color:#fff;box-shadow:0 0 0 2px #FFFDF7;font:700 10.5px/1.4 Poppins,system-ui,sans-serif;font-style:normal;pointer-events:none;}
+.fh.is-v2[data-room="music"] .hv-pick .mm-autoface-img{aspect-ratio:4/3;margin:12.5% 0;}
+/* (an uploaded song: the length it reads out is dark on the cream card — it was cream on cream, the film kit's colour for its dark strip) */
+:root .fh.is-v2[data-room="music"] .fh-room .hv-mv-foot #fh-len .fk-len-time{color:#14201A;font-size:30px;}
 @media(prefers-reduced-motion:reduce){.fh.is-v2 .mk-card{animation:none;}.fh.is-v2 .mk-make:active{transform:none;}}
 `;

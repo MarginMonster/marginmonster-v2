@@ -31,7 +31,7 @@ test("what is broken, old or not ours is not put back", () => {
 test("the room: the song first, the steps after it only once one is picked", () => {
   assert.ok(page.includes("partsBar={mvTabs} held={mvHeld || undefined}") && house.includes("if (held) return <>{held}{shelfFilms}</>;"));
   assert.ok(page.includes("onClick={makeRoomSong}") && page.includes("yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}"));
-  assert.ok(page.includes("length={songRoom ? null : mvLength || roomLength}"), "the length is the song's, in its step — once");
+  assert.ok(page.includes("length={mvParts ? null : mvLength || roomLength}"), "the length is the song's, in its step — once");
 });
 test("another place keeps the very song: only the pictures are written again", () => {
   assert.ok(page.includes("scenes: was.scenes.map((x, i) => ({ ...x, visual: tr2.scenes[i]?.visual || x.visual }))"));
@@ -80,7 +80,7 @@ test("song, then video: one switch, and the video's part is every control it had
   assert.ok(ui.includes('const songIn = songSource === "upload" ? !!filmSongUrl : songOpen;'), "theirs or ours");
   assert.ok(ui.includes('partNow !== "song" ? null'), "nothing of the video is held back in its own part");
   const video = ui.slice(ui.indexOf("  const roomMusic = "), ui.indexOf("  const songLinesNote"));
-  for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} engineNote={t(\"The engine is the AI that films your video. 1080p is sharper and costs more.\")} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
+  for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} engineNote={t(\"The engine is the AI that films your video. 1080p is sharper and costs more.\")} pickTag={t(\"Recommended\")} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
 });
 test("what is still needed is said before the button, and the button is locked until it is there", () => {
   const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!!beatBusy} aria-disabled={!topic.trim()}"); // (2027-01-02: it looks locked, and the tap leads to the box that is missing)

@@ -13,7 +13,7 @@ const deck = read("app/components/film/StyleDeck.tsx"), house = read("app/compon
 test("A TAP ON THE STAGE asks before it throws a finished song away (one tap on any face deleted the lyrics and the song)", () => {
   assert.ok(ui.includes("const [mvCastArm, setMvCastArm] = useState<string | null>(null);"));
   assert.ok(ui.includes("armed: mvCastArm,") && ui.includes("disarm: () => setMvCastArm(null),"));
-  assert.ok(ui.includes("if (armKey && !same && mvCastArm !== armKey && songRoom && (!!treatment || writing || chainToScenes || songJob.busy)) { setMvCastArm(armKey); return; }"));
+  assert.ok(ui.includes("if (armKey && !same && !keeps && mvCastArm !== armKey && songRoom && (!!treatment || writing || chainToScenes || songJob.busy)) { setMvCastArm(armKey); return; }"));
   assert.ok(ui.includes("const same = slot > 0 && !!img && img === artistPick;"), "a tap that changes nothing does not ask twice");
   assert.ok(house.includes('t(music ? "That starts your song over. Tap it again to go ahead." : "That starts your script over — tap it again to go ahead.")'), "and it says song, not script");
 });

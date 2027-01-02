@@ -1817,7 +1817,7 @@ export async function generateMusicVideo(opts: {
     // WHAT THEY WEAR STAYS ON (the rap walk, 2027-01-02: his beanie was on in the first frame of the rooftop scene and gone a second
     // later — the engine turned a hat into a haircut as he turned his head; three other scenes of the same video kept it). Said of
     // the first frame, so it holds whatever the outfit is.
-    const same = `${k ? "Keep the SAME people identical" : "Keep the SAME person identical"}, wearing exactly what they wear in the first frame from hat to shoes — nothing taken off, put on or swapped`;
+    const same = `${k ? "Keep the SAME people identical" : "Keep the SAME person identical"}, wearing exactly what they wear in the first frame from hat to shoes — nothing taken off, put on or swapped. No sign, banner, logo or writing appears that is not in the first frame`;
     const closeupSteady = !k && !fr.ride && /close-?up/i.test(shot.frame) ? " This is a TIGHT CLOSE-UP on the face: keep the head and camera almost perfectly still — only subtle, natural micro-motion — so the mouth stays crisp and the lip-sync reads cleanly; NO fast head turns or large moves." : "";
     // WHAT MOVES. A performance is the singer performing — the same in every scene. A CUT SCENE is told
     // what is happening in IT, in the scene's own words (momentLine), and the plain-sense rule for the
@@ -1927,7 +1927,7 @@ export async function generateMusicVideo(opts: {
       title: `Music Video — ${trimTitle(treatment.title || opts.topic || g.label, 60)}`,
       bodyJson: JSON.stringify({ style: "MUSICVIDEO", videoUrl: storedUrl, prompt: opts.topic || "", genre, treatment }),
       metaJson: JSON.stringify({
-        kind: "musicvideo", template: "musicvideo", section: opts.section || "creator",
+        kind: "musicvideo", template: "musicvideo", section: opts.section || "creator", ...(jobId ? { jobId } : {}),
         genre, genreLabel: g.label, scenes: good.length, lipSynced: good.length, aspect: (opts.aspect === "16:9" || opts.aspect === "1:1") ? opts.aspect : "9:16",
         targetSeconds: targetLen, sceneSeconds: D, songSeconds: Math.round(songDur), seconds: Math.round(finalDur), voiceMatched, engine: mvEng ? `${mvEng}+synclipsync` : "kling2.5+synclipsync", ...(mvEng ? { mvEngine: mvEng, backupSeconds: backup.size * D } : {}),
         pace, cuts: cuts ? Math.max(0, cuts.length - 1) : Math.max(0, good.length - 1), cutOnBeat: onBeat.length > 2,

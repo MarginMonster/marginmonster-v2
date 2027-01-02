@@ -9,6 +9,13 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Make it again from there": "Hazlo de nuevo desde ahí",
+  "Your video is ready": "Tu video está listo",
+  "It's saved in your Archive.": "Está guardado en tu Archivo.",
+  "Share, download or edit it": "Compártelo, descárgalo o edítalo",
+  "It didn't finish": "No terminó",
+  "Type one line. We write it, make the beat and sing it.": "Escribe una línea. Nosotros la escribimos, hacemos el beat y la cantamos.",
+  "Rain, a choir, demonic voices": "Lluvia, un coro, voces demoníacas",
   "Make my own beat": "Crear mi propio ritmo",
   "Video style": "Estilo de video",
   "MP3, WAV or M4A.": "MP3, WAV o M4A.",
@@ -5734,6 +5741,13 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Make it again from there": "Relancez-la depuis là",
+  "Your video is ready": "Votre vidéo est prête",
+  "It's saved in your Archive.": "Elle est enregistrée dans votre Archive.",
+  "Share, download or edit it": "Partagez-la, téléchargez-la ou modifiez-la",
+  "It didn't finish": "Ça n'a pas abouti",
+  "Type one line. We write it, make the beat and sing it.": "Écrivez une ligne. On l'écrit, on crée le beat et on la chante.",
+  "Rain, a choir, demonic voices": "La pluie, une chorale, des voix démoniaques",
   "Make my own beat": "Créer mon propre beat",
   "Video style": "Style de vidéo",
   "MP3, WAV or M4A.": "MP3, WAV ou M4A.",
@@ -11442,6 +11456,13 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Make it again from there": "Mach es von dort noch einmal",
+  "Your video is ready": "Dein Video ist fertig",
+  "It's saved in your Archive.": "Es ist in deinem Archiv gespeichert.",
+  "Share, download or edit it": "Teilen, herunterladen oder bearbeiten",
+  "It didn't finish": "Nicht fertig geworden",
+  "Type one line. We write it, make the beat and sing it.": "Schreib eine Zeile. Wir schreiben ihn, machen den Beat und singen ihn.",
+  "Rain, a choir, demonic voices": "Regen, ein Chor, dämonische Stimmen",
   "Make my own beat": "Eigenen Beat machen",
   "Video style": "Videostil",
   "MP3, WAV or M4A.": "MP3, WAV oder M4A.",
@@ -17162,6 +17183,13 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Make it again from there": "从那里再做一次",
+  "Your video is ready": "你的视频做好了",
+  "It's saved in your Archive.": "已保存到你的档案。",
+  "Share, download or edit it": "分享、下载或编辑",
+  "It didn't finish": "未能完成",
+  "Type one line. We write it, make the beat and sing it.": "写一句话。我们来写歌词、做节拍并把它唱出来。",
+  "Rain, a choir, demonic voices": "雨声、合唱、恶魔般的人声",
   "Make my own beat": "做我自己的节拍",
   "Video style": "视频风格",
   "MP3, WAV or M4A.": "MP3、WAV 或 M4A。",
@@ -22930,6 +22958,13 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Make it again from there": "وہاں سے دوبارہ بنائیں",
+  "Your video is ready": "آپ کی ویڈیو تیار ہے",
+  "It's saved in your Archive.": "یہ آپ کے آرکائیو میں محفوظ ہے۔",
+  "Share, download or edit it": "شیئر کریں، ڈاؤن لوڈ کریں یا ایڈٹ کریں",
+  "It didn't finish": "مکمل نہیں ہوا",
+  "Type one line. We write it, make the beat and sing it.": "ایک سطر لکھیں۔ ہم اسے لکھتے ہیں، بیٹ بناتے ہیں اور گاتے ہیں۔",
+  "Rain, a choir, demonic voices": "بارش، کوائر، شیطانی آوازیں",
   "Make my own beat": "اپنی بیٹ بنائیں",
   "Video style": "ویڈیو کا انداز",
   "MP3, WAV or M4A.": "MP3، WAV یا M4A۔",

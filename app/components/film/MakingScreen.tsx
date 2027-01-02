@@ -14,8 +14,10 @@ import { HELPURR_CSS, HelpurrBar } from "./HelpurrBar";
 
 type T = (s: string, p?: Record<string, string | number>) => string;
 
-export function MakingScreen({ title, eta, minutes = 12, onBack, t }: {
+export function MakingScreen({ title, eta, minutes = 12, ready = "", failed = false, onBack, t }: {
   /** the video's name */ title: string; /** as the page says it: "~10–15 min" */ eta: string; /** the middle of that, for the walk */ minutes?: number;
+  /** the finished video's address once it has landed: the screen becomes the video (the rock walk, 2027-01-02: it still said
+   *  "Now filming… about 10–15 min" after the video was in the Archive) */ ready?: string; /** it stopped without a video */ failed?: boolean;
   /** back to the scenes */ onBack: () => void; t: T;
 }) {
   const [pct, setPct] = useState(3);
@@ -24,10 +26,11 @@ export function MakingScreen({ title, eta, minutes = 12, onBack, t }: {
   useEffect(() => { main.current?.focus(); }, []);
   // (the walk follows the clock: most of the way in the usual time, then slowly on — it never claims to be done)
   useEffect(() => {
+    if (ready || failed) return;
     const t0 = Date.now();
     const id = window.setInterval(() => { const m = (Date.now() - t0) / 60_000; setPct(m < minutes ? 3 + (m / minutes) * 85 : Math.min(97, 88 + (m - minutes) * 0.8)); }, 2000);
     return () => window.clearInterval(id);
-  }, [minutes]);
+  }, [minutes, ready, failed]);
   // (the page behind does not scroll under it)
   useEffect(() => {
     const root = document.documentElement, was = root.style.overflow;
@@ -40,20 +43,30 @@ export function MakingScreen({ title, eta, minutes = 12, onBack, t }: {
     return () => window.removeEventListener("keydown", key);
   }, [onBack]);
   const node = (
-    <div className="mkg" role="dialog" aria-modal="true" aria-label={t("Your video is being made")}>
+    <div className="mkg" role="dialog" aria-modal="true" aria-label={ready ? t("Your video is ready") : t("Your video is being made")}>
       <style dangerouslySetInnerHTML={{ __html: MAKING_CSS }} />
       <div className="mkg-card">
-        <span className="mkg-eye"><i aria-hidden="true" />{t("Now filming")}</span>
+        <span className={`mkg-eye${ready ? " is-done" : failed ? " is-off" : ""}`} role="status"><i aria-hidden="true" />{ready ? t("Ready") : failed ? t("It didn't finish") : t("Now filming")}</span>
         <h2>{title}</h2>
-        <p className="mkg-line">{t("Your video is being made. It takes about {eta}.", { eta: eta.replace(/^~/, "") })}</p>
-        <div className="mkg-walk"><HelpurrBar pct={pct} /></div>
-        <p className="mkg-sub">{t("You don't have to wait here. It lands in your Archive when it's ready.")}</p>
+        {ready ? (<>
+          <video className="mkg-video" src={`${ready}#t=0.1`} controls playsInline preload="metadata" aria-label={title} />
+          <p className="mkg-sub">{t("It's saved in your Archive.")}</p>
+        </>) : failed ? (
+          <p className="mkg-line">{t("It didn't finish — your tokens were refunded.")}</p>
+        ) : (<>
+          <p className="mkg-line">{t("Your video is being made. It takes about {eta}.", { eta: eta.replace(/^~/, "") })}</p>
+          <div className="mkg-walk"><HelpurrBar pct={pct} /></div>
+          <p className="mkg-sub">{t("You don't have to wait here. It lands in your Archive when it's ready.")}</p>
+        </>)}
         <div className="mkg-acts">
-          <a ref={main} className="mkg-btn is-main" href="/web/archive"><Ico n="film" size={19} /><span><b>{t("Go to my Archive")}</b><small>{t("Your video lands there")}</small></span></a>
+          {failed
+            // (nothing landed: the way on is back to the scenes, where the make button is back)
+            ? <button type="button" className="mkg-btn is-main" onClick={onBack}><Ico n="film" size={19} /><span><b>{t("Back to my scenes")}</b><small>{t("Make it again from there")}</small></span></button>
+            : <a ref={main} className="mkg-btn is-main" href="/web/archive"><Ico n="film" size={19} /><span><b>{t("Go to my Archive")}</b><small>{ready ? t("Share, download or edit it") : t("Your video lands there")}</small></span></a>}
           <a className="mkg-btn" href="/web/film?room=music"><Ico n="music" size={19} /><span><b>{t("Make another video")}</b><small>{t("A new song, a new look")}</small></span></a>
           <a className="mkg-btn" href="/web"><Ico n="rocket" size={19} /><span><b>{t("Explore EasyMode")}</b><small>{t("Movies, ads, your cast")}</small></span></a>
         </div>
-        <button type="button" className="mkg-back" onClick={onBack}>{t("Back to my scenes")}</button>
+        {failed ? null : <button type="button" className="mkg-back" onClick={onBack}>{t("Back to my scenes")}</button>}
       </div>
     </div>
   );
@@ -65,12 +78,14 @@ export const MAKING_CSS = `${HELPURR_CSS}
 .mkg-card{width:min(620px,100%);display:grid;justify-items:center;gap:12px;padding:30px 24px 22px;border-radius:26px;background:#FFFDF7;color:#14201A;text-align:center;box-shadow:0 40px 90px -30px rgba(0,0,0,.7);animation:mkgUp .45s cubic-bezier(.2,.9,.3,1.1);}
 .mkg-eye{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:#EAF6EF;color:#0A6A3C;font:800 12px/1 Poppins,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;}
 .mkg-eye i{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:mkgRec 1.4s ease-in-out infinite;}
+.mkg-eye.is-done i{background:#0C7A46;animation:none;}.mkg-eye.is-off{background:#FDECEC;color:#A3262B;}.mkg-eye.is-off i{animation:none;}
+.mkg-video{display:block;max-width:100%;max-height:min(46vh,460px);margin:4px 0 0;border-radius:16px;background:#0B1310;box-shadow:0 18px 40px -18px rgba(0,0,0,.55);}
 .mkg-card h2{margin:2px 0 0;font:800 clamp(24px,5vw,34px)/1.12 Poppins,system-ui,sans-serif;text-wrap:balance;overflow-wrap:anywhere;}
 .mkg-line{margin:0;font:600 16px/1.4 Inter,system-ui,sans-serif;color:#2C3A32;}
 .mkg-walk{width:100%;margin:6px 0 0;}
 .mkg-sub{margin:0;font:500 14px/1.45 Inter,system-ui,sans-serif;color:#4A554E;}
 .mkg-acts{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px;}
-.mkg-btn{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;text-decoration:none;text-align:start;transition:transform .15s,box-shadow .15s;}
+.mkg-btn{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border:0;border-radius:16px;font:inherit;cursor:pointer;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;text-decoration:none;text-align:start;transition:transform .15s,box-shadow .15s;}
 .mkg-btn:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 2px #0C7A46;}
 .mkg-btn:focus-visible{outline:3px solid #F5C518;outline-offset:2px;}
 .mkg-btn.is-main{background:#0C7A46;color:#fff;box-shadow:0 10px 24px -10px rgba(12,122,70,.7);}

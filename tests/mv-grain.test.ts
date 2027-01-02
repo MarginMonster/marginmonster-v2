@@ -34,3 +34,13 @@ test("an empty hand moves with the rhythm only where the artist performs", async
   const { handsLine } = await import("../app/lib/mv-cast.ts");
   assert.match(handsLine("a bakery kitchen", true), /moves with the rhythm/); assert.doesNotMatch(handsLine("a bakery kitchen", false), /rhythm/);
 });
+
+test("A THING HELD OR PLAYED STAYS HELD OR PLAYED (the rock walk: a no-singing shot told 'their hands rest' took the guitar out of a player's hands), and no writing appears that was not there", async () => {
+  const cast = await import("../app/lib/mv-cast.ts");
+  assert.match(cast.QUIET_HANDS, /A hand that holds or plays something in the first frame \(an instrument, a case, a wheel, a cup\) goes on holding or playing it to the last frame: it is never put down and never disappears\. EMPTY hands rest/);
+  assert.doesNotMatch(cast.QUIET_HANDS, /\. Their hands rest/);
+  assert.match(cast.HANDS_LINE_QUIET, /they keep hold of it to the last frame/);
+  assert.match(cast.HANDS_LINE, /what a hand holds it keeps hold of/);
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  assert.ok(pipe.includes("nothing taken off, put on or swapped. No sign, banner, logo or writing appears that is not in the first frame`;"), "in every shot: it rides on the line that keeps the clothes");
+});

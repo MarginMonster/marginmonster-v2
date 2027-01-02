@@ -749,7 +749,7 @@ test("the Render button says it worked — and the same storyboard is not sent t
   assert.ok(ui.includes("const alreadySent = !!renderSig && sentSig === renderSig;"));
   // (2027-01-02: once it is sent the button is the way back to the Now-filming screen, not a dead one)
   assert.ok(ui.includes("<button type=\"submit\" className=\"mm-go\" disabled={!canGo || rerollingScene !== null}>"));
-  assert.ok(ui.includes("<button type=\"button\" className=\"mm-go is-sent\" onClick={() => setMakingOpen(true)}><Ico n=\"check\" size={17} /> {t(\"Your video is being made\")}</button>"));
+  assert.ok(ui.includes("<button type=\"button\" className=\"mm-go is-sent\" onClick={() => setMakingOpen(true)}><Ico n={madeNow?.url ? \"play\" : \"check\"} size={17} /> {madeNow?.url ? t(\"Your video is ready\") : t(\"Your video is being made\")}</button>"));
   assert.ok(ui.includes("{cost > 0 ? <>{t(\"Make my video\")} · {t(\"{n} tokens\", { n: cost })}</> : t(\"Make my video\")}"), "the button that makes the video says so");
   // the same rule, run
   const sent = (sig: string, sentSig: string) => !!sig && sentSig === sig;

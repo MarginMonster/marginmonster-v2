@@ -97,3 +97,70 @@ test("THREE CHECKED CODE FAULTS: a beat is not lost to one tap on another kind, 
   assert.ok(slide.indexOf("const openedAt = useRef(0);") < slide.indexOf('if (!p.open || typeof document === "undefined") return null;'), "a hook stands above the early return");
   assert.ok(ui.includes(".mm-lightbox{position:fixed;inset:0;z-index:10650;") && ui.includes("useModalA11y<HTMLDivElement>(!!zoomImg, () => setZoomImg(null));"));
 });
+
+test("THE STAR ALONE, WITH A SONG IN HAND, COSTS NOTHING (the rock walk: 'That starts your song over' for picking who is in the video)", () => {
+  // no warning, and nothing thrown away, for the star's own place — a feature, or anything while we are writing, still asks
+  assert.ok(ui.includes("const keeps = slot === 0 && songFirst && !!songJob.song && !!treatment && !writing && !chainToScenes && !songJob.busy && !castExtra.some((m) => m.img === img);"));
+  assert.ok(ui.includes("if (armKey && !same && !keeps && mvCastArm !== armKey && songRoom &&"));
+  // the words and the song stay: the cast's clearing of the words steps aside for the star alone
+  assert.ok(ui.includes("const starOnly = lastCastRest.current === castRest; lastCastRest.current = castRest;"));
+  assert.ok(ui.includes("if (starOnly && songRoom && songFirst && songJob.song && treatment) return;"));
+  assert.ok(ui.indexOf("if (restoring.current) return;\n    if (starOnly && songRoom") > 0, "a set-up being put back is never read as a change");
+  // the pictures are written again for the new face at the next Draw my scenes — the same way another place does it
+  assert.ok(ui.includes("wroteSet.current = mvSet; wroteStar.current = artistPick || \"\";"));
+  assert.ok(ui.includes("const setMoved = wroteSet.current !== mvSet || wroteStar.current !== (artistPick || \"\");"));
+  assert.ok(ui.includes("(songSource === \"upload\" || (wroteSet.current === mvSet && wroteStar.current === (artistPick || \"\")))"), "the button says Draw my scenes, not Back to my scenes");
+  assert.equal(ui.split("setArtistPick(k.artist); wroteStar.current = k.artist || \"\";").length - 1, 2, "a kept song and a draft come back knowing their star");
+  // …and it is sung again only when the VOICE has to change: the singer's sex is part of what the song was asked for
+  assert.ok(ui.includes("const songAsk = `${songAsk5.slice(0, -1)},${JSON.stringify(artistGender)}]`;"));
+  assert.ok(ui.includes("const askHeld = (kept: string): boolean => kept === songAsk || kept === songAsk5;"), "a song kept before the sex was noted is held as it was");
+  assert.equal(ui.split("askHeld(songOf.ask)").length - 1, 2);
+  assert.equal(ui.split("songOf.ask === songAsk").length - 1, 0);
+});
+
+test("THE MAKING SCREEN BECOMES THE VIDEO WHEN IT LANDS (the rock walk: 'Now filming… 10–15 min' still showed after the video was in the Archive)", () => {
+  const making = fs.readFileSync("app/components/film/MakingScreen.tsx", "utf8");
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  // the make answers with its job, and the finished video's record names that job
+  assert.ok(ui.includes("const madeJob = await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\", {"));
+  assert.ok(ui.includes("return json({ ok: true, queued: \"film\", cost, scenes, jobId: madeJob });"));
+  assert.ok(pipe.includes("section: opts.section || \"creator\", ...(jobId ? { jobId } : {}),"));
+  // the page asks how its own job stands — the question a quick clip asks, which answers only for the shop's own jobs
+  assert.ok(ui.includes("fd.append(\"intent\", \"shortStatus\"); fd.append(\"jobId\", madeJob);"));
+  assert.ok(ui.includes("const job = jobId ? await db.job.findFirst({ where: { id: jobId, shopId: shop.id }"), "own jobs only");
+  assert.ok(ui.includes("if (alive && asked < 240) timer = window.setTimeout(look, 12_000);"), "it stops asking in the end");
+  assert.ok(ui.includes("ready={madeNow?.url || \"\"} failed={madeFailed}"));
+  // one that stopped can be made again: the make button is back, with the reason above it
+  assert.ok(ui.includes("{seeds ? (alreadySent && !madeFailed ? (") && ui.includes("const madeFailed = !!madeNow && !madeNow.url;"));
+  assert.ok(making.includes("? <button type=\"button\" className=\"mkg-btn is-main\" onClick={onBack}>"), "and the stopped screen leads back to the scenes");
+  // the screen: a player in place of the walk, and it says where the video is kept
+  assert.ok(making.includes("<video className=\"mkg-video\" src={`${ready}#t=0.1`} controls playsInline preload=\"metadata\" aria-label={title} />"));
+  assert.ok(making.includes("if (ready || failed) return;"), "the walk stops");
+  assert.ok(making.includes("{ready ? t(\"Ready\") : failed ? t(\"It didn't finish\") : t(\"Now filming\")}"));
+  assert.ok(!/autoPlay/.test(making), "it never starts playing with sound by itself");
+});
+
+test("CHECKED FIXES FROM THE NEWCOMER'S READ: a plan is asked for before the work, padlocks that read as 'pay' are gone, a crossed-out price while it is free, the engine we recommend is named", () => {
+  const house = fs.readFileSync("app/components/film/HorrorHouse.tsx", "utf8");
+  const kit = fs.readFileSync("app/components/film/MusicKit.tsx", "utf8");
+  assert.ok(ui.includes("{!d.canFilm ? <p className=\"mk-plan\"><Ico n=\"coin\" size={18} /><span>{t(\"Pick a plan to make this.\")}</span><a href=\"/web#plans\">{t(\"See plans\")}</a></p> : null}"));
+  assert.ok(ui.includes("{!d.canFilm ? <> <a className=\"mk-plan-go\" href=\"/web#plans\">{t(\"See plans\")}</a></> : null}</p>"));
+  assert.ok(!ui.includes("<i>{songIn ? 2 : <Ico n=\"lock\" size={14} />}</i>") && ui.includes("<p className=\"mk-next\"><Ico n=\"film\" size={15} />"));
+  assert.ok(ui.includes("{mvLength.free ? <s>{t(\"≈ {n} tokens\""), "the usual price is crossed out while it is free");
+  assert.ok(kit.includes(".fh.is-v2 .mk-cost s{") && kit.includes(".fh.is-v2 .mk-plan{") && kit.includes(".hv-lx-best{"));
+  assert.ok(house.includes("{pickTag && engines.options.some((o) => o.maker === m && o.best) ? <em className=\"hv-lx-best\">{pickTag}</em> : null}"), "absent, it draws nothing: every other room's page is the same bytes");
+  assert.ok(house.includes("{backLabel || t(\"Movies\")}</a>") && ui.includes("backLabel={mvTypes ? t(\"Back\") : undefined}"));
+  // an uploaded song ends in the same Music card as a written one: the slider, the shape, the three engines and what an engine is
+  assert.ok(ui.includes("{mvStage && studioV2On && !d.musicPage ? (\n      <div className=\"fh-sec hv-sec-extras hv-sec-len hv-mv-foot\">"));
+  assert.ok(ui.includes("</div>) : (<div id=\"fh-len\"><LengthSlider {...mvLength} foot={<LengthFoot shape={mvShape} engines={roomEngines} engineNote="));
+  assert.ok(ui.includes("length={mvParts ? null : mvLength || roomLength}"));
+  assert.ok(kit.includes(".hv-mv-foot #fh-len .fk-len-time{color:#14201A;"), "the length it reads out can be read: it was cream on cream");
+  assert.ok(kit.includes("@supports (field-sizing:content){.fh.is-v2 .mk-sheet textarea{resize:none;}}"));
+});
+
+test("A SHORT VIDEO PROMISES THE WAIT IT TAKES (measured 2027-01-02: 10 and 20 second videos landed in 3 to 6.5 minutes; the room said 10–15)", async () => {
+  const { sungFilmMinutes } = await import("../app/lib/film-length.ts");
+  assert.deepEqual(sungFilmMinutes(2, { lipSync: true, sceneSec: 5 }), [3, 7]);
+  assert.deepEqual(sungFilmMinutes(4, { lipSync: true, sceneSec: 5 }), [3, 7]);
+  assert.deepEqual(sungFilmMinutes(6, { lipSync: true, sceneSec: 5 }), [10, 15], "longer ones keep their measure until they are timed again");
+});

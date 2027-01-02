@@ -453,14 +453,14 @@ export const MIC_MOTION_LINE = " Do NOT add a microphone: if none is visible in 
 /** The same rule for a cut scene, where nobody sings. */
 /** …and where NO microphone belongs the word is never said: told "do NOT add a microphone", the video model drew one into an empty hand
  *  (Wan, "Wok Stay Hot", 2027-01-01 — it takes no negative prompt). The hands are told what they DO, as the still's are (micLine). */
-export const HANDS_LINE = " What is in their hands in the first frame is all they ever hold: an empty hand stays empty and open, and moves with the rhythm.";
+export const HANDS_LINE = " What is in their hands in the first frame is all they ever hold, and what a hand holds it keeps hold of: an empty hand stays empty and open, and moves with the rhythm.";
 export const handsLine = (visual: string, performing: boolean): string => (micFits(visual) ? (performing ? MIC_MOTION_LINE : NO_NEW_MIC_LINE) : performing ? HANDS_LINE : HANDS_LINE_QUIET);
 /** ("…and moves with the rhythm" was said in the shots nobody sings in too: the hands rapped and the mouth did not) */
-export const HANDS_LINE_QUIET = " What is in their hands in the first frame is all they ever hold: an empty hand stays empty.";
+export const HANDS_LINE_QUIET = " What is in their hands in the first frame is all they ever hold, and they keep hold of it to the last frame: an empty hand stays empty.";
 /** A SHOT THAT IS NOT SUNG DOES NOT LOOK SUNG (the owner, 2027-01-02, of "Proof at Four": "there is some missing lip syncs (hands moving mouth
  *  not) … it looks like he was supposed to in a few of those"): with the mouth told to stay shut, the artist still turned to camera and talked
  *  with their hands through the crew scene and the bread line. */
-export const QUIET_HANDS = " This shot is NOT a performance: the artist never raps, sings or talks with their hands to the camera. Their hands rest (loose at their sides, in pockets, arms folded) or do exactly what the moment says; they may walk, or nod and rock to the beat. Nobody new comes into the shot: only the people already in the first frame are in it.";
+export const QUIET_HANDS = " This shot is NOT a performance: the artist never raps, sings or talks with their hands to the camera. A hand that holds or plays something in the first frame (an instrument, a case, a wheel, a cup) goes on holding or playing it to the last frame: it is never put down and never disappears. EMPTY hands rest (loose at their sides, in pockets, arms folded) or do exactly what the moment says; they may walk, or nod and rock to the beat. Nobody new comes into the shot: only the people already in the first frame are in it.";
 export const NO_NEW_MIC_LINE = " Do NOT add a microphone that is not already in the first frame.";
 
 /* ── WHOSE MOUTH THE LIP-SYNC MODEL MAY DRIVE ──────────────────────────────────────────────────────────

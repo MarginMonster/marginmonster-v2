@@ -65,7 +65,7 @@ test("a kept song goes to the job of the account that made it, sung as it was he
 test("no picture is drawn before the song is said yes to, and a brought song skips the step", () => {
   const page = read("app/routes/web.film.tsx");
   assert.ok(page.includes('const songFirst = !!tmpl?.lipSyncSinger && songSource === "write";'));
-  assert.ok(page.includes("else if (songFirst) askSong(tr2);") && page.includes("if (songFirst && !songJob.song) askSong(treatment); else if (songFirst && mvTidy && wroteSet.current !== mvSet) rewriteScenes(); else previewScenes();"));
+  assert.ok(page.includes("else if (songFirst) askSong(tr2);") && page.includes("if (songFirst && !songJob.song) askSong(treatment); else if (songFirst && mvTidy && (wroteSet.current !== mvSet || wroteStar.current !== (artistPick || \"\"))) rewriteScenes(); else previewScenes();"));
   assert.ok(page.includes("onUse={() => previewScenes()}") && page.includes(".mm.is-song > :not(.sgs){display:none!important;}"));
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes("x.caption = ownCaps[i];") && eng.includes("!fullSong && !ownCaps"), "the writer cannot change a word of theirs");
