@@ -6774,7 +6774,7 @@ export default function FilmStudio() {
    * what type your trying to make. then it should direct you into that control room"). The type is in the address (?way=), so Back comes
    * back here; a studio session is the sung video with its studio template (mv-set.ts). Not asked again with a video in hand. */
   const mvTypes: MusicType[] | null = studioV2On && room?.kind === "music" && !d.musicPage ? [
-    { key: "musicvideo", name: "Cinematic Director", line: "Your artist, new locations, real camera moves. Cut like a big music video.", clip: "/music-page/type-cinematic.mp4", poster: "/music-page/type-cinematic.jpg" },
+    { key: "musicvideo", name: "Cinematic Director", line: "Your artist, new locations, real camera moves. Cut like a big music video.", clip: "/music-page/type-cinematic.mp4?v=2", poster: "/music-page/type-cinematic.jpg?v=2" },
     { key: "studio", name: "Studio", line: "Your artist in the recording booth, singing into the mic. One room, every angle.", clip: "/music-page/type-studio.mp4", poster: "/music-page/type-studio.jpg" },
     ...(room.options.some((op) => op.heroId === LYRIC_HERO.id) ? [{ key: LYRIC_HERO.id, name: "Lyric Video", line: "Your song with the words on screen, in time.", clip: "/landing/film-loop-lyricvideo.mp4", poster: "/landing/film-loop-lyricvideo.jpg" }] : []),
   ] : null;
