@@ -157,6 +157,52 @@ export function leadTrim(land: number, bpm: number): number {
   return n > 0 ? Math.round(n * unit * 1000) / 1000 : 0;
 }
 
+/** THE STRETCHES OF A TAKE THAT ARE SUNG: [start, end] in seconds, where it is within 30 dB of its loudest; a pause shorter than
+ *  `gap` is part of the line around it. */
+export function phrasesOf(x: Float32Array, sr: number, gap = 0.28): Array<[number, number]> {
+  const HOP = Math.max(1, Math.round(sr * 0.02)), e: number[] = []; let peak = 0;
+  for (let f = 0; f + HOP <= x.length; f += HOP) { let s = 0; for (let i = f; i < f + HOP; i++) s += x[i] * x[i]; e.push(s / HOP); if (s / HOP > peak) peak = s / HOP; }
+  const floor = peak * 1e-3, out: Array<[number, number]> = []; let from = -1, last = -1;
+  for (let f = 0; f < e.length; f++) {
+    if (e[f] > floor) { if (from < 0) from = f; last = f; }
+    else if (from >= 0 && (f - last) * HOP / sr >= gap) { out.push([from * HOP / sr, (last + 1) * HOP / sr]); from = -1; }
+  }
+  if (from >= 0) out.push([from * HOP / sr, (last + 1) * HOP / sr]);
+  // (a click or a breath is not a line)
+  return out.filter(([a, b]) => b - a >= 0.12).map(([a, b]) => [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000]);
+}
+/** THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT. Sung alone the singer rests between lines — on the pop walk a bar and
+ *  and a half after every line, so four lines took 19.4 s and the last three words of a 20-second song were never heard. Half bars
+ *  (two beats: `bar` here) are taken out of the longest rests, one at a time, until the last word is inside the song — two beats at
+ *  a time, so every line still starts on a strong beat (those rests were shorter than a whole bar: nothing could have been taken);
+ *  a breath (`breath` s) is always left; and nothing is touched when the take already fits.
+ *  `bar`, `endBy` and the phrases are all in the take's own seconds. Returns the stretches to keep, in order ([] = leave it). */
+export function tightenRests(phrases: Array<[number, number]>, bar: number, endBy: number, length: number, breath = 0.22): { keep: Array<[number, number]>; saved: number } {
+  const none = { keep: [] as Array<[number, number]>, saved: 0 };
+  if (phrases.length < 2 || !(bar > 0.4)) return none;
+  // (what ends after the song does not count as its last line unless it starts inside it)
+  const inside = phrases.filter(([a]) => a < endBy + bar * 8);
+  let over = inside[inside.length - 1][1] - endBy;
+  if (over <= 0) return none;
+  const rest = inside.slice(0, -1).map(([, b], i) => inside[i + 1][0] - b), cutBars = rest.map(() => 0);
+  while (over > 0) {
+    let best = -1, room = 0;
+    for (let i = 0; i < rest.length; i++) { const left = rest[i] - cutBars[i] * bar; if (left - bar >= breath && left > room) { room = left; best = i; } }
+    if (best < 0) break;
+    cutBars[best]++; over -= bar;
+  }
+  const saved = cutBars.reduce((p, q) => p + q, 0) * bar;
+  if (!saved) return none;
+  const keep: Array<[number, number]> = []; let from = 0;
+  for (let i = 0; i < rest.length; i++) {
+    if (!cutBars[i]) continue;
+    const gone = cutBars[i] * bar, at = inside[i][1] + (rest[i] - gone) / 2;
+    keep.push([Math.round(from * 1000) / 1000, Math.round(at * 1000) / 1000]); from = at + gone;
+  }
+  keep.push([Math.round(from * 1000) / 1000, Math.round(length * 1000) / 1000]);
+  return { keep, saved: Math.round(saved * 1000) / 1000 };
+}
+
 /** WHERE THE VOICE STOPS WHEN IT WOULD RUN PAST THE END: after its last finished line before `by` seconds — the last breath (a
  *  quiet tenth of a second) before it. null: the voice is already over by then, nothing is cut. */
 export function lastBreak(x: Float32Array, sr: number, by: number): number | null {

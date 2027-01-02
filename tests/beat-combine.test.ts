@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, leadTrim, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, leadTrim, phrasesOf, tightenRests, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -151,6 +151,35 @@ test("THE FIRST WORD COMES IN WITHIN THE FIRST BAR: the fourth live song opened 
   }
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(srv.includes("const lead = leadTrim(firstSound(vx, SR) / lay.ratio + slid, bt.bpm), shift = Math.round((slid - lead) * 1000) / 1000;"));
+});
+
+test("THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT: on the pop walk four lines took 19.4 s and the last three words were never heard", () => {
+  // the take as it was: a line every three bars at 128 bpm (a bar is 1.875 s), each line about 3.4 s, then a rest
+  const bar = 1.875, lines: Array<[number, number]> = [[0.57, 4.0], [6.16, 9.68], [11.82, 15.09], [17.43, 20.6]];
+  const t = tightenRests(lines, bar, 19.55, 30);
+  assert.ok(t.saved > 0 && Math.abs(t.saved / bar - Math.round(t.saved / bar)) < 1e-6, "whole bars: every line still starts on the beat of its bar");
+  assert.ok(lines[3][1] - t.saved <= 19.55, "the last word is inside the song");
+  assert.equal(t.saved, bar, "…and no more is taken than it needs");
+  // the stretches kept are the take minus what was cut, and no cut touches a line
+  const kept = t.keep.reduce((p, [a, b]) => p + (b - a), 0); assert.ok(Math.abs(kept - (30 - t.saved)) < 0.01);
+  for (let i = 0; i + 1 < t.keep.length; i++) { const [cs, ce] = [t.keep[i][1], t.keep[i + 1][0]]; for (const [a, b] of lines) assert.ok(ce <= a - 0.1 || cs >= b + 0.1, "a breath is left on both sides of every cut"); }
+  // a take that fits is not touched; nor one whose rests are only breaths
+  assert.deepEqual(tightenRests(lines, bar, 21, 30).keep, []);
+  assert.deepEqual(tightenRests([[0, 3], [3.4, 6.5], [6.9, 10]], bar, 8, 12).keep, []);
+  // much too long: every rest gives what it can, and never its last breath
+  const far = tightenRests(lines, bar, 14, 30);
+  assert.equal(far.saved, 3 * bar);
+  // …and the stretches are found in a real signal: three tones with rests
+  const SRL = 11025, x = new Float32Array(SRL * 9);
+  for (const [a, b] of [[0.5, 2.5], [4.5, 6.0], [7.0, 8.5]]) for (let i = Math.round(a * SRL); i < Math.round(b * SRL); i++) x[i] = Math.sin(2 * Math.PI * 330 * i / SRL) * 0.3;
+  const ph = phrasesOf(x, SRL);
+  assert.equal(ph.length, 3); assert.ok(Math.abs(ph[0][0] - 0.5) < 0.05 && Math.abs(ph[2][1] - 8.5) < 0.05);
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("const tight = tightenRests(phrasesOf(vx, SR), (120 / bt.bpm) * lay.ratio, (total - 0.45 - shift) * lay.ratio, vx.length / SR);"), "two beats at a time: the real rests were shorter than a bar");
+  // the real take (lifted from the live song): rests of 1.58, 1.52 and 1.56 s at 128 bpm — two half-bars bring the last line in
+  const real: Array<[number, number]> = [[0.12, 4.169], [5.753, 9.802], [11.326, 15.435], [16.998, 20.72]], two = 120 / 128.02, r = tightenRests(real, two, 19.55, 30);
+  assert.ok(Math.abs(r.saved - 2 * two) < 0.002 && real[3][1] - r.saved <= 19.55, "the last three words are heard");
+  assert.ok(srv.includes("const stop = lastBreak(heard, SR,"), "what is cut at the end is measured on the take as it will be heard");
 });
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {

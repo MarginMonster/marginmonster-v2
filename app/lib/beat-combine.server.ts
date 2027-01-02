@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, firstSound, KEY_GAIN, keyOf, keyShift, lastBreak, leadTrim, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, firstSound, KEY_GAIN, keyOf, keyShift, lastBreak, leadTrim, phrasesOf, tightenRests, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -93,15 +93,20 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   const bed = loop.loop
     ? `[0]aresample=44100,atrim=start=${loop.from}:end=${(loop.from + loop.length).toFixed(3)},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${Math.round(loop.length * 44100)},atrim=0:${total.toFixed(2)},volume=0.9[b]`
     : `[0]aresample=44100,atrim=0:${total.toFixed(2)},volume=0.9[b]`;
+  // THE RESTS ARE TIGHTENED WHEN THE LAST LINE WOULD NOT FIT (beat-combine.ts tightenRests): two beats at a time out of the longest rests
+  const tight = tightenRests(phrasesOf(vx, SR), (120 / bt.bpm) * lay.ratio, (total - 0.45 - shift) * lay.ratio, vx.length / SR);
+  // (…and what is measured from here on is the take as it will be heard)
+  const heard = tight.keep.length ? (() => { const parts = tight.keep.map(([a, b]) => vx.subarray(Math.round(a * SR), Math.round(b * SR))); const y = new Float32Array(parts.reduce((p, q) => p + q.length, 0)); let at = 0; for (const p of parts) { y.set(p, at); at += p.length; } return y; })() : vx;
+  const src = tight.keep.length ? `[1]aresample=44100,asplit=${tight.keep.length}${tight.keep.map((_, i) => `[k${i}]`).join("")};${tight.keep.map(([a, b], i) => `[k${i}]atrim=start=${a.toFixed(3)}:end=${b.toFixed(3)},asetpts=PTS-STARTPTS[s${i}]`).join(";")};${tight.keep.map((_, i) => `[s${i}]`).join("")}concat=n=${tight.keep.length}:v=0:a=1[vt];[vt]` : "[1]";
   // (where the voice is cut, in the song's own seconds: the take's time, stretched and slid)
-  const stop = lastBreak(vx, SR, (total - 0.35 - shift) * lay.ratio), cut = stop == null ? null : Math.max(1, stop / lay.ratio + shift);
+  const stop = lastBreak(heard, SR, (total - 0.35 - shift) * lay.ratio), cut = stop == null ? null : Math.max(1, stop / lay.ratio + shift);
   // (a breath close to the end is where the voice stops; with none close, its last line goes out under a longer fade of the whole song)
   const stopAt = cut != null && cut >= total - BREAK_REACH ? cut : null, fade = cut != null && stopAt == null ? 2.4 : 1.2;
   // (moved in pitch by playing it faster or slower, then brought back to its own time — and on to the beat's, in one step)
-  const vox = `[1]aresample=44100${semis ? `,asetrate=${Math.round(44100 * pitch)},aresample=44100` : ""}${Math.abs(speed - 1) > 0.0005 ? `,atempo=${speed.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25${stopAt == null ? "" : `,afade=t=out:st=${stopAt.toFixed(2)}:d=0.15`}[v]`;
+  const vox = `${src}aresample=44100${semis ? `,asetrate=${Math.round(44100 * pitch)},aresample=44100` : ""}${Math.abs(speed - 1) > 0.0005 ? `,atempo=${speed.toFixed(5)}` : ""},${shift >= 0 ? `adelay=${Math.round(shift * 1000)}:all=1` : `atrim=start=${(-shift).toFixed(3)},asetpts=PTS-STARTPTS`},highpass=f=90,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3,aecho=0.8:0.5:38:0.12,volume=1.25${stopAt == null ? "" : `,afade=t=out:st=${stopAt.toFixed(2)}:d=0.15`}[v]`;
   const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);
   const mix = await runFfmpeg(["-y", "-i", beat, "-i", voice, "-filter_complex", `${bed};${vox};[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st=${Math.max(0, total - fade).toFixed(2)}:d=${fade}[o]`, "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "192k", out]);
   if (mix.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 4_000) throw new Error(`[combine] the mix failed: ${(mix.stderr || "").slice(-200)}`);
-  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${slid}s${lead ? `, brought in ${lead}s sooner` : ""}${semis ? `, moved ${semis > 0 ? "up" : "down"} ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"} into the beat's key (sits ${tune.gain} better)` : ""} · ${total.toFixed(1)}s${stopAt != null ? `, the voice ran past the end and stops after its last whole line at ${stopAt.toFixed(1)}s` : cut != null ? ", the voice ran past the end and goes out with the fade" : ""}${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
+  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${slid}s${lead ? `, brought in ${lead}s sooner` : ""}${tight.saved ? `, rests tightened by ${tight.saved}s` : ""}${semis ? `, moved ${semis > 0 ? "up" : "down"} ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"} into the beat's key (sits ${tune.gain} better)` : ""} · ${total.toFixed(1)}s${stopAt != null ? `, the voice ran past the end and stops after its last whole line at ${stopAt.toFixed(1)}s` : cut != null ? ", the voice ran past the end and goes out with the fade" : ""}${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
   return out;
 }
