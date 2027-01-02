@@ -80,7 +80,7 @@ test("song, then video: one switch, and the video's part is every control it had
   assert.ok(ui.includes('const songIn = songSource === "upload" ? !!filmSongUrl : songOpen;'), "theirs or ours");
   assert.ok(ui.includes('partNow !== "song" ? null'), "nothing of the video is held back in its own part");
   const video = ui.slice(ui.indexOf("  const roomMusic = "), ui.indexOf("  const songLinesNote"));
-  for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
+  for (const k of ["hv-mv-dress", "hv-mv-lyrics", "hv-mv-where", "hv-mv-cut", "hv-mv-props", "<LengthFoot shape={mvShape} engines={roomEngines} engineNote={t(\"The engine is the AI that films your video. 1080p is sharper and costs more.\")} t={t} />"]) assert.ok(video.includes(k), `${k}: asked for four times, never without it again`);
 });
 test("what is still needed is said before the button, and the button is locked until it is there", () => {
   const ui = read("app/routes/web.film.tsx"), at = ui.indexOf("hv-picked mk-need"), cta = ui.indexOf("onClick={makeRoomSong} disabled={!topic.trim()}");

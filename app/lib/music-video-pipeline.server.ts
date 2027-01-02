@@ -1814,7 +1814,10 @@ export async function generateMusicVideo(opts: {
     if (!fr.ride) fr.cam = camSaid((await movesReady)[i], shot.role === "perform", fr.frame) || fr.cam;
     // the film its still was shot on, held to the last frame (mv-film.ts)
     const film = filmMotion(_s.visual);
-    const same = k ? "Keep the SAME people identical" : "Keep the SAME person identical";
+    // WHAT THEY WEAR STAYS ON (the rap walk, 2027-01-02: his beanie was on in the first frame of the rooftop scene and gone a second
+    // later — the engine turned a hat into a haircut as he turned his head; three other scenes of the same video kept it). Said of
+    // the first frame, so it holds whatever the outfit is.
+    const same = `${k ? "Keep the SAME people identical" : "Keep the SAME person identical"}, wearing exactly what they wear in the first frame from hat to shoes — nothing taken off, put on or swapped`;
     const closeupSteady = !k && !fr.ride && /close-?up/i.test(shot.frame) ? " This is a TIGHT CLOSE-UP on the face: keep the head and camera almost perfectly still — only subtle, natural micro-motion — so the mouth stays crisp and the lip-sync reads cleanly; NO fast head turns or large moves." : "";
     // WHAT MOVES. A performance is the singer performing — the same in every scene. A CUT SCENE is told
     // what is happening in IT, in the scene's own words (momentLine), and the plain-sense rule for the

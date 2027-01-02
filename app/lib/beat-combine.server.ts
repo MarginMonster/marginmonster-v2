@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, KEY_GAIN, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
+import { aloneSinger, aloneVoice, BREAK_REACH, chromaOf, firstSound, KEY_GAIN, keyOf, keyShift, lastBreak, leadTrim, layPlan, loopPlan, tempoOf, voiceAsk, type Tempo } from "./beat-combine";
 import { beatFileOk } from "./beat-maker";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -87,7 +87,9 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   const semis = tune.by !== 0 && tune.gain >= KEY_GAIN ? tune.by : 0, pitch = Math.pow(2, semis / 12), speed = lay.ratio / pitch;
   const total = o.seconds, loop = loopPlan(bt, beatSeconds, total);
   // (the voice's beats are laid on the beat's; when the beat is played round from its first beat, that first beat is the start)
-  const shift = loop.loop ? layPlan({ bpm: bt.bpm, phase: 0 }, vt).shift : lay.shift;
+  const slid = loop.loop ? layPlan({ bpm: bt.bpm, phase: 0 }, vt).shift : lay.shift;
+  // THE FIRST WORD COMES IN WITHIN THE FIRST BAR (beat-combine.ts leadTrim): whole bars of a take's opening silence are taken off
+  const lead = leadTrim(firstSound(vx, SR) / lay.ratio + slid, bt.bpm), shift = Math.round((slid - lead) * 1000) / 1000;
   const bed = loop.loop
     ? `[0]aresample=44100,atrim=start=${loop.from}:end=${(loop.from + loop.length).toFixed(3)},asetpts=PTS-STARTPTS,aloop=loop=-1:size=${Math.round(loop.length * 44100)},atrim=0:${total.toFixed(2)},volume=0.9[b]`
     : `[0]aresample=44100,atrim=0:${total.toFixed(2)},volume=0.9[b]`;
@@ -100,6 +102,6 @@ export async function singOverBeat(o: { beatFile: string; lyrics: string; genre:
   const out = path.join(RENDERS(), `mvsong-cmb-${rid()}.mp3`);
   const mix = await runFfmpeg(["-y", "-i", beat, "-i", voice, "-filter_complex", `${bed};${vox};[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st=${Math.max(0, total - fade).toFixed(2)}:d=${fade}[o]`, "-map", "[o]", "-c:a", "libmp3lame", "-b:a", "192k", out]);
   if (mix.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 4_000) throw new Error(`[combine] the mix failed: ${(mix.stderr || "").slice(-200)}`);
-  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${shift}s${semis ? `, moved ${semis > 0 ? "up" : "down"} ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"} into the beat's key (sits ${tune.gain} better)` : ""} · ${total.toFixed(1)}s${stopAt != null ? `, the voice ran past the end and stops after its last whole line at ${stopAt.toFixed(1)}s` : cut != null ? ", the voice ran past the end and goes out with the fade" : ""}${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
+  console.log(`[combine] ${path.basename(o.beatFile)} ${bt.bpm} bpm${key.key ? `, ${key.key} (${key.sure})` : ""} · voice ${vt.bpm} bpm, stretched ${lay.ratio}, slid ${slid}s${lead ? `, brought in ${lead}s sooner` : ""}${semis ? `, moved ${semis > 0 ? "up" : "down"} ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"} into the beat's key (sits ${tune.gain} better)` : ""} · ${total.toFixed(1)}s${stopAt != null ? `, the voice ran past the end and stops after its last whole line at ${stopAt.toFixed(1)}s` : cut != null ? ", the voice ran past the end and goes out with the fade" : ""}${loop.loop ? `, the beat played round every ${loop.length}s` : ""}`);
   return out;
 }

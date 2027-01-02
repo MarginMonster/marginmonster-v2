@@ -282,7 +282,7 @@ const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for
 
 /** THE SHAPE AND THE ENGINE, IN THE LENGTH CARD (2026-12-23 — the owner: "Shape needs built into the length slider and removed from the
  *  top steps. Also I don't see engine selection options here?"): who films it, then how sharp — two small picks, never six cards. */
-export function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; t: T }) {
+export function LengthFoot({ shape, engines, engineNote, t }: { shape?: RoomShape | null; engines?: RoomEngines | null; /** what an engine is, in a sentence, where the room says it (a reviewer, 2027-01-02: three names nobody has heard and two numbers, with nothing saying what they are) */ engineNote?: string; t: T }) {
   const now = engines?.options.find((x) => x.key === engines.value) || null;
   const makers = engines ? [...new Set(engines.options.map((x) => x.maker))] : [];
   const sizes = now ? engines!.options.filter((x) => x.maker === now.maker).sort((a, b) => parseInt(a.res, 10) - parseInt(b.res, 10)) : [];
@@ -320,6 +320,7 @@ export function LengthFoot({ shape, engines, t }: { shape?: RoomShape | null; en
             ); })}
           </div>
           <p className="hv-lx-hint" aria-live="polite">{t(now.blurb)}</p>
+          {engineNote ? <p className="hv-lx-note">{engineNote}</p> : null}
         </div>
       ) : null}
     </>
@@ -347,9 +348,16 @@ const MUSIC_STEP = ["Tap to pick your artist", "Or leave it blank and we cast on
 const MUSIC_TIPS = [
   "Tap the figure on the stage to pick your artist. Leave it and we cast one.",
   "Type a hook or an idea and we write the rest. Or paste your whole song.",
-  "Music Video is your artist singing. Lyric Video is the words on screen.",
   "Hear your song first, free. Change it until you love it, then set up the video.",
 ];
+/** THE TIPS FOLLOW WHERE THEY ARE (a reviewer, 2027-01-02: the cat kept saying "Type a hook or an idea" after the song was sung,
+ *  beside the engine picker, and to somebody who had chosen "I have a song" — "the cat reads as decoration, not help"). */
+const MUSIC_TIPS_AT: Readonly<Record<string, readonly string[]>> = {
+  start: MUSIC_TIPS,
+  upload: [MUSIC_TIPS[0], "Is there a second voice on it? Add a feature on the stage to be its face."],
+  song: ["Read every line before it is sung. Tap the words to change any of them.", MUSIC_TIPS[2]],
+  video: ["Not sure? Leave these as they are. You can change any scene next.", "Your video uses this exact song. Next you see every scene, free."],
+};
 /** EVERY ROOM'S OWN TIPS (the owner, 2026-12-29: "Every Helpurr cat help boxes with information should be section specific
  *  with genuinely useful tips"): what makes THIS kind of film come out well, said in the room that makes it. Between the
  *  cast tip and the length tip; Horror and the music room keep their own lists. */
@@ -367,12 +375,14 @@ const ROOM_TIPS: Readonly<Record<string, readonly string[]>> = {
   anime: ["Say the big moment: a power waking up, a rooftop promise, a rival arriving.", "Describe your hero in a few words: hair, outfit, the one thing they carry."],
 };
 const TIP_NO_CAST = ["Pick a look first. Every card is a different one.", "Then type what happens. One sentence is enough."];
-function StudioTip({ calm, scary = true, casts = true, music = false, room = "", t }: { calm: boolean; scary?: boolean; /** the room's key: its own tips */ room?: string; /** the music room: its own tips */ music?: boolean; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
+function StudioTip({ calm, scary = true, casts = true, music = false, room = "", at = "", t }: { calm: boolean; scary?: boolean; /** the room's key: its own tips */ room?: string; /** the music room: its own tips */ music?: boolean; /** …and where in it they are: start, upload, song, video */ at?: string; /** somebody stands in the hall to be changed */ casts?: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
   const own = ROOM_TIPS[room];
-  const tips: readonly string[] = music ? MUSIC_TIPS : own ? [...(casts ? [STUDIO_TIPS[0]] : TIP_NO_CAST), ...own, STUDIO_TIPS[4]] : STUDIO_TIPS.map((s, i) => (!casts && i < 2 ? TIP_NO_CAST[i] : !scary && i === 1 ? TIP_ANY_ROOM : s));
+  const tips: readonly string[] = music ? MUSIC_TIPS_AT[at] || MUSIC_TIPS : own ? [...(casts ? [STUDIO_TIPS[0]] : TIP_NO_CAST), ...own, STUDIO_TIPS[4]] : STUDIO_TIPS.map((s, i) => (!casts && i < 2 ? TIP_NO_CAST[i] : !scary && i === 1 ? TIP_ANY_ROOM : s));
   const n = tips.length;
+  // (a new part of the room opens on its first tip)
+  useEffect(() => { setPage(0); }, [at]);
   useEffect(() => {
     if (calm) return;
     const turn = window.setInterval(() => setPage((p) => (p + 1) % n), 8000);
@@ -410,7 +420,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ partsBar, held, startNote, tipsAt, page, songStep, startLabel, words, spoken, engines, lockWay = false, gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** (v2) the engine an acted film is made on, picked in the length card */
   engines?: RoomEngines | null;
@@ -446,6 +456,7 @@ export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabe
   /** what Start says, when it is not a film it starts (the Music room's "Make my song") */
   startLabel?: string;
   /** what pressing Start does, where the room says it itself */ startNote?: string;
+  /** where in the Music room they are, for the cat's tips: start, upload, song, video */ tipsAt?: string;
   /** (v2) THE ROOM IN TWO PARTS, its switch under the heading (the Music room: Your song | Your video) */ partsBar?: ReactNode;
   /** (v2) WHAT STANDS IN PLACE OF THE STEPS AFTER THE SONG until there is one (the Music room — the owner, 2027-01-01: "get the song you want before progressing further to the rest") */ held?: ReactNode;
   /** A PAGE OF ITS OWN in place of the hall and its studio (the Music Video page — MusicPage.tsx): it is handed the house's own picker,
@@ -1440,7 +1451,7 @@ export function FilmHouse({ partsBar, held, startNote, page, songStep, startLabe
         {/* THE MUSIC ROOM'S TIPS STAND UNDER THE STAGE (the owner, 2027-01-02, of the cat above the song and video switch: "Helpurr cat
             looks broken here. Put him under the cast selector"). Drawn here, in v2's one place, and put under the stage by the sheet
             (MusicKit.tsx): a new child of the house itself would move every id React counts. */}
-        {room.kind === "music" && wing === "studio" ? <div className="fh-undertip"><StudioTip calm={calm} scary={false} casts={hallItems.length > 0} music room={room.key} t={t} /></div> : null}</> : null}
+        {room.kind === "music" && wing === "studio" ? <div className="fh-undertip"><StudioTip calm={calm} scary={false} casts={hallItems.length > 0} music room={room.key} at={tipsAt} t={t} /></div> : null}</> : null}
     </div>
   );
 }

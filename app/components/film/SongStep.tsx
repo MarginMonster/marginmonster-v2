@@ -115,11 +115,12 @@ export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; ti
 
 const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) => (s.caption || "").split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean);
 
-export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew, sheet }: {
+export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew, sheet, hasBeat }: {
   treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
   /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
   onMake: (change?: { beat?: string; words?: string; /** only the lines that changed, in their place */ patch?: boolean }) => void; onUse: () => void; using: boolean;
   /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
+  /** a beat of their own is under it: nothing is "designed" or "laid down", and the wait does not say so */ hasBeat?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
   /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
   sheet?: { deck: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string };
@@ -167,7 +168,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
     <section className={`sgs${room ? " is-room" : ""}`} aria-live="polite" aria-busy={writing || job.busy}>
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
       {waits ? <>
-        <WritersRoom t={t} writing at={writing ? 0 : secs} mode={writing ? "words" : newVoice ? "voice" : "song"} onWrite={() => onMake()} error={null} />
+        <WritersRoom t={t} writing at={writing ? 0 : secs} mode={writing ? "words" : newVoice ? "voice" : "song"} skip={hasBeat ? (writing ? [4] : newVoice ? [1, 2] : [0, 1, 2]) : undefined} onWrite={() => onMake()} error={null} />
         <p className="sgs-note">{t("You can leave this page. We keep going, and your song is right here when you come back.")}</p>
       </> : <>
       <h2>{ready ? t("Here's your song") : writing ? t("Writing your words") : job.busy ? t("Singing your song") : t("Your words are ready")}</h2>

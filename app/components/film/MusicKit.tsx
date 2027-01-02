@@ -152,8 +152,18 @@ export const MUSIC_KIT_CSS = `
 :root .fh.is-v2[data-room="music"] .fh-room .mk-cost{margin-top:16px;padding-top:14px;border-top:1px solid rgba(20,32,26,.09);font-size:14.5px;}
 :root .fh.is-v2[data-room="music"] .fh-room .mk-next{margin-top:14px;border-radius:16px;background:rgba(255,253,247,.6);}
 :root .fh.is-v2[data-room="music"] .fh-room .hv-picked{margin-top:16px;}
+/* ONE VOICE (a reviewer, 2027-01-02): every button here is sentence case, so the last one does not shout; the stage does not say
+   "Step 1" beside the switch's own 1; the line that repeated the pill above it is gone; what an engine is, said once */
+:root .fh.is-v2[data-room="music"] .fh-start-go{text-transform:none;letter-spacing:0;font-size:18px;}
+:root .fh.is-v2[data-room="music"] .hv-lx-h{text-transform:none;letter-spacing:0;font:700 15px/1.2 Poppins,system-ui,sans-serif;color:#14201A;}
+:root .fh.is-v2[data-room="music"] .hv-step1 b{text-transform:none;letter-spacing:0;font-size:13px;}
+:root .fh.is-v2[data-room="music"] .hv-step1 span{font-size:12px;}
+:root .fh.is-v2[data-room="music"] .fh-startbar .fh-sum{display:none;}
+:root .fh.is-v2[data-room="music"] .hv-lx-note{margin:6px 0 0;font:500 13px/1.45 Inter,system-ui,sans-serif;color:#4A554E;}
 @media(max-width:600px){
   .fh.is-v2 .mvp-tabs button{gap:9px;min-height:56px;padding:6px 9px;}.fh.is-v2 .mvp-tabs i{width:30px;height:30px;font-size:14px;}.fh.is-v2 .mvp-tabs b{font-size:15px;}.fh.is-v2 .mvp-tabs small{font-size:12px;}
+  /* (the switch never cuts its own words: only a song's name is held to one line) */
+  .fh.is-v2 .mvp-tabs small:not(.is-title){white-space:normal;overflow:visible;text-overflow:clip;}
   :root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.fh-sec,:root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.hv-sec-extras,:root .fh.is-v2[data-room="music"] .fh-room .fh-pane>.hv-sec-len{margin-top:12px;padding:16px 14px 18px;border-radius:18px;}
   :root .fh.is-v2[data-room="music"] .fh-room .hv-caps{gap:8px;}:root .fh.is-v2[data-room="music"] .fh-room .hv-mv-cut .hv-spots{grid-auto-flow:row;}
 }

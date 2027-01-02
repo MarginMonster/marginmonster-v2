@@ -9,7 +9,8 @@ const page = fs.readFileSync("app/routes/web.film.tsx", "utf8"), eng = fs.readFi
 
 test("one box: a hook or an idea is written into a song, a whole song pasted in is sung as typed", () => {
   assert.ok(page.includes('placeholder={t("Type a hook or an idea. Or paste your whole song.")} onChange={(e) => takeBox(e.target.value)}'));
-  assert.ok(page.includes(`t("Type a hook or an idea if you don't have a song, then tap Write the rest. You read every word before we sing.")`), "the hint, as he worded it");
+  // (his wording, kept to one line: the box and the button under it say the rest)
+  assert.ok(page.includes(`t("No song yet? Type a hook or an idea, then tap Write the rest.")`), "the hint, as he worded it");
   // the two-way switch is gone from the top: it shows only once there is a song's worth of lines to choose about
   assert.ok(!page.includes('t("Write them for me")}</b><small>{t("Say what it\'s about.'));
   assert.ok(page.includes('{boxLines >= 4 ? (<>') && page.includes('onClick={() => boxOwn(true)}><b>{t("Sing my words")}</b>') && page.includes('onClick={() => boxOwn(false)}><b>{t("Write the rest")}</b>'));

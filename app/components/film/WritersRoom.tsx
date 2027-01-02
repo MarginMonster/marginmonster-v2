@@ -22,6 +22,8 @@ export type WritersRoomIn = {
   scary?: boolean;
   /** A MUSIC VIDEO'S waits: its words, its song (in a voice the singer has never sung in: longer), its scenes */ mode?: WaitMode;
   /** the seconds already gone, where the page knows them (a song picked up again after the page was left) */ at?: number;
+  /** STEPS THAT ARE NOT HAPPENING THIS TIME, by their place in the list (a reviewer, 2027-01-02: with a beat of their own made, the wait
+   *  still ticked "Designing the beat", "Laying down the drums" — "it reads as if my beat is being replaced") */ skip?: readonly number[];
 };
 export type WaitMode = "words" | "song" | "voice" | "scenes";
 const SONG_STEPS = ["Setting the tempo", "Laying down the drums", "Bringing in the melody", "Recording the vocals", "Mixing it all together", "Playing it back loud"];
@@ -40,8 +42,9 @@ const FACT_STEPS = ["Reading every fact", "Finding the opening line", "Writing f
 const FACT_SAYS = ["I read every source, twice…", "Which one stops you scrolling…", "Reading it out loud as I write…", "One picture for every thought…", "If a source doesn't say it, it goes…"];
 const WRITE_SECONDS = 50, FACT_SECONDS = 30;
 
-export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts, scary = false, mode, at: gone = 0 }: WritersRoomIn) {
-  const w = mode ? WAITS[mode] : null;
+export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onWrite, error, facts, scary = false, mode, at: gone = 0, skip }: WritersRoomIn) {
+  const w0 = mode ? WAITS[mode] : null, keep = (xs: string[]) => (skip?.length ? xs.filter((_, i) => !skip.includes(i)) : xs);
+  const w = w0 ? { ...w0, steps: keep(w0.steps), says: keep(w0.says) } : null;
   const steps = w ? w.steps : facts ? FACT_STEPS : scary ? STEPS : STEPS.map((x, i) => (i === 4 ? "Building the big moment" : x)), says = w ? w.says : facts ? FACT_SAYS : scary ? SAYS : SAYS.map((x, i) => (i === 4 ? "Now the part you'll remember…" : x)), usual = w ? w.secs : facts ? FACT_SECONDS : WRITE_SECONDS;
   const [ticks, setTicks] = useState(0);
   useEffect(() => {

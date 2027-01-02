@@ -86,7 +86,7 @@ export type FilmHero = {
  * The tints are the ones the page already has (t-film, t-kids, t-horror, t-mv, t-kmv, t-moral): a new genre
  * borrows the nearest, and a tint of its own is one class to add on the page. */
 export const FILM_HEROES: FilmHero[] = [
-  { id: "musicvideo", tmpl: "musicvideo", told: null, media: "musicvideo", card: "Music Video", name: "Music Video", kick: "Your artist sings on camera", meta: "up to 2 min", tint: "t-mv" },
+  { id: "musicvideo", tmpl: "musicvideo", told: null, media: "musicvideo", card: "Music Video", name: "Music Video", kick: "Your artist sings on camera", meta: "", tint: "t-mv" },
   { id: "kidsmusicvideo", tmpl: "kidsmusicvideo", told: null, media: "kidsmusicvideo", card: "Kids Music Video", name: "Kids Music Video", kick: "A sing-along for little ones", meta: "about 20 sec", tint: "t-kmv" },
   { id: "shortstory", tmpl: "testmovie", told: "narrated", media: "shortstory", card: "Drama", name: "Drama Story", kick: "A choice that costs", meta: "narrated in minutes", tint: "t-film" },
   { id: "testmovie", tmpl: "testmovie", told: "acted", media: "testmovie", card: "Drama", name: "Drama Film", kick: "A hard choice, scripted and acted out", meta: "", tint: "t-film" },

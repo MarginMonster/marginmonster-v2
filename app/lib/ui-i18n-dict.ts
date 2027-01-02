@@ -9,6 +9,17 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Draw my scenes": "Dibujar mis escenas",
+  "Singing": "Canta",
+  "No singing": "Sin cantar",
+  "Every scene of your video. Tap anything to change it.": "Cada escena de tu video. Toca lo que quieras cambiar.",
+  "The engine is the AI that films your video. 1080p is sharper and costs more.": "El motor es la IA que filma tu video. 1080p es más nítido y cuesta más.",
+  "How fast do the scenes change?": "¿Qué tan rápido cambian las escenas?",
+  "Upload it. We build the video around it.": "Súbela. Creamos el video a su alrededor.",
+  "No song yet? Type a hook or an idea, then tap Write the rest.": "¿Aún sin canción? Escribe un estribillo o una idea y toca Escribe el resto.",
+  "Read every line before it is sung. Tap the words to change any of them.": "Lee cada línea antes de que se cante. Toca la letra para cambiar lo que quieras.",
+  "Not sure? Leave these as they are. You can change any scene next.": "¿No lo tienes claro? Déjalo como está. Podrás cambiar cualquier escena después.",
+  "Your video lands there": "Tu video llega allí",
   "Type a hook or an idea and we write the rest. Or paste your whole song.": "Escribe un gancho o una idea y escribimos el resto. O pega tu canción entera.",
   "Type a hook or an idea. Or paste your whole song.": "Escribe un gancho o una idea. O pega tu canción entera.",
   "Sing my words": "Canta mis palabras",
@@ -5715,6 +5726,17 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Draw my scenes": "Dessiner mes scènes",
+  "Singing": "Chante",
+  "No singing": "Sans chant",
+  "Every scene of your video. Tap anything to change it.": "Chaque scène de votre vidéo. Touchez ce que vous voulez changer.",
+  "The engine is the AI that films your video. 1080p is sharper and costs more.": "Le moteur est l'IA qui filme votre vidéo. Le 1080p est plus net et coûte plus cher.",
+  "How fast do the scenes change?": "À quelle vitesse les scènes changent-elles ?",
+  "Upload it. We build the video around it.": "Importez-la. Nous construisons la vidéo autour d'elle.",
+  "No song yet? Type a hook or an idea, then tap Write the rest.": "Pas encore de chanson ? Tapez un refrain ou une idée, puis touchez Écrire la suite.",
+  "Read every line before it is sung. Tap the words to change any of them.": "Lisez chaque ligne avant qu'elle soit chantée. Touchez les paroles pour en changer.",
+  "Not sure? Leave these as they are. You can change any scene next.": "Pas sûr ? Laissez tel quel. Vous pourrez changer chaque scène ensuite.",
+  "Your video lands there": "Votre vidéo arrive là-bas",
   "Type a hook or an idea and we write the rest. Or paste your whole song.": "Écrivez un refrain ou une idée et nous écrivons la suite. Ou collez toute votre chanson.",
   "Type a hook or an idea. Or paste your whole song.": "Écrivez un refrain ou une idée. Ou collez toute votre chanson.",
   "Sing my words": "Chantez mes mots",
@@ -11404,6 +11426,17 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Draw my scenes": "Meine Szenen zeichnen",
+  "Singing": "Singt",
+  "No singing": "Kein Gesang",
+  "Every scene of your video. Tap anything to change it.": "Jede Szene deines Videos. Tippe an, was du ändern willst.",
+  "The engine is the AI that films your video. 1080p is sharper and costs more.": "Die Engine ist die KI, die dein Video filmt. 1080p ist schärfer und kostet mehr.",
+  "How fast do the scenes change?": "Wie schnell wechseln die Szenen?",
+  "Upload it. We build the video around it.": "Lade ihn hoch. Wir bauen das Video darum herum.",
+  "No song yet? Type a hook or an idea, then tap Write the rest.": "Noch kein Song? Tippe eine Hook oder eine Idee ein und dann auf Schreib den Rest.",
+  "Read every line before it is sung. Tap the words to change any of them.": "Lies jede Zeile, bevor sie gesungen wird. Tippe auf den Text, um etwas zu ändern.",
+  "Not sure? Leave these as they are. You can change any scene next.": "Unsicher? Lass es so. Danach kannst du jede Szene ändern.",
+  "Your video lands there": "Dein Video landet dort",
   "Type a hook or an idea and we write the rest. Or paste your whole song.": "Schreib eine Hook oder Idee und wir schreiben den Rest. Oder füge deinen ganzen Song ein.",
   "Type a hook or an idea. Or paste your whole song.": "Schreib eine Hook oder eine Idee. Oder füge deinen ganzen Song ein.",
   "Sing my words": "Sing meine Worte",
@@ -17105,6 +17138,17 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Draw my scenes": "绘制我的场景",
+  "Singing": "演唱",
+  "No singing": "不演唱",
+  "Every scene of your video. Tap anything to change it.": "你视频的每个场景。点按任意内容即可修改。",
+  "The engine is the AI that films your video. 1080p is sharper and costs more.": "引擎就是拍摄你视频的 AI。1080p 更清晰，价格也更高。",
+  "How fast do the scenes change?": "场景切换有多快？",
+  "Upload it. We build the video around it.": "上传它。我们围绕它制作视频。",
+  "No song yet? Type a hook or an idea, then tap Write the rest.": "还没有歌？输入一句副歌或一个想法，然后点按“帮我写完”。",
+  "Read every line before it is sung. Tap the words to change any of them.": "演唱前先读一遍每一句。点按歌词即可修改。",
+  "Not sure? Leave these as they are. You can change any scene next.": "拿不准？保持现状就好。接下来你可以修改任何场景。",
+  "Your video lands there": "你的视频会出现在那里",
   "Type a hook or an idea and we write the rest. Or paste your whole song.": "输入一句副歌或想法，其余我们来写。也可以粘贴整首歌。",
   "Type a hook or an idea. Or paste your whole song.": "输入一句副歌或一个想法，或粘贴整首歌。",
   "Sing my words": "唱我的词",
@@ -22854,6 +22898,17 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Draw my scenes": "میرے مناظر بنائیں",
+  "Singing": "گانا ہے",
+  "No singing": "گانا نہیں",
+  "Every scene of your video. Tap anything to change it.": "آپ کی ویڈیو کا ہر منظر۔ جو بدلنا ہو اس پر ٹیپ کریں۔",
+  "The engine is the AI that films your video. 1080p is sharper and costs more.": "انجن وہ اے آئی ہے جو آپ کی ویڈیو فلماتا ہے۔ 1080p زیادہ صاف ہے اور مہنگا بھی۔",
+  "How fast do the scenes change?": "مناظر کتنی تیزی سے بدلیں؟",
+  "Upload it. We build the video around it.": "اسے اپ لوڈ کریں۔ ہم ویڈیو اسی کے گرد بناتے ہیں۔",
+  "No song yet? Type a hook or an idea, then tap Write the rest.": "ابھی گانا نہیں؟ کوئی ہُک یا خیال لکھیں، پھر «باقی لکھ دیں» پر ٹیپ کریں۔",
+  "Read every line before it is sung. Tap the words to change any of them.": "گائے جانے سے پہلے ہر سطر پڑھیں۔ کچھ بدلنا ہو تو بول پر ٹیپ کریں۔",
+  "Not sure? Leave these as they are. You can change any scene next.": "یقین نہیں؟ انہیں ایسے ہی رہنے دیں۔ اگلے قدم پر کوئی بھی منظر بدل سکتے ہیں۔",
+  "Your video lands there": "آپ کی ویڈیو وہیں پہنچے گی",
   "Type a hook or an idea and we write the rest. Or paste your whole song.": "ہُک یا آئیڈیا لکھیں، باقی ہم لکھ دیں گے۔ یا اپنا پورا گانا پیسٹ کریں۔",
   "Type a hook or an idea. Or paste your whole song.": "ہُک یا آئیڈیا لکھیں، یا اپنا پورا گانا پیسٹ کریں۔",
   "Sing my words": "میرے الفاظ گائیں",

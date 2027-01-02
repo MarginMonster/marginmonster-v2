@@ -74,9 +74,9 @@ export function LyricSheet({ title, words, onWords, note, onRewrite, deck, deckH
         <button type="button" onClick={() => onRewrite(say.trim())}>{t("Write")}</button>
       </div> : null}
     </div>
-    {deck ? <><h3 className="mk-h3">{deckHint ? t("Now make your beat") : t("Now pick the beat")} <small>{deckHint || t("Tap one to hear it")}</small></h3>{deck}</> : null}
+    {deck ? <><h3 className="mk-h3">{deckHint ? t("Now make your beat") : t("Now pick the beat")} {deckHint ? null : <small>{t("Tap one to hear it")}</small>}</h3>{deck}</> : null}
     {error ? <p className="sgs-err" role="alert">{t(error)}</p> : null}
     {none ? <p className="sgs-err" role="status">{t("Still needed:")} {t("Your lyrics")}</p> : null}
-    <button type="button" className="mk-make" disabled={none} onClick={onSing}><Ico n={none ? "lock" : "music"} size={20} /><span><b>{singLabel || t("Sing it")}</b>{none ? null : <small>{t("Free. Hear it right here in a couple of minutes.")}</small>}</span></button>
+    <button type="button" className="mk-make" disabled={none} onClick={onSing}><Ico n={none ? "lock" : "music"} size={20} /><span><b>{singLabel || t("Make my song")}</b>{none ? null : <small>{t("Free. Hear it right here in a couple of minutes.")}</small>}</span></button>
   </>);
 }

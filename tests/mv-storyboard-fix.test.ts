@@ -26,9 +26,19 @@ test("EDIT THIS SCENE: the card's props button is gone; a change said in words i
   assert.ok(at > 0 && !/spend|charge|debit/i.test(body), "free, like a re-roll");
 });
 
+test("WHAT THEY WEAR STAYS ON: a beanie that was on in the first frame of a scene was gone a second later", () => {
+  const pipe = fs.readFileSync("app/lib/music-video-pipeline.server.ts", "utf8");
+  assert.match(pipe, /wearing exactly what they wear in the first frame from hat to shoes — nothing taken off, put on or swapped/);
+  // …in every kind of shot: a performance with gestures, a performance without, and a cut scene
+  assert.equal(pipe.split(" ${same}; photoreal, real speed and real weight, true colors.").length - 1, 3);
+});
+
 test("THE MAKING SCREEN: sent, the page becomes it — Helpurr walking, and three ways on", () => {
   assert.ok(page.includes("if (actionData?.ok && tmpl?.lipSyncSinger) setMakingOpen(true);"));
   assert.ok(page.includes("{makingOpen ? <MakingScreen title="));
+  // (the first real one covered the storyboard, not the window: the storyboard's moving box had caught its fixed child)
+  assert.ok(making.includes("return typeof document === \"undefined\" ? node : createPortal(node, document.body);"), "drawn on the page itself, where no ancestor can catch it");
+  assert.ok(making.includes('root.style.overflow = "hidden";') && making.includes("root.style.overflow = was;"), "the page behind does not scroll under it, and scrolls again after");
   for (const href of ['href="/web/archive"', 'href="/web/film?room=music"', 'href="/web"']) assert.ok(making.includes(href), href);
   assert.ok(making.includes("<HelpurrBar pct={pct} />"));
   assert.ok(making.includes('t("Back to my scenes")'), "the scenes are one tap away");

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
+import { aloneSinger, aloneVoice, beatLineSeconds, beatLineSyllables, beatLines, beatPlan, chromaOf, firstSound, leadTrim, keyOf, keyShift, lastBreak, layPlan, loopPlan, tempoOf, voiceAsk } from "../app/lib/beat-combine.ts";
 
 const SR = 11025;
 /** a kick every beat (and a bass note under it), `seconds` long, the first one at `phase` */
@@ -130,6 +130,27 @@ test("THE BASS TELLS A LONE VOICE FROM A BACKED ONE: two clean live takes read -
   assert.ok(!b.alone && b.low > 0.3, "a bass under it is a backing");
   const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
   assert.ok(srv.includes("if (a.alone || a.low < least) { voice = file; voiceUrl = url; least = a.low; }"), "the cleanest take is the one kept");
+});
+
+test("THE FIRST WORD COMES IN WITHIN THE FIRST BAR: the fourth live song opened with 3.7 s of beat before a word", () => {
+  const SRL = 11025, x = new Float32Array(SRL * 8);
+  for (let i = Math.round(SRL * 3.61); i < x.length; i++) x[i] = Math.sin(2 * Math.PI * 300 * i / SRL) * 0.3;
+  for (let i = 0; i < x.length; i++) x[i] += Math.sin(i * 7.77) * 0.0008;
+  assert.ok(Math.abs(firstSound(x, SRL) - 3.61) < 0.05, "the room's hiss before it is not a sound");
+  assert.equal(firstSound(new Float32Array(SRL), SRL), 0);
+  // at 140 bpm a bar is 1.714 s: two whole bars come off, and the word lands a quarter of a second in
+  assert.equal(leadTrim(3.67, 140), 3.429);
+  assert.equal(leadTrim(1.6, 140), 0, "a word already inside the first bar is left where it is");
+  assert.equal(leadTrim(0.05, 140), 0);
+  // a slow beat's bar is too long a wait: half bars
+  assert.equal(leadTrim(2.0, 70), 1.714);
+  for (const bpm of [60, 75, 93, 118, 140, 170]) for (const land of [0, 0.4, 1.3, 2.9, 5.5, 9]) {
+    const t = leadTrim(land, bpm), left = land - t;
+    assert.ok(left >= Math.min(land, 0.09) && left <= 2.55, `${land}s at ${bpm} bpm leaves the first word at ${left.toFixed(2)}s`);
+    const beat = 60 / bpm; assert.ok(Math.abs(t / beat - Math.round(t / beat)) < 0.01, "whole beats: every word stays on the beat");
+  }
+  const srv = fs.readFileSync("app/lib/beat-combine.server.ts", "utf8");
+  assert.ok(srv.includes("const lead = leadTrim(firstSound(vx, SR) / lay.ratio + slid, bt.bpm), shift = Math.round((slid - lead) * 1000) / 1000;"));
 });
 
 test("a breath far from the end is not where the voice stops: its last line goes out with the fade instead", () => {

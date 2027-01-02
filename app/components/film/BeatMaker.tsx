@@ -201,7 +201,7 @@ export function BeatMaker({ genre, genreLabel, style, value, note, onChange, t }
           </div>
           {take.name && (!name.trim() || name.trim() === take.name) ? <small className="bm-saved">{t("“{name}” is in your Archive, under Music.", { name: take.name })}</small> : null}
           <label className="bm-nh" htmlFor="bm-say">{t("Edit this beat")}</label>
-          <input id="bm-say" className="bm-say" value={say} maxLength={BEAT_SAY_MAX} placeholder={t("Say what to change: heavier drums, less piano, add claps")} onChange={(e) => setSay(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void change(); } }} />
+          <textarea id="bm-say" className="bm-say" rows={2} value={say} maxLength={BEAT_SAY_MAX} placeholder={t("Say what to change: heavier drums, less piano, add claps")} onChange={(e) => setSay(e.target.value.replace(/[\r\n]+/g, " "))} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void change(); } }} />
           <div className="bm-fix" role="group" aria-label={t("Edit this beat")}>
             {BEAT_OPS.map((o) => <button type="button" key={o} data-op={o} aria-pressed={ops.includes(o)} onClick={() => tap(o)}>{t(OP_LABEL[o])}</button>)}
           </div>
@@ -256,7 +256,9 @@ export const BEAT_MAKER_CSS = `${HELPURR_CSS}
 :root .bm .bm-hear{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border-radius:99px;background:#14201A;color:#FFFDF7;font:700 12.5px Poppins,system-ui,sans-serif;}
 :root .bm .bm-hear[aria-pressed=true]{background:#F5C518;color:#14201A;}
 :root .bm .bm-own,:root .bm .bm-say{display:block;width:100%;box-sizing:border-box;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;color:#14201A;font:500 15.5px Inter,system-ui,sans-serif;}
+:root .bm textarea.bm-say{min-height:0;padding:12px 14px;line-height:1.4;resize:none;font-family:Inter,system-ui,sans-serif;}
 :root .bm .bm-own::placeholder,:root .bm .bm-say::placeholder{color:#5B675F;opacity:1;}
+@media(max-width:600px){:root .bm .bm-save{flex-wrap:wrap;}:root .bm .bm-save input,:root .bm .bm-save button{flex:1 1 100%;justify-content:center;}}
 :root .bm .bm-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:14px;padding:8px 14px;border-radius:16px;background:#14201A;color:#FFFDF7;font:700 16px/1.25 Poppins,system-ui,sans-serif;text-align:center;box-shadow:0 12px 24px -16px rgba(20,32,26,.9);}
 :root .bm .bm-wait{margin-top:14px;padding:10px 16px 14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;text-align:center;}
 :root .bm .bm-wait b{display:block;margin-top:6px;font:700 15px Poppins,system-ui,sans-serif;color:#14201A;}

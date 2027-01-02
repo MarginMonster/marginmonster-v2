@@ -448,7 +448,7 @@ export function HallCast({ bySlot, items, monster = null, calm, onOpen, xs, word
           in the step labels' own hand — the green step number, small caps — and, dimmer, what comes after it */}
       {n && !looking ? (
         <p className="hv-step1">
-          <b><i>{t("Step 1")}</i> · {words ? t(words[0]) : t("Tap an avatar to change your cast")}</b>
+          {words ? <b>{t(words[0])}</b> : <b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b>}
           <span>{words ? t(words[1]) : t("They star in your story. We create anyone else it needs.")}</span>
         </p>
       ) : null}

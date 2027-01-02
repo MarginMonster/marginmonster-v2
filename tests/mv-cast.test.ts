@@ -542,7 +542,9 @@ test("the music video's setup ends in ONE button: it makes the scenes, then it r
   // (2027-01-01: after the Music room, two plain choices: the set-up, or the same scenes drawn again)
   assert.ok(card.includes(") : seeds ? makeBtn() : (<>") && card.includes("{seeds && mvTidy && fromRoom === \"music\" ? ("));
   assert.equal((card.split("className=\"mm-go\"").length - 1) + (card.split("className={`mm-go${").length - 1), 2, "one or the other, never both");
-  assert.ok(card.includes("{t(\"Free — you see and edit every scene before anything is rendered.\")}"));
+  // (one verb per thing, 2027-01-02: scenes are drawn, the video is made — never "rendered")
+  assert.ok(card.includes("{t(\"Free. See every scene before you make the video\")}"));
+  assert.ok(!/Render these scenes|Rendering — it lands|Est\. render time|renders in about/.test(card), "the one word nobody knew is off the music video's buttons");
 });
 
 test("who sings a scene is picked on that person's own row — staged, like everything else in the editor", () => {
@@ -744,7 +746,8 @@ test("the Render button says it worked — and the same storyboard is not sent t
   // …and the button stays "Rendering" for exactly that storyboard: change anything and it is live again
   assert.ok(ui.includes("const alreadySent = !!renderSig && sentSig === renderSig;"));
   assert.ok(ui.includes("<button type=\"submit\" className={`mm-go${alreadySent ? \" is-sent\" : \"\"}`} disabled={!canGo || alreadySent}>"));
-  assert.ok(ui.includes(": alreadySent ? <><Ico n=\"check\" size={17} /> {t(\"Rendering — it lands in your Archive\")}</>"));
+  assert.ok(ui.includes(": alreadySent ? <><Ico n=\"check\" size={17} /> {t(\"Your video is being made\")}</>"));
+  assert.ok(ui.includes("{cost > 0 ? <>{t(\"Make my video\")} · {t(\"{n} tokens\", { n: cost })}</> : t(\"Make my video\")}"), "the button that makes the video says so");
   // the same rule, run
   const sent = (sig: string, sentSig: string) => !!sig && sentSig === sig;
   assert.equal(sent("a", ""), false, "nothing sent yet");
@@ -753,7 +756,7 @@ test("the Render button says it worked — and the same storyboard is not sent t
   assert.equal(sent("", ""), false, "no storyboard, nothing to say");
   // the line under it names the tab the video lands in, and does not promise "a few minutes"
   assert.ok(!ui.includes("land in your Gallery"), "the tab is called Archive");
-  assert.ok(ui.includes("t(\"Rolling! Your video is rendering — it'll land in your Archive when it's done. You can keep working.\")"));
+  assert.ok(ui.includes("t(\"You don't have to wait here. It lands in your Archive when it's ready.\")"));
   assert.ok(ui.includes("<RenderRoom t={t}"), "the film rolling, alive (RenderRoom.tsx, the owner 12-17)");
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const k of ["Rendering — it lands in your Archive", "Rolling! Your video is rendering — it'll land in your Archive when it's done. You can keep working.", "Rolling! Your film is rendering — it'll land in your Archive when it's done. You can keep working."]) {
@@ -766,7 +769,9 @@ test("the storyboard on a phone: the note names the real button, the edit button
   const ui = read("app", "routes", "web.film.tsx");
   // the note above it ended "Happy with it? Hit Generate." — the button says "Render these scenes"
   assert.ok(!ui.includes("Hit Generate."));
-  assert.ok(ui.includes("t(\"Here's your video, shot by shot. Tap any line to change it. A green Performance is sung to camera; a purple Cut scene breaks to props or scenery with no singing (tap the pill to switch).\")"));
+  // (a reviewer, 2027-01-02: it opened with a 36-word lesson on two invented terms, a colour code and props this room no longer has)
+  assert.ok(ui.includes("t(\"Every scene of your video. Tap anything to change it.\")"));
+  assert.ok(ui.includes("{perform ? t(\"Singing\") : t(\"No singing\")}") && !ui.includes("t(\"Cut scene\")") && !ui.includes("b-roll, no singing"), "the two pills need no lesson");
   // the people and the two edit buttons sit at the bottom of every card, in line across a row
   assert.ok(ui.includes(".mm-sb-list.is-mv .mm-sc-bd{flex:1 1 auto;}") && ui.includes(".mm-sb-list.is-mv .mm-sc-chips{margin-top:auto;padding-top:2px;}"));
   // whoever leads keeps their name; on a phone the people beside them are their faces — the name is

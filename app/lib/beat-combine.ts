@@ -139,6 +139,24 @@ export const beatPlan = (seconds: number, bpm: number): { lines: number; /** the
 };
 export const beatLines = (seconds: number, bpm: number): number => beatPlan(seconds, bpm).lines;
 
+/** WHEN A TAKE FIRST MAKES A SOUND, in seconds: the first sixty-thousandths within 30 dB of its loudest. 0 when it never does. */
+export function firstSound(x: Float32Array, sr: number): number {
+  const HOP = Math.max(1, Math.round(sr * 0.02)), e: number[] = []; let peak = 0;
+  for (let f = 0; f + HOP <= x.length; f += HOP) { let s = 0; for (let i = f; i < f + HOP; i++) s += x[i] * x[i]; e.push(s / HOP); if (s / HOP > peak) peak = s / HOP; }
+  const floor = peak * 1e-3;
+  for (let f = 0; f + 2 < e.length; f++) if (e[f] > floor && e[f + 1] > floor && e[f + 2] > floor) return Math.round((f * HOP / sr) * 1000) / 1000;
+  return 0;
+}
+/** THE FIRST WORD COMES IN WITHIN THE FIRST BAR. A take can open with seconds of nothing (the fourth live song: its first word
+ *  landed 3.7 s in, on a 20-second song whose voice then ran to the very end). Whole bars of that silence are taken off — whole
+ *  bars, so every word stays on the beat it was sung to; half bars on a slow beat, whose bar is longer than a wait should be.
+ *  `land`: where the first sound would fall in the song. Returns the seconds to bring the voice forward by. */
+export function leadTrim(land: number, bpm: number): number {
+  let unit = 240 / Math.min(220, Math.max(44, bpm)); if (unit > 2.4) unit /= 2;
+  const n = Math.floor((land - 0.1) / unit);
+  return n > 0 ? Math.round(n * unit * 1000) / 1000 : 0;
+}
+
 /** WHERE THE VOICE STOPS WHEN IT WOULD RUN PAST THE END: after its last finished line before `by` seconds — the last breath (a
  *  quiet tenth of a second) before it. null: the voice is already over by then, nothing is cut. */
 export function lastBreak(x: Float32Array, sr: number, by: number): number | null {
