@@ -64,7 +64,10 @@ export function MakingScreen({ title, eta, minutes = 12, ready = "", failed = fa
             ? <button type="button" className="mkg-btn is-main" onClick={onBack}><Ico n="film" size={19} /><span><b>{t("Back to my scenes")}</b><small>{t("Make it again from there")}</small></span></button>
             : <a ref={main} className="mkg-btn is-main" href="/web/archive"><Ico n="film" size={19} /><span><b>{t("Go to my Archive")}</b><small>{ready ? t("Share, download or edit it") : t("Your video lands there")}</small></span></a>}
           <a className="mkg-btn" href="/web/film?room=music"><Ico n="music" size={19} /><span><b>{t("Make another video")}</b><small>{t("A new song, a new look")}</small></span></a>
-          <a className="mkg-btn" href="/web"><Ico n="rocket" size={19} /><span><b>{t("Explore EasyMode")}</b><small>{t("Movies, ads, your cast")}</small></span></a>
+          {/* (the video is here: the third way on is to take it with them — "would be better if I could save it right now", the R&B walk) */}
+          {ready
+            ? <a className="mkg-btn" href={ready} download><Ico n="download" size={19} /><span><b>{t("Download")}</b><small>{t("Save the video to this device")}</small></span></a>
+            : <a className="mkg-btn" href="/web"><Ico n="rocket" size={19} /><span><b>{t("Explore EasyMode")}</b><small>{t("Movies, ads, your cast")}</small></span></a>}
         </div>
         {failed ? null : <button type="button" className="mkg-back" onClick={onBack}>{t("Back to my scenes")}</button>}
       </div>

@@ -4944,6 +4944,15 @@ export default function FilmStudio() {
     window.setTimeout(() => document.querySelector(".hv-sec-song")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }), 150);
   };
   const newRoomSong = () => { setSongYes(""); setSeeds(null); setTreatment(null); keepRoomSong(null); setMvStyle(""); setMvSound(""); setBeatOpen(false); };
+  // A BEAT THEY MADE IS CHANGED IN THE BEAT CREATOR, on the recording itself, and never in words to a producer (told in words, the
+  // song came back over another beat: the country walk, 2027-01-02). "Change the beat" on their song goes back to the lyrics with
+  // the creator under them, the words as they stand; the song they had stays in their Archive.
+  const backToBeat = () => {
+    if (!treatment || songJob.busy) return;
+    songJob.clear(); setSongOf(null); setSongYes(""); setSeeds(null);
+    keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment });
+    setBeatOpen(true); goPart("song");
+  };
   const useRoomSong = () => {
     if (!songJob.song) return;
     setSongYes(songJob.song.id);
@@ -7213,7 +7222,7 @@ export default function FilmStudio() {
   const roomSong = studioV2On && mvStage ? (partNow === "video" ? mvSongBar : roomSongOn || roomSongMade ? (<>
     {/* (the strip that brings this sheet is not up while a song is) */}
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
-    <SongStep room hasBeat={!!beatToSing} treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
+    <SongStep room hasBeat={!!beatToSing} onBeat={beatToSing ? backToBeat : undefined} treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
       onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
       sheet={{ deck: mvDeckNode, ...(d.leanAdmin ? { hint: t("Tap what you want to hear") } : {}), onSing: singWords, onRewrite: wordsAgain, ...(beatToSing ? { sing: t("Combine vocals and beat") } : {}), ...(beatBusy ? { wait: t(beatBusy === "edit" ? "Changing your beat…" : "Making your beat…") } : {}), ...(singVoice && artistPick ? { singNote: t("Free. Hear it before you make the video") } : {}), error: treatmentFetcher.data?.error || "", ...(beatRow ? { fold: beatRow } : {}) }} />
   </>) : <>

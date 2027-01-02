@@ -356,6 +356,8 @@ export function sungFilmMinutes(scenes: number, o: { /** a lip-synced music vide
     // minutes on Wan 3.0, Kling 4 and Seedance 2.5 alike, where this said 7–15. Longer videos keep the older, slower measure
     // until they are timed again.
     if (half && n <= 4) return [3, 7];
+    // (ONE ten-second scene is one clip as well: 6.4 minutes on Kling 4 where this said 12–18 — the country walk, 2027-01-02)
+    if (!half && n <= 1) return [3, 7];
     return [Math.round((half ? 4 : 5) + waves * (half ? 3 : 7)), Math.round((half ? 6 : 8) + waves * (half ? 4.5 : 10))];
   }
   return [Math.round(4 + n * 1.2), Math.round(7 + n * 2)];

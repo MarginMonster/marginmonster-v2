@@ -198,3 +198,20 @@ test("THE REVIEW'S FINAL SPEC (three plans, two judges): the stragglers join the
   // the storyboard's plan sentence has its way forward
   assert.ok(ui.includes("{t(\"Pick a plan on the Dashboard first — film runs on tokens.\")} <a href=\"/web#plans\">{t(\"See plans\")}</a></p>}"));
 });
+
+test("A SONG OVER THEIR OWN BEAT: 'Change the beat' goes back to the beat creator, and the finished video is taken from the screen it lands on", () => {
+  const page = fs.readFileSync("app/routes/web.film.tsx", "utf8");
+  assert.ok(page.includes("const backToBeat = () => {"), "the page has the way back");
+  assert.ok(page.includes('keepRoomSong({ state: "written", where: keptSong.current?.where || roomWhere, setup: JSON.parse(songSetup()), ask: songAsk, treatment });\n    setBeatOpen(true); goPart("song");'), "the words stand as written, the creator is open, the song's part is shown");
+  assert.ok(page.includes("onBeat={beatToSing ? backToBeat : undefined}"), "only with a beat of their own");
+  const step = fs.readFileSync("app/components/film/SongStep.tsx", "utf8");
+  assert.equal(step.split('onClick={() => (onBeat ? onBeat() : setEdit("beat"))}').length - 1, 2, "both Change the beat buttons take it");
+  const making = fs.readFileSync("app/components/film/MakingScreen.tsx", "utf8");
+  assert.ok(making.includes('? <a className="mkg-btn" href={ready} download>'), "Download stands where the video lands");
+});
+
+test("ONE TEN-SECOND SCENE IS SAID AS IT IS TIMED: 3–7 minutes, not 12–18 (the country walk: 6.4 minutes on Kling 4)", async () => {
+  const { sungFilmMinutes } = await import("../app/lib/film-length.ts");
+  assert.deepEqual(sungFilmMinutes(1, { lipSync: true, sceneSec: 10 }), [3, 7]);
+  assert.deepEqual(sungFilmMinutes(6, { lipSync: true, sceneSec: 10 }), [19, 28], "longer ones keep their measure until they are timed");
+});

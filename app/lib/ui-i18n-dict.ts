@@ -9,6 +9,7 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Save the video to this device": "Guarda el video en este dispositivo",
   "1 line": "1 línea",
   "Make it again from there": "Hazlo de nuevo desde ahí",
   "Your video is ready": "Tu video está listo",
@@ -5742,6 +5743,7 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Save the video to this device": "Enregistre la vidéo sur cet appareil",
   "1 line": "1 ligne",
   "Make it again from there": "Relancez-la depuis là",
   "Your video is ready": "Votre vidéo est prête",
@@ -11458,6 +11460,7 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Save the video to this device": "Speichere das Video auf diesem Gerät",
   "1 line": "1 Zeile",
   "Make it again from there": "Mach es von dort noch einmal",
   "Your video is ready": "Dein Video ist fertig",
@@ -17186,6 +17189,7 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Save the video to this device": "把视频保存到此设备",
   "1 line": "1 行",
   "Make it again from there": "从那里再做一次",
   "Your video is ready": "你的视频做好了",
@@ -22962,6 +22966,7 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Save the video to this device": "ویڈیو اس ڈیوائس میں محفوظ کریں",
   "1 line": "1 سطر",
   "Make it again from there": "وہاں سے دوبارہ بنائیں",
   "Your video is ready": "آپ کی ویڈیو تیار ہے",

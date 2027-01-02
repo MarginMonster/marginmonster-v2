@@ -115,12 +115,13 @@ export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; ti
 
 const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) => (s.caption || "").split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean);
 
-export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew, sheet, hasBeat }: {
+export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew, sheet, hasBeat, onBeat }: {
   treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
   /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
   onMake: (change?: { beat?: string; words?: string; /** only the lines that changed, in their place */ patch?: boolean }) => void; onUse: () => void; using: boolean;
   /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
   /** a beat of their own is under it: nothing is "designed" or "laid down", and the wait does not say so */ hasBeat?: boolean;
+  /** …and "Change the beat" is the page's: back to the beat creator, where the recording itself is changed (not words to a producer) */ onBeat?: () => void;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
   /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
   sheet?: { deck: ReactNode; /** the beat as one quiet row, until it is tapped open */ fold?: ReactNode; /** what to do in it, where it is not a row of tracks */ hint?: string; /** what the button that sings says, where it is not "Sing it" */ sing?: string; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string; /** a beat is being made or changed: the button that sings waits for it */ wait?: string; /** what that button promises, where it is not "in a couple of minutes" (the first song in a new voice takes longer) */ singNote?: string };
@@ -154,7 +155,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
       <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
       <SongPlayer slim url={job.song!.url} title={treatment?.title || t("Your song")} sub={t("Your video uses this exact song.")} seconds={job.song!.seconds} />
       <div className="sgs-two">
-        <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
+        <button type="button" onClick={() => (onBeat ? onBeat() : setEdit("beat"))}>{t("Change the beat")}</button>
         <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div>
       <p className="sgs-note">{newBtn}</p>
@@ -190,7 +191,7 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
       </> : null}
 
       {ready && !edit ? <div className="sgs-two">
-        <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
+        <button type="button" onClick={() => (onBeat ? onBeat() : setEdit("beat"))}>{t("Change the beat")}</button>
         <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div> : null}
       {edit === "beat" ? <div className="sgs-edit">
