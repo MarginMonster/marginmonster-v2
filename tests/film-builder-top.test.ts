@@ -185,7 +185,7 @@ test("an EMPTY box never reaches the writer: Write, Write-and-draw and Generate 
   assert.ok(guard.includes("box.scrollIntoView({ block: \"center\", behavior: reduce ? \"auto\" : \"smooth\" });") && guard.includes("box.focus({ preventScroll: true });"));
   assert.ok(guard.includes("return true;"));
   // "Write the dialogue" (and the board's "Rewrite all", which goes through the same function)
-  const write = between(ui, "const writeTreatment = (_e?: unknown, songWords?: string) => {", "treatmentFetcher.submit(");
+  const write = between(ui, "const writeTreatment = (_e?: unknown, songWords?: string, say?: string) => {", "treatmentFetcher.submit(");
   assert.ok(write.includes("if (noIdeaYet()) return;\n    sentTopic.current = topic;\n"));
   // "Write it and draw it" (a told story): asked BEFORE the chain starts and before a storyboard is let go
   const make = between(ui, "const makeStoryboard = () => {", "writeTreatment();\n  };");

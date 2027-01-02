@@ -57,7 +57,7 @@ test("the type first, then its room: one song step, and the other movies' own pi
   for (const n of ["Cinematic Director", `name: "Studio"`, "Lyric Video"]) assert.ok(route.includes(n), n);
   for (const m of route.matchAll(/(?:clip|poster): "(\/(?:landing|music-page)\/[^"?]+)/g)) assert.ok(existsSync(new URL(`../public${m[1]}`, import.meta.url)), m[1]);
   const song = route.slice(route.indexOf("  const roomSong = "), route.indexOf("  const mvTypes"));
-  for (const n of ["{mvSourceNode}", "<SoundStrip", "{mvStylesNode}", "{mvLangsNode}", "{mvVerseNode}"]) assert.ok(song.includes(n), n);
+  for (const n of ["{mvSourceNode}", "<SoundStrip", "{mvDeckNode}", "deck: mvDeckNode", "{mvLangsNode}", "{mvVerseNode}"]) assert.ok(song.includes(n), n);
   const room = route.slice(route.indexOf("  const roomMusic = "), route.indexOf("hv-mv-props"));
   assert.ok(!room.includes("mvSourceNode") && room.includes("<AutoPic />") && room.includes(`t("Describe a setting")`), "the song is not asked twice; Where is the films' own strip");
   assert.ok(route.includes("langs={SONG_LANG_NAMES}"));

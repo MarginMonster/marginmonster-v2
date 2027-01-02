@@ -84,7 +84,7 @@ test("the Music room asks for the style under the beat and how it should sound, 
   assert.ok(ui.includes('onClick={() => { setMvStyle(sg.key); setTreatment(null); }}>{sg.label}</button>'));
   assert.ok(ui.includes('useEffect(() => { setMvStyle((s) => (subgenreOf(filmGenre, s) ? s : "")); }, [filmGenre]);'), "a style never outlives its beat");
   // (the song is one step — 2027-01-01: the kinds of song to hear, then their own words for the beat)
-  assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("<SoundStrip genres") < ui.indexOf("hv-mv-beatbox") && ui.indexOf("<SoundStrip genres") > 0);
+  assert.ok(ui.includes('value={mvSound} maxLength={300}') && ui.indexOf("<SoundStrip genres") > 0 && ui.slice(ui.indexOf("<StyleDeck genre"), ui.indexOf("</StyleDeck>")).includes("hv-mv-beatbox"));
   assert.equal(ui.split('filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" ? { filmSongLang: mvLang } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ').length - 1, 2, "sent with the script and with the scenes");
   // (the script may be asked for again around a song that is already sung: its own words go with it — mv-room-song.test.ts)
   assert.ok(ui.includes('(songWords || (ownOn && ownText.trim())) ? { filmOwnWords: songWords || ownText } : {})') && ui.includes('songSource === "write" && ownOn && ownText.trim() ? { filmOwnWords: ownText } : {})'));

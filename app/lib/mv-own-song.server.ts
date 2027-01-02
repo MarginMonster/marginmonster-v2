@@ -98,7 +98,7 @@ export function songForJob(shopId: string, id: unknown, now: { captions: string[
 /** CHANGE THE BEAT, in their own words: the beat there is, and what they want of it → the beat to sing it on. */
 export async function changeBeat(beat: string, want: string, genreLabel: string): Promise<string> {
   const raw = await anthropicText(
-    `You are a working record producer. This is the beat of a ${genreLabel} song:\n"${beat.slice(0, 500)}"\n\nThe artist wants it changed: "${want.slice(0, 300)}"\n\n` +
+    `You are a working record producer. This is the beat of a ${genreLabel} song:\n"${beat.slice(0, 500)}"\n\nThe artist wants it changed: "${want.slice(0, 600)}"\n\n` +
     `Write the beat to play now, in 18 to 35 words: a tempo in bpm, what the drums play, and the real, nameable instruments with what they play. Do what the artist asked, fully and first — if they describe a whole new beat, it is that one; if they ask for one change, keep the rest. Nothing about the voice, no sound effects, no gimmicks they did not ask for, no artist or song names.`,
     { model: "claude-sonnet-5", maxTokens: 300, jsonSchema: { name: "beat", schema: { type: "object", properties: { beat: { type: "string" } }, required: ["beat"], additionalProperties: false } } },
   );

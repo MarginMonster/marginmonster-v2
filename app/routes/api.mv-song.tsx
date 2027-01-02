@@ -46,7 +46,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const { genreOrDefault, GENRES } = await import("../lib/film-engine.server");
   const genre = genreOrDefault(str(form.get("genre"), 20));
   const words = String(form.get("words") || "");
-  const beat = str(form.get("beat"), 300);
+  const beat = str(form.get("beat"), 600);
   const star = str(form.get("star"), 2000), starName = str(form.get("starName"), 60);
   const starGender = form.get("starGender") === "f" ? "f" as const : form.get("starGender") === "m" ? "m" as const : undefined;
   const cast = (arr(form.get("cast")) as Array<{ img?: unknown; name?: unknown; gender?: unknown }>).map((c) => ({ img: str(c?.img, 2000), name: str(c?.name, 40), gender: c?.gender === "f" ? "f" as const : c?.gender === "m" ? "m" as const : undefined })).filter((c) => c.img && c.name).slice(0, MAX_COSTARS);

@@ -49,6 +49,7 @@ import { readVideo } from "../lib/mv-read";
 import { MUSIC_PIC, MusicPage, type HousePage } from "../components/film/MusicPage";
 import { ROOM_SONG_KEY, packRoomSong, readRoomSong, type RoomSong } from "../lib/mv-room-kept";
 import { MUSIC_KIT_CSS, MusicTypes, SoundStrip, type MusicType } from "../components/film/MusicKit";
+import { StyleDeck } from "../components/film/StyleDeck";
 import { MV_ENGINES, mvEngineOf, mvEngineRate } from "../lib/mv-engine";
 import { mannerOf, stockPortrait, wornOutfits } from "../lib/mv-looks";
 import { GENRE_PACE, MV_DEFAULT_SECONDS, MV_MAX_SECONDS, MV_SECONDS, PACES, PACE_KEYS, cutCount, defaultRole, isPace, lengthLabel, mvBillScenes, paceFor, sceneCountFor, sceneSecondsFor, sceneSecondsOf, shotSlot, type Pace } from "../lib/mv-pace";
@@ -4653,13 +4654,13 @@ export default function FilmStudio() {
   });
   /** the set the words' scenes were written for: another one rewrites the pictures round the same song */
   const wroteSet = useRef("");
-  const writeTreatment = (_e?: unknown, songWords?: string) => {
+  const writeTreatment = (_e?: unknown, songWords?: string, say?: string) => {
     // (THE WRITER'S NUDGE: an empty box asks for an idea instead — but a next episode's is the last one's ending)
     if (noIdeaYet()) return;
     sentTopic.current = topic;
     wroteSet.current = mvSet;
     treatmentFetcher.submit(
-      { intent: "previewFilmTreatment", ...oursSent(), ...(!narrated && outfitOn ? { filmOutfitMode: outfitNow } : {}), template, filmTopic: topic, filmPlace, ...(narrated && tell ? { filmTell: JSON.stringify(tell), filmTellFormat: tell.format } : {}), filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" ? { filmSongLang: mvLang } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && (songWords || (ownOn && ownText.trim())) ? { filmOwnWords: songWords || ownText } : {}), ...(tmpl?.lipSyncSinger && mvSet ? { filmMvSet: mvSet } : {}), filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmTreatment", ...oursSent(), ...(!narrated && outfitOn ? { filmOutfitMode: outfitNow } : {}), template, filmTopic: say ? `${topic}. This time: ${say}` : topic, filmPlace, ...(narrated && tell ? { filmTell: JSON.stringify(tell), filmTellFormat: tell.format } : {}), filmScenes: String(scenes), ...(!narrated ? { dialogueEngine, ...(d.engineChoice ? { filmEngine } : {}), ...(lockVoices && cast.some((c) => c.voiceId) ? { filmLockVoices: "1" } : {}) } : {}), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(goreOn ? { filmGore: "1" } : {}), ...(narrated && pictures === "still" ? { filmPictures: "still" } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, ...(tmpl?.lipSyncSinger && songSource === "write" ? { filmSongLang: mvLang } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvStyle ? { filmSongStyle: mvStyle } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && mvSound.trim() ? { filmSongNote: mvSound.trim() } : {}), ...(tmpl?.lipSyncSinger && songSource === "write" && (songWords || (ownOn && ownText.trim())) ? { filmOwnWords: songWords || ownText } : {}), ...(tmpl?.lipSyncSinger && mvSet ? { filmMvSet: mvSet } : {}), filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -4778,17 +4779,33 @@ export default function FilmStudio() {
   }, [drawnMine, drawnPut]); // eslint-disable-line react-hooks/exhaustive-deps
   const drawnReady = drawnMine && !!drawnAs && drawnAs === drawnFrom;
   const openDrawn = () => { setFromRoom(room ? room.key : null); resumeDraft(); setMvLyrics(mvLyrics); pickEngine(filmEngine); }; // (the words on screen and the engine draw nothing: as they stand now)
+  /* THE WORDS FIRST (the owner, 2027-01-02: "Most people will want to secure the lyrics before putting it to a beat also right?"): what we
+   * write stands to be read, changed or written again; the beat is picked under it; then it is sung. Their own lyrics are sung at once. */
+  const beatPicked = JSON.stringify([mvStyle, mvSound.trim()]);
+  const wroteBeat = useRef(beatPicked);
+  const singWords = (words?: string) => {
+    if (!treatment || writing || songJob.busy) return;
+    // (the words were written for the beat as it was then: one picked since is told to the producer)
+    const beat = wroteBeat.current === beatPicked ? "" : [mvStyle ? `Make it ${subgenreOf(filmGenre, mvStyle)?.sound || ""}` : "", mvSound.trim()].filter(Boolean).join(". ") || "Choose the beat that fits these words best";
+    setSongYes(""); madeFrom.current = roomIs; wroteBeat.current = beatPicked;
+    askSong(treatment, { ...(beat ? { beat } : {}), ...(words ? { words } : {}) });
+  };
+  const wordsAgain = (say: string) => {
+    if (writing || songJob.busy) return;
+    keepRoomSong({ state: "writing", where: roomWhere, setup: JSON.parse(songSetup()) });
+    wroteBeat.current = beatPicked; setChainToScenes(true); madeFrom.current = roomIs; writeTreatment(undefined, undefined, say);
+  };
   const makeRoomSong = () => {
     if (writing || songJob.busy) return;
     if (!topic.trim()) { document.getElementById("fr-idea")?.focus(); return; }
     setSongYes(""); setSeeds(null); setTreatment(null); songJob.clear(); setSongOf(null);
     keepRoomSong({ state: "writing", where: roomWhere, setup: JSON.parse(songSetup()) });
-    setChainToScenes(true); madeFrom.current = roomIs; writeTreatment();
+    wroteBeat.current = beatPicked; setChainToScenes(true); madeFrom.current = roomIs; writeTreatment();
     // (the set-up folds away under the button that was pressed: the cat is brought to where they are looking)
     const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(() => document.querySelector(".hv-sec-song")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }), 150);
   };
-  const newRoomSong = () => { setSongYes(""); setSeeds(null); setTreatment(null); keepRoomSong(null); };
+  const newRoomSong = () => { setSongYes(""); setSeeds(null); setTreatment(null); keepRoomSong(null); setMvStyle(""); setMvSound(""); };
   const useRoomSong = () => {
     if (!songJob.song) return;
     setSongYes(songJob.song.id);
@@ -4867,12 +4884,13 @@ export default function FilmStudio() {
     if (tr2 && tr2.scenes?.length) {
       setChainToScenes(false); samePics.current = null;
       if (was) { const next = { ...was, scenes: was.scenes.map((x, i) => ({ ...x, visual: tr2.scenes[i]?.visual || x.visual })) }; setTreatment(next); setScenes(next.scenes.length); firePreviewScenes(next); }
+      else if (songRoom && !ownOn) { setTreatment(tr2); keepRoomSong({ state: "written", where: roomWhere, setup: keptSong.current?.setup || JSON.parse(songSetup()), treatment: tr2, ask: songAsk }); }
       else if (songFirst) askSong(tr2);
       // (the room was left for another movie while its words were written: they are kept for when it is opened again)
       else if (keptSong.current?.state === "writing") keepRoomSong({ ...keptSong.current, state: "written", treatment: tr2, ask: keptSong.current.setup.ask });
       else firePreviewScenes(tr2);
     }
-    else if (treatmentFetcher.data?.error) { setChainToScenes(false); if (was) { samePics.current = null; wroteSet.current = "?"; } }
+    else if (treatmentFetcher.data?.error) { setChainToScenes(false); if (keptSong.current?.state === "writing") keepRoomSong(treatment && songRoom ? { ...keptSong.current, state: "written", treatment, ask: songAsk } : null); if (was) { samePics.current = null; wroteSet.current = "?"; } }
   }, [treatmentFetcher.data, writing, chainToScenes]); // eslint-disable-line react-hooks/exhaustive-deps
   /* THE LENGTH SLIDER (2026-11-25). The owner, of the Length step's buttons ("≈ 10s · 2 shots" … "≈ 30s · 6
    * shots"): "The how long can be adjusted to a sexy slider allowing up to 5 minutes with estimated final pricing
@@ -6695,6 +6713,12 @@ export default function FilmStudio() {
           ))}
         </div>
       ) : null;
+  /* THE PLAYER (components/film/StyleDeck.tsx — the owner's pick, 2027-01-02: "Do B"): every style a track with its own beat, and a beat of their own at its foot */
+  const mvDeckNode = (
+        <StyleDeck genre={filmGenre} label={(d.genres || []).find((g) => g.key === filmGenre)?.label || ""} styles={SUBGENRES[filmGenre] || []} value={mvStyle} onPick={setMvStyle} t={t}>
+          <input className="hv-mv-beatbox" aria-label={t("Describe your beat")} value={mvSound} maxLength={300} onChange={(e) => setMvSound(e.target.value.replace(/[\r\n]+/g, " "))} placeholder={t("Or describe your beat: slow piano, heavy drums, a choir")} />
+        </StyleDeck>
+      );
   const mvLangsNode = songSource === "write" && !ownOn ? (
         <LangChips value={mvLang} onPick={(k) => { setMvLangPick(k); setTreatment(null); }} label={t("What language is it sung in?")} langs={SONG_LANG_NAMES} />
       ) : null;
@@ -6893,12 +6917,13 @@ export default function FilmStudio() {
       </div>
     ) : null}
   </>) : null;
-  const roomWords = { own: ownOn, pick: pickOwn, text: ownText, set: takeOwn, note: (() => {
-              const n = lyricLinesOf(ownText).length, held = linesHeld(filmGenre, mvSeconds), fit = wordsFit(filmGenre, mvSeconds, n);
+  const songLinesNote = (text: string): string => {
+              const n = lyricLinesOf(text).length, held = linesHeld(filmGenre, mvSeconds), fit = wordsFit(filmGenre, mvSeconds, n);
               return fit === "none" ? t("One line of the song on each line. Only use words you wrote or have the right to use.")
                 : fit === "long" ? t("{n} lines. This length holds about {held}, so pick a longer one below or the end gets cut.", { n, held })
                 : fit === "short" ? t("{n} lines. This length holds about {held}, so some of it comes round again.", { n, held }) : t("{n} lines. That fits this length.", { n });
-            })() };
+            };
+  const roomWords = { own: ownOn, pick: pickOwn, text: ownText, set: takeOwn, note: songLinesNote(ownText) };
   /* THE SONG, ONE STEP (the owner, 2027-01-01: "step 3 and step five are the same thing right now, we need the song builder from the other
    * section here" · "use the elements that we can from the other movie flows"): who writes it, what it says, the language cards every film
    * has, and the Where strip's cards with a song of each kind to hear. */
@@ -6911,7 +6936,8 @@ export default function FilmStudio() {
     {/* (the strip that brings this sheet is not up while a song is) */}
     <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
     <SongStep room treatment={writing ? null : treatment} writing={writing || (chainToScenes && !treatment)} job={songJob} genreLabel={genreSaid} newVoice={singVoice && !!artistPick} using={false}
-      onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong} />
+      onMake={(change) => { setSongYes(""); setSeeds(null); if (treatment) askSong(treatment, change); }} yes={songOpen} onUse={useRoomSong} onNew={newRoomSong}
+      sheet={{ deck: mvDeckNode, onSing: singWords, onRewrite: wordsAgain, error: treatmentFetcher.data?.error || "", noteOf: songLinesNote }} />
   </>) : <>
       {mvSourceNode}
       {ownOn && songSource === "write" ? (<>
@@ -6920,8 +6946,7 @@ export default function FilmStudio() {
       </>) : <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={IDEA_MAX} aria-label={t(songSource === "upload" ? "What happens in the video?" : "What's the song about?")} placeholder={t(songSource === "upload" ? "What happens in the video? One line is enough." : "What's it about? A heartbreak, a night out, a comeback…")} onChange={(e) => setTopic(e.target.value.replace(/[\r\n]+/g, " "))} />}
       <span className="mk-sub">{t("What kind of song?")}</span>
       <SoundStrip genres={d.genres || []} value={filmGenre} onPick={(k) => { setFilmGenre(k); setTreatment(null); }} go={stripGo} label={t("What kind of song?")} t={t} />
-      {mvStylesNode}
-      {songSource === "write" ? <input className="fh-idea hv-mv-beatbox" aria-label={t("Describe your beat")} value={mvSound} maxLength={300} onChange={(e) => { setMvSound(e.target.value.replace(/[\r\n]+/g, " ")); setTreatment(null); }} placeholder={t("Or describe your beat: slow piano, heavy drums, a choir")} /> : null}
+      {songSource === "write" && (ownOn || !songRoom) ? <><span className="mk-sub">{t("Pick a style")}</span>{mvDeckNode}</> : null}
       {mvLangsNode}
       {mvVerseNode}
       {songRoom && mvLength ? (<>
@@ -6937,12 +6962,12 @@ export default function FilmStudio() {
             {!artistPick && !castExtra.length ? <i>?</i> : null}
           </span>
           <span className="hv-picked-tx">{topic.trim() && !ownOn ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
-            t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), (SUBGENRES[filmGenre] || []).find((x) => x.key === mvStyle)?.label || "", lengthLabel(mvSeconds), mvAspect,
+            t((d.genres || []).find((g) => g.key === filmGenre)?.label || ""), ownOn ? (SUBGENRES[filmGenre] || []).find((x) => x.key === mvStyle)?.label || "" : "", lengthLabel(mvSeconds), mvAspect,
             roomEngines ? roomEngines.options.filter((o) => o.key === filmEngine).map((o) => `${o.maker} ${o.res}`)[0] || "" : "",
           ].filter(Boolean).join(" · ")}</span>
           {topic.trim() ? null : <button type="button" className="hv-picked-miss mk-miss" onClick={() => { const e = document.getElementById("fr-idea"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }}>{t("Still needed:")} {t(ownOn ? "Paste your lyrics first" : "Say what the song is about")} <span aria-hidden="true">↑</span></button>}
         </div>
-        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? "music" : "lock"} size={20} /><span><b>{t("Make my song")}</b>{topic.trim() ? <small>{t("Free. Hear it right here in a couple of minutes.")}</small> : null}</span></button>
+        <button type="button" className="mk-make" onClick={makeRoomSong} disabled={!topic.trim()}><Ico n={topic.trim() ? (ownOn ? "music" : "wand") : "lock"} size={20} /><span><b>{ownOn ? t("Make my song") : t("Write my lyrics")}</b>{topic.trim() ? <small>{ownOn ? t("Free. Hear it right here in a couple of minutes.") : t("Free. You read them and change any word before we sing.")}</small> : null}</span></button>
       </>) : null}
   </>) : null;
   /* WHAT KIND OF MUSIC VIDEO — asked first, on a screen of its own; then its room (the owner, 2027-01-01: "tapping music video should prompt

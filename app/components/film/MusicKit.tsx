@@ -2,7 +2,7 @@
  * should prompt what type your trying to make. then it should direct you into that control room" · "should read as Cinematic Director or
  * Studio with description and picture example" · "we need the song builder from the other section here"). Everything else in the room is
  * the other movies' own: the Where strip, the language cards, the caption cards, the length card and its engines. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MUSIC_PIC as pic, MUSIC_SCENE } from "./MusicPage";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
@@ -31,32 +31,16 @@ export function MusicTypes({ kept, types, onPick, onBack, t }: { /** the song th
   );
 }
 
-/** WHAT KIND OF SONG: the Where strip's own cards, each with a song of that kind our engine sang — a tap picks it and plays it */
+/** WHAT KIND OF SONG: the Where strip's own cards, a tap picks it and its styles open under it, to be heard (StyleDeck.tsx: beats, so never in another language — the owner, 2027-01-02) */
 export function SoundStrip({ genres, value, onPick, go, label, t }: { genres: ReadonlyArray<{ key: string; label: string }>; value: string; onPick: (key: string) => void; go: (e: { currentTarget: HTMLElement }, dir: -1 | 1) => void; label: string; t: T }) {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [heard, setHeard] = useState<{ k: string; at: number } | null>(null);
-  useEffect(() => () => { audio.current?.pause(); }, []);
-  const hear = (k: string) => {
-    audio.current?.pause();
-    if (heard?.k === k) { setHeard(null); return; }
-    const a = new Audio(`/music-page/s-${k}.mp3?v=2`);
-    audio.current = a;
-    a.ontimeupdate = () => { if (audio.current === a) setHeard({ k, at: a.duration ? a.currentTime / a.duration : 0 }); };
-    a.onended = () => { if (audio.current === a) setHeard(null); };
-    setHeard({ k, at: 0 });
-    a.play().catch(() => { if (audio.current === a) setHeard(null); });
-  };
   return (
     <div className="hv-sec-where"><div className="hv-where-wrap">
       <style dangerouslySetInnerHTML={{ __html: MUSIC_KIT_CSS }} />
       <button type="button" className="hv-where-arrow is-prev" aria-label={t("Previous")} onClick={(e) => go(e, -1)}>‹</button>
       <div className="hv-where" role="group" aria-label={label}>
-        {genres.map((g) => { const on = value === g.key, at = heard?.k === g.key ? heard.at : -1; return (
-          <button type="button" key={g.key} data-genre={g.key} className={`hv-place mk-sound${on ? " on" : ""}`} aria-pressed={on} onClick={() => { if (!on) onPick(g.key); hear(g.key); }}>
-            <span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(${pic(MUSIC_SCENE[g.key] || "block")})` }}>
-              <i className="mk-play">{at >= 0 ? <svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg> : <svg viewBox="0 0 16 16"><path d="M5 2.8v10.4l8-5.2z" /></svg>}</i>
-              {at >= 0 ? <i className="mk-bar"><i style={{ width: `${Math.round(at * 100)}%` }} /></i> : null}
-            </span><b>{t(g.label)}</b>
+        {genres.map((g) => { const on = value === g.key; return (
+          <button type="button" key={g.key} data-genre={g.key} className={`hv-place mk-sound${on ? " on" : ""}`} aria-pressed={on} onClick={() => { if (!on) onPick(g.key); }}>
+            <span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(${pic(MUSIC_SCENE[g.key] || "block")})` }} /><b>{t(g.label)}</b>
           </button>
         ); })}
       </div>
@@ -92,16 +76,29 @@ export const MUSIC_KIT_CSS = `
 .mk-tx small{display:block;margin-top:4px;font:500 14px/1.4 Inter,system-ui,sans-serif;color:#4A554E;}
 .mk-go{position:absolute;inset-inline-end:14px;bottom:18px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#0C7A46;color:#fff;font:600 19px/1 Poppins,sans-serif;font-style:normal;}[dir=rtl] .mk-go{transform:scaleX(-1);}
 .fh.is-v2 .mk-sound .hv-place-pic{position:relative;overflow:hidden;background-position:50% 22%;}
-.mk-play{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(10,14,12,.72);}.mk-play svg{width:13px;height:13px;fill:#F0C23B;}
-.mk-bar{position:absolute;inset:auto 0 0;height:4px;background:rgba(0,0,0,.45);}.mk-bar i{display:block;height:100%;background:#F0C23B;}
+.fh.is-v2 .mk-deck{display:grid;grid-template-columns:minmax(150px,33%) minmax(0,1fr);margin-top:10px;border-radius:20px;overflow:hidden;background:#101A15;color:#FFFDF7;font-family:Poppins,system-ui,sans-serif;text-align:start;box-shadow:0 22px 40px -24px rgba(16,26,21,.9);}
+.mk-cov{position:relative;min-height:190px;overflow:hidden;background:#1B2822;}.mk-cov img,.mk-cov video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%;}.mk-cov::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(16,26,21,0) 38%,rgba(16,26,21,.94));}
+.fh.is-v2 .mk-cov>span{position:absolute;z-index:1;left:16px;right:12px;bottom:16px;}.mk-cov em{display:block;font:600 13px/1.3 Poppins,sans-serif;color:#F2D27A;}.mk-cov b{display:block;margin-top:2px;font-weight:700;font-size:clamp(23px,2.5vw,31px);line-height:1.08;letter-spacing:-.03em;color:#fff;overflow-wrap:anywhere;}.mk-cov small{display:block;margin-top:5px;font:500 13px/1.35 Inter,sans-serif;color:#DDE5DF;}
+.mk-tracks{padding:8px;min-width:0;}
+.fh.is-v2 .mk-deck .mk-track{display:grid;grid-template-columns:36px minmax(0,1fr) 72px 58px;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 10px;border:0;border-radius:12px;background:none;box-shadow:none;color:#FFFDF7;text-align:start;cursor:pointer;font-family:inherit;transition:background .15s;}
+.fh.is-v2 .mk-deck .mk-track.is-any{grid-template-columns:36px minmax(0,1fr);}.fh.is-v2 .mk-deck .mk-track:hover{background:#18251E;}.fh.is-v2 .mk-deck .mk-track.on{background:#1F3027;}
+.fh.is-v2 .mk-deck .mk-track:focus-visible{outline:3px solid #F2D27A;outline-offset:-2px;}
+.mk-dot{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#26352D;color:#FFFDF7;}.mk-dot svg{display:block;width:16px;height:16px;fill:currentColor;}.mk-dot .mk-mix{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}.mk-track.on .mk-dot{background:#F2D27A;color:#14201A;}
+.mk-track b{display:block;font-weight:600;font-size:15px;line-height:1.25;color:inherit;}.mk-track.on b{color:#F2D27A;}.mk-track small{display:block;font:500 12.5px/1.35 Inter,sans-serif;color:#B4C0B8;}.mk-track u{text-decoration:none;font:500 12.5px/1 Inter,sans-serif;color:#B4C0B8;text-align:end;white-space:nowrap;}
+.mk-wv{display:flex;align-items:center;gap:1.5px;height:26px;}.mk-wv i{flex:1;min-width:0;border-radius:2px;background:#52625A;}.mk-wv i.on{background:#F2D27A;}
+.fh.is-v2 .mk-deck .mk-say{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:0;padding:4px 16px;border-top:1px solid #24332B;}.mk-say svg{flex:0 0 auto;width:20px;height:20px;fill:none;stroke:#F2D27A;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.fh.is-v2 .mk-deck .mk-say input.hv-mv-beatbox{flex:1 1 auto;min-width:0;min-height:50px;margin:0;padding:0;border:0;background:none;box-shadow:none;outline:0;color:#FFFDF7;font:500 16px/1.3 Inter,sans-serif;text-overflow:ellipsis;}.fh.is-v2 .mk-deck .mk-say input::placeholder{color:#B4C0B8;opacity:1;}.fh.is-v2 .mk-deck .mk-say:focus-within{box-shadow:inset 0 0 0 2px #F2D27A;border-radius:0 0 20px 20px;}
+.fh.is-v2 .mk-sheet{padding:16px 18px 12px;border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1.5px #DDD5BF;text-align:start;}.mk-sheet>b{display:block;font-weight:700;font-size:19px;line-height:1.25;letter-spacing:-.02em;color:#14201A;}
+.fh.is-v2 .mk-sheet textarea{display:block;width:100%;margin:8px 0 0;padding:0;border:0;background:none;box-shadow:none;color:#14201A;font:500 16px/1.75 Poppins,system-ui,sans-serif;resize:vertical;field-sizing:content;min-height:170px;max-height:70svh;}.fh.is-v2 .mk-sheet textarea:focus-visible{outline:3px solid rgba(12,122,70,.4);outline-offset:6px;border-radius:8px;}
+.mk-sheet-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;border-top:1px solid #EAE4D4;}.mk-sheet-ft small{font:500 13px/1.4 Inter,sans-serif;color:#4A554E;}
+.fh.is-v2 .mk-sheet .mk-again{flex:0 0 auto;min-height:46px;padding:0 4px;border:0;background:none;color:#0C7A46;font:600 14.5px Poppins,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:4px;}
+.mk-ask{display:flex;gap:8px;padding:2px 0 6px;}.fh.is-v2 .mk-ask input{flex:1 1 auto;min-width:0;min-height:48px;margin:0;padding:0 13px;border:1.5px solid #CFC8B6;border-radius:12px;background:#FFFDF7;color:#14201A;font:500 16px Inter,sans-serif;}.fh.is-v2 .mk-ask button{flex:0 0 auto;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:#0C7A46;color:#fff;font:700 15px Poppins,sans-serif;cursor:pointer;}
+.fh.is-v2 .mk-h3{margin:24px 0 0;font:800 18px/1.3 Poppins,system-ui,sans-serif;color:#14201A;}.mk-h3 small{margin-inline-start:6px;font:500 13.5px Inter,sans-serif;color:#4A554E;}
+@media(max-width:700px){.fh.is-v2 .mk-deck{grid-template-columns:1fr;}.mk-cov{min-height:0;height:172px;}.mk-cov b{font-size:27px;}.fh.is-v2 .mk-deck .mk-track{grid-template-columns:36px minmax(0,1fr) auto;gap:11px;}.mk-wv{display:none;}.fh.is-v2 .mk-sheet{padding:14px 14px 8px;}}
 .fh.is-v2 .hv-sec-song .mk-sub{display:block;margin:20px 0 8px;font:800 14.5px/1.3 Poppins,system-ui,sans-serif;color:#14201A;}
 .fh.is-v2 .hv-sec-song .hv-songsrc{grid-template-columns:repeat(3,minmax(0,1fr));}
 .fh.is-v2 .hv-sec-song .hv-src{flex-direction:column;align-items:flex-start;gap:9px;padding:13px;}.fh.is-v2 .hv-sec-song .hv-src-ico{width:38px;height:38px;border-radius:12px;}
 .fh.is-v2 .hv-sec-song .fh-idea{margin-top:12px;min-height:76px;}.fh.is-v2 .hv-sec-song .hv-words-box{min-height:170px;}
-.fh.is-v2 .mk-styles{gap:8px;margin-top:12px;}
-.fh.is-v2 .hv-sec-song input.hv-mv-beatbox{min-height:52px;font-weight:500;}
-.fh.is-v2 .mk-styles .hv-spots-h{flex:0 0 auto;width:auto;margin-inline-end:2px;font-weight:800;font-size:14px;color:#14201A;}
-.fh.is-v2 .mk-styles .hv-spot{flex:0 0 auto;min-height:44px;padding:0 16px;font-size:14px;white-space:nowrap;}
 .fh.is-v2 .mk-typeline{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:8px 14px 8px 8px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px #D7DCCB;color:#14201A;font-family:Poppins,sans-serif;}
 .mk-typeline img{flex:0 0 auto;width:64px;height:44px;border-radius:9px;object-fit:cover;object-position:50% 24%;}.mk-typeline span{flex:1 1 auto;min-width:0;}.mk-typeline b{display:block;font-size:15px;line-height:1.25;}.mk-typeline small{display:block;font:500 12.5px/1.35 Inter,sans-serif;color:#4A554E;}
 .fh.is-v2 .mk-typeline button{flex:0 0 auto;min-height:44px;padding:0 6px;border:0;background:none;color:#0C7A46;font:600 14px Poppins,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(12,122,70,.35);}

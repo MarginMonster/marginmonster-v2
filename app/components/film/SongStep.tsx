@@ -1,10 +1,11 @@
 /* HEAR THE SONG, THEN FILM IT — the owner, 2027-01-01: "if they like they make video". The Music Video's own step between the
  * words and the pictures: the words are written, the song is sung, and it stands here to be played. Change the beat or the
  * words and it is made again; say yes and the video is made of that very song (routes/api.mv-song.tsx keeps it). */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ico } from "../../lib/icons";
 import { useT } from "../../lib/ui-lang";
 import { beatShown, lineRuns, lyricLinesOf } from "../../lib/mv-own-song";
+import { LyricSheet } from "./StyleDeck";
 import { WritersRoom } from "./WritersRoom";
 
 export type SongMade = { id: string; url: string; seconds: number; voiced?: boolean; kept?: number[] };
@@ -114,12 +115,14 @@ export function SongPlayer({ url, title, sub, seconds, slim }: { url: string; ti
 
 const linesIn = (tr: Treat | null): string[] => (tr?.scenes || []).flatMap((s) => (s.caption || "").split(/\s*\/\s*/)).map((l) => l.trim()).filter(Boolean);
 
-export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew }: {
+export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel, newVoice, onMake, onUse, using, room, yes, onNew, sheet }: {
   treatment: T | null; writing: boolean; job: { song: SongMade | null; busy: boolean; error: string; since: number }; genreLabel: string;
   /** the star's own voice is asked for: the first song in a voice takes longer */ newVoice: boolean;
   onMake: (change?: { beat?: string; words?: string; /** only the lines that changed, in their place */ patch?: boolean }) => void; onUse: () => void; using: boolean;
   /** in the Music room's own step (the owner, 2027-01-01: "integrate all of this part into the same control page") */ room?: boolean;
   /** they said yes to this one: it stands as picked, and the steps after it are open */ yes?: boolean; /** put it aside and set up another */ onNew?: () => void;
+  /** the words stand to be read and changed before anything is sung, with the beat under them (the owner, 2027-01-02: "secure the lyrics before putting it to a beat") */
+  sheet?: { deck: ReactNode; onSing: (words?: string) => void; onRewrite: (say: string) => void; error: string; noteOf: (words: string) => string };
 }) {
   const t = useT();
   const [edit, setEdit] = useState<"" | "beat" | "words">("");
@@ -129,6 +132,9 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
   const kept = job.song?.kept;
   // (once it is sung, the words are the ones you hear: a line left out to fit the length is not shown as sung)
   const lines = useMemo(() => linesIn(treatment && kept?.length ? { ...treatment, scenes: treatment.scenes.filter((_, i) => kept.includes(i)) } : treatment), [treatment, kept]);
+  // (the sheet opens on the words as written; what they typed in it stays should the singing fail)
+  const sheetOf = useRef<T | null>(null);
+  useEffect(() => { if (sheet && treatment && treatment !== sheetOf.current) { sheetOf.current = treatment; setWords(lines.join("\n")); } }, [treatment]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!job.busy) return; setNow(Date.now()); const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, [job.busy]);
   useEffect(() => { if (job.song) { setEdit(""); setBeat(""); } }, [job.song?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownBeat = beatShown(treatment?.musicMood);
@@ -145,6 +151,13 @@ export function SongStep<T extends Treat>({ treatment, writing, job, genreLabel,
         <button type="button" onClick={() => setEdit("beat")}>{t("Change the beat")}</button>
         <button type="button" onClick={editWords}>{t("Change the words")}</button>
       </div>
+      <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
+    </section>
+  );
+  if (sheet && treatment && !job.song && !job.busy && !writing) return (
+    <section className="sgs is-room is-sheet">
+      <style dangerouslySetInnerHTML={{ __html: SONG_CSS }} />
+      <LyricSheet title={treatment.title || ""} words={words} onWords={setWords} note={sheet.noteOf(words)} onRewrite={sheet.onRewrite} deck={sheet.deck} error={job.error || sheet.error} onSing={() => sheet.onSing(words.trim() === lines.join("\n").trim() ? undefined : words)} t={t} />
       <p className="sgs-note"><button type="button" className="sgs-new" onClick={onNew}>{t("Start a new song")}</button></p>
     </section>
   );

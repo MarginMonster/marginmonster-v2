@@ -61,7 +61,8 @@ test("the way back: one switch for everybody, one address for one visitor — an
   assert.ok(route.includes(`const musicPageOn = studioV2On && d.musicPage && room?.kind === "music" && !lyricPick;`));
   assert.ok(route.includes("const musicPage = musicPageOn && room ? (house: HousePage) => ("), "off: the house is handed no page");
   assert.ok(house.includes("  if (page) {\n"), "no page: the hall and its studio, as they were");
-  for (const n of ["mvStylesNode", "mvLangsNode", "mvSourceNode", "mvVerseNode", "mvLyricsNode", "mvPaceNode"]) {
+  assert.ok(route.includes("styles={mvStylesNode}"), "the page keeps its own style pills; the room has the player (StyleDeck.tsx)");
+  for (const n of ["mvLangsNode", "mvSourceNode", "mvVerseNode", "mvLyricsNode", "mvPaceNode"]) {
     assert.ok(route.includes(`      {${n}}\n`) && new RegExp(`(\\{|body: )${n}`).test(route.slice(route.indexOf("const musicPage = "))), `${n} is drawn by the room and by the page`);
   }
 });
