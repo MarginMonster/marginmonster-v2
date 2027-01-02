@@ -25,6 +25,8 @@ import { db } from "../db.server";
 import { renderCreativeSeed, editSubjectIntoScene, renderStyledSeedMulti } from "./image-generation.server";
 import { anthropicVision } from "./anthropic.server";
 import { grainArgs, grainFits, grainOn } from "./mv-grain";
+import { filmMotion, filmStill } from "./mv-film";
+import { camSaid, type Move } from "./mv-camera";
 import { checkpointJob, download, ffprobeDuration, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falVideoSubmit, falVideoPoll, falLipSync, falEnabled } from "./fal-video.server";
@@ -90,14 +92,14 @@ const CLIP_MAX = 10; // the i2v clip length cap (Kling 2.x); segments are sliced
 // "DANCING … backup dancers", the lifestyle shot "walking, riding, arriving", and the hero shot gave
 // examples — "the car rolling, the chains gleaming, the motorcycle revving" — to scenes that had no car.
 const SHOTLIST: Array<{ role: "perform" | "broll"; kind: string; frame: string; short: string; cam: string; propOk?: boolean }> = [
-  { role: "broll",   kind: "a wide establishing shot of the place", frame: "a cinematic WIDE ESTABLISHING shot of the whole location that sets the mood — the artist is small in the frame or walking through it, NOT facing camera", short: "Wide establishing shot of the whole place, the people small in it and not looking at the camera", cam: "a slow cinematic push-in" },
+  { role: "broll",   kind: "a wide establishing shot of the place", frame: "a WIDE ESTABLISHING shot of the whole location that sets the mood — the artist is small in the frame or walking through it, NOT facing camera", short: "Wide establishing shot of the whole place, the people small in it and not looking at the camera", cam: "a slow push in" },
   { role: "perform", kind: "a medium performance shot", frame: "a MEDIUM shot of the artist performing straight to camera, framed from the waist up", short: "Medium-wide shot, everyone visible from the knees up", cam: "a smooth handheld sway", propOk: true },
   { role: "broll",   kind: "an energetic shot, full of rhythm and movement", frame: "a dynamic, energetic B-ROLL shot full of rhythm and movement — the artist moving stylishly through the scene (dancing, where the scene is a dance), NOT facing camera and NOT singing", short: "Wide dynamic shot of all of them, full of rhythm and movement, nobody looking at the camera", cam: "a sweeping pan that follows the movement" },
   { role: "perform", kind: "a medium close-up performance shot", frame: "a MEDIUM CLOSE-UP of the artist performing to camera — head and shoulders in frame, NOT a tight face-filling extreme close-up, a natural relaxed expression, shallow depth of field", short: "Medium shot, everyone visible from the waist up", cam: "a slow subtle drift-in" },
-  { role: "broll",   kind: "a hero shot", frame: "a cinematic HERO B-ROLL shot — the artist caught in the most striking moment of this scene (with the prop, when the scene has one), NOT singing to camera", short: "Cinematic hero shot of them in the place, not looking at the camera", cam: "a slow orbit showing it off", propOk: true },
-  { role: "broll",   kind: "a lifestyle cutaway", frame: "a stylish LIFESTYLE / NARRATIVE cutaway that tells the story — the artist living the moment the scene describes, cinematic and aspirational, NOT facing camera singing", short: "Lifestyle shot of them together in the moment, nobody looking at the camera", cam: "a smooth handheld follow" },
+  { role: "broll",   kind: "a hero shot", frame: "a HERO B-ROLL shot — the artist caught in the most striking moment of this scene (with the prop, when the scene has one), NOT singing to camera", short: "Hero shot of them in the place, not looking at the camera", cam: "a slow orbit showing it off", propOk: true },
+  { role: "broll",   kind: "a lifestyle cutaway", frame: "a stylish LIFESTYLE / NARRATIVE cutaway that tells the story — the artist living the moment the scene describes, caught as it happens, NOT facing camera singing", short: "Lifestyle shot of them together in the moment, nobody looking at the camera", cam: "a smooth handheld follow" },
   { role: "perform", kind: "a wide performance shot", frame: "a cool, composed WIDE shot of the artist performing to camera, full body, confident and stylish", short: "Wide full-body shot", cam: "a slow orbit around the artist", propOk: true },
-  { role: "broll",   kind: "an atmospheric detail shot", frame: "an atmospheric detail B-ROLL shot — striking textures, the scenery in motion or a moody cinematic flourish, premium and filmic — the artist a small part of the frame or absent", short: "Atmospheric wide shot, the people a small part of it", cam: "a slow tracking move" },
+  { role: "broll",   kind: "an atmospheric detail shot", frame: "an atmospheric detail B-ROLL shot — striking textures or the scenery in motion — the artist a small part of the frame or absent", short: "Atmospheric wide shot, the people a small part of it", cam: "a slow tracking move" },
 ];
 
 type Shot = (typeof SHOTLIST)[number] & { slot: number };
@@ -122,7 +124,8 @@ function framingOf(shot: Shot, visual: string | null | undefined, costars: numbe
     ride,
     frame: ride ? rideFrame({ costars, performing: shot.role === "perform" }) : costars > 0 ? shot.short : shot.frame,
     cam: ride ? RIDE_CAM : shot.cam,
-    sense: senseStill(visual),
+    // (and the FILM it is shot on — mv-film.ts: a named stock, never just "cinematic")
+    sense: [senseStill(visual), filmStill(visual)].filter(Boolean).join(" "),
   };
 }
 
@@ -983,7 +986,7 @@ async function buildMusicVideoSeeds(p: {
     if (img) { const g6 = await wholeGroup(img, s.visual, multiCast ? otherRefs.length + 1 : 1, asp, abs, `scene ${i + 1}`); img = g6.img; if (g6.wrong > 0) faults = Math.max(faults || 0, g6.wrong); }
     // Last resort = a scene-only render at the CHOSEN aspect (distinct per scene, correct shape) — NEVER
     // the portrait fallback that produced the duplicate 9:16 stills.
-    if (!img) { try { img = await renderCreativeSeed(`A cinematic ${g.label} music-video shot: ${shot.frame}, ${s.visual}. ${g.look}. ${REALISM}`, asp); } catch { /* keep null */ } }
+    if (!img) { try { img = await renderCreativeSeed(`A ${g.label} music-video shot: ${shot.frame}, ${s.visual}. ${g.look}. ${REALISM} ${filmStill(s.visual)}`, asp); } catch { /* keep null */ } }
     // (a shot with co-stars has already had its prop checked, in castStill — and the forced compose
     //  below is the artist and the prop ONLY, which would throw the co-stars out of their own scene)
     if (propKey && artistRef && propRefs[propKey] && !multiCast) {
@@ -1694,6 +1697,16 @@ export async function generateMusicVideo(opts: {
     return made;
   })().catch((e) => { console.error(`[mv-hands] filmed without them: ${e instanceof Error ? e.message.slice(0, 160) : e}`); return {}; });
 
+  // HOW THE CAMERA MOVES IN EACH SHOT (mv-camera.ts — the owner's handoff, 2027-01-02: "every camera move is a feeling"): chosen from
+  // the words sung in it, while the pictures are made ready. A studio session is a friend's phone: it moves as it did.
+  const movesReady: Promise<Record<number, Move>> = (async () => {
+    if (resume.ckMoves) { try { return JSON.parse(resume.ckMoves) as Record<number, Move>; } catch { /* asked again */ } }
+    if (isStudioSession(scenes.map((s) => s.visual))) return {};
+    const made = await (await import("./mv-camera.server")).movesFor({ genreLabel: g.label, shots: scenes.map((s, n) => ({ n, singing: shotFor(s, n, scenes.length, D).role === "perform", lyric: s.caption || "", visual: s.visual || "" })) });
+    if (Object.keys(made).length) await ckpt({ ckMoves: JSON.stringify(made) });
+    return made;
+  })().catch((e) => { console.error(`[mv-camera] filmed with the shot list's moves: ${e instanceof Error ? e.message.slice(0, 160) : e}`); return {}; });
+
   // 3+4) SCENE SEEDS — the storyboard stills. If the owner PREVIEWED + approved them, render those
   //      EXACT stills (what you saw IS what renders — no surprise); otherwise build them now via the
   //      SHARED seed path the preview uses (hero + prop anchors + vision-gated per-scene edits).
@@ -1781,6 +1794,10 @@ export async function generateMusicVideo(opts: {
     const who = k ? castMotionLine(k, shot.role === "perform", others) : others ? OTHERS_MOTION_LINE : ` ${ONE_PERSON}`;
     // framed as its still was (framingOf — a ride in a car is filmed from inside it)
     const fr = framingOf(shot, _s.visual, k);
+    // the move the words of this shot asked for (mv-camera.ts); inside a car the camera stays in its seat
+    if (!fr.ride) fr.cam = camSaid((await movesReady)[i], shot.role === "perform", fr.frame) || fr.cam;
+    // the film its still was shot on, held to the last frame (mv-film.ts)
+    const film = filmMotion(_s.visual);
     const same = k ? "Keep the SAME people identical" : "Keep the SAME person identical";
     const closeupSteady = !k && !fr.ride && /close-?up/i.test(shot.frame) ? " This is a TIGHT CLOSE-UP on the face: keep the head and camera almost perfectly still — only subtle, natural micro-motion — so the mouth stays crisp and the lip-sync reads cleanly; NO fast head turns or large moves." : "";
     // WHAT MOVES. A performance is the singer performing — the same in every scene. A CUT SCENE is told
@@ -1795,10 +1812,10 @@ export async function generateMusicVideo(opts: {
     const manner = mannerOf(treatment.looks, sungBy >= 0 ? extraNames[sungBy] : opts.artistName || "");
     const hits = shot.role === "perform" ? (await handsReady)[i] || [] : [];
     const motionPrompt = shot.role === "perform" && hits.length
-      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. ${handsPerform({ genre, genreLabel: g.label, perform: g.perform, hits, bpm })}, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
+      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. ${handsPerform({ genre, genreLabel: g.label, perform: g.perform, hits, bpm })}, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}${film}`
       : shot.role === "perform"
-      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`
-      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${QUIET_HANDS}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}`;
+      ? `A real ${g.label} music video. ${fr.frame}. The camera does ${fr.cam}. The artist ${g.perform}. Keep the movement NATURAL and VARIED — do NOT repeat the same gesture over and over, no exaggerated or aggressive motions, ${manner ? `their face ${manner}; no snarling or shouting` : "and no angry or snarling faces"}. Keep the artist's head mostly steady and facing camera so the singing reads clearly and the lips stay in sync with the vocals.${closeupSteady}${fr.ride ? senseMotion(_s.visual) : ""}${keepProp}${handsLine(_s.visual, true)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}${film}`
+      : `A real ${g.label} music video — B-ROLL: ${fr.ride ? "a close shot from inside the car" : shot.kind}.${momentLine(_s.visual)} The camera does ${fr.cam}.${senseMotion(_s.visual)} The motion is natural and flowing — nothing repeated, nothing jittery. Nobody sings, talks or mouths words: every mouth stays closed${manner ? `; the artist: ${manner}` : " or in a quiet smile"}.${keepProp}${QUIET_HANDS}${handsLine(_s.visual, false)} ${same}; photoreal, real speed and real weight, true colors.${clearAir(_s.visual)}${who}${film}`;
     // A CUT SCENE'S FACES DO NOT TALK. The video model moves any mouth it can see: a co-star turned to
     // camera and talked through the opening shot, and the artist's mouth worked away on a parked car while
     // the co-star's verse was playing (the owner: "the male singing some of the female lines"). Saying so
